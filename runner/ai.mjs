@@ -1251,6 +1251,11 @@ async function render(E, ctx, st, plan, fin, outRel) {
 }
 
 // ---------- 6. 인트로·아웃트로: 채널 로고가 들어간 후크 클립을 만들고 본편 앞뒤에 붙여요 ----------
+export const BRAND_STYLES = ['legacy', 'documentary', 'analysis', 'impact'];
+export function normalizeBrandStyle(value) {
+  const pick = v => BRAND_STYLES.includes(v) ? v : 'legacy';
+  return { intro: pick(value?.intro), outro: pick(value?.outro) };
+}
 const IN_D = 2.2, OUT_D = 3.2;
 // 작업판 미리보기용: 인트로·아웃트로 글 색·테이프 (aibrand 와 같은 값)
 export function brandAssetOf(E, k) { const st = styleOf(E), B = st.brand || {}, root = E.homeRoot || path.join(HOME, 'Desktop/유투브');
@@ -1303,6 +1308,8 @@ JSON 하나만 답해라: {"intro":{"l1":"","l2":""},"outro":{"l1":"","l2":"","c
       return !okL('intro', 'l1', 12) || !okL('intro', 'l2', 14) ? '인트로 문장이 너무 길어요.' : !okL('outro', 'l1', 14) || !okL('outro', 'l2', 14) || !okL('outro', 'cta', 16) ? '아웃트로 문장이 너무 길어요.' : ''; });
   mergeMy(j);
   }
+  const brandStyle = normalizeBrandStyle(E.s.brandStyle);
+  j.style = brandStyle;
   writeJson(E.p('편집/AI인트로아웃트로.json'), j);
   prog({ stage: 'intro', info: [['인트로 후크', [j.intro.l1, j.intro.l2].join(' / ')], ['아웃트로 후크', [j.outro.l1, j.outro.l2, j.outro.cta].filter(Boolean).join(' / ')]] });
   const Y = bgr(st.yellow), R = bgr(st.red), hi = t => esc(t).replace(/\[\[(.+?)\]\]/g, `{\\c${Y}}$1{\\c&HFFFFFF&}`);
@@ -1325,6 +1332,32 @@ ${lines.filter(Boolean).map(([a, sty, txt, layer = 1]) => `Dialogue: ${layer},${
   const pop = (x, y, t, base) => `{\\an5\\pos(${x},${y})\\fs${fit(t, base)}\\fscx130\\fscy130\\t(0,140,\\fscx100\\fscy100)}`;
   const logoF = (size, at) => TAPE ? `scale=${size}:-2,format=rgba,fade=in:st=${at}:d=0.2:alpha=1`
     : `scale=w='${size}*min(1\\,0.55+max(0\\,t-${at})*3)':h=-1:eval=frame,format=rgba,fade=in:st=${at}:d=0.15:alpha=1`;
+  // 선택형 스타일: 미리보기와 같은 좌표. 기존 테이프형은 아래 경로를 그대로 써요.
+  async function renderBrandPart(part, style) {
+    const intro = part === 'intro', d = intro ? IN_D : OUT_D, text = j[part];
+    const isImpact = style === 'impact', isAnalysis = style === 'analysis';
+    const red = '&H4640ED&', white = '&HF5F5F5&';
+    const ink = t => `{\c${white}}` + esc(t).replace(/\[\[(.+?)\]\]/g, `{\\c${red}}$1{\\c${white}}`);
+    const line = (t, y, size, accent = false, center = false) => [0, 'Mid', `{\an${center ? 5 : 7}\pos(${center ? 540 : 84},${y})\fs${fit(t, size)}\bord0\shad1\fad(100,0)${accent ? '\\c' + red : ''}}` + (accent ? esc(t).replace(/\[\[|\]\]/g, '') : ink(t))];
+    const name = st.name || '', handle = st.handle || '';
+    const lines = isImpact
+      ? [line(text.l1, 330, 112, false, true), line(text.l2, 510, 144, true, true), line(name, 1500, 64, false, true), line(handle, 1590, 38, false, true)]
+      : [line(isAnalysis ? 'REPLAY / BREAKDOWN' : '', 170, 34), line(text.l1, isAnalysis ? 260 : 230, 88), line(text.l2, isAnalysis ? 390 : 370, 102), line(name, 1530, 60), line(handle, 1620, 36)];
+    if (!intro && text.cta) lines.push(line(text.cta, 1420, 44, false, isImpact));
+    const assPath = E.p(intro ? '편집/AI인트로.ass' : '편집/AI아웃트로.ass');
+    fs.writeFileSync(assPath, ass(d, lines));
+    const input = intro ? E.p('편집/AI1차컷.mp4') : E.p(MAIN);
+    const offset = intro ? ['-ss', '0'] : ['-sseof', '-' + d];
+    const bg = isAnalysis
+      ? `scale=${W}:${H},drawbox=x=0:y=0:w=iw:h=470:color=black@0.85:t=fill,drawbox=x=84:y=220:w=120:h=6:color=0xED4046:t=fill`
+      : `crop=${W}:${layOf(st).vh}:0:${layOf(st).vy},scale=-2:${H},crop=${W}:${H},eq=brightness=-0.14,drawbox=x=0:y=0:w=iw:h=650:color=black@0.28:t=fill`;
+    // 짧은 입력은 마지막 프레임/무음으로 채워도 정확한 길이를 유지해요.
+    await ff([...offset, '-i', input, '-filter_complex',
+      `[0:v]setpts=PTS-STARTPTS,${bg},tpad=stop_mode=clone:stop_duration=${d},trim=duration=${d},fps=30,setsar=1,subtitles=filename='${q(assPath)}':fontsdir='${fd}',format=yuv420p[v];[0:a]asetpts=PTS-STARTPTS,aresample=48000,aformat=channel_layouts=stereo,apad,atrim=duration=${d},afade=t=out:st=${d - 0.2}:d=0.2[a]`,
+      '-map', '[v]', '-map', '[a]', '-t', String(d), '-c:v', 'libx264', '-crf', '19', '-preset', 'veryfast', '-c:a', 'aac', '-b:a', '160k', E.p(intro ? '편집/AI인트로.mp4' : '편집/AI아웃트로.mp4')], liveCtx(ctx, E, 'aibrand', `${intro ? '인트로' : '아웃트로'} · ${style}`, d, prog));
+  }
+  if (brandStyle.intro !== 'legacy') await renderBrandPart('intro', brandStyle.intro);
+  else {
   // 인트로: 본편 인트로 장면을 꽉 채워 살짝 줌인 + 흰 섬광 + 후크 2줄 + 로고
   const inAss = E.p('편집/AI인트로.ass');
   const tapeAt = (a, y, t, base) => { const d = TAPE && tapeDraw(t, y, fit(t, base), TAPE); return d ? [a + 0.14, 'Small', d, 0] : null; };
@@ -1338,7 +1371,13 @@ ${lines.filter(Boolean).map(([a, sty, txt, layer = 1]) => `Dialogue: ${layer},${
     `[1:v]${logoF(TAPE ? 330 : 470, 0.45)}[lg];[bg][lg]overlay=x='(W-w)/2':y='${TAPE ? 1300 : 1290}-h/2':eval=frame[lv];${inHd}subtitles=filename='${q(inAss)}':fontsdir='${fd}',format=yuv420p[v];` +
     `[0:a]aresample=48000,aformat=channel_layouts=stereo,afade=t=out:st=${IN_D - 0.3}:d=0.3[a]`,
     '-map', '[v]', '-map', '[a]', '-t', String(IN_D), '-c:v', 'libx264', '-crf', '19', '-preset', 'veryfast', '-c:a', 'aac', '-b:a', '160k', E.p('편집/AI인트로.mp4')], liveCtx(ctx, E, 'aibrand', '인트로 그리는 중', IN_D, prog));
+  }
   // 아웃트로: 본편 마지막 장면을 흐리게 멈추고 후크 + 큰 로고 + 구독 유도
+  if (brandStyle.outro !== 'legacy') {
+    await prog.snap(ctx, '편집/AI인트로.mp4', IN_D * 0.6, '인트로');
+    prog({ stage: 'outro' });
+    await renderBrandPart('outro', brandStyle.outro);
+  } else {
   const outAss = E.p('편집/AI아웃트로.ass');
   fs.writeFileSync(outAss, ass(OUT_D, TAPE ? [[0, 'Mid', pop(540, 300, j.outro.l1, 92) + hiR(j.outro.l1)], [0.15, 'Mid', pop(540, 420, j.outro.l2, 92) + hiR(j.outro.l2)],
       [0.7, 'Tape', `{\\an5\\pos(540,1460)\\frz1.5\\fs${fit(j.outro.cta, 76)}}` + esc(j.outro.cta)], ...(st.handle && !handleImg ? [[0.7, 'Small', `{\\an5\\pos(540,1590)}${esc(st.handle)}`]] : []), ...(!hasLogo && st.name ? [[0.3, 'Big', `{\\an5\\pos(540,810)}${esc(st.name)}`]] : [])]
@@ -1354,6 +1393,7 @@ ${lines.filter(Boolean).map(([a, sty, txt, layer = 1]) => `Dialogue: ${layer},${
     `[0:v]trim=end_frame=1,loop=loop=-1:size=1,trim=duration=${OUT_D},setpts=PTS-STARTPTS,crop=${W}:${layOf(st).vh}:0:${layOf(st).vy},scale=-2:${H},crop=${W}:${H},boxblur=24:2,eq=brightness=-0.32,fps=30,setsar=1[bg];` +
     `[1:v]${logoF(TAPE ? 420 : 660, 0.3)}[lg];[bg][lg]overlay=x='(W-w)/2':y='${TAPE ? 810 : 930}-h/2':eval=frame[o0];${outOv}[o${outX.length}]subtitles=filename='${q(outAss)}':fontsdir='${fd}',fade=out:st=${OUT_D - 0.25}:d=0.25,format=yuv420p[v]`,
     '-map', '[v]', '-map', '2:a', '-t', String(OUT_D), '-c:v', 'libx264', '-crf', '19', '-preset', 'veryfast', '-c:a', 'aac', '-b:a', '160k', E.p('편집/AI아웃트로.mp4')], liveCtx(ctx, E, 'aibrand', '아웃트로 그리는 중', OUT_D, prog));
+  }
   await prog.snap(ctx, '편집/AI아웃트로.mp4', OUT_D * 0.7, '아웃트로');
   prog({ stage: 'join' });
   ctx.log('인트로 + 본편 + 아웃트로 붙이는 중…');
@@ -1427,6 +1467,52 @@ ${logo ? '<div id="av"></div>' : ''}<div style="position:absolute;left:${logo ? 
   try { fs.unlinkSync(png); } catch {}
   return true;
 }
+// 원본 시각을 사용: 재배치·슬로우가 있는 본편 시각과 혼동하지 않아요.
+export function thumbSceneValue(v, dur) {
+  if (!v || typeof v !== 'object' || typeof v.t !== 'number' || !Number.isFinite(v.t) || v.t < 0 || v.t >= dur || typeof v.x !== 'number' || !Number.isFinite(v.x) || v.x < 0 || v.x > 1) throw new StepError('장면의 원본 시각·가로 위치가 올바르지 않아요.');
+  return { t: v.t, x: v.x, why: String(v.why || '직접 고른 장면').slice(0, 160) };
+}
+export async function thumbSceneFrame(E, v, ctx = QUIET) {
+  const info = source(E), pr = await probe(info.file, ctx), f = thumbSceneValue(v, pr.duration), plan = readJson(E.p('편집/AI컷.json'));
+  const poster = (styleOf(E).brand || {}).thumb === 'poster', w = 270, h = poster ? 480 : 380;
+  const key = crypto.createHash('sha1').update(JSON.stringify([info.file, fs.statSync(info.file).mtimeMs, plan.area, plan.burned, plan.crop_bottom, f.t, f.x, poster])).digest('hex').slice(0, 20);
+  const out = `편집/썸네일장면/${key}.jpg`;
+  if (!exists(E.p(out))) {
+    fs.mkdirSync(E.p('편집/썸네일장면'), { recursive: true });
+    const cb = srcArea(plan) ? 0 : Math.min(0.25, Math.max(0, +plan.crop_bottom || 0));
+    await ff(['-y', '-ss', String(f.t), '-i', info.file, '-filter_complex', `${srcPre(plan, pr, '[0:v]', 'ts')}trim=end_frame=1,setpts=PTS-STARTPTS,${cb ? `crop=iw:trunc(ih*${(1 - cb).toFixed(3)}/2)*2:0:0,` : ''}scale=w=${w}:h=${h}:force_original_aspect_ratio=increase,crop=${w}:${h}:x='(iw-${w})*${f.x.toFixed(3)}':y='(ih-${h})/2',setsar=1[v]`, '-map', '[v]', '-frames:v', '1', '-q:v', '3', E.p(out)], ctx);
+    if (!exists(E.p(out))) throw new StepError('이 시각의 장면을 읽지 못했어요. 조금 앞 시각을 골라 주세요.');
+  }
+  return { ...f, path: out };
+}
+export async function thumbSceneIdeas(E, ctx) {
+  const info = source(E), plan = readJson(E.p('편집/AI컷.json')), dur = (await probe(info.file, ctx)).duration;
+  const sheets = fs.readdirSync(E.p(AN)).filter(f => /^(coarse|fine)_/.test(f)).sort().map(f => E.p(AN, f));
+  if (!sheets.length) throw new StepError('1차 컷을 먼저 만들어 주세요.');
+  const j = await askClaude(E, ctx, `너는 썸네일 장면 선정 감독이다. 썸네일이 가장 중요하다. 본 영상에 실제 포함된 장면 중 가장 자극적이고 강렬해서 스크롤을 멈추게 하는 순간 6~8개를 우선순위대로 골라라.
+영상: ${info.title}
+본편 컷(원본 시각 a~b): ${JSON.stringify(plan.cuts)}
+장면 정보: ${JSON.stringify(plan.moments)}
+반드시 아래 시트들을 Read 로 직접 보고 고른다. 제목만 보고 추측하지 않는다.
+${sheets.join('\n')}
+전체 coarse 시트 k(1부터), 타일 i(0부터)의 원본 초 = ((k-1)*30+i)*2.
+정밀 fine 시각: ${plan.sheets || `window 시작 ${plan.window?.[0] || 0}초 + ((k-1)*25+i)*0.2`}
+- 본편 컷 a <= t < b 안에서만 고른다. 다른 영상·본편에 없는 사건은 금지.
+- 들어 올려 몸이 뜬 정점, 뒤집히는 순간, 충돌 직전·직후, 극적인 역전, 놀란 표정 등 한 장으로 긴장이 보이는 프레임 우선.
+- 같은 동작의 비슷한 프레임만 나열하지 말고 서로 다른 순간과 표정을 비교한다. 전후 0.2초 프레임도 살펴 흐림·가림보다 동작과 얼굴이 명확한 것을 선택.
+- 화면만 보고 실제 보이는 동작을 why 에 설명한다. 부상·결과·인물 관계를 지어내지 않는다.
+- x 는 주 피사체의 가로 중심 0~1. 세로 크롭에서도 핵심 동작이 남아야 한다.
+JSON: {"scenes":[{"t":원본초,"x":0.5,"why":"강렬한 이유"}]}`, x => {
+    if (!Array.isArray(x?.scenes) || x.scenes.length < 3 || x.scenes.length > 8) return '서로 다른 장면 3~8개를 주세요.';
+    try { x.scenes.forEach(f => thumbSceneValue(f, dur)); } catch (e) { return e.message; }
+    if (x.scenes.some(f => !(plan.cuts || []).some(c => f.t >= +c.a && f.t < +c.b))) return '본편에 실제 포함된 컷 안에서만 골라 주세요.';
+    if (x.scenes.some((f, i) => x.scenes.slice(0, i).some(g => Math.abs(f.t - g.t) < 0.5))) return '0.5초 이상 떨어진 서로 다른 순간을 골라 주세요.';
+    return '';
+  });
+  const scenes = [];
+  for (const f of j.scenes) scenes.push(await thumbSceneFrame(E, f, ctx));
+  return { scenes, duration: dur, at: Date.now() };
+}
 async function aithumb(E, ctx) {
   const info = source(E), plan = readJson(E.p('편집/AI컷.json')), dur = (await probe(info.file, ctx)).duration;
   let fin = {}; try { fin = readJson(E.p('편집/AI완성.json')); } catch {}
@@ -1435,12 +1521,17 @@ async function aithumb(E, ctx) {
   const nos = t => String(t || '').replace(/\s/g, '').length;
   const st = styleOf(E), my = E.s.thumbText || {}, myTop = String(my.top || '').trim(), myBot = String(my.bot || '').trim(), myFont = THUMB_FONTS[my.font] ? my.font : '', myEn = THUMB_LATIN[my.fontEn] ? my.fontEn : '';
   let prev = null; try { prev = readJson(E.p('편집/AI썸네일.json')); } catch {}
+  // 내가 올린 이미지 (편집/내썸네일.jpg): 켜 두면 그 사진이 장면이 돼요 (포스터 = 꽉, 2분할 = 왼쪽 액션 칸). x, y = 잘라낼 때 볼 자리
+  const myImgF = E.p('편집/내썸네일.jpg'), useImg = !!my.img && exists(myImgF), ix = Number.isFinite(+my.imgX) ? +my.imgX : 0.5, iy = Number.isFinite(+my.imgY) ? +my.imgY : 0.5;
+  const imgKey = useImg ? `${Math.round(fs.statSync(myImgF).mtimeMs)}:${ix.toFixed(3)}:${iy.toFixed(3)}` : '';
   const prog = progOf(E, 'aithumb', [['pick', '카피·장면 고르기'], ['render', '그리기'], ['done', '끝']]);
   if (myTop || myBot) prog({ info: [['내 카피', [myTop || '(Claude)', myBot || '(Claude)'].join(' / ')]] });
+  const selected = {};
+  for (const side of ['left', 'right']) if (my[side] != null) selected[side] = thumbSceneValue(my[side], dur);
   let j;
-  if ((myTop || myBot || (myFont && myFont !== prev?.font) || (myEn && myEn !== prev?.fontEn)) && prev && prev.left && prev.right) {   // 내가 적은 카피·글꼴만 바꿀 때: 장면은 그대로, Claude 없이 바로 다시 그려요
+  if ((Object.keys(selected).length || myTop || myBot || (myFont && myFont !== prev?.font) || (myEn && myEn !== prev?.fontEn) || imgKey !== (prev?.imgKey || '')) && prev && prev.left && prev.right) {   // 내가 적은 카피·글꼴·내 이미지만 바꿀 때: Claude 없이 바로 다시 그려요
     j = { ...prev, top: myTop || prev.top, bot: myBot || prev.bot, mine: { top: !!myTop, bot: !!myBot } };
-    ctx.log('내가 적은 카피로 바로 다시 그려요 (장면은 전과 같아요).');
+    ctx.log(Object.keys(selected).length ? '직접 선택한 영상 장면으로 다시 그려요.' : imgKey !== (prev.imgKey || '') ? (useImg ? '내가 올린 이미지로 바로 다시 그려요 (카피는 전과 같아요).' : '내 이미지를 빼고 영상 장면으로 다시 그려요.') : '내가 적은 카피로 바로 다시 그려요 (장면은 전과 같아요).');
   } else {
   ctx.log('Claude 가 썸네일 카피와 액션·리액션 장면을 골라요…');
   j = await askClaude(E, ctx, `${skills(ctx, ['thumbnail-3tier'])}너는 ${st.genre} 쇼츠 썸네일 작가다. 규칙: 예쁘게 말고 3단 원색 대비.
@@ -1449,7 +1540,9 @@ async function aithumb(E, ctx) {
 - 하단 카피(흰 글씨, 빨강 또는 파랑 띠): 반전/궁금증. 공백 빼고 16자 이하.
 - 내용 설명형 문장 금지 (그리고/그래서/했는데/하면서 금지). 파스텔·분홍 금지.
 - 띄어쓰기는 맞춤법대로 한다 (글자 수는 공백을 빼고 센다).
-- 오른쪽 리액션 컷은 경기 장면 말고, 사람 얼굴(관중·코치·상대·화자)이 크게 보이는 프레임을 골라라.
+- 오른쪽 리액션 컷은 사람 얼굴(관중·코치·상대·화자)이 크게 보이는 프레임을 우선한다. 본편에 별도 리액션 컷이 없으면 실제 상대 표정이나 긴장감이 읽히는 다른 순간을 골라라. 없는 반응을 지어내지 않는다.
+썸네일이 가장 중요하다. 본편의 가장 강렬한 순간(몸이 뜬 정점·넘어가는 순간·극적 역전·폭발적인 표정)을 우선하고, 정적인 준비 자세보다 한눈에 충격이 읽히는 선명한 프레임을 골라라. 실제 영상에 없는 사건은 만들지 않는다.
+본편 컷: ${JSON.stringify(plan.cuts)}. left/right 는 이 컷 a <= t < b 안에서만 고른다.
 원본: "${info.title}" (${info.channel}), 길이 ${Math.round(dur)}초.
 본편 제목·자막: ${JSON.stringify({ frame: fin.frame, captions: fin.captions })}
 장면 정보: ${JSON.stringify({ moments: plan.moments, who: plan.who })}
@@ -1460,14 +1553,15 @@ ${coarse.length ? `- 전체 영상 2초 간격 6x5 타일: 시트 k(1부터) 타
 ${plan.sheets || `원본 ${r1(plan.window[0])}초부터: 시트 k 타일 i 의 시각 = ${r1(plan.window[0])} + ((k-1)*25 + i)*0.2 초\n${fine.map(f => '  ' + f).join('\n')}`}
 x 는 그 프레임에서 인물이 있는 가로 위치(0=왼쪽 끝, 0.5=가운데, 1=오른쪽 끝). 썸네일은 쇼츠 세로 화면이라 장면 칸이 세로로 길어서(각 540x760) x 기준으로 잘라낸다.
 ${(st.brand || {}).thumb === 'poster' ? '이 채널 썸네일은 왼쪽(left) 장면 하나만 화면 가득 크게 쓴다. left 는 인물이 크게 잡히고 동작이 가장 폭발적인 프레임으로 골라라. 상단 카피는 두 줄로 크게 들어간다 (띄어쓰기로 나뉨).\n' : ''}${myTop ? `상단 카피는 내가 정했다. 그대로 쓴다: "${myTop}"\n` : ''}${myBot ? `하단 카피는 내가 정했다. 그대로 쓴다: "${myBot}"\n` : ''}JSON 하나만 답해라: {"top":"","bot":"","color":"red|blue","left":{"t":원본초,"x":0.5,"why":""},"right":{"t":원본초,"x":0.5,"why":""}}`,
-    x => { if (myTop) x.top = myTop; if (myBot) x.bot = myBot; return !x.top || !x.bot ? 'top, bot 이 있어야 해요.' : !myTop && nos(x.top) > 12 ? `상단 카피가 ${nos(x.top)}자예요 (12자 이하).` : !myBot && nos(x.bot) > 16 ? `하단 카피가 ${nos(x.bot)}자예요 (16자 이하).`
+    x => { Object.assign(x, selected); if (myTop) x.top = myTop; if (myBot) x.bot = myBot; return !x.top || !x.bot ? 'top, bot 이 있어야 해요.' : !myTop && nos(x.top) > 12 ? `상단 카피가 ${nos(x.top)}자예요 (12자 이하).` : !myBot && nos(x.bot) > 16 ? `하단 카피가 ${nos(x.bot)}자예요 (16자 이하).`
       : /(그리고|그래서|했는데|하면서)/.test((myTop ? '' : x.top) + (myBot ? '' : x.bot)) ? '내용 설명형 단어가 있어요.' : [myTop ? '' : x.top, myBot ? '' : x.bot].some(t => nos(t) >= 7 && !/\s/.test(t)) ? '띄어쓰기가 없어요. 맞춤법대로 띄어 써라.' : !['red', 'blue'].includes(x.color) ? 'color 는 red 또는 blue.'
-      : ![x.left, x.right].every(f => f && f.t >= 0 && f.t <= dur && f.x >= 0 && f.x <= 1) ? `left/right 의 t 는 0~${Math.round(dur)}, x 는 0~1.` : Math.abs(x.left.t - x.right.t) < 0.5 ? '왼쪽과 오른쪽은 다른 장면이어야 해요.' : ''; });
+      : ![x.left, x.right].every(f => f && typeof f.t === 'number' && Number.isFinite(f.t) && f.t >= 0 && f.t < dur && typeof f.x === 'number' && Number.isFinite(f.x) && f.x >= 0 && f.x <= 1) ? `left/right 의 t 는 0~${Math.round(dur)}, x 는 0~1.` : [x.left, x.right].some((f, i) => !selected[i ? 'right' : 'left'] && !(plan.cuts || []).some(c => f.t >= +c.a && f.t < +c.b)) ? '본편에 포함된 컷 안에서 장면을 골라라.' : !Object.keys(selected).length && Math.abs(x.left.t - x.right.t) < 0.5 ? '왼쪽과 오른쪽은 다른 장면이어야 해요.' : ''; });
   j.mine = { top: !!myTop, bot: !!myBot };
   }
-  j.w = TW; j.h = TH; j.font = myFont || j.font || THUMB_FONT_DEFAULT; j.fontEn = myEn || j.fontEn || THUMB_LATIN_DEFAULT;
+  Object.assign(j, selected);
+  j.w = TW; j.h = TH; j.font = myFont || j.font || THUMB_FONT_DEFAULT; j.fontEn = myEn || j.fontEn || THUMB_LATIN_DEFAULT; j.imgKey = imgKey; j.myImg = useImg ? { x: ix, y: iy } : null;
   writeJson(E.p('편집/AI썸네일.json'), j);
-  prog({ stage: 'render', info: [['상단', j.top], ['하단', j.bot], ['색', j.color === 'blue' ? '파랑' : '빨강'], ['왼쪽 장면', `${r1(j.left.t)}초 ${j.left.why || ''}`], ['오른쪽 장면', `${r1(j.right.t)}초 ${j.right.why || ''}`]] });
+  prog({ stage: 'render', info: [['상단', j.top], ['하단', j.bot], ['색', j.color === 'blue' ? '파랑' : '빨강'], ['왼쪽 장면', useImg ? '내가 올린 이미지' : `${r1(j.left.t)}초 ${j.left.why || ''}`], ['오른쪽 장면', `${r1(j.right.t)}초 ${j.right.why || ''}`]] });
   const fitT = (t, base, w) => { const n = [...String(t)].reduce((a, c) => a + (c === ' ' ? 0.35 : /[ -~]/.test(c) ? 0.6 : 1), 0); return Math.min(base, Math.floor(w / Math.max(1, n))); };
   const assF = E.p('편집/AI썸네일.ass');
   fs.writeFileSync(assF, `[Script Info]\nScriptType: v4.00+\nPlayResX: ${TW}\nPlayResY: ${TH}\nScaledBorderAndShadow: yes\n\n[V4+ Styles]
@@ -1486,11 +1580,13 @@ Dialogue: 1,0:00:00.00,0:00:05.00,B,,0,0,0,,{\\an5\\pos(${TW / 2},${BB[0] + BB[1
   ctx.log('썸네일 그리는 중…');
   if ((st.brand || {}).thumb === 'poster') {   // 채널 포스터: 왼쪽(액션) 장면 하나를 1080x1920 으로 꽉 채워 뽑고 크롬으로 그려요
     const fr = E.p('편집/AI썸네일_장면.jpg');
-    await ff(['-y', '-ss', String(j.left.t), '-i', info.file, '-filter_complex', `${srcPre(plan, spr, '[0:v]', 'p0')}trim=end_frame=1,setpts=PTS-STARTPTS,${cb ? `crop=iw:trunc(ih*${(1 - cb).toFixed(3)}/2)*2:0:0,` : ''}scale=w=${TW}:h=${TH}:force_original_aspect_ratio=increase,crop=${TW}:${TH}:x='(iw-${TW})*${(+j.left.x).toFixed(3)}':y='(ih-${TH})/2',setsar=1[v]`, '-map', '[v]', '-frames:v', '1', '-q:v', '2', fr], ctx);
+    if (useImg) await ff(['-y', '-i', myImgF, '-frames:v', '1', '-vf', `scale=w=${TW}:h=${TH}:force_original_aspect_ratio=increase,crop=${TW}:${TH}:x='(iw-${TW})*${ix.toFixed(3)}':y='(ih-${TH})*${iy.toFixed(3)}',setsar=1`, '-q:v', '2', fr], ctx);
+    else await ff(['-y', '-ss', String(j.left.t), '-i', info.file, '-filter_complex', `${srcPre(plan, spr, '[0:v]', 'p0')}trim=end_frame=1,setpts=PTS-STARTPTS,${cb ? `crop=iw:trunc(ih*${(1 - cb).toFixed(3)}/2)*2:0:0,` : ''}scale=w=${TW}:h=${TH}:force_original_aspect_ratio=increase,crop=${TW}:${TH}:x='(iw-${TW})*${(+j.left.x).toFixed(3)}':y='(ih-${TH})/2',setsar=1[v]`, '-map', '[v]', '-frames:v', '1', '-q:v', '2', fr], ctx);
     if (await posterThumb(E, ctx, j, st, fr)) { j.layout = 'poster'; writeJson(E.p('편집/AI썸네일.json'), j); ctx.log(`완성: 편집/AI썸네일.jpg (채널 포스터) · 상단 "${j.top}" · 하단 "${j.bot}"`); prog({ stage: 'done', image: { path: '편집/AI썸네일.jpg', cap: '썸네일' } }); return; }
   }
-  await ff(['-ss', String(j.left.t), '-i', info.file, '-ss', String(j.right.t), '-i', info.file, '-filter_complex',
-    `${cell(0, j.left.x)};${cell(1, j.right.x)};color=c=black:s=${TW}x${TH}:d=1[bg];[bg][c0]overlay=0:${VB[0]}:shortest=1[a];[a][c1]overlay=${CW}:${VB[0]}[b];` +
+  const cellImg = `[0:v]scale=w=${CW}:h=${CH}:force_original_aspect_ratio=increase,crop=${CW}:${CH}:x='(iw-${CW})*${ix.toFixed(3)}':y='(ih-${CH})*${iy.toFixed(3)}',setsar=1[c0]`;
+  await ff([...(useImg ? ['-loop', '1', '-t', '1', '-i', myImgF] : ['-ss', String(j.left.t), '-i', info.file]), '-ss', String(j.right.t), '-i', info.file, '-filter_complex',
+    `${useImg ? cellImg : cell(0, j.left.x)};${cell(1, j.right.x)};color=c=black:s=${TW}x${TH}:d=1[bg];[bg][c0]overlay=0:${VB[0]}:shortest=1[a];[a][c1]overlay=${CW}:${VB[0]}[b];` +
     `[b]drawbox=x=${CW - 4}:y=${VB[0]}:w=8:h=${VB[1]}:color=0xFFE600:t=fill,drawbox=x=0:y=${BB[0]}:w=${TW}:h=${BB[1]}:color=${j.color === 'blue' ? '0x0047FF' : '0xE60012'}:t=fill,` +
     `subtitles=filename='${q(assF)}':fontsdir='${q(process.env.FIELDNOTE_AI_FONT_DIR || FONT_DIR)}'[v]`,
     '-map', '[v]', '-frames:v', '1', '-q:v', '2', E.p('편집/AI썸네일.jpg')], ctx);

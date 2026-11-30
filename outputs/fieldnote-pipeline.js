@@ -970,7 +970,7 @@
   // 자막·썸네일 입력 칸 초안 (화면이 다시 그려져도 남게): 에피소드별
   const YD = {};
   function ytSubDraft(ep) { const k = 's:' + (ep ? ep.ep : ''); if (!YD[k]) { const o = (ep && ep.subsOpt) || {}; const chLang = (ep && typeof ytChTarget === 'function' && ytChTarget(ep.channel).lang) || 'both'; YD[k] = { tech: o.tech != null ? !!o.tech : true, techLang: o.techLang || chLang, speech: o.speech != null ? !!o.speech : true, speechLang: o.speechLang || chLang, srcLang: o.srcLang || '', capStyle: o.capStyle || 'mat', top1: o.top1 || '', top2: o.top2 || '', nobottom: !!o.nobottom, mine: '' }; } return YD[k]; }
-  function ytThumbDraft(ep) { const k = 't:' + (ep ? ep.ep : ''); if (!YD[k]) { const o = (ep && ep.thumbText) || {}; YD[k] = { top: o.top || '', bot: o.bot || '', font: TF_KO[o.font] ? o.font : TF_KO[db.ytThumbFont] ? db.ytThumbFont : 'paperlogy', fontEn: TF_EN[o.fontEn] ? o.fontEn : TF_EN[db.ytThumbFontEn] ? db.ytThumbFontEn : 'anton' }; } return YD[k]; }
+  function ytThumbDraft(ep) { const k = 't:' + (ep ? ep.ep : ''); if (!YD[k]) { const o = (ep && ep.thumbText) || {}; YD[k] = { left: o.left || null, right: o.right || null, img: !!o.img, imgX: o.imgX, imgY: o.imgY, top: o.top || '', bot: o.bot || '', font: TF_KO[o.font] ? o.font : TF_KO[db.ytThumbFont] ? db.ytThumbFont : 'paperlogy', fontEn: TF_EN[o.fontEn] ? o.fontEn : TF_EN[db.ytThumbFontEn] ? db.ytThumbFontEn : 'anton' }; } return YD[k]; }
   // 포스터 썸네일 글꼴 (실행기 ai.mjs THUMB_FONTS / THUMB_LATIN 와 같은 값)
   const TF_KO = {
     paperlogy: { name: '페이퍼로지 9 Black', family: "'FN Paperlogy'", weight: 900, ls: -5, lh: 1.04, file: 'https://fastly.jsdelivr.net/gh/projectnoonnu/2408-3@1.0/Paperlogy-9Black.woff2' },
@@ -1172,19 +1172,40 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
     document.querySelectorAll('[data-pl-br]').forEach(el => { const ph = { i1: JI.l1, i2: JI.l2, o1: JO.l1, o2: JO.l2, cta: JO.cta }[el.dataset.plBr]; if (ph) el.placeholder = ph; });
   }
   // ===== 썸네일 미리보기: 실행기 aithumb 과 같은 쇼츠 세로 1080x1920 배치 (위 큰 카피 y300 · 빨강/파랑 띠 455~630 · 장면 2분할 680~1440) =====
+  const TSC = { busy: {}, err: {}, side: {} };
   const THJ = {}, TCI = { busy: {}, err: {}, note: {} };
+  function ytThumbScenes(ep, disabled) {
+    if (!ep) return '';
+    if (runnerApi < 54) return '<p class="small">다른 영상 장면을 골라 썸네일을 만들려면 실행기를 업데이트해 주세요.</p>';
+    const d = ytThumbDraft(ep), poster = (ep.brandLook || {}).thumb === 'poster', side = poster ? 'left' : TSC.side[ep.ep] || 'left', selected = d[side];
+    const url = f => `${RUNNER}/file?ep=${encodeURIComponent(ep.ep)}&path=${encodeURIComponent(f.path)}`;
+    const src = ((ep.steps || []).find(x => x.id === 'download')?.outputs || []).find(o => o.exists && /\.(mp4|mov|m4v|webm|mkv)$/i.test(o.path));
+    const scenes = ep.thumbScenes?.scenes || [], busy = TSC.busy[ep.ep], off = disabled || busy;
+    return `<div style="border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:14px">
+      <b>🔥 썸네일 장면 고르기</b><p class="small">썸네일이 가장 중요해요. 본편 속 가장 강렬한 액션·역전·표정을 우선 추천해요. 다른 순간들을 비교해서 고르면 아래 미리보기에 반영돼요.</p>
+      ${poster ? '' : `<label>바꿀 장면 <select class="pl-input" data-pl-thside><option value="left" ${side === 'left' ? 'selected' : ''}>왼쪽 · 액션</option><option value="right" ${side === 'right' ? 'selected' : ''}>오른쪽 · 리액션</option></select></label>`}
+      <button type="button" class="btn primary" data-pl-thscenes ${off ? 'disabled' : ''}>${busy ? '강렬한 순간 찾는 중…' : scenes.length ? '다른 강렬한 장면 다시 추천' : '강렬한 장면 추천받기'}</button>
+      ${TSC.err[ep.ep] ? `<p class="pl-error" role="alert">${esc(TSC.err[ep.ep])}</p>` : ''}
+      <div role="group" aria-label="썸네일 장면 후보" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:12px">${scenes.map((f, i) => `<button type="button" class="btn ghost" data-pl-thscene="${i}" aria-pressed="${!!selected && selected.t === f.t && selected.x === f.x}" ${off ? 'disabled' : ''} style="display:grid;gap:6px;padding:8px;text-align:left;white-space:normal;${selected && selected.t === f.t && selected.x === f.x ? 'border:2px solid var(--accent,#f45)' : ''}"><img loading="lazy" src="${esc(url(f))}" alt="${esc(f.why)}" style="width:100%;max-height:220px;object-fit:contain;border-radius:6px"><b>${i === 0 ? '★ 추천 1위' : '후보 ' + (i + 1)} · ${f.t.toFixed(1)}초</b><span class="small">${esc(f.why)}</span></button>`).join('')}</div>
+      <p class="small">${selected ? `선택: 원본 ${selected.t.toFixed(1)}초 · ${esc(selected.why)}. ‘썸네일 만들기 / 다시 만들기’를 누르면 저장돼요.` : '선택하지 않으면 AI가 가장 강렬한 장면을 골라요.'}</p>
+      <details><summary>영상에서 직접 다른 순간 고르기</summary><p class="small">원본 영상 기준 초예요. 영상을 멈춘 뒤 현재 장면을 고르거나, 시각을 직접 입력하세요. 가로 위치로 핵심 동작이 잘리지 않게 맞춰요.</p>
+        ${src ? `<video id="plThSource" controls playsinline preload="metadata" src="${esc(url(src))}" style="width:100%;max-height:300px"></video>` : ''}
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px"><label>원본 초 <input id="plThTime" class="pl-input" type="number" min="0" step="0.1" value="${selected?.t || 0}" style="width:110px"></label><label>가로 위치 <input id="plThX" type="range" min="0" max="1" step="0.01" value="${selected?.x ?? 0.5}"></label><button type="button" class="btn" data-pl-thcapture ${off || !src ? 'disabled' : ''}>영상의 현재 장면 선택</button><button type="button" class="btn ghost" data-pl-thtime ${off ? 'disabled' : ''}>입력한 시각 선택</button></div>
+      </details></div>`;
+  }
   // 채널 포스터 썸네일 미리보기 (MAT STORY 'B 파이트 포스터'): 실행기 posterThumb 와 같은 배치·글꼴
   function ytThPoster(box, ep, step, has, fileUrl, J) {
     if (!document.getElementById('fnPosterFonts')) { const l = document.createElement('link'); l.id = 'fnPosterFonts'; l.rel = 'stylesheet'; l.href = 'https://fonts.googleapis.com/css2?family=Anton&family=Black+Han+Sans&family=JetBrains+Mono:wght@500&display=swap'; document.head.appendChild(l); }
     const L = ep.brandLook || {}, cream = '#' + (L.cream || 'F1EBDD'), red = '#' + (L.tape || 'D3242E'), epId = ep.ep;
     const scene = has('aithumb', '편집/AI썸네일_장면.jpg'), src = (step('download').outputs || []).find(o => o.exists && /\.(mp4|mov|m4v|webm|mkv)$/i.test(o.path));
-    const key = 'p' + ((scene && scene.mtime) || '') + ((src && src.mtime) || '');
+    const chosen = ytThumbDraft(ep).left;
+    const key = JSON.stringify(chosen) + 'p' + ((scene && scene.mtime) || '') + ((src && src.mtime) || '');
     if (box.dataset.k !== key) {
       box.dataset.k = key;
-      const bg = scene ? `<img src="${esc(fileUrl(scene))}" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:contrast(1.08) saturate(.85)">`
+      const bg = chosen?.path ? `<img src="${esc(fileUrl(chosen))}" alt="선택한 장면" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:contrast(1.08) saturate(.85)">` : scene ? `<img src="${esc(fileUrl(scene))}" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:contrast(1.08) saturate(.85)">`
         : src ? `<video muted playsinline preload="auto" data-th-f="0.35" src="${esc(fileUrl(src))}" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:contrast(1.08) saturate(.85)"></video>` : '';
       const cq = px => (px / 10.8).toFixed(3) + 'cqw', crop = y => `<div style="position:absolute;left:0;right:0;top:${(y / 19.2).toFixed(3)}%;border-top:1px dashed rgba(255,255,255,.5)"></div>`;
-      box.innerHTML = `<p class="small" style="margin:14px 0 6px"><b style="color:var(--text)">미리보기</b> — MAT STORY 채널 포스터 (세로 1080x1920). 쓰는 대로 바로 바뀌어요. 점선 밖은 쇼츠 목록에서 잘려요. ${scene ? '장면은 지금 썸네일 장면.' : '장면은 예시 (실제 장면은 Claude 가 골라요).'}</p>
+      box.innerHTML = `<p class="small" style="margin:14px 0 6px"><b style="color:var(--text)">미리보기</b> — MAT STORY 채널 포스터 (세로 1080x1920). 쓰는 대로 바로 바뀌어요. 점선 밖은 쇼츠 목록에서 잘려요. ${chosen ? '장면은 방금 선택한 순간.' : scene ? '장면은 지금 썸네일 장면.' : '장면은 예시 (실제 장면은 Claude 가 골라요).'}</p>
         <div style="display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap"><div data-pv style="position:relative;width:min(270px,60%);aspect-ratio:9/16;background:#100E0C;container-type:inline-size;overflow:hidden;border-radius:10px;border:1px solid var(--line)">${bg}
           <div style="position:absolute;inset:0;background:linear-gradient(180deg,rgba(16,14,12,.96) 0%,rgba(16,14,12,.85) 30%,rgba(16,14,12,0) 52%,rgba(16,14,12,0) 70%,rgba(16,14,12,.92) 88%)"></div>
           <div style="position:absolute;top:${cq(200)};left:${cq(70)};right:${cq(60)}"><div data-th="top" style="font-family:'Black Han Sans','Apple SD Gothic Neo',sans-serif;letter-spacing:${cq(-2)};line-height:.98;color:${cream};white-space:nowrap"></div>
@@ -1221,7 +1242,8 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
     if ((ep.brandLook || {}).thumb === 'poster') return ytThPoster(box, ep, step, has, fileUrl, J);
     const img = step('aithumb').status === 'done' && J.w === 1080 && has('aithumb', '편집/AI썸네일.jpg'), cut = (step('download').outputs || []).find(o => o.exists && /\.(mp4|mov|m4v|webm|mkv)$/i.test(o.path)) || has('aicut', '편집/AI1차컷.mp4');
     if (js && (!THJ[epId] || THJ[epId].m !== js.mtime)) { THJ[epId] = { m: js.mtime, j: null }; fetch(fileUrl(js)).then(r => r.json()).then(j => { THJ[epId].j = j; ytThPrevMount(); }).catch(() => {}); }
-    const key = img ? 'i' + (img.mtime || '') : 'c' + ((cut && cut.mtime) || '');
+    const picks = ytThumbDraft(ep);
+    const key = JSON.stringify([picks.left, picks.right]) + (img ? 'i' + (img.mtime || '') : 'c' + ((cut && cut.mtime) || ''));
     const pc = y => (y / 19.2).toFixed(3) + '%';
     if (box.dataset.k !== key) {
       box.dataset.k = key;
@@ -1230,8 +1252,8 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
         : cut ? cell(0.35, '0') + cell(0.75, '50%') + `<div style="position:absolute;top:${pc(680)};height:${pc(760)};left:calc(50% - .37cqw);width:.74cqw;background:#FFE600"></div>`
         : `<div style="position:absolute;top:${pc(680)};height:${pc(760)};inset-inline:0;display:grid;place-items:center;color:#777;font-size:5cqw">장면 (1차 컷 뒤에)</div>`;
       const cropLine = y => `<div style="position:absolute;left:0;right:0;top:${pc(y)};border-top:1px dashed rgba(255,255,255,.5)"></div>`;
-      box.innerHTML = `<p class="small" style="margin:14px 0 6px"><b style="color:var(--text)">미리보기</b> — 쇼츠 크기(세로 1080x1920)로, 쓰는 대로 바로 바뀌어요. 점선 밖은 쇼츠 목록에서 잘려요. ${img ? '장면은 지금 썸네일 그대로.' : '장면은 예시 (실제 액션·리액션은 Claude 가 골라요).'}</p>
-        <div style="display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap"><div style="position:relative;width:min(270px,60%);aspect-ratio:9/16;background:#000;container-type:inline-size;overflow:hidden;border-radius:10px;border:1px solid var(--line)">${mid}
+      box.innerHTML = `<p class="small" style="margin:14px 0 6px"><b style="color:var(--text)">미리보기</b> — 쇼츠 크기(세로 1080x1920)로, 쓰는 대로 바로 바뀌어요. 점선 밖은 쇼츠 목록에서 잘려요. ${picks.left || picks.right ? '선택한 장면을 반영했어요.' : img ? '장면은 지금 썸네일 그대로.' : '장면은 예시 (실제 액션·리액션은 Claude 가 골라요).'}</p>
+        <div style="display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap"><div style="position:relative;width:min(270px,60%);aspect-ratio:9/16;background:#000;container-type:inline-size;overflow:hidden;border-radius:10px;border:1px solid var(--line)">${mid}${['left', 'right'].map((side, i) => picks[side]?.path ? `<img src="${esc(fileUrl(picks[side]))}" alt="선택한 ${i ? '리액션' : '액션'}" style="position:absolute;top:${pc(680)};height:${pc(760)};left:${i * 50}%;width:50%;object-fit:cover">` : '').join('')}
           <div data-th="top" style="position:absolute;inset-inline:0;top:${pc(300)};transform:translateY(-50%);text-align:center;white-space:nowrap;color:#FFE600"></div>
           <div data-th="bot" style="position:absolute;inset-inline:0;top:${pc(455)};height:${pc(175)};display:flex;align-items:center;justify-content:center;white-space:nowrap;color:#fff"></div>${cropLine(120)}${cropLine(1800)}</div>
         <p class="small" data-th-note style="margin:0;max-width:260px"></p></div>`;
@@ -1630,16 +1652,16 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
         <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap"><input class="pl-input" id="plThNote" style="flex:1;min-width:200px" maxlength="300" placeholder="원하는 방향 (선택) · 예: 직장인 시점으로, 더 도발적으로" value="${esc(TCI.note[ep.ep] || '')}"><button type="button" class="btn primary" data-pl-thidea ${busy || runIn(TH) || busyElse(TH) ? 'disabled' : ''}>${busy ? '뽑는 중… (1~3분)' : I ? '다시 추천 받기' : '추천 받기'}</button></div>
         ${err ? `<p class="pl-error">${esc(err)}</p>` : ''}${I && I.ideas ? `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px;margin-top:10px">${I.ideas.map(card).join('')}</div><p class="small" style="margin:6px 0 0">언어: ${lang === 'ko' ? '한국어' : lang === 'en' ? '영어' : '한국어 + 영어판'} (채널 머리글의 자막 언어)</p>` : ''}</div>`; };
     const c6 = card(5, {
-      body: () => cutDone ? `${thIdeas()}<div class="pl-ya-form"><label>상단 카피 직접 쓰기 <span class="small">(비우면 Claude 가 써요 · 큰 노랑 글씨, [[단어]] 는 빨강)</span><input class="pl-input" id="plThTop" data-pl-th="top" maxlength="30" placeholder="예: 금메달이 잡았다" value="${esc(TT.top)}"></label>
+      body: () => cutDone ? `${ytThumbScenes(ep, off || runIn(TH) || busyElse(TH))}${thIdeas()}<div class="pl-ya-form"><label>상단 카피 직접 쓰기 <span class="small">(비우면 Claude 가 써요 · 큰 노랑 글씨, [[단어]] 는 빨강)</span><input class="pl-input" id="plThTop" data-pl-th="top" maxlength="30" placeholder="예: 금메달이 잡았다" value="${esc(TT.top)}"></label>
         <label>하단 카피 직접 쓰기 <span class="small">(비우면 Claude 가 써요 · 흰 글씨, 빨강/파랑 띠)</span><input class="pl-input" id="plThBot" data-pl-th="bot" maxlength="40" placeholder="예: 도발했다가 1초 만에 넘어갔다" value="${esc(TT.bot)}"></label>
         ${ep && (ep.brandLook || {}).thumb === 'poster' ? (() => { Object.values(TF_KO).forEach(f => tfLoad(f.file || f.css)); Object.values(TF_EN).forEach(f => tfLoad(f.css)); const ok = runnerApi >= 44, chips = (k, list, sample) => `<div role="radiogroup" style="display:flex;gap:6px;flex-wrap:wrap">${Object.entries(list).map(([v, f]) => `<label class="pl-chip ${TT[k] === v ? 'on' : ''}" style="cursor:pointer;display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:6px 10px"><input type="radio" name="plTh_${k}" data-pl-th="${k}" value="${v}" ${TT[k] === v ? 'checked' : ''} ${ok ? '' : 'disabled'} style="position:absolute;opacity:0"><span style="font-family:${esc(k === 'font' ? tfFamily(f, { family: '' }) : (f.family || "'Pretendard'") + ',sans-serif')};font-weight:${k === 'font' ? f.weight : 900};font-size:20px;line-height:1.1">${sample}</span><span class="small">${esc(f.name)}</span></label>`).join('')}</div>`;
           return `<div style="grid-column:1/-1"><b>제목 글꼴 · 한글</b> <span class="small">(고르면 바로 미리보기에. 다음 썸네일에도 기억해요)</span>${chips('font', TF_KO, '전설의 방어')}
             <p style="margin:10px 0 4px"><b>제목 글꼴 · 영어</b> <span class="small">(영문·숫자만 이 글꼴, 한글은 위 글꼴로)</span></p>${chips('fontEn', TF_EN, 'THE WALL 20')}${ok ? '' : '<p class="small">실행기를 업데이트하면 고를 수 있어요.</p>'}</div>`; })() : ''}
         <p class="small">썸네일을 한 번 만든 뒤에 카피·글꼴만 바꾸면, 장면은 그대로 두고 바로 다시 그려요 (몇 초).</p></div>${ep ? `<div data-keep-id="thpv-${esc(ep.ep)}" id="plThPrev" data-ep="${esc(ep.ep)}"></div>` : ''}` : '',
-      desc: !cutDone ? '1차 컷이 끝나면 열려요.' : '쇼츠 크기(세로 1080x1920). 위 큰 노랑 후킹 카피(12자 이하) + 빨강/파랑 띠 반전 카피(16자 이하) + 그 아래 장면 2분할(액션 | 리액션 표정). Claude 가 카피와 두 장면을 골라요.',
+      desc: !cutDone ? '1차 컷이 끝나면 열려요.' : '본편의 가장 강렬한 순간으로 만드는 세로 썸네일(1080x1920). 여러 장면을 비교하고 고른 뒤 카피·글꼴을 다듬으세요.',
       btn: () => runIn(TH) ? '실행 멈춤' : thDone ? '다시 만들기' : '썸네일 만들기',
       attrs: stopOr(TH, 'data-ya-steps="aithumb"'), cls: runIn(TH) ? 'danger' : '',
-      disabled: () => off || !cutDone || busyElse(TH),
+      disabled: () => off || !cutDone || busyElse(TH) || !!TSC.busy[ep?.ep],
       isDone: () => thDone, statusLine: runLine(TH),
       result: () => ep ? (thDone ? getf('aithumb', [['편집/AI썸네일.jpg', '썸네일 이미지']]) : '') + errOf(TH) + (runnerApi >= 19 && (runIn(TH) || thDone) ? ytStepLive(ep, TH[0], runIn(TH)) : '') + (thDone && thImg ? `<p><img src="${RUNNER}/file?ep=${encodeURIComponent(ep.ep)}&path=${encodeURIComponent(thImg.path)}&t=${thImg.mtime || ''}" alt="썸네일" style="width:100%;max-width:270px;border-radius:8px;border:1px solid var(--line)"></p>` : '') + logs(TH) : '',
     });
@@ -2105,6 +2127,30 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
         <div class="pl-nav"><button type="button" class="pl-nav-btn" data-pl-prev ${v > 0 ? '' : 'disabled'}>← 이전</button>${next}</div>
       </article></section>`;
   }
+  // 우측 제작 도우미: 현재 에피소드의 실제 단계 상태로만 진행률·바로가기를 보여 줘요.
+  function ytDeskHtml() {
+    const { it, steps, done, now } = evalSteps('youtube'), n = steps.length, count = done.filter(Boolean).length, complete = now >= n;
+    const current = Math.min(now, n - 1), thumb = steps.findIndex(st => /썸네일/.test(st.name)), ep = it.ep;
+    const can = k => k >= 0 && (k <= now || !!steps[k].peek);
+    const viewed = Number(document.getElementById('plRoot')?.dataset.v ?? current);
+    const title = it.title || it.idea?.title || '아직 선택한 영상이 없어요';
+    const running = ep?.running, active = running ? (ep.steps || []).find(st => st.id === running) : null;
+    const state = !runnerOnline ? '실행기 연결 안 됨' : running ? '영상 작업 중' : '실행기 연결됨';
+    return `<aside class="pl-desk" id="plYtDesk" aria-label="영상 제작 도우미">
+      <div class="pl-desk-heading"><span class="eyebrow">WORKSPACE</span><span class="pl-desk-state ${runnerOnline ? 'online' : ''}"><i aria-hidden="true"></i>${state}</span></div>
+      <h2>제작 도우미</h2><p class="pl-desk-title">${esc(title)}</p>
+      <div class="pl-desk-count"><span>완료한 단계</span><strong>${count}<small> / ${n}</small></strong></div>
+      <div class="pl-desk-progress" role="progressbar" aria-label="영상 제작 진행률" aria-valuemin="0" aria-valuemax="${n}" aria-valuenow="${count}"><i style="width:${n ? Math.round(count / n * 100) : 0}%"></i></div>
+      <div class="pl-desk-next"><span>${complete ? '제작 완료' : running ? '진행 중' : '다음 할 일'}</span><b>${esc(complete ? '완성 파일 확인하기' : active?.name || steps[current].name)}</b><button type="button" data-pl-deskgo="${complete ? n - 1 : current}">${complete ? '마지막 단계 보기' : '이어서 작업하기'} <span aria-hidden="true">↗</span></button></div>
+      ${thumb >= 0 ? `<div class="pl-desk-thumb"><span class="pl-desk-priority">PRIORITY 01</span><h3>클릭을 만드는 한 장</h3><p>가장 강렬한 순간을 비교하고,<br>작은 화면에서도 읽히는지 확인하세요.</p><button type="button" data-pl-deskgo="${thumb}" ${can(thumb) ? '' : 'disabled'}>썸네일 제작 바로가기 <span aria-hidden="true">→</span></button>${can(thumb) ? '' : '<small>앞선 제작 단계를 마치면 열려요.</small>'}</div>` : ''}
+      <nav class="pl-desk-steps" aria-label="제작 단계 바로가기">${steps.map((st, k) => `<button type="button" data-pl-deskgo="${k}" ${can(k) ? '' : 'disabled'} ${k === viewed ? 'aria-current="step"' : ''}><span class="pl-desk-dot ${done[k] ? 'done' : k === now ? 'now' : ''}">${done[k] ? '✓' : String(k + 1).padStart(2, '0')}</span><span>${esc(st.name)}</span><span class="pl-desk-stepstate">${done[k] ? '완료' : k === now ? '진행' : '대기'}</span></button>`).join('')}</nav>
+    </aside>`;
+  }
+  function ytDeskRefresh() {
+    const old = document.getElementById('plYtDesk'); if (!old) return;
+    const holder = document.createElement('div'); holder.innerHTML = ytDeskHtml();
+    if (old.outerHTML !== holder.firstElementChild.outerHTML) old.replaceWith(holder.firstElementChild);
+  }
   function pageFor(c) {
     const pf = PF_NAME[c], book = PLATFORM_PLAYBOOK[pf], ig = c === 'insta' ? IG_BY_ID[igCur()] : null, yh = c === 'youtube' ? ytHeader() : null;
     return `<div class="pl-head" style="--pc:${platformColor(pf)}"><div class="eyebrow">${esc(pf)}</div><h1>${esc(yh ? yh.title : ig ? igName(ig.id) : platformLabel(pf))}</h1><p ${yh ? `data-yt-desc="${esc(yh.auto)}"` : ''}>${esc(yh ? yh.desc : ig ? ig.role : book.role)}</p>${yh && yh.ch && typeof ytTargetForm === 'function' ? ytTargetForm(yh.ch, yh.auto) : ''}</div>${frame(c)}`;
@@ -2132,7 +2178,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
   window.ytGoScript = function () { const { steps } = evalSteps('youtube'), k = steps.findIndex(x => x.id === 'g-voice'); if (k >= 0) { T.view.youtube = k; repaint('youtube', true); } };
   window.ytRepaint = function () { repaint('youtube'); };
   function afterPaint(c) {
-    if (c === 'youtube') { setTimeout(ytPrevSync, 0); setTimeout(ytUpTextHydrate, 0); setTimeout(ytSubEdMount, 0); setTimeout(ytThPrevMount, 0); setTimeout(ytBrPrevMount, 0); setTimeout(ytMkMount, 0); }
+    if (c === 'youtube') { ytDeskRefresh(); setTimeout(ytPrevSync, 0); setTimeout(ytUpTextHydrate, 0); setTimeout(ytSubEdMount, 0); setTimeout(ytThPrevMount, 0); setTimeout(ytBrPrevMount, 0); setTimeout(ytMkMount, 0); }
     if (window.CodexImg) setTimeout(() => CodexImg.hydrate(), 0);
     if (c === 'insta') setTimeout(() => window.InstaToon && window.InstaToon.hydrateArt(), 0);
     if (c === 'youtube' && T.logOpen) { const el = document.getElementById('plLog'), ep = ytItem().ep; if (el && ep) runnerFetch(`/log?ep=${encodeURIComponent(ep.ep)}&step=${T.logOpen}&tail=6000`).then(t => { el.textContent = t || '(로그 없음)'; el.scrollTop = el.scrollHeight; }).catch(e => { el.textContent = '로그를 못 읽었어요: ' + e.message; }); }
@@ -2142,7 +2188,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
   window.addEventListener('it-art', () => repaint('insta'));
   // 유튜브 실행기 상태가 바뀔 때마다 같이 다시 그린다
   const origRefresh = runnerRefresh;
-  runnerRefresh = async function () { await origRefresh(); repaint('youtube'); const h = document.getElementById('plHome'); if (h) h.replaceWith(homeEl()); };
+  runnerRefresh = async function () { await origRefresh(); repaint('youtube'); ytDeskRefresh(); const h = document.getElementById('plHome'); if (h) h.replaceWith(homeEl()); };
 
   // ===== 플랫폼 화면 / 오늘 할 일 =====
   const basePlatformPage = platformPage;
@@ -2153,7 +2199,8 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
     if (c === 'youtube') setTimeout(runnerRefresh, 0);
     setTimeout(() => afterPaint(c), 0);
     const ref = base;
-    return pageFor(c) + `<details class="pl-ref"><summary>참고 · 제작 방법·잘 만드는 법·주제 관리·원고 목록</summary>${ref}</details>`;
+    const main = pageFor(c) + `<details class="pl-ref"><summary>참고 · 제작 방법·잘 만드는 법·주제 관리·원고 목록</summary>${ref}</details>`;
+    return c === 'youtube' ? `<div class="pl-workspace"><div class="pl-workspace-main">${main}</div>${ytDeskHtml()}</div>` : main;
   };
 
   function summary(c) {
@@ -2199,6 +2246,12 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
       withRoute(route, () => { const { it, now, steps } = evalSteps(c); if (it.key && now >= steps.length) adapter(c).fresh(); });
       igLock = IG_BY_ID[route] ? route : igLock; T.view[c] = null; navigate(route); return;
     }
+    const desk = e.target.closest('#plYtDesk [data-pl-deskgo]');
+    if (desk && !desk.disabled) {
+      const k = Number(desk.dataset.plDeskgo), { steps, now } = evalSteps('youtube');
+      if (Number.isInteger(k) && k >= 0 && k < steps.length && (k <= now || steps[k].peek)) { go('youtube', k); document.getElementById('plRoot')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+      return;
+    }
     const root = e.target.closest('#plRoot'); if (!root) return;
     const c = root.dataset.c, v = +root.dataset.v, t = e.target.closest('button, a'); if (!t) return;
     const ctx = () => evalSteps(c);
@@ -2240,6 +2293,18 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
     }
     if (t.hasAttribute('data-pl-retitle')) { const { it } = evalSteps('youtube'); if (!it.ep) return; const d = ytTitleDraft(it.ep); if (!d.l1.trim() && !d.l2.trim()) { toast('제목을 한 줄 이상 써 주세요.'); return; } t.disabled = true;
       runnerFetch('/run', { ep: it.ep.ep, steps: ['aistyle'], title: { ...d, only: true } }).then(() => { toast('제목만 바꿔 다시 그려요.'); runnerRefresh(); }).catch(err => { toast(err.message); t.disabled = false; }); return; }
+    if (t.hasAttribute('data-pl-thscenes')) { const ep = evalSteps('youtube').it.ep; if (!ep) return;
+      TSC.busy[ep.ep] = true; TSC.err[ep.ep] = ''; repaint('youtube', true);
+      runnerFetch('/thumbscenes', { ep: ep.ep }).then(r => { ep.thumbScenes = r; }).catch(e => { TSC.err[ep.ep] = e.message; }).finally(() => { TSC.busy[ep.ep] = false; runnerRefresh().finally(() => repaint('youtube', true)); }); return; }
+    if (t.dataset.plThscene != null) { const ep = evalSteps('youtube').it.ep, f = ep?.thumbScenes?.scenes[+t.dataset.plThscene]; if (!f) return;
+      const d = ytThumbDraft(ep), side = (ep.brandLook || {}).thumb === 'poster' ? 'left' : TSC.side[ep.ep] || 'left'; d[side] = { ...f }; if (side === 'left') d.img = false;
+      repaint('youtube', true); ytThPrevMount(); return; }
+    if (t.hasAttribute('data-pl-thcapture') || t.hasAttribute('data-pl-thtime')) { const ep = evalSteps('youtube').it.ep; if (!ep) return;
+      const time = t.hasAttribute('data-pl-thcapture') ? document.getElementById('plThSource')?.currentTime : Number(document.getElementById('plThTime')?.value), x = Number(document.getElementById('plThX')?.value ?? .5);
+      const side = (ep.brandLook || {}).thumb === 'poster' ? 'left' : TSC.side[ep.ep] || 'left';
+      if (!Number.isFinite(time) || time < 0) { toast('0 이상의 원본 시각을 입력해 주세요.'); return; }
+      TSC.busy[ep.ep] = true; TSC.err[ep.ep] = ''; repaint('youtube', true);
+      runnerFetch('/thumbframe', { ep: ep.ep, scene: { t: time, x, why: '직접 고른 장면' } }).then(f => { const d = ytThumbDraft(ep); d[side] = f; if (side === 'left') d.img = false; }).catch(e => { TSC.err[ep.ep] = e.message; }).finally(() => { TSC.busy[ep.ep] = false; repaint('youtube', true); ytThPrevMount(); }); return; }
     if (t.hasAttribute('data-pl-thidea')) { const { it } = evalSteps('youtube'); const ep = it.ep; if (!ep) return; const lang = (typeof ytChTarget === 'function' && ytChTarget(ep.channel).lang) || 'both';
       TCI.busy[ep.ep] = true; TCI.err[ep.ep] = ''; repaint('youtube', true);
       runnerFetch('/thumbcopy', { ep: ep.ep, lang, note: TCI.note[ep.ep] || '' }).then(r => { ep.thumbIdeas = r; }).catch(e => { TCI.err[ep.ep] = '추천 실패: ' + (e.message || e); }).finally(() => { TCI.busy[ep.ep] = false; runnerRefresh().finally(() => repaint('youtube', true)); }); return; }
@@ -2314,6 +2379,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
     else if (t.hasAttribute('data-pl-caption')) { const p = c === 'insta' && window.InstaToon.current(); if (p) { p.caption = t.value; persist(); } }
     else if (t.id === 'plYlFile') ylUpload(t.files && t.files[0]);
     else if (t.dataset.plSub) { const { it } = evalSteps('youtube'), d = ytSubDraft(it.ep); d[t.dataset.plSub] = t.type === 'checkbox' ? t.checked : t.value; if (t.dataset.plSub === 'nobottom') { persist(); repaint('youtube', true); return; } if (t.type === 'radio') t.closest('[role=radiogroup]')?.querySelectorAll('label').forEach(l => { l.classList.toggle('on', l.contains(t)); if (l.hasAttribute('data-cap-card')) l.style.borderColor = l.contains(t) ? 'var(--accent,#3b82f6)' : 'var(--line)'; }); }
+    else if (t.hasAttribute('data-pl-thside')) { const ep = evalSteps('youtube').it.ep; if (ep) { TSC.side[ep.ep] = t.value; repaint('youtube', true); } }
     else if (t.id === 'plThNote') { const { it } = evalSteps('youtube'); if (it.ep) TCI.note[it.ep.ep] = t.value; }
     else if (t.dataset.plTh) { const { it } = evalSteps('youtube'); ytThumbDraft(it.ep)[t.dataset.plTh] = t.value; if (t.dataset.plTh === 'font' || t.dataset.plTh === 'fontEn') { db[t.dataset.plTh === 'font' ? 'ytThumbFont' : 'ytThumbFontEn'] = t.value; persist(); t.closest('[role=radiogroup]').querySelectorAll('.pl-chip').forEach(c => c.classList.toggle('on', c.contains(t))); } ytThPrevMount(); }
     else if (t.dataset.plBr) { const { it } = evalSteps('youtube'); ytBrandDraft(it.ep)[t.dataset.plBr] = t.value; ytBrPrevMount(); }
@@ -2331,6 +2397,20 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
   css.textContent = `
 .fp-reel{display:grid;gap:10px}.fp-shot{border:1px solid var(--line);border-radius:12px;padding:10px 14px 14px;display:grid;gap:8px;margin:0}.fp-shot legend{font-weight:700;padding:0 6px;color:var(--pc)}
 .fp-make{display:grid;gap:12px;padding-left:20px}.fp-make pre{white-space:pre-wrap;font-size:13px;background:#0f1216;border:1px solid var(--line);border-radius:8px;padding:10px;margin:6px 0}
+.pl-workspace{display:grid;grid-template-columns:minmax(0,1fr) 292px;gap:28px;align-items:start}
+.pl-workspace-main{min-width:0}
+.pl-desk{position:sticky;top:24px;align-self:start;min-width:0;padding:21px;background:linear-gradient(145deg,#171b21,#111419);border:1px solid var(--line);border-radius:14px;margin:0 0 20px}
+.pl-desk-heading{display:flex;align-items:center;justify-content:space-between;gap:8px}.pl-desk-heading .eyebrow{font-size:10px;letter-spacing:1.7px;color:var(--muted)}
+.pl-desk-state{display:flex;align-items:center;gap:5px;font-size:10px;color:var(--muted);white-space:nowrap}.pl-desk-state i{width:5px;height:5px;border-radius:50%;background:var(--muted)}.pl-desk-state.online i{background:var(--green)}
+.pl-desk h2{font-size:21px;margin:15px 0 7px;letter-spacing:-.6px}.pl-desk-title{font-size:13px;color:var(--muted);margin:0 0 24px;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.pl-desk-count{display:flex;align-items:baseline;justify-content:space-between;gap:8px;color:var(--muted);font-size:12px}.pl-desk-count strong{font-size:24px;color:var(--text);font-variant-numeric:tabular-nums}.pl-desk-count small{font-size:13px;font-weight:400;color:var(--muted)}
+.pl-desk-progress{height:4px;background:#2a2f37;border-radius:4px;overflow:hidden;margin:8px 0 20px}.pl-desk-progress i{display:block;height:100%;background:#ff6b75;border-radius:4px;transition:width .2s}
+.pl-desk-next{display:grid;gap:5px}.pl-desk-next>span{font-size:11px;color:var(--muted)}.pl-desk-next>b{font-size:16px}.pl-desk-next button,.pl-desk-thumb button{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;border:1px solid #39414c;background:#242a33;color:var(--text);border-radius:8px;padding:9px 11px;font-size:12px;font-weight:650;margin-top:6px;min-height:40px}
+.pl-desk-thumb{border:1px solid #5b343c;background:linear-gradient(125deg,#2a191f,#1a171c);border-radius:10px;padding:15px;margin:22px 0 18px}.pl-desk-priority{font-size:9px;letter-spacing:1.5px;font-weight:700;color:#ff919b}.pl-desk-thumb h3{font-size:16px;margin:7px 0}.pl-desk-thumb p{font-size:12px;color:#c4aeb4;line-height:1.7;margin:0 0 13px}.pl-desk-thumb button{background:#e44e60;border-color:#e44e60;color:#fff;font-size:11px}.pl-desk-thumb small{display:block;font-size:10px;color:var(--muted);margin-top:8px}
+.pl-desk-steps{display:grid;gap:3px;border-top:1px solid var(--line);padding-top:14px}.pl-desk-steps button{display:flex;align-items:center;gap:9px;text-align:left;background:transparent;border:1px solid transparent;border-radius:7px;padding:7px 5px;min-height:36px;font-size:12px;color:var(--text)}.pl-desk-steps button[aria-current]{background:#222831;border-color:#343e4c}.pl-desk-stepstate{margin-left:auto;font-size:10px;color:var(--muted)}.pl-desk-dot{font-size:10px;color:var(--muted);font-variant-numeric:tabular-nums;min-width:21px}.pl-desk-dot.done{color:var(--green)}.pl-desk-dot.now{color:#ff919b}.pl-desk button:focus-visible{outline:2px solid #ff919b;outline-offset:3px}
+@media(min-width:1101px) and (max-height:850px){.pl-desk{max-height:calc(100dvh - 48px);overflow-y:auto;scrollbar-width:thin}}
+@media(max-width:1100px){.pl-workspace{grid-template-columns:minmax(0,1fr)}.pl-desk{position:static;max-width:none;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 24px}.pl-desk-heading,.pl-desk h2,.pl-desk-title{grid-column:1/-1}.pl-desk-thumb{grid-column:2;grid-row:4/7;margin:0}.pl-desk-steps{grid-column:1/-1;margin-top:18px}}
+@media(max-width:600px){.pl-desk{display:block;padding:18px}.pl-desk-thumb{margin:20px 0}.pl-desk-steps{margin-top:0}}
 .pl-head{margin:0 0 14px;--pc:var(--lime)}
 .pl-head .eyebrow{color:var(--pc)}
 .pl-head h1{font-size:28px;margin:2px 0 4px}
