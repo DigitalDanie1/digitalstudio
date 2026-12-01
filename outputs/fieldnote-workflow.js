@@ -1104,6 +1104,18 @@ const IG_STARTERS = {
     ['Korean brands you probably did not know are in Singapore', 'Brands. Cafes, bakeries, beauty and fashion labels with SG outlets. Verify each location.'],
     ['Korean dining etiquette: 6 things that surprise first-time Singaporean visitors', 'Culture. Pouring drinks, shared dishes, shoes off. Explain each term once.'],
   ],
+  'insta-bird': [
+    ['월요일 아침 MRT, 나는 겨드랑이 높이에 산다', '출근길 만원 MRT. 4컷: 문 열림 → 다리 숲에 끼임 → 창에 비친 찌그러진 얼굴 → 내리니 깃털이 다 눌림. 혼잡 시간은 "아침 8~9시쯤" 정도로만.'],
+    ['호커센터 자리 맡기: 휴지 한 통의 힘', '찹(chope) 문화. 4컷: 빈자리 발견 → 휴지 한 통이 이미 앉아 있음 → 새도 깃털 한 장 올려 둠 → 돌아오니 깃털 위에 휴지. 실제 관습만, 과장 없이.'],
+    ['사무실 에어컨 18도, 밖은 33도', '실내외 온도차. 4컷: 사무실에서 카디건 두른 새 → 점심에 문 열자 열기 → 털이 부풀어 오름 → 다시 들어와 덜덜. 온도는 "대략"으로 표현.'],
+    ['치킨라이스 vs 락사, 점심 메뉴 3초 고민', '호커 메뉴 고민. 4컷: 메뉴판 앞 고민 → 락사 줄 쳐다봄 → 치킨라이스 줄 쳐다봄 → 결국 또 치킨라이스. 가격은 쓰지 않기.'],
+    ['코피 주문은 암호다: kopi-o, kopi-c, kopi siu dai', '코피 주문법. 4컷: 주문대 앞 긴장 → 앞사람이 암호처럼 주문 → 따라 했다가 엉뚱한 게 나옴 → 그래도 맛있음. 각 주문 뜻은 출처로 확인 후 카드에 표기.'],
+    ['"Can or not?" 싱글리시 적응 첫 주', '싱글리시. 4컷: 동료가 "Can or not?" → 새 머리 위 물음표 → "Can lah" 따라 해 봄 → 동료 엄지척. lah·can·shiok 세 개만, 놀리는 느낌 없이.'],
+    ['오후 4시, 우산 없는 날만 골라 오는 스콜', '갑작스러운 소나기. 4컷: 맑은 하늘 → 갑자기 쏟아짐 → 처마 밑에서 젖은 새 → 10분 뒤 다시 쨍쨍.'],
+    ['금요일 야근, 창밖 마리나베이샌즈만 반짝', '야근. 4컷: 모두 퇴근한 사무실 → 노트북 앞 멍한 새 → 창밖 야경 → 화면 속 "1 new email". 레퍼런스 03 장면과 같은 분위기.'],
+    ['퇴근하고 결국 라면', '집밥 대신 라면. 4컷: 현관 들어서며 녹초 → 냉장고 텅 빔 → 양은냄비 라면 → 뚜껑에 덜어 먹으며 행복. 레퍼런스 04 장면과 같은 분위기.'],
+    ['그랩 기다리는 10분, 지도 속 차는 계속 돈다', '그랩 호출. 4컷: 호출 성공 → 앱 지도 속 차가 골목을 빙빙 → 비 오기 시작 → 도착한 차에 털 젖은 채 탑승.'],
+  ],
   'insta-jury': [
     ['직장 후배가 단톡방에서 읽씹했다고 화낸 선배, 누가 잘못일까', '직장 예절 논쟁. 사연 요약 → 쟁점(업무 시간 외 연락) → A/B 댓글 → 판결.'],
     ['축의금 5만 원 냈다가 손절당했다는 사연', '경조사 비용 논쟁. 금액 기준이 서로 다른 댓글을 A/B로 묶기.'],
@@ -1115,14 +1127,18 @@ const IG_STARTERS = {
     ['회식 자리에서 술 거절했더니 분위기가 싸해졌다는 사연', '회식 문화. 세대별 댓글 차이를 쟁점으로.'],
   ],
 };
+// 판마다 처음 들어온 계정만 넣어요 (예전에 지운 스타터가 되살아나지 않게). v2 = bird
+const IG_SEED_ADDED = { 1: ['insta-krsg', 'insta-jury'], 2: ['insta-bird'] };
 function igSeedStarters() {
-  if (db.igSeedVersion >= 1) return;
+  const from = db.igSeedVersion || 0, to = Math.max(...Object.keys(IG_SEED_ADDED).map(Number));
+  if (from >= to) return;
+  const accts = Object.entries(IG_SEED_ADDED).filter(([v]) => +v > from).flatMap(([, a]) => a);
   const base = Date.now(); let k = 0;
-  for (const [acct, list] of Object.entries(IG_STARTERS)) list.forEach(([title, hint], n) => {
+  for (const [acct, list] of Object.entries(IG_STARTERS)) if (accts.includes(acct)) list.forEach(([title, hint], n) => {
     const id = `ig-starter-${acct.replace('insta-', '')}-${n + 1}`; if (db.ideas.some(i => i && i.id === id)) return;
     db.ideas.push({ id, title, note: `[스타터 아이디어 · 마음에 안 들면 지워도 돼요]\n${hint}`, sources: '', platform: 'Instagram', preferredChannel: 'insta', igAccount: acct, sample: false, starter: true, created: base - (k++) });
   });
-  db.igSeedVersion = 1;
+  db.igSeedVersion = to;
   setTimeout(() => { try { persist(); } catch (_) {} }, 0);
 }
 function ideaPlatform(i) {

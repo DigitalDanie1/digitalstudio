@@ -172,7 +172,7 @@
 </style></head><body><div class="app"><aside class="sidebar" id="sidebar"><div class="brand"><span class="brandmark">f/</span> FIELDNOTE</div><div class="workspace">싱가포르에서, 한국을 보다<small>개인 콘텐츠 워크스페이스</small></div><nav aria-label="워크스페이스 탭"><button class="nav" data-view="common"><span class="navicon">◎</span>오늘 할 일</button><button class="nav" data-view="github"><span class="navicon">⌥</span>GitHub 모음집</button><div class="nav-label">플랫폼</div><button class="nav pf-nav" data-view="youtube" style="--pc:#ff6b6b"><span class="navicon"><i class="pf-dot"></i></span>YouTube - Wrestling</button><button class="nav pf-nav" data-view="yt-christian" style="--pc:#ff9a76"><span class="navicon"><i class="pf-dot"></i></span>YouTube-기독교</button><button class="nav pf-nav" data-view="yt-politics" style="--pc:#ff5c8a"><span class="navicon"><i class="pf-dot"></i></span>Youtube-Stupid</button><button class="nav pf-nav" data-view="insta-bird" style="--pc:#ff7ac8"><span class="navicon"><i class="pf-dot"></i></span>Instagram - bird</button><button class="nav pf-nav" data-view="x" style="--pc:#f2c94c"><span class="navicon"><i class="pf-dot"></i></span>X</button><button class="nav pf-nav" data-view="insta-sing" style="--pc:#ff9bd6"><span class="navicon"><i class="pf-dot"></i></span>Insta - 싱달러 부부</button></nav><div class="sidebottom"><button class="nav" data-view="publish"><span class="navicon">✓</span>게시 확인</button><button class="nav" data-view="settings"><span class="navicon">⚙</span>설정·데이터</button><div class="local"><span class="dot"></span><span id="storageState">이 브라우저에 저장</span><div id="sideConn" style="margin:5px 0 0 13px;color:#626c78">외부 계정 · 연결 안 됨</div></div><button class="nav" id="logoutBtn" hidden><span class="navicon">⇥</span>로그아웃</button></div></aside><div class="sidebar-backdrop" id="sidebarBackdrop"></div><main><header class="topbar"><div><button class="menu" id="mobileMenu" aria-label="메뉴 열기">☰</button>워크스페이스 <span style="margin:0 12px;color:#454d59">/</span><b id="breadcrumb">작업</b></div><div class="topmeta"><span id="date"></span><span>LOCAL EDITION</span><div class="avatar">FN</div></div></header><div class="content" id="content"></div></main></div><div id="modalRoot"></div><div class="toasts" id="toasts" role="status" aria-live="polite"></div><input type="file" accept="application/json,.json" id="importFile" hidden><input type="file" accept="application/json,.json" id="shortsImportFile" hidden>
 <link rel="stylesheet" href="./instatoon.css?v=steps-ui">
 <script src="./instatoon.js?v=plan2"></script>
-<script src="./fieldnote-workflow.js?v=pl1"></script>
+<script src="./fieldnote-workflow.js?v=bird1202"></script>
 <script src="./fieldnote-runner.js?v=resub1125"></script>
 <script src="./fieldnote-manual-ai.js?v=yt-sources"></script>
 <script src="./fieldnote-link.js?v=krsg-link"></script>
@@ -339,9 +339,9 @@ const IG_ACCOUNTS=[
 {id:'insta-sing',name:'싱달러 부부',tab:'Insta - 싱달러 부부',lang:'ko',role:'「싱부부의 외노자 일기」 인스타툰 — 싱가포르에서 일하는 한국인 부부의 일상 만화',
  persona:'싱가포르에서 일하는 한국인 부부의 일상을 담백하고 웃기게 그리는 한국어 인스타툰. 직접 겪은 일 중심, 과장·조롱 없이.',
  flow:'인스타툰: 이야기 → 컷 나누기 → 그림 → 캡션 → 게시. 카드뉴스·릴스도 만들 수 있음.'},
-{id:'insta-bird',name:'bird',tab:'Instagram - bird',lang:'ko',role:'인스타그램 bird 계정',
- persona:'인스타그램 bird 계정. 주제·말투는 설정·데이터의 계정 말투에서 정한다.',
- flow:'게시물: 주제 → 사진·카드 → 캡션 → 게시. 릴스도 만들 수 있음.'}
+{id:'insta-bird',name:'bird',tab:'Instagram - bird',lang:'ko',role:'싱가포르 직장인의 하루를 사는 작은 회색 마이나 새 — 4컷 캐러셀 인스타',
+ persona:'싱가포르에서 회사 다니는 작은 회색 마이나 새 한 마리의 하루를 4컷 캐러셀로 보여 주는 한국어 인스타 계정. 출근 MRT·호커 점심·사무실 에어컨·야근·집 라면처럼 싱가포르 직장인이면 다 아는 장면을 담백하고 귀엽게. 새는 말이 적고 표정으로 말한다: 컷마다 대사나 자막은 한 줄, 짧게. 마지막에 "나만 그래?" 같은 공감 한마디. 특정 국적·회사·사람을 놀리지 않고, 가격·규칙·현지 표현의 뜻은 확인된 것만 쓴다.',
+ flow:'4컷 캐러셀: 주제 → 컷 4개(장면+한 줄) → 그림(캐릭터 시트 기준) → 캡션 → 게시.'}
 ];
 const IG_BY_ID=Object.fromEntries(IG_ACCOUNTS.map(a=>[a.id,a])),IG_DEFAULT='insta-sing';
 let igLock='';
