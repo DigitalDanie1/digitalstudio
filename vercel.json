@@ -35,6 +35,10 @@
       "destination": "/outputs/fieldnote-pipeline.js"
     },
     {
+      "source": "/fieldnote-shortspv.js",
+      "destination": "/outputs/fieldnote-shortspv.js"
+    },
+    {
       "source": "/fieldnote-ytformula.js",
       "destination": "/outputs/fieldnote-ytformula.js"
     },
