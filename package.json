@@ -16,6 +16,7 @@
     "check": "node scripts/check.mjs",
     "vercel-build": "node scripts/check.mjs",
     "test": "node scripts/check.mjs && cd runner && node test.mjs",
-    "test:thumb-scenes": "node scripts/test-thumb-scenes.mjs"
+    "test:thumb-scenes": "node scripts/test-thumb-scenes.mjs",
+    "test:brand-styles": "node scripts/test-brand-styles.mjs"
   }
 }

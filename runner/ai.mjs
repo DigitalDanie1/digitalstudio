@@ -1337,8 +1337,8 @@ ${lines.filter(Boolean).map(([a, sty, txt, layer = 1]) => `Dialogue: ${layer},${
     const intro = part === 'intro', d = intro ? IN_D : OUT_D, text = j[part];
     const isImpact = style === 'impact', isAnalysis = style === 'analysis';
     const red = '&H4640ED&', white = '&HF5F5F5&';
-    const ink = t => `{\c${white}}` + esc(t).replace(/\[\[(.+?)\]\]/g, `{\\c${red}}$1{\\c${white}}`);
-    const line = (t, y, size, accent = false, center = false) => [0, 'Mid', `{\an${center ? 5 : 7}\pos(${center ? 540 : 84},${y})\fs${fit(t, size)}\bord0\shad1\fad(100,0)${accent ? '\\c' + red : ''}}` + (accent ? esc(t).replace(/\[\[|\]\]/g, '') : ink(t))];
+    const ink = t => String.raw`{\c${white}}` + esc(t).replace(/\[\[(.+?)\]\]/g, (_, word) => String.raw`{\c${red}}${word}{\c${white}}`);
+    const line = (t, y, size, accent = false, center = false) => [0, 'Mid', String.raw`{\an${center ? 5 : 7}\pos(${center ? 540 : 84},${y})\fs${fit(t, size)}\bord0\shad1\fad(100,0)${accent ? String.raw`\c` + red : ''}}` + (accent ? esc(t).replace(/\[\[|\]\]/g, '') : ink(t))];
     const name = st.name || '', handle = st.handle || '';
     const lines = isImpact
       ? [line(text.l1, 330, 112, false, true), line(text.l2, 510, 144, true, true), line(name, 1500, 64, false, true), line(handle, 1590, 38, false, true)]
