@@ -336,5 +336,5 @@ export function createPlaylist({ root }) {
       return null;
     } catch (e) { if (e instanceof StepError) { const x = new Error(e.message); x.code = 400; throw x; } throw e; }
   }
-  return { route, dirOf: id => get(id).dir, shutdown: () => { for (const J of jobs.values()) stop(J); } };
+  return { route, dirOf: id => get(id).dir, shutdown: () => { for (const J of jobs.values()) stop(J); }, anyRunning: () => [...jobs.values()].some(J => J.s.run && J.s.run.status === 'running') };
 }
