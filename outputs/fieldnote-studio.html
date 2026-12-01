@@ -810,6 +810,7 @@ function routeHash(){return editing?'#edit/'+encodeURIComponent(editing):'#'+ytR
 function syncHash(replace){const h=routeHash();if(location.hash===h)return;if(replace){try{history.replaceState(null,'',h)}catch(_){location.hash=h}}else location.hash=h}
 function parseHash(h){h=String(h||'').replace(/^#/,'');if(h==='keywords')h='analytics';if(h==='overview')h='dashboard';if(h.startsWith('edit/')){let id=h.slice(5);try{id=decodeURIComponent(id)}catch(_){}const p=db.posts.find(p=>p.id===id);return p?{edit:id,view:p.channel}:{view:'dashboard'}}const rp=routeParse(h);return rp||{view:'dashboard',lock:''}}
 function injectEditorAiButton(){
+ injectWrestlingIdeaBank();
  const target=$('#postBody')?.closest('.panel')?.querySelector('.actions');
  if(!target||target.querySelector('[data-action="generateEditorDraft"]'))return;
  const button=document.createElement('button');
@@ -818,6 +819,31 @@ function injectEditorAiButton(){
  target.prepend(button);
  updateEditorAiButton();
 }
+const WRESTLING_BANK_SEEDS=[
+ {id:'mix-hour',title:'1시간 레슬링 하이라이트 + 음악',note:'레슬링 시합 장면과 음악을 섞은 긴 영상. 크리스마스 시즌, 에너지 가득한 음악, 웃긴 발라드 등 분위기별 시리즈. Here Comes the Boom은 참고 곡.'},
+ {id:'athlete-mv',title:'유명 선수 하이라이트 뮤직비디오',note:'유명 선수의 기술·경기 장면을 음악과 함께 엮어 한 선수의 매력을 보여 주는 뮤직비디오. 아예 독립적인 뮤직비디오 형식도 실험.'},
+ {id:'wrestling-meme',title:'레슬링 웃긴 밈',note:'경기 장면과 예상 밖 음악·웃긴 발라드를 결합하는 짧은 밈 또는 모음집.'},
+ {id:'referee-view',title:'유명 경기를 심판의 관점으로',note:'유명 경기의 판정 장면을 심판의 위치·시야·적용 규칙·판정 맥락에서 다시 보는 시리즈. 원본 영상과 경기·대회·규칙을 확인하고 내 해석을 구분한다. 참고 릴: https://www.instagram.com/reel/Df9uzbmNktx/?dmpr=YmJoa2Fia3R3OXRr'},
+];
+function wrestlingBank(){
+ if(!Array.isArray(db.wrestlingIdeaBank))db.wrestlingIdeaBank=WRESTLING_BANK_SEEDS.map(x=>({...x}));
+ return db.wrestlingIdeaBank;
+}
+function injectWrestlingIdeaBank(){
+ if(editing||!['youtube','youtubePlan'].includes(view)||!['yt-wrestling','yt-wrestling-kr'].includes(ytLock||ytTab()))return;
+ const content=$('#content');if(!content||content.querySelector('#wrestlingIdeaBank'))return;
+ const section=document.createElement('section');section.id='wrestlingIdeaBank';section.className='panel';section.style.margin='0 0 20px';
+ const cards=wrestlingBank().map(i=>`<article class="idea"><h3>${esc(i.title)}</h3><p style="max-height:none">${esc(i.note)}</p><div class="actions"><button class="btn ghost" data-wib-edit="${esc(i.id)}">수정</button><button class="btn ghost danger" data-wib-delete="${esc(i.id)}">삭제</button></div></article>`).join('');
+ section.innerHTML=`<div class="sectionhead" style="margin:0 0 8px"><div><h2>💡 레슬링 아이디어 뱅크</h2><p class="small">떠오른 콘셉트를 보관하고 나중에 발전시켜요.</p></div><button class="btn" data-wib-add>＋ 아이디어</button></div><div class="idea-grid">${cards||'<p class="small">저장된 아이디어가 없어요.</p>'}</div><p class="help">참고: <a href="https://www.instagram.com/reel/Df9uzbmNktx/" target="_blank" rel="noopener noreferrer">인스타 릴</a> · <a href="https://www.youtube.com/watch?v=q-ZFpbrokMg" target="_blank" rel="noopener noreferrer">음악 영상</a> · <a href="https://www.youtube.com/@wrestlingrewatch" target="_blank" rel="noopener noreferrer">Wrestling Rewatch</a> · 근육몬 - 레슬링</p><p class="help">음악과 경기 영상은 각각 사용 권리와 수익화 가능 여부를 확인하세요.</p>`;
+ const nav=content.querySelector('.workspace-nav');if(nav)nav.after(section);else content.prepend(section);
+}
+document.addEventListener('click',e=>{
+ const add=e.target.closest('[data-wib-add]'),edit=e.target.closest('[data-wib-edit]'),del=e.target.closest('[data-wib-delete]');if(!add&&!edit&&!del)return;
+ const item=edit?wrestlingBank().find(i=>i.id===edit.dataset.wibEdit):null;
+ if(del){if(confirm('이 아이디어를 삭제할까요?')){db.wrestlingIdeaBank=wrestlingBank().filter(i=>i.id!==del.dataset.wibDelete);persist();render()}return}
+ modal(`<div class="modalhead"><h2 id="modalTitle">${item?'아이디어 수정':'아이디어 추가'}</h2><button class="close" data-action="close" aria-label="닫기">×</button></div><form id="wibForm" data-id="${esc(item?.id||'')}"><div class="field"><label for="wibTitle">아이디어</label><input id="wibTitle" class="input" required maxlength="200" value="${esc(item?.title||'')}"></div><div class="field"><label for="wibNote">메모·참고 링크</label><textarea id="wibNote" required>${esc(item?.note||'')}</textarea></div><div class="modalfooter"><button class="btn primary" type="submit">저장</button></div></form>`);
+});
+document.addEventListener('submit',e=>{if(e.target.id!=='wibForm')return;e.preventDefault();const title=$('#wibTitle').value.trim(),note=$('#wibNote').value.trim();if(!title||!note)return;const item=wrestlingBank().find(i=>i.id===e.target.dataset.id);if(item)Object.assign(item,{title,note});else wrestlingBank().push({id:uid(),title,note});persist();closeModal();render();toast('아이디어를 저장했어요.')});
 function updateEditorAiButton(){
  const button=$('[data-action="generateEditorDraft"]');
  if(!button)return;
