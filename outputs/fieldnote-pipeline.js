@@ -1527,7 +1527,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
     b.playbackRate = 1; if (a.paused !== b.paused) { if (a.paused) b.pause(); else if (t >= (+m > 0 ? +m : 0)) b.play().catch(() => {}); } };
   for (const ev of ['play', 'pause', 'seeked', 'timeupdate']) document.addEventListener(ev, e => { const a = e.target; if (a && a.dataset && a.dataset.baRole === 'a') baFollow(a); }, true);
   function ytAiCards(it, ep, off) {
-    const names = ['1차 컷 (영상 종류)', '스타일 선택', '스타일 입히기', '자막', '인트로·아웃트로', '썸네일', '다운로드'];
+    const names = ['1차 컷 (영상 종류)', '스타일 선택', '스타일 입히기', '자막', '인트로·아웃트로', '썸네일', '업로드 (제목·설명란)'];
     const chId = it.idea ? ytCh(it.idea) : ytTab(), sport = chId === 'yt-wrestling' || chId === 'yt-wrestling-kr', myLook = AI_CH[chId] || 'yt-mat';
     const st = id => (ep && (ep.steps || []).find(x => x.id === id)) || { status: 'todo', outputs: [] }, ok = id => st(id).status === 'done';
     const out = (id, p) => (st(id).outputs || []).find(o => o.path === p && o.exists);
@@ -1700,10 +1700,26 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
     });
     const dl = p => { const o = out('aibrand', p) || out('aisubs', p) || out('aistyle', p) || out('aithumb', p); return o ? `<a class="btn ghost ya-file" href="${RUNNER}/file?ep=${encodeURIComponent(ep.ep)}&path=${encodeURIComponent(o.path)}&dl=1">${esc(p.replace('편집/AI', '').replace(/\.(mp4|jpg)$/, ''))} 내려받기 ⬇</a>` : ''; };
     const fin = out('aibrand', '편집/AI최종.mp4');
+    // ⑦ 업로드: Claude 가 쓴 제목 3안(한국어 + 영어판)·설명란·고정 댓글·태그를 칸마다 복사 → YouTube Studio 에 붙여 넣기
+    const UP = ['aiupload'], upOk = runnerApi >= 59, U = ep && ep.upload, upDone = ok('aiupload') && !!U;
+    const cp = (id, val, rows) => `<div style="display:flex;gap:6px;align-items:flex-start">${rows ? `<textarea class="pl-input" id="${id}" readonly rows="${rows}" style="flex:1;font-size:14px;line-height:1.5">${esc(val)}</textarea>` : `<input class="pl-input" id="${id}" readonly value="${esc(val)}" style="flex:1">`}<button type="button" class="btn" data-up-copy="${id}">복사</button></div>`;
+    const upBody = () => !U ? '' : `<div class="pl-ya-form" style="display:grid;gap:12px">
+        <div><b>제목</b> <span class="small">(${U.format === 'long' ? '롱폼' : '쇼츠 · 끝에 해시태그 포함'} · 하나 골라 복사)</span>
+          <div style="display:grid;gap:8px;margin-top:6px">${(U.titles || []).map((t, i) => `<div style="border:1px solid ${i === U.pick ? 'var(--pc, #ff6b6b)' : 'var(--line)'};border-radius:10px;padding:8px 10px;display:grid;gap:6px">
+            <div class="small">${i === U.pick ? '⭐ 추천 · ' : ''}${esc(t.why || '후보 ' + (i + 1))}</div>${cp('plUpT' + i, t.full)}${cp('plUpE' + i, t.fullEn)}</div>`).join('')}</div></div>
+        <div><b>설명란</b> <span class="small">(한국어 → 영어 → ${U.format === 'long' ? '챕터' : '기술 단계'} → 출처·사용 구간 → 해시태그)</span>${cp('plUpDesc', U.description, 12)}</div>
+        ${U.pinned ? `<div><b>고정 댓글</b>${cp('plUpPin', U.pinned)}</div>` : ''}
+        ${(U.tags || []).length ? `<div><b>태그</b> <span class="small">(YouTube Studio → 자세히 보기 → 태그)</span>${cp('plUpTags', U.tags.join(', '))}</div>` : ''}
+        <p class="small">Studio 에서: 제목 칸 → 설명 칸 → 썸네일 업로드 → 공개 후 고정 댓글. 출처·사용 구간은 실행기가 자동으로 넣어요.</p></div>`;
     const c7 = card(6, {
-      desc: !fin ? '인트로·아웃트로까지 끝나면 열려요.' : '최종본과 썸네일을 내려받아 YouTube Studio 에서 올리세요. 인트로·아웃트로·본편만 따로 받을 수도 있어요.',
-      hideBtn: () => true, isDone: () => !!fin,
-      result: () => fin ? `<div class="pl-files">${['편집/AI최종.mp4', '편집/AI썸네일.jpg', '편집/AI인트로.mp4', subDone ? '편집/AI완성.mp4' : '편집/AI스타일본.mp4', '편집/AI아웃트로.mp4'].map(dl).join(' ')}</div>` : '',
+      body: () => fin ? upBody() : '',
+      desc: !fin ? '인트로·아웃트로까지 끝나면 열려요.' : !upOk ? '실행기를 업데이트하면 Claude 가 제목·설명란을 써 줘요. 지금은 최종본과 썸네일만 내려받을 수 있어요.' : upDone ? '복사해서 YouTube Studio 에 붙여 넣으세요. 영상·썸네일도 아래에서 받을 수 있어요.' : 'Claude 가 이 영상의 장면·자막·썸네일을 보고 제목 3안(한국어 + 영어판), 설명란, 해시태그, 고정 댓글을 써요 (1~2분). 출처와 사용 구간은 자동으로 들어가요.',
+      btn: () => runIn(UP) ? '실행 멈춤' : upDone ? '다시 쓰기' : '제목·설명란 만들기',
+      attrs: stopOr(UP, 'data-ya-steps="aiupload"'), cls: runIn(UP) ? 'danger' : '',
+      hideBtn: () => !fin || !upOk,
+      disabled: () => off || !fin || busyElse(UP),
+      isDone: () => upDone, statusLine: runLine(UP),
+      result: () => fin ? errOf(UP) + (runnerApi >= 19 && runIn(UP) ? ytStepLive(ep, UP[0], true) : '') + `<div class="pl-files">${['편집/AI최종.mp4', '편집/AI썸네일.jpg', '편집/AI인트로.mp4', subDone ? '편집/AI완성.mp4' : '편집/AI스타일본.mp4', '편집/AI아웃트로.mp4'].map(dl).join(' ')}</div>` : '',
     });
     return [c1, c2, c3, c4, c5, c6, c7];
   }
@@ -2735,3 +2751,6 @@ span.pl-fxlink{color:var(--muted)}
 }`;
   document.head.append(css);
 })();
+
+// 업로드 글 칸 복사 (⑦ 업로드)
+document.addEventListener('click', async e => { const b = e.target.closest('button[data-up-copy]'); if (!b) return; const el = document.getElementById(b.dataset.upCopy); if (!el) return; const ok = await copyText(el.value); toast(ok ? '복사했어요. YouTube Studio 에 붙여 넣으세요.' : '복사하지 못했어요. 칸을 눌러 직접 복사하세요.'); });

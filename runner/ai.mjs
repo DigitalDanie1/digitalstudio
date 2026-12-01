@@ -94,7 +94,7 @@ Object.assign(AI_STYLES, {
 });
 // 기술 동그라미: 모든 레슬링(sport) 스타일 공통. 스타일·레퍼런스의 fx 규칙 뒤에 늘 붙여요 (레퍼런스가 fx 없음이어도 동그라미는 넣어요).
 export const MARK_RULE = `[기술 동그라미 · 모든 스타일 공통, 위 fx 규칙보다 우선] 기술이 들어가는 순간(미끼, 손목·팔 잡기, 발 넣기, 레벨 체인지, 허리 감기, 엘보 핀치, 마무리)마다 그 부위에 동그라미 하나 (type ring, x, y = 원본 프레임에서 그 부위 중심 0~1 (0=왼쪽/위), r = 동그라미 반지름 0.07~0.16 (화면 폭 비율, 팔·어깨 하나면 0.1 안팎, 두 사람 몸통이면 0.15), t = 그 순간 이름 2~6자 예 "미끼", "손목 컨트롤", "엘보 핀치"). slow 컷마다 1개가 기본, 전체 2~5개, 한 번에 1개만, 하나에 1.2~2.5초. 부위가 거의 안 움직이는 순간을 골라 프레임 시트에서 위치를 정확히 본다. 인트로·아웃트로에는 두지 않는다.`;
-export const AI_OUT = { aicut: ['편집/AI컷.json', '편집/AI1차컷.mp4'], aistyle: ['조사/research.md', '편집/AI완성.json', '편집/AI스타일본.mp4'], aisubs: ['편집/AI자막.json', '편집/AI완성.mp4'], aibrand: ['편집/AI인트로.mp4', '편집/AI아웃트로.mp4', '편집/AI최종.mp4'], aithumb: ['편집/AI썸네일.jpg', '편집/AI썸네일.json', '편집/AI썸네일_장면.jpg'] };
+export const AI_OUT = { aicut: ['편집/AI컷.json', '편집/AI1차컷.mp4'], aistyle: ['조사/research.md', '편집/AI완성.json', '편집/AI스타일본.mp4'], aisubs: ['편집/AI자막.json', '편집/AI완성.mp4'], aibrand: ['편집/AI인트로.mp4', '편집/AI아웃트로.mp4', '편집/AI최종.mp4'], aithumb: ['편집/AI썸네일.jpg', '편집/AI썸네일.json', '편집/AI썸네일_장면.jpg'], aiupload: ['업로드/업로드.txt', '업로드/업로드.json', '업로드/영상.mp4', '업로드/썸네일.jpg'] };
 
 // 맥의 Claude Code 스킬(~/.claude/skills). 단계마다 해당 스킬 규칙을 먼저 읽고 따르게 해요. 없으면 건너뛰어요.
 const SKILL_DIR = path.join(HOME, '.claude/skills');
@@ -1594,7 +1594,85 @@ Dialogue: 1,0:00:00.00,0:00:05.00,B,,0,0,0,,{\\an5\\pos(${TW / 2},${BB[0] + BB[1
   prog({ stage: 'done', image: { path: '편집/AI썸네일.jpg', cap: '썸네일' } });
 }
 
-export const AI_FN = { aicut, aistyle, aisubs, aibrand, aithumb };
+
+// ---------- 7. 업로드 글: YouTube Studio 에 그대로 붙여 넣는 제목·설명란·해시태그·고정 댓글 ----------
+// 제목은 한국어 3안 + 영어판, 설명란은 한국어 2줄 → 영어 2줄 → 기술 단계/챕터 → 출처(자동) → 해시태그.
+const UP_VIDS = ['편집/AI최종.mp4', '편집/AI완성.mp4', '편집/AI스타일본.mp4', '편집/AI1차컷.mp4'];
+const hashOf = t => '#' + String(t || '').replace(/^#+/, '').replace(/[^\p{L}\p{N}_]/gu, '');
+const mmss = s => { s = Math.max(0, Math.round(+s || 0)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+export function upRanges(cuts) {   // 1차 컷이 쓴 원본 구간을 시간 순서로 합쳐요 (2초 안 틈은 이어 붙임)
+  const r = (Array.isArray(cuts) ? cuts : []).map(c => [+c.a, +c.b]).filter(([a, b]) => b > a).sort((x, y) => x[0] - y[0]), out = [];
+  for (const [a, b] of r) { const l = out[out.length - 1]; if (l && a <= l[1] + 2) l[1] = Math.max(l[1], b); else out.push([a, b]); }
+  return out.map(([a, b]) => `${mmss(a)}~${mmss(b)}`);
+}
+export function upTitle(ko, tags, short) {   // 제목 끝에 해시태그 (띄어쓰기 한 칸씩), 100자 안으로
+  let t = String(ko || '').replace(/#\S+/g, '').replace(/\s+/g, ' ').trim();
+  if (!short) return t.slice(0, 100);
+  for (const h of tags.map(hashOf).filter(h => h.length > 1)) { if ((t + ' ' + h).length > 100) break; t += ' ' + h; }
+  return t;
+}
+async function aiupload(E, ctx) {
+  const vid = UP_VIDS.find(f => exists(E.p(f)));
+  if (!vid) throw new StepError('완성 영상이 먼저예요. AI 편집 단계를 끝내세요.');
+  const rd = (f, d) => { try { return readJson(E.p(f)); } catch { return d; } };
+  const st = styleOf(E), short = E.s.format !== 'long', srcs = rd('소스.json', []);
+  const plan = rd('편집/AI컷.json', {}), fin = rd('편집/AI완성.json', {}), th = rd('편집/AI썸네일.json', {}), br = rd('편집/AI인트로아웃트로.json', {});
+  const capsTxt = (() => { try { return fs.readFileSync(E.p('편집/AI자막.json'), 'utf8').slice(0, 3000); } catch { return ''; } })();
+  const ranges = upRanges(plan.cuts), dur = r1((Array.isArray(plan.cuts) ? plan.cuts : []).reduce((t, c) => t + (c.b - c.a) / Math.min(1, Math.max(0.1, +c.speed || 1)), 0));
+  ctx.log('Claude 가 제목·설명란·해시태그를 써요…');
+  const j = await askClaude(E, ctx, `${skills(ctx, ['upload-pack-maker'])}너는 ${st.name || 'MAT STORY'} 유튜브 채널(${st.genre}) ${short ? '쇼츠' : '롱폼'} 업로드 담당이다. 이 영상의 제목·설명란·해시태그·고정 댓글을 쓴다.
+${st.voice ? '채널 화자: ' + st.voice + '\n' : ''}영상 정보 (지어내지 말고 여기 있는 것만):
+- 원본: ${JSON.stringify(srcs.map(s => ({ title: s.title, channel: s.channel })))}
+- 에피소드 제목·메모: ${JSON.stringify({ title: E.s.title, note: E.s.note || '' })}
+- 편집 서사: ${JSON.stringify(plan.story || null)} · 장면: ${JSON.stringify((plan.moments || []).slice(0, 12))} · 선수: ${JSON.stringify(plan.who || '')}
+- 화면 위 제목: ${JSON.stringify(fin.frame || E.s.titleText || null)} · 썸네일 카피: ${JSON.stringify({ top: th.top, bot: th.bot })} · 인트로·아웃트로: ${JSON.stringify(br.intro ? { intro: br.intro, outro: br.outro } : E.s.brandText || null)}
+- 자막 (일부): ${capsTxt || '(없음)'}
+- 조사 파일 ${E.p('조사/research.md')} 이 있으면 Read 로 보고 A·B 등급 사실만 쓴다. 확인 안 된 선수 이름·대회·기록은 쓰지 않는다.
+규칙:
+- 제목은 한국어로 3안(ko). 각 안은 결과·질문·숫자 등 다른 각도. 핵심 단어(기술 이름·선수 이름)를 앞쪽 20자 안에. 해시태그(#)는 제목에 넣지 않는다 (따로 붙여요). 공백 포함 ${short ? 40 : 60}자 이하. 영상에 없는 내용은 약속하지 않는다.
+- 각 안마다 영어판(en)도: 같은 뜻, 자연스러운 영어, ${short ? 50 : 70}자 이하.
+- hashtags: 3개, # 없이. 한국어 1~2개 + 영어 1개 (예: 레슬링, wrestling, 기술 이름). 띄어쓰기 없이.
+- desc_ko: 설명란 첫 두 줄 (검색에 보이는 부분). 1줄 = 이 영상에서 보는 기술·장면, 2줄 = 왜 볼 만한지. 각 60자 이하.
+- desc_en: 같은 내용 영어 두 줄.
+- ${short ? 'steps: 기술 단계 2~4개, "① ..." 처럼 짧게 (한국어).' : 'chapters: [["0:00","도입"], ...] 3개 이상, 각 10초 이상, 0:00 으로 시작 (완성 영상 기준, 길이 약 ' + dur + '초).'}
+- pinned: 고정 댓글 한 줄 질문 (시청자가 자기 경험을 답하게, 한국어 + " / " + 영어).
+- tags: 검색 태그 8~12개 (한국어·영어 섞어서, 동의어 포함).
+JSON 하나만 답해라:
+{"titles":[{"ko":"","en":"","why":"이 각도인 이유 한 줄"}],"pick":0,"hashtags":["","",""],"desc_ko":["",""],"desc_en":["",""],${short ? '"steps":["① "]' : '"chapters":[["0:00",""]]'},"pinned":"","tags":[""]}`,
+    x => {
+      if (!Array.isArray(x.titles) || x.titles.length < 3) return 'titles 3개가 있어야 해요.';
+      for (const [i, t] of x.titles.entries()) {
+        if (!t || !String(t.ko || '').trim() || !String(t.en || '').trim()) return `${i + 1}번째 제목에 ko, en 이 있어야 해요.`;
+        t.ko = String(t.ko).replace(/#\S+/g, '').replace(/\s+/g, ' ').trim(); t.en = String(t.en).replace(/#\S+/g, '').replace(/\s+/g, ' ').trim();
+        if (t.ko.length > (short ? 48 : 70)) return `${i + 1}번째 한국어 제목이 ${t.ko.length}자예요 (${short ? 40 : 60}자 이하).`;
+      }
+      if (!Number.isInteger(+x.pick) || +x.pick < 0 || +x.pick >= x.titles.length) x.pick = 0;
+      x.hashtags = (Array.isArray(x.hashtags) ? x.hashtags : []).map(h => hashOf(h).slice(1)).filter(Boolean).slice(0, 3);
+      if (x.hashtags.length < 2) return 'hashtags 가 2~3개 있어야 해요.';
+      if (!Array.isArray(x.desc_ko) || !x.desc_ko.filter(Boolean).length || !Array.isArray(x.desc_en) || !x.desc_en.filter(Boolean).length) return 'desc_ko, desc_en 이 있어야 해요.';
+      if (short && (!Array.isArray(x.steps) || !x.steps.length)) x.steps = [];
+      if (!short && (!Array.isArray(x.chapters) || x.chapters.length < 3 || String(x.chapters[0][0]) !== '0:00')) return 'chapters 는 0:00 으로 시작해 3개 이상이어야 해요.';
+      x.tags = (Array.isArray(x.tags) ? x.tags : []).map(t => String(t).replace(/^#/, '').trim()).filter(Boolean).slice(0, 15);
+      return '';
+    });
+  const pick = j.titles[+j.pick] || j.titles[0];
+  const credit = srcs.map(s => `- ${s.channel ? s.channel + ' · ' : ''}${s.title || ''}${s.local ? '' : s.url ? ' (' + s.url + ')' : ''}${ranges.length ? ' · 사용 구간 ' + ranges.join(', ') : ''}`);
+  const desc = [...j.desc_ko.filter(Boolean), '', ...j.desc_en.filter(Boolean), '',
+    ...(short ? (j.steps.length ? ['[기술 단계]', ...j.steps] : []) : ['[Chapters]', ...j.chapters.map(([t, n]) => `${t} ${n}`)]), ...(short ? (j.steps.length ? [''] : []) : ['']),
+    '[출처 · Source]', ...(credit.length ? credit : ['- (없음)']), 'Clips used for commentary and analysis.', st.disclaimer || '경기 장면은 해설·분석 목적으로 일부만 사용했습니다.', '',
+    j.hashtags.map(hashOf).join(' ')].join('\n').slice(0, 5000);
+  const titles = j.titles.map(t => ({ ...t, full: upTitle(t.ko, j.hashtags, short), fullEn: upTitle(t.en, j.hashtags, short) }));
+  fs.mkdirSync(E.p('업로드'), { recursive: true });
+  fs.copyFileSync(E.p(vid), E.p('업로드/영상.mp4'));
+  const thumb = exists(E.p('편집/AI썸네일.jpg')) ? (fs.copyFileSync(E.p('편집/AI썸네일.jpg'), E.p('업로드/썸네일.jpg')), '업로드/썸네일.jpg') : null;
+  const pack = { ai: true, title: upTitle(pick.ko, j.hashtags, short), titleEn: upTitle(pick.en, j.hashtags, short), titles, pick: +j.pick || 0, description: desc, hashtags: j.hashtags, tags: j.tags, pinned: j.pinned || '',
+    format: short ? 'shorts' : 'long', video: '업로드/영상.mp4', fromVideo: vid, thumbnail: thumb, sources: srcs.map(s => ({ url: s.url, title: s.title, channel: s.channel })), ranges, created: new Date().toISOString() };
+  writeJson(E.p('업로드/업로드.json'), pack);
+  fs.writeFileSync(E.p('업로드/업로드.txt'), `제목\n${pack.title}\n\n다른 제목\n${titles.map((t, i) => `${i + 1}. ${t.full}\n   EN: ${t.fullEn}`).join('\n')}\n\n설명란\n${desc}\n\n고정 댓글\n${pack.pinned}\n\n태그\n${pack.tags.join(', ')}\n\n영상: 업로드/영상.mp4 (${vid.replace('편집/', '')})\n썸네일: ${thumb || '(없음)'}\n\n※ 실행기는 유튜브에 직접 올리지 않아요. YouTube Studio 에 위 내용을 복사해 올리세요.\n`);
+  ctx.log(`업로드 글 완성: "${pack.title}"`);
+}
+
+export const AI_FN = { aicut, aistyle, aisubs, aibrand, aithumb, aiupload };
 
 // ---------- 테마별 소스 링크 -> 주제 뽑기 (작업판 'AI 주제 발굴') ----------
 // 링크(채널·영상·재생목록)에서 영상 목록을 yt-dlp 로 모으고, Claude 가 테마에 맞는 영상을 골라 주제(한국어 제목·각도·후크)로 만들어요.
