@@ -801,17 +801,17 @@
     const ep = it.ep, off = runnerOnline === false;
     const offMsg = '<p class="pl-error" role="alert"><b>실행기가 꺼져 있어요.</b> 맥에서 <code>~/Desktop/유투브/실행기/실행기 켜기.command</code> 를 더블클릭하세요. 켜진 창은 닫지 마세요.<br><span class="small">이 맥의 크롬에서만 돼요. "로컬 네트워크 접근"을 물으면 허용을 누르세요.</span></p>';
     const topic = {
-      id: 'topic', name: '원본 링크', title: '원본 링크', desc: () => ytPipe.playlist ? '곡 여러 개를 이어 붙이고 경기·훈련 영상을 깐 긴 영상을 만들어요. 사람 모으는 용도예요. 아래에서 곡 목록, 영상 클립, 점검표를 채우세요.' : ytPipe.format === 'long' ? '긴 롱폼 영상을 넣으면 하이라이트 장면 여러 개를 먼저 뽑아요. 체크한 장면마다 쇼츠 작업이 생기고, 하나씩 골라 아래 단계로 재가공해요.' : ytPipe.resub ? '남이 만든 쇼츠(자막·목소리가 이미 있는 영상) 링크를 넣으세요. 올린 사람이 씌운 틀(위 제목 띠·종이 무늬)은 잘라내고, 화면에 박힌 자막 띠는 흐리게 덮은 뒤 내 포맷으로 다시 만들어요. 원본 목소리는 그대로 두고 말이 끊기지 않게 잘라요.' : '쇼츠 영상 링크를 넣거나, 내가 받아 둔 영상 파일을 올리세요. 그 영상을 재가공해서 내 쇼츠 하나를 만들어요.',
+      id: 'topic', name: '원본 링크', title: '원본 링크', desc: () => ytPipe.longform ? '헬마드식 과학 해설 롱폼(4~7분)을 만들어요. 주제만 넣으면 Claude 가 조사·대본을 쓰고, 설명 카드·목소리·자막·썸네일까지 맥 실행기가 만들어요.' : ytPipe.playlist ? '곡 여러 개를 이어 붙이고 경기·훈련 영상을 깐 긴 영상을 만들어요. 사람 모으는 용도예요. 아래에서 곡 목록, 영상 클립, 점검표를 채우세요.' : ytPipe.format === 'long' ? '긴 롱폼 영상을 넣으면 하이라이트 장면 여러 개를 먼저 뽑아요. 체크한 장면마다 쇼츠 작업이 생기고, 하나씩 골라 아래 단계로 재가공해요.' : ytPipe.resub ? '남이 만든 쇼츠(자막·목소리가 이미 있는 영상) 링크를 넣으세요. 올린 사람이 씌운 틀(위 제목 띠·종이 무늬)은 잘라내고, 화면에 박힌 자막 띠는 흐리게 덮은 뒤 내 포맷으로 다시 만들어요. 원본 목소리는 그대로 두고 말이 끊기지 않게 잘라요.' : '쇼츠 영상 링크를 넣거나, 내가 받아 둔 영상 파일을 올리세요. 그 영상을 재가공해서 내 쇼츠 하나를 만들어요.',
       btn: '이 링크로 시작',
       hideBtn: it => !!it.idea,
-      get noBtn() { return ytPipe.format === 'long' || !!ytPipe.playlist; },   // 롱폼 → 하이라이트: 시작은 아래 '하이라이트 찾기'로
+      get noBtn() { return ytPipe.format === 'long' || !!ytPipe.playlist || !!ytPipe.longform; },   // 롱폼 → 하이라이트: 시작은 아래 '하이라이트 찾기'로
       isDone: it => !!it.idea,
       result: it => it.idea ? `<b>${esc(it.idea.title)}</b>${/^https?:/.test(ytFirstUrl(it.idea)) ? ` · <a class="pl-link" href="${esc(ytFirstUrl(it.idea))}" target="_blank" rel="noopener noreferrer">원본 링크 ↗</a>` : ytFirstUrl(it.idea) ? ' · 내 영상 파일' : ''}${it.ep ? '' : ' <button type="button" class="pl-link" data-pl-ytchange>다른 링크로 바꾸기</button>'}` : '',
       body: it => {
         if (it.idea) return '';
         const tabs = ytLock ? '' : `<div class="filters yt-tabs pl-ytabs" role="tablist" aria-label="유튜브 채널">${YT_CHANNELS.filter(y => !YT_LOCKS[y.id]).map(y => `<button class="filter ${ytTab() === y.id ? 'active' : ''}" role="tab" aria-selected="${ytTab() === y.id}" data-yt-tab="${y.id}" title="${esc(ytChName(y.id))}">${esc(y.tab)}</button>`).join('')}</div>`;
         // 쇼츠 재가공 두 가지: 그냥(경기 원본 등) / 자막·음성 있음(남이 이미 편집한 쇼츠). 둘 다 format 은 shorts, 뒤엣것만 ytPipe.resub
-        const fmt = f => { const on = !ytPipe.playlist && (f === 'resub' ? ytPipe.format === 'shorts' && !!ytPipe.resub : ytPipe.format === f && !(f === 'shorts' && ytPipe.resub));
+        const fmt = f => { const on = !ytPipe.playlist && !ytPipe.longform && (f === 'resub' ? ytPipe.format === 'shorts' && !!ytPipe.resub : ytPipe.format === f && !(f === 'shorts' && ytPipe.resub));
           return `<button type="button" class="pl-chip ${on ? 'on' : ''}" data-yp-format="${f === 'resub' ? 'shorts' : f}" data-yp-resub="${f === 'resub' ? 1 : 0}" aria-pressed="${on}">${f === 'long' ? '🎬 롱폼 → 하이라이트 쇼츠 여러 개' : f === 'resub' ? '💬 쇼츠 재가공 · 자막·음성 있음' : '📱 쇼츠 재가공'}</button>`; };
         const vids = ytLinkSources(ytLock || ytTab());
         const chips = vids.length ? `<div class="pl-chips" role="group" aria-label="추천 소스 영상">${vids.map(x => `<button type="button" class="pl-chip" data-pl-ylchip="${esc(x.candidate.url)}" title="${esc(x.candidate.title || '')}">${esc(x.name)}</button>`).join('')}</div>` : '';
@@ -827,8 +827,10 @@
         const vw = v => ytLock ? ytLock + '/' + v : v;
         const saved = `<details class="pl-peek"><summary>저장된 주제에서 고르기 (${list.length})</summary>${list.length ? `<div class="pl-topics" role="radiogroup" aria-label="주제">${shown.map(t => longMode ? `<button type="button" class="pl-topic" data-pl-hlurl="${esc(ytFirstUrl(t))}" ${ytFirstUrl(t) ? '' : 'disabled'}><span>${esc(t.title)}</span></button>` : `<button type="button" role="radio" aria-checked="false" class="pl-topic" data-pl-ytpick="${esc(t.id)}"><span>${esc(t.title)}</span></button>`).join('')}</div>${list.length > PAGE ? `<button type="button" class="pl-link" data-pl-more>다른 주제 보기 (${pg + 1}/${Math.ceil(list.length / PAGE)})</button>` : ''}` : `<p class="small">이 채널에 저장된 ${ytPipe.format === 'long' ? '롱폼' : '쇼츠'} 주제가 아직 없어요. <button type="button" class="pl-link" data-view="${vw('youtubePlan')}">AI 주제 발굴</button>에서 찾아 저장하거나, <button type="button" class="pl-link" data-view="${vw('ytSources')}">소스</button>에서 '소재 등록'을 누르면 여기에 모여요.</p>`}</details>`;
         const plChip = `<button type="button" class="pl-chip ${ytPipe.playlist ? 'on' : ''}" data-pl-playlist aria-pressed="${!!ytPipe.playlist}">🎵 플레이리스트 · 음악 + 경기·훈련 영상</button>`;
-        const fmts = `<div class="pl-chips" role="group" aria-label="작업 방식">${fmt('shorts')}${fmt('resub')}${fmt('long')}${plChip}</div>`;
+        const lfOn = !!ytPipe.longform && !ytPipe.playlist, lfChip = `<button type="button" class="pl-chip ${lfOn ? 'on' : ''}" data-pl-longform aria-pressed="${lfOn}">🎙 롱폼 제작 · 해설 영상</button>`;
+        const fmts = `<div class="pl-chips" role="group" aria-label="작업 방식">${fmt('shorts')}${fmt('resub')}${fmt('long')}${plChip}${lfChip}</div>`;
         if (ytPipe.playlist) return tabs + fmts + (typeof window.ytPlaylistEmbed === 'function' ? window.ytPlaylistEmbed() : '<p class="pl-error">플레이리스트 코드를 못 불러왔어요. 새로고침해 주세요.</p>');
+        if (lfOn) return tabs + fmts + (typeof window.ytLongformEmbed === 'function' ? window.ytLongformEmbed() : '<p class="pl-error">롱폼 제작 코드를 못 불러왔어요. 새로고침해 주세요.</p>');
         if (longMode) return tabs + fmts + (typeof window.ytHighlightEmbed === 'function' ? window.ytHighlightEmbed() : '<p class="pl-error">하이라이트 찾기 코드를 못 불러왔어요. 새로고침해 주세요.</p>') + saved;
         return tabs + fmts + form + saved;
       },

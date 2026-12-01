@@ -230,7 +230,7 @@
 
   // ---------- 이벤트 ----------
   document.addEventListener('click', async e => {
-    if (e.target.closest('button[data-pl-playlist]')) { ytPipe.playlist = true; ytPipe.ideaId = ''; render(); return; }
+    if (e.target.closest('button[data-pl-playlist]')) { ytPipe.playlist = true; ytPipe.longform = false; ytPipe.ideaId = ''; render(); return; }
     if (e.target.closest('button[data-yp-format]')) { ytPipe.playlist = false; return; }
     if (!e.target.closest('.ypl')) return;
     const b = sel => e.target.closest(sel);

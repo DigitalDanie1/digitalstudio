@@ -1452,7 +1452,7 @@ document.addEventListener('change', e => {
   const f = e.target.closest?.('select[data-yt-format-set]'); if (f) { const i = db.ideas.find(x => x.id === f.dataset.ytFormatSet); if (i) { i.ytFormat = f.value; persist(); render(); } }
 });
 document.addEventListener('click', async e => {
-  const fm = e.target.closest('button[data-yp-format]'); if (fm) { ytPipe.playlist = false; ytPipe.format = fm.dataset.ypFormat; ytPipe.resub = fm.dataset.ypResub === '1'; ytPipe.ideaId = ''; ytPipe.url = ''; ytPipe.ranges = ''; render(); return; }
+  const fm = e.target.closest('button[data-yp-format]'); if (fm) { ytPipe.playlist = false; ytPipe.longform = false; ytPipe.format = fm.dataset.ypFormat; ytPipe.resub = fm.dataset.ypResub === '1'; ytPipe.ideaId = ''; ytPipe.url = ''; ytPipe.ranges = ''; render(); return; }
   const pk = e.target.closest('button[data-yp-pick]'); if (pk) { ytPick(pk.dataset.ypPick); render(); document.querySelector('.yp')?.scrollIntoView({ behavior: 'smooth' }); return; }
   const j = e.target.closest('button[data-yp-jump]'); if (j) { const d = document.getElementById(j.dataset.ypJump); if (d) { const disclosure = d.closest('details'); if (disclosure) disclosure.open = true; d.scrollIntoView({ behavior: 'smooth' }); } return; }
   const b = e.target.closest('button[data-yp-copy]'); if (!b) return;

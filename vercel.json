@@ -59,6 +59,10 @@
       "destination": "/outputs/fieldnote-playlist.js"
     },
     {
+      "source": "/fieldnote-longform.js",
+      "destination": "/outputs/fieldnote-longform.js"
+    },
+    {
       "source": "/fieldnote-refan.js",
       "destination": "/outputs/fieldnote-refan.js"
     },

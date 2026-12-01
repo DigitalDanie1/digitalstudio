@@ -1,0 +1,347 @@
+// 롱폼 제작 (2026-12-02) — 헬마드식 과학 해설 롱폼 (4~6분, 1920x1080). 작업판 '🎙 롱폼 제작' 이 /lf/* 로 불러요.
+// 1 대본: Claude 가 조사(A·B 등급)하고 헬마드 공식(후크 → 인사·약속 → 번호 포인트 + 연구 숫자 → 반전 → 체크리스트 → 구독 인사)으로 장면별 대본을 써요
+// 2 목소리: 장면마다 맥 음성(say, 기본 Eddy)으로 임시 내레이션. 고친 장면만 다시 만들어요
+// 3 영상 장면: 'clip' 장면에 내가 넣은 링크·시작 시각에서 그 장면 길이만큼만 받아요 (없으면 그 장면은 설명 카드로)
+// 4 만들기: 설명 카드(어두운 배경 + 오른쪽 마스코트 + 왼쪽 제목·부제·목록·숫자·비교)를 크롬으로 그리고, 장면을 이어 붙여 아래 자막·왼쪽 위 로고·배경음악까지
+// 5 썸네일: 1280x720 (마스코트 + 흰 줄/빨간 줄 2줄)
+// 작업 폴더: ~/Desktop/유투브/롱폼/<id>/ (job.json · 조사/research.md · 목소리/ · 카드/ · 소스/ · 조각/ · 결과/)
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import { spawn } from 'node:child_process';
+import { FFMPEG, YTDLP, HOME, StopError, StepError, run, ff, probe, lastLines, exists, sanitize, FONT_DIR, FONT_NAME } from './util.mjs';
+import { SRC_FORMAT } from './steps.mjs';
+import { AI_STYLES, askClaude, skills, CHROME } from './ai.mjs';
+
+export const LF_VOICES = ['Eddy', 'Reed', 'Rocko', 'Yuna', 'Flo', 'Sandy'];
+// 맥 음성은 같은 이름이 여러 언어에 있어요 (Eddy = 영어·한국어…). 이름만 주면 영어 목소리가 골라져 한글을 안 읽어요 → 한국어 이름을 통째로
+const sayVoice = v => `${v} (Korean (South Korea))`;
+export const CARD_KINDS = ['chapter', 'title', 'list', 'number', 'vs', 'quote'];
+export const PARTS = ['hook', 'intro', 'point', 'twist', 'summary', 'cta', 'sponsor'];
+const ACCENTS = ['#FF4D57', '#FFD600', '#3DDC84', '#4FB3FF'];
+const CPS = 6.5;   // 한국어 내레이션 초당 글자 수 (어림)
+const sha = s => crypto.createHash('sha1').update(String(s)).digest('hex').slice(0, 16);
+const clean = t => String(t || '').replace(/\[\[|\]\]/g, '').replace(/\s+/g, ' ').trim();
+const secOf = v => { const s = String(v ?? '').trim(); if (!s) return null; if (/^\d+(\.\d+)?$/.test(s)) return +s; const m = /^(?:(\d+):)?(\d{1,2}):(\d{1,2}(?:\.\d+)?)$/.exec(s); return m ? (+(m[1] || 0)) * 3600 + (+m[2]) * 60 + (+m[3]) : null; };
+const mmss = x => { x = Math.max(0, Math.round(x)); return `${Math.floor(x / 60)}:${String(x % 60).padStart(2, '0')}`; };
+const hesc = t => String(t ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+// 대본 검사 (Claude 답·내가 고친 대본 모두)
+export function scriptErrors(j, minutes) {
+  if (!j || !Array.isArray(j.scenes)) return 'scenes 가 없어요.';
+  if (j.scenes.length < 20 || j.scenes.length > 140) return `장면이 ${j.scenes.length}개예요 (20~140개).`;
+  for (const [i, s] of j.scenes.entries()) {
+    const n = clean(s.say).length;
+    if (n < 4 || n > 120) return `장면 ${i + 1}번 내레이션이 ${n}자예요 (4~120자, 한 장면 = 1~2문장).`;
+    if (!['card', 'clip'].includes(s.show)) return `장면 ${i + 1}번 show 는 card 또는 clip.`;
+    if (s.show === 'card' && (!s.card || !CARD_KINDS.includes(s.card.kind))) return `장면 ${i + 1}번 card.kind 는 ${CARD_KINDS.join('·')} 중 하나.`;
+    if (s.show === 'clip' && !(s.clip && String(s.clip.query || '').trim())) return `장면 ${i + 1}번 clip.query (필요한 화면 설명)이 없어요.`;
+  }
+  const total = j.scenes.reduce((a, s) => a + clean(s.say).length, 0), want = minutes * 60 * CPS;
+  if (minutes && (total < want * 0.65 || total > want * 1.4)) return `내레이션이 모두 ${total}자예요. ${minutes}분이면 ${Math.round(want * 0.8)}~${Math.round(want * 1.15)}자 정도로.`;
+  const cards = j.scenes.filter(s => s.show === 'card').length / j.scenes.length;
+  if (cards < 0.25 || cards > 0.6) return `카드 장면 비율이 ${Math.round(cards * 100)}% 예요 (35~45% 로).`;
+  if (!Array.isArray(j.titles) || j.titles.length < 3) return 'titles 가 3개 이상 있어야 해요.';
+  if (!j.thumb || !clean(j.thumb.l1) || !clean(j.thumb.l2)) return 'thumb.l1, thumb.l2 가 있어야 해요.';
+  return '';
+}
+const str = (v, n) => String(v ?? '').slice(0, n);
+const strs = (a, k, n) => (Array.isArray(a) ? a : []).map(x => str(x, n)).filter(Boolean).slice(0, k);
+function normCard(c) {
+  if (!c || typeof c !== 'object') return null;
+  const side = o => ({ name: str(o && o.name, 30), items: strs(o && o.items, 4, 40) });
+  return { kind: CARD_KINDS.includes(c.kind) ? c.kind : 'title', title: str(c.title, 60), sub: str(c.sub, 80), items: strs(c.items, 5, 50), value: str(c.value, 16), left: side(c.left), right: side(c.right) };
+}
+export function normScenes(list) {
+  return (Array.isArray(list) ? list : []).slice(0, 150).map((s, i) => ({
+    id: str(s.id || 's' + (i + 1), 12), part: PARTS.includes(s.part) ? s.part : 'point', say: str(s.say, 200), show: s.show === 'clip' ? 'clip' : 'card',
+    card: normCard(s.card) || { kind: 'title', title: clean(s.say).slice(0, 24), sub: '', items: [], value: '', left: { name: '', items: [] }, right: { name: '', items: [] } },
+    clip: { query: str(s.clip && s.clip.query, 120), url: str(s.clip && s.clip.url, 600).trim(), start: str(s.clip && s.clip.start, 16).trim(), note: str(s.clip && s.clip.note, 120) },
+    dur: Number.isFinite(+s.dur) ? +s.dur : 0, vt: str(s.vt, 200),
+  }));
+}
+
+// 설명 카드 HTML (1920x1080). 마스코트 = 브랜드/matstory_mascot.png (투명 배경 전신) → 없으면 프로필 동그라미
+export function cardHtml(card, o) {
+  const len = [...String(card.title || '')].length, tsz = len <= 12 ? 118 : len <= 20 ? 96 : len <= 32 ? 76 : 62;
+  const a = o.accent || ACCENTS[0], k = card.kind, li = (x, n) => `<div class="li"><b style="background:${a}">${n}</b><span>${hesc(x)}</span></div>`;
+  const side = (s, c) => `<div class="vc" style="border-color:${c}"><div class="vn" style="color:${c}">${hesc(s.name)}</div>${(s.items || []).map(x => `<div class="vi">${hesc(x)}</div>`).join('')}</div>`;
+  const body = k === 'chapter' ? `<div class="lab" style="color:${a}">POINT</div><div class="t" style="font-size:${Math.max(tsz, 96)}px">${hesc(card.title)}</div>${card.sub ? `<div class="s big" style="color:${a}">${hesc(card.sub)}</div>` : ''}`
+    : k === 'list' ? `<div class="t sm">${hesc(card.title)}</div>${card.sub ? `<div class="s" style="color:${a}">${hesc(card.sub)}</div>` : ''}<div class="ls">${card.items.map((x, i) => li(x, i + 1)).join('')}</div>`
+    : k === 'number' ? `<div class="n" style="color:${a}">${hesc(card.value)}</div><div class="t sm">${hesc(card.title)}</div>${card.sub ? `<div class="s" style="color:#cfd3d8">${hesc(card.sub)}</div>` : ''}`
+    : k === 'vs' ? `<div class="t sm">${hesc(card.title)}</div><div class="vs">${side(card.left, a)}<div class="vx">VS</div>${side(card.right, '#cfd3d8')}</div>`
+    : k === 'quote' ? `<div class="q" style="font-size:${Math.min(92, tsz)}px">“${hesc(card.title)}”</div>${card.sub ? `<div class="s" style="color:${a}">— ${hesc(card.sub)}</div>` : ''}`
+    : `<div class="t" style="font-size:${tsz}px">${hesc(card.title)}</div>${card.sub ? `<div class="s" style="color:${a}">${hesc(card.sub)}</div>` : ''}`;
+  const art = o.mascot ? `<img class="ms" src="${o.mascot}">` : o.avatar ? `<img class="av" src="${o.avatar}" style="box-shadow:0 0 0 14px #0b0d10,0 0 0 20px ${a}55,0 30px 120px #000">` : '';
+  return `<!doctype html><html><head><meta charset="utf-8"><link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Noto+Sans+KR:wght@500;700;900&display=block" rel="stylesheet"><style>
+html,body{margin:0;width:1920px;height:1080px;overflow:hidden;background:#0b0d10;font-family:'Noto Sans KR','Apple SD Gothic Neo',sans-serif;color:#f4f5f6}
+.bg{position:absolute;inset:0;background:radial-gradient(ellipse 55% 75% at 76% 58%,#2b313b 0%,#13161b 58%,#08090b 100%)}
+.bg:after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,rgba(8,9,11,.92) 0%,rgba(8,9,11,.55) 48%,rgba(8,9,11,0) 70%)}
+.ms{position:absolute;right:40px;bottom:-10px;height:1000px;filter:drop-shadow(0 30px 60px #000)}
+.av{position:absolute;right:200px;top:240px;width:560px;height:560px;border-radius:50%;object-fit:cover}
+.L{position:absolute;left:140px;top:0;bottom:0;width:920px;display:flex;flex-direction:column;justify-content:center;gap:30px}
+.lab{font-family:'Black Han Sans';font-size:40px;letter-spacing:8px}
+.t{font-family:'Black Han Sans';font-size:118px;line-height:1.08;letter-spacing:-2px;word-break:keep-all}.t.sm{font-size:84px}
+.s{font-size:46px;font-weight:700;line-height:1.35;word-break:keep-all}.s.big{font-size:58px}
+.ls{display:flex;flex-direction:column;gap:18px;margin-top:6px}
+.li{display:flex;gap:24px;align-items:center;font-size:50px;font-weight:700;background:rgba(255,255,255,.06);padding:18px 28px;border-radius:12px}
+.li b{flex:none;width:58px;height:58px;border-radius:50%;display:grid;place-items:center;color:#0b0d10;font-size:34px;font-weight:900}
+.n{font-family:'Black Han Sans';font-size:270px;line-height:.95;letter-spacing:-4px}
+.vs{display:flex;gap:26px;align-items:stretch;margin-top:10px}.vc{flex:1;border:4px solid;border-radius:18px;padding:26px 30px;background:rgba(255,255,255,.04)}
+.vn{font-family:'Black Han Sans';font-size:64px;margin-bottom:12px}.vi{font-size:40px;font-weight:700;line-height:1.5}.vx{align-self:center;font-family:'Black Han Sans';font-size:56px;color:#8a9099}
+.q{font-family:'Black Han Sans';font-size:92px;line-height:1.2;word-break:keep-all}
+.lg{position:absolute;left:44px;top:36px;height:58px;opacity:.9}
+</style></head><body><div class="bg"></div>${art}<div class="L">${body}</div>${o.logo ? `<img class="lg" src="${o.logo}">` : ''}</body></html>`;
+}
+export function thumbHtml(t, o) {
+  return `<!doctype html><html><head><meta charset="utf-8"><link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&display=block" rel="stylesheet"><style>
+html,body{margin:0;width:1280px;height:720px;overflow:hidden;background:#07080a}
+.bg{position:absolute;inset:0;background:radial-gradient(ellipse 50% 80% at 78% 50%,#3a1216 0%,#16090b 55%,#07080a 100%)}
+.ms{position:absolute;right:10px;bottom:-20px;height:760px;filter:drop-shadow(0 20px 40px #000)}
+.av{position:absolute;right:90px;top:120px;width:460px;height:460px;border-radius:50%;object-fit:cover;box-shadow:0 0 0 12px #07080a,0 0 0 18px #D3242E,0 30px 90px #000}
+.T{position:absolute;left:56px;top:0;bottom:0;width:760px;display:flex;flex-direction:column;justify-content:center;gap:6px;transform:skewX(-7deg)}
+.l{font-family:'Black Han Sans';line-height:1.02;letter-spacing:-3px;white-space:nowrap;-webkit-text-stroke:3px #000;paint-order:stroke fill;text-shadow:0 8px 0 #000}
+.l1{color:#fff;font-size:${o.s1}px}.l2{color:#FF2B35;font-size:${o.s2}px}
+.ar{position:absolute;left:${o.arrowX}px;top:330px;width:120px;height:60px}
+</style></head><body><div class="bg"></div>${o.mascot ? `<img class="ms" src="${o.mascot}">` : o.avatar ? `<img class="av" src="${o.avatar}">` : ''}
+<div class="T"><div class="l l1">${hesc(t.l1)}</div><div class="l l2">${hesc(t.l2)}</div></div></body></html>`;
+}
+
+export function createLongform({ root, homeRoot }) {
+  fs.mkdirSync(root, { recursive: true });
+  const jobs = new Map();
+  const p = (J, ...a) => path.join(J.dir, ...a);
+  const save = J => { fs.writeFileSync(p(J, 'job.json') + '.tmp', JSON.stringify(J.s, null, 1)); fs.renameSync(p(J, 'job.json') + '.tmp', p(J, 'job.json')); };
+  for (const id of fs.readdirSync(root)) {
+    try { const s = JSON.parse(fs.readFileSync(path.join(root, id, 'job.json'), 'utf8')); if (s.run && s.run.status === 'running') s.run = { ...s.run, status: 'error', msg: '실행기가 다시 켜져서 멈췄어요. 다시 눌러 주세요.' }; jobs.set(id, { id, dir: path.join(root, id), s, ctrl: {} }); } catch {}
+  }
+  const get = id => { const J = jobs.get(String(id || '')); if (!J) throw new StepError('없는 롱폼 작업이에요.'); return J; };
+  const brand = rel => { const f = path.join(homeRoot, '브랜드', rel); return exists(f) ? f : ''; };
+  const fileUrl = f => 'file://' + f.split(path.sep).map(encodeURIComponent).join('/');
+  const art = () => ({ mascot: brand('matstory_mascot.png') ? fileUrl(brand('matstory_mascot.png')) : '', avatar: brand('matstory_avatar.png') ? fileUrl(brand('matstory_avatar.png')) : '', logo: brand('matstory_mark.png') ? fileUrl(brand('matstory_mark.png')) : '' });
+  const timeline = J => { let t = 0; return J.s.scenes.map(s => { const d = Math.max(1.4, (s.dur || clean(s.say).length / CPS) + 0.2), a = t; t += d; return { a, b: t, d }; }); };
+  const detail = J => {
+    const tl = timeline(J), total = tl.length ? tl[tl.length - 1].b : 0, rd = f => { try { return fs.readFileSync(p(J, f), 'utf8'); } catch { return ''; } };
+    return { ok: true, id: J.id, ...J.s, total: Math.round(total), voiced: J.s.scenes.filter(s => s.dur && s.vt === clean(s.say)).length,
+      clipsReady: J.s.scenes.filter(s => s.show === 'clip' && s.clipFile && exists(p(J, s.clipFile))).length,
+      research: exists(p(J, '조사/research.md')), outFile: exists(p(J, '결과/롱폼.mp4')) ? '결과/롱폼.mp4' : '', previewFile: exists(p(J, '결과/미리보기.mp4')) ? '결과/미리보기.mp4' : '',
+      thumbFile: exists(p(J, '결과/썸네일.jpg')) ? '결과/썸네일.jpg' : '', upload: rd('결과/업로드.txt'), voices: LF_VOICES, mascot: !!brand('matstory_mascot.png'), chrome: !!CHROME, mascotPath: path.join(homeRoot, '브랜드', 'matstory_mascot.png') };
+  };
+
+  function start(b) {
+    const topic = str(b.topic, 120).trim(); if (!topic) throw new StepError('주제를 적어 주세요.');
+    const id = new Date().toISOString().slice(0, 16).replace(/[-:T]/g, '') + '_' + (sanitize(topic, 24) || 'longform');
+    const J = { id, dir: path.join(root, id), s: {}, ctrl: {} };
+    for (const d of ['조사', '목소리', '카드', '소스', '조각', '결과']) fs.mkdirSync(p(J, d), { recursive: true });
+    J.s = { created: Date.now(), topic, angle: str(b.angle, 400), minutes: [3, 4, 5, 6, 7, 8].includes(+b.minutes) ? +b.minutes : 5, voice: LF_VOICES.includes(b.voice) ? b.voice : 'Eddy', rate: 205,
+      title: '', titles: [], thumb: { l1: '', l2: '' }, desc: '', tags: [], sources: [], scenes: [], done: {}, run: null };
+    jobs.set(id, J); save(J); return detail(J);
+  }
+  function update(J, b) {
+    if (J.s.run && J.s.run.status === 'running') throw new StepError('작업이 도는 중이에요. 끝나거나 멈춘 뒤 바꿔 주세요.');
+    for (const k of ['topic', 'angle', 'title', 'desc']) if (typeof b[k] === 'string') J.s[k] = b[k].slice(0, k === 'desc' ? 3000 : 400);
+    if ([3, 4, 5, 6, 7, 8].includes(+b.minutes)) J.s.minutes = +b.minutes;
+    if (LF_VOICES.includes(b.voice)) J.s.voice = b.voice;
+    if (+b.rate >= 140 && +b.rate <= 240) J.s.rate = Math.round(+b.rate);
+    if (b.thumb && typeof b.thumb === 'object') J.s.thumb = { l1: str(b.thumb.l1 ?? J.s.thumb.l1, 20), l2: str(b.thumb.l2 ?? J.s.thumb.l2, 20) };
+    if (Array.isArray(b.scenes)) { const old = new Map(J.s.scenes.map(s => [s.id, s])); J.s.scenes = normScenes(b.scenes).map(s => { const o = old.get(s.id) || {}; return { ...s, dur: o.dur || 0, vt: o.vt || '', clipFile: o.clipFile && o.clipKey === clipKey(s, o) ? o.clipFile : '', clipKey: o.clipKey || '' }; }); }
+    save(J); return detail(J);
+  }
+  const clipKey = (s, o = s) => sha([s.clip.url, s.clip.start, Math.round(((o.dur || s.dur) || clean(s.say).length / CPS) * 10)].join('|'));
+
+  // ---- 1 대본 (Claude, 조사 포함) ----
+  async function stepScript(J, ctx) {
+    const st = AI_STYLES['yt-mat'], min = J.s.minutes, chars = Math.round(min * 60 * CPS * 0.95), rs = p(J, '조사/research.md');
+    const E = { dir: J.dir, p: (...a) => p(J, ...a) };
+    ctx.log(`Claude 가 조사하고 대본을 써요 (${min}분, 내레이션 약 ${chars}자) · 3~8분`);
+    const j = await askClaude(E, ctx, `${skills(ctx, ['source-check-research', 'hook-first-script'])}너는 레슬링·그래플링 해설 유튜브 채널 "MAT STORY"(${st.handle})의 롱폼 작가다.
+화자: ${st.voice}
+이번 할 일: "헬마드(헬스 건강 정보 채널)" 식 과학 해설 롱폼 대본. 길이 ${min}분, 내레이션 모두 약 ${chars}자 (한국어 초당 6.5자).
+주제: ${J.s.topic}${J.s.angle ? `\n내 각도·하고 싶은 말: ${J.s.angle}` : ''}
+
+먼저 할 일: 이 주제를 source-check-research 방식(한·영 WebSearch, A/B/C 등급, 교차 확인, 확인 못 한 것 표시)으로 조사해서 Write 도구로 ${rs} 에 저장한다. 연구 논문·메타분석·공식 통계(UWW, 올림픽, UFC Stats 등)를 찾는다. 대본의 숫자·연구·인용은 A·B 등급만 쓴다. 지어내지 않는다.
+
+대본 구조 (헬마드 공식, 순서 그대로):
+1) hook (0~20초): 유명 선수·코치의 말 또는 흔한 통념 하나 + 질문 2~3개. 결론을 다 말하지 않는다. 예 "올림픽 레슬러를 만나 본 사람들은 다 똑같은 말을 합니다. '힘이 사람 힘이 아니다.' 근육이 더 큰 보디빌더보다 왜 셀까요?"
+2) intro: "안녕하세요, 퇴근 후 레슬링 분석 MAT STORY 입니다." + 오늘 무엇을 풀지 약속 한 문장.
+3) point 3~5개: 전환어 고정 ("자, 첫 번째는 ~입니다", "자, 다음은 ~", "그리고 하나 더", "마지막으로"). 포인트 시작마다 chapter 카드. 포인트마다 연구·숫자 하나 이상 + 직장인 생활체육 레슬러로서 체감·실천 한 줄.
+4) twist 한 번: "그런데 이렇게 단순한데 왜 ~?" 같은 의외의 원인.
+5) summary: list 카드로 체크리스트 3~5줄 ("결국, ~는 이렇게 정리됩니다").
+6) cta: 구독·좋아요·알림 부탁 + 고정 인사 "오늘도 매트 위에서 다치지 마시고요, 퇴근 후에 또 뵙겠습니다."
+말투: 존댓말, 짧은 문장, "~거든요 / ~죠 / ~는 겁니다". 수치·연도를 자주 말한다. 영상에 없는 일화를 지어내지 않는다.
+
+장면(scenes): 한 장면 = 내레이션 1~2문장 (15~60자, 2~8초). 장면마다 화면을 정한다:
+- show "card" (전체의 35~45%): card.kind = chapter(title "첫 번째" 처럼 번호, sub 포인트 이름) / title(큰 제목 + sub 부제) / list(title + items 2~5개) / number(value 큰 숫자 예 "2.3배", title 설명, sub 출처 예 "2019 메타분석") / vs(title, left {name, items}, right {name, items}) / quote(title = 인용문, sub = 누가). 카드 글은 짧게 (title 14자 안팎, items 각 16자 안팎).
+- show "clip": clip.query = 어떤 실제 영상이 필요한지 구체적으로 (예 "레슬러 그립 파이팅 클로즈업", "UWW 결승 들어 던지기 장면", "체육관 스파링"). 남의 경기 영상을 길게 쓰지 않도록 clip 장면은 8초 이하.
+part: hook | intro | point | twist | summary | cta
+
+또 정할 것:
+- titles: 제목 후보 6개 (헬마드 공식: "안타깝게도, ~는 정말 이렇게 ~합니다..", "~하는 과학적인 이유", "~ (과학 근거 기반)", 따옴표 핵심어 '…'). 40자 이내.
+- thumb: l1 (흰 줄, 8자 이내), l2 (빨간 줄, 8자 이내). 예 l1 "레슬러는 왜", l2 "힘이 셀까?"
+- desc: 설명란 첫 두 줄 (검색어 포함, 120자 이내)
+- tags: 10개
+- sources: 대본에 쓴 사실과 출처 [{"fact":"","url":"","grade":"A|B"}]
+
+JSON 하나만 답해라:
+{"titles":[""],"thumb":{"l1":"","l2":""},"desc":"","tags":[""],"sources":[{"fact":"","url":"","grade":"A"}],
+"scenes":[{"part":"hook","say":"","show":"clip","clip":{"query":""}},{"part":"point","say":"","show":"card","card":{"kind":"chapter","title":"첫 번째","sub":""}},{"part":"point","say":"","show":"card","card":{"kind":"number","value":"","title":"","sub":""}}]}`, x => scriptErrors(x, min));
+    J.s.titles = strs(j.titles, 8, 80); J.s.title = J.s.title || J.s.titles[0] || J.s.topic;
+    J.s.thumb = { l1: str(j.thumb.l1, 20), l2: str(j.thumb.l2, 20) }; J.s.desc = str(j.desc, 600); J.s.tags = strs(j.tags, 15, 40);
+    J.s.sources = (Array.isArray(j.sources) ? j.sources : []).slice(0, 30).map(x => ({ fact: str(x.fact, 200), url: str(x.url, 400), grade: str(x.grade, 2) }));
+    J.s.scenes = normScenes(j.scenes.map((s, i) => ({ ...s, id: 's' + (i + 1) })));
+    ctx.log(`대본 완성: 장면 ${J.s.scenes.length}개 · 카드 ${J.s.scenes.filter(s => s.show === 'card').length}개 · 영상 ${J.s.scenes.filter(s => s.show === 'clip').length}개`);
+  }
+
+  // ---- 2 목소리 (맥 say, 고친 장면만) ----
+  async function stepVoice(J, ctx) {
+    if (!J.s.scenes.length) throw new StepError('대본을 먼저 만들어 주세요.');
+    const todo = J.s.scenes.filter(s => !(s.dur && s.vt === clean(s.say) && s.vf && exists(p(J, s.vf)) && s.vv === J.s.voice + J.s.rate));
+    ctx.log(`목소리 ${todo.length}개 만들어요 (${J.s.voice}, 고친 장면만)`);
+    for (const [i, s] of todo.entries()) {
+      if (ctx.aborted()) throw new StopError('멈췄어요');
+      const t = clean(s.say), f = `목소리/${s.id}_${sha(t + J.s.voice + J.s.rate)}.aiff`;
+      if (!exists(p(J, f))) await run('/usr/bin/say', ['-v', sayVoice(J.s.voice), '-r', String(J.s.rate), '-o', p(J, f), '--', t], ctx);
+      const dd = (await probe(p(J, f), ctx)).duration || 0;
+      if (dd < Math.max(0.4, t.length / 25)) { fs.rmSync(p(J, f), { force: true }); throw new StepError(`장면 ${s.id} 목소리가 비었어요 (${J.s.voice} 한국어 음성이 이 맥에 있는지 확인: 시스템 설정 → 손쉬운 사용 → 읽기 및 말하기).`); }
+      s.vf = f; s.vt = t; s.vv = J.s.voice + J.s.rate; s.dur = Math.round(dd * 100) / 100;
+      ctx.pct(Math.round((i + 1) / todo.length * 100)); if (i % 8 === 7) save(J);
+    }
+    const tl = timeline(J); ctx.log(`목소리 끝 · 전체 길이 약 ${mmss(tl.length ? tl[tl.length - 1].b : 0)}`);
+  }
+
+  // ---- 3 영상 장면 받기 (내가 넣은 링크·시작 시각에서 그 장면 길이만큼) ----
+  async function stepClips(J, ctx) {
+    const want = J.s.scenes.filter(s => s.show === 'clip' && s.clip.url);
+    if (!want.length) throw new StepError('영상 장면에 링크를 하나도 안 넣었어요. 링크가 없는 영상 장면은 만들기에서 설명 카드로 그려요.');
+    for (const [i, s] of want.entries()) {
+      if (ctx.aborted()) throw new StopError('멈췄어요');
+      const key = clipKey(s), f = `소스/${s.id}_${key}.mp4`;
+      if (s.clipFile === f && exists(p(J, f))) continue;
+      const a = secOf(s.clip.start) || 0, len = Math.min(12, Math.max(2, (s.dur || clean(s.say).length / CPS) + 1));
+      ctx.log(`장면 ${s.id} 받는 중 (${mmss(a)}부터 ${len.toFixed(1)}초)`);
+      try {
+        if (/^https?:\/\//.test(s.clip.url)) await run(YTDLP, ['--no-warnings', '--no-playlist', '-f', SRC_FORMAT, '--merge-output-format', 'mp4', '--download-sections', `*${a}-${a + len}`, '--force-keyframes-at-cuts', '--ffmpeg-location', path.dirname(FFMPEG), '-o', p(J, f), s.clip.url], ctx);
+        else { const src = s.clip.url.replace(/^~(?=\/)/, HOME); if (!exists(src)) throw new StepError('파일이 없어요: ' + src); await ff(['-y', '-ss', String(a), '-t', String(len), '-i', src, '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20', '-an', p(J, f)], ctx); }
+      } catch (e) { if (e instanceof StopError) throw e; ctx.log(`  장면 ${s.id} 못 받았어요 (카드로 그려요): ${String(lastLines(e.err) || e.message).slice(0, 140)}`); continue; }
+      if (exists(p(J, f))) { s.clipFile = f; s.clipKey = key; }
+      ctx.pct(Math.round((i + 1) / want.length * 100)); save(J);
+    }
+  }
+
+  // 크롬으로 HTML 한 장 찍기
+  async function shot(html, png, w, h, ctx) {
+    const hf = png.replace(/\.png$/, '.html'); fs.writeFileSync(hf, html); try { fs.unlinkSync(png); } catch {}
+    await new Promise((res, rej) => { const c = spawn(CHROME, ['--headless=new', '--disable-gpu', '--hide-scrollbars', '--no-first-run', '--allow-file-access-from-files', `--user-data-dir=${path.join(os.tmpdir(), 'fieldnote-chrome-lf')}`, '--virtual-time-budget=6000', `--window-size=${w},${h}`, `--screenshot=${png}`, fileUrl(hf)], { stdio: 'ignore' }); ctx.setChild?.(c);
+      const t = setTimeout(() => { try { c.kill('SIGKILL'); } catch {} }, 45000); c.on('exit', () => { clearTimeout(t); res(); }); c.on('error', e => { clearTimeout(t); rej(e); }); });
+    fs.rmSync(hf, { force: true });
+    if (!exists(png)) throw new StepError('크롬으로 카드를 못 그렸어요.');
+  }
+  // 아래 자막: 한 줄 26자 안팎으로 나눠 차례로 (헬마드처럼 한 줄씩)
+  function pieces(t) { const ws = clean(t).split(' '), out = ['']; for (const w of ws) { if (out[out.length - 1] && (out[out.length - 1] + ' ' + w).length > 26) out.push(w); else out[out.length - 1] = (out[out.length - 1] + ' ' + w).trim(); } return out.filter(Boolean); }
+  const ts = x => { x = Math.max(0, x); return `${Math.floor(x / 3600)}:${String(Math.floor(x % 3600 / 60)).padStart(2, '0')}:${(x % 60).toFixed(2).padStart(5, '0')}`; };
+  const assEsc = s => String(s).replace(/[{}\\]/g, '');
+
+  // ---- 4 만들기 ----
+  async function stepRender(J, ctx, opts = {}) {
+    if (!CHROME) throw new StepError('크롬이 없어서 설명 카드를 못 그려요. Google Chrome 을 설치해 주세요.');
+    await stepVoice(J, { ...ctx, pct: () => {} });
+    const A = art(), tl = timeline(J), upto = opts.preview ? 40 : Infinity;
+    const scenes = J.s.scenes.map((s, i) => ({ s, ...tl[i] })).filter(x => x.a < upto);
+    let ci = 0; const chap = J.s.scenes.map(s => (s.show === 'card' && s.card.kind === 'chapter' ? ++ci : ci));
+    ctx.log(`장면 ${scenes.length}개를 그려 이어 붙여요${opts.preview ? ' (앞 40초 미리보기)' : ''}`);
+    const parts = [];
+    for (const [i, x] of scenes.entries()) {
+      if (ctx.aborted()) throw new StopError('멈췄어요');
+      const s = x.s, useClip = s.show === 'clip' && s.clipFile && exists(p(J, s.clipFile));
+      const seg = `조각/${s.id}_${sha(['v2', useClip ? s.clipFile : s.show === 'card' ? JSON.stringify(s.card) : s.say, s.vf, x.d.toFixed(2), A.mascot, A.avatar].join('|'))}.mp4`;
+      if (!exists(p(J, seg))) {
+        const voice = ['-i', p(J, s.vf)], aF = `[1:a]aresample=48000,aformat=channel_layouts=stereo,apad=whole_dur=${x.d.toFixed(3)}[a]`;
+        if (useClip) {
+          await ff(['-y', '-i', p(J, s.clipFile), ...voice, '-filter_complex', `[0:v]scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080,setsar=1,fps=30,tpad=stop_mode=clone:stop_duration=${x.d.toFixed(3)},trim=duration=${x.d.toFixed(3)},format=yuv420p[v];${aF}`,
+            '-map', '[v]', '-map', '[a]', '-t', x.d.toFixed(3), '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20', '-c:a', 'aac', '-b:a', '160k', p(J, seg)], ctx);
+        } else {
+          const card = s.show === 'card' ? s.card : { kind: 'title', title: clean(s.say), sub: '' };
+          const png = p(J, `카드/${sha('v2' + JSON.stringify(card) + A.mascot + A.avatar + chap[J.s.scenes.indexOf(s)])}.png`);
+          if (!exists(png)) await shot(cardHtml(card, { ...A, logo: '', accent: ACCENTS[(chap[J.s.scenes.indexOf(s)] || 0) % ACCENTS.length] }), png, 1920, 1080, ctx);
+          // 카드는 아주 천천히 다가가요 (정지 화면 느낌 줄이기)
+          await ff(['-y', '-loop', '1', '-framerate', '30', '-t', x.d.toFixed(3), '-i', png, ...voice, '-filter_complex', `[0:v]scale=2016:1134,zoompan=z='min(1+0.0006*on,1.04)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=1:s=1920x1080:fps=30,setsar=1,format=yuv420p[v];${aF}`,
+            '-map', '[v]', '-map', '[a]', '-t', x.d.toFixed(3), '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20', '-c:a', 'aac', '-b:a', '160k', p(J, seg)], ctx);
+        }
+      }
+      parts.push(seg); ctx.pct(Math.round((i + 1) / scenes.length * 85));
+    }
+    const list = p(J, '조각/목록.txt'); fs.writeFileSync(list, parts.map(f => `file '${p(J, f).replace(/'/g, "'\\''")}'`).join('\n'));
+    const body = p(J, '조각/본편.mp4'); await ff(['-y', '-f', 'concat', '-safe', '0', '-i', list, '-c', 'copy', body], ctx);
+    // 자막 (아래 어두운 상자) + 왼쪽 위 로고 + 배경음악
+    const ev = [];
+    for (const x of scenes) { const ps = pieces(x.s.say), tot = ps.reduce((a, q) => a + q.length, 0) || 1; let t = x.a; for (const q of ps) { const d = (x.d - 0.15) * q.length / tot; ev.push(`Dialogue: 0,${ts(t)},${ts(t + d)},Sub,,0,0,0,,${assEsc(q)}`); t += d; } }
+    const assF = p(J, '조각/자막.ass');
+    fs.writeFileSync(assF, `[Script Info]\nScriptType: v4.00+\nPlayResX: 1920\nPlayResY: 1080\nWrapStyle: 2\nScaledBorderAndShadow: yes\n\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\nStyle: Sub,${FONT_NAME},50,&H00FFFFFF&,&H000000FF&,&H70000000&,&H70000000&,-1,0,0,0,100,100,0,0,3,16,0,2,0,0,58,1\n\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n${ev.join('\n')}\n`);
+    const bgmDir = path.join(homeRoot, '소리/BGM'), bgm = exists(bgmDir) ? fs.readdirSync(bgmDir).filter(f => /\.(mp3|m4a|wav|aac)$/i.test(f)).sort()[0] : null;
+    const mark = brand('matstory_mark.png'), q = s => s.replace(/\\/g, '/').replace(/:/g, '\\:').replace(/'/g, "\\'");
+    const total = scenes.length ? scenes[scenes.length - 1].b : 0, out = p(J, opts.preview ? '결과/미리보기.mp4' : '결과/롱폼.mp4');
+    const ins = ['-i', body, ...(mark ? ['-i', mark] : []), ...(bgm ? ['-stream_loop', '-1', '-i', path.join(bgmDir, bgm)] : [])], bi = mark ? 2 : 1;
+    const vf = `${mark ? '[1:v]scale=-1:60,format=rgba,colorchannelmixer=aa=0.85[lg];[0:v][lg]overlay=40:32[vl];[vl]' : '[0:v]'}subtitles=filename='${q(assF)}':fontsdir='${q(FONT_DIR)}'[v]`;
+    const af = bgm ? `;[${bi}:a]volume=0.07,atrim=0:${total.toFixed(2)},afade=t=out:st=${Math.max(0, total - 3).toFixed(2)}:d=3[bg];[0:a][bg]amix=inputs=2:duration=first:normalize=0[a]` : ';[0:a]anull[a]';
+    ctx.log(`합치는 중${bgm ? ' · BGM ' + bgm : ' · BGM 없음 (~/Desktop/유투브/소리/BGM 에 넣으면 깔려요)'}…`);
+    await ff(['-y', ...ins, '-filter_complex', vf + af, '-map', '[v]', '-map', '[a]', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20', '-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart', '-t', total.toFixed(2), out], ctx);
+    if (!opts.preview) writeUpload(J, tl);
+    ctx.log(`완성 (${mmss(total)}) · 아래에서 바로 볼 수 있어요`);
+  }
+  // 업로드 글: 제목 · 설명 두 줄 · 챕터(번호 카드 시각) · 출처
+  function writeUpload(J, tl) {
+    const ch = [['0:00', '시작']]; J.s.scenes.forEach((s, i) => { if (s.show === 'card' && s.card.kind === 'chapter' && tl[i].a > 8) ch.push([mmss(tl[i].a), clean(`${s.card.title} ${s.card.sub}`)]); });
+    const sum = J.s.scenes.findIndex(s => s.part === 'summary'); if (sum > 0 && tl[sum].a > 8) ch.push([mmss(tl[sum].a), '정리']);
+    const clips = [...new Set(J.s.scenes.filter(s => s.show === 'clip' && s.clipFile && /^https?:/.test(s.clip.url)).map(s => s.clip.url))];
+    const txt = [`제목: ${J.s.title}`, '', J.s.desc, '', ...(ch.length >= 3 ? ch.map(([t, n]) => `${t} ${n}`) : []), '',
+      ...(J.s.sources.length ? ['참고 자료', ...J.s.sources.map(s => `- ${s.fact}${s.url ? ' ' + s.url : ''}`)] : []), '',
+      ...(clips.length ? ['영상 출처', ...clips.map(u => '- ' + u)] : []), '', (J.s.tags || []).map(t => '#' + String(t).replace(/\s+/g, '')).join(' ')].join('\n').replace(/\n{3,}/g, '\n\n');
+    fs.writeFileSync(p(J, '결과/업로드.txt'), txt.trim() + '\n');
+  }
+
+  // ---- 5 썸네일 ----
+  async function stepThumb(J, ctx) {
+    if (!CHROME) throw new StepError('크롬이 없어서 썸네일을 못 그려요.');
+    const t = { l1: clean(J.s.thumb.l1), l2: clean(J.s.thumb.l2) }; if (!t.l1 || !t.l2) throw new StepError('썸네일 두 줄을 적어 주세요.');
+    const n = s => [...s].reduce((a, c) => a + (c === ' ' ? 0.3 : /[ -~]/.test(c) ? 0.55 : 1), 0), fit = (s, base) => Math.min(base, Math.floor(700 / Math.max(1, n(s))));
+    const png = p(J, '결과/썸네일.png');
+    await shot(thumbHtml(t, { ...art(), s1: fit(t.l1, 150), s2: fit(t.l2, 170) }), png, 1280, 720, ctx);
+    await ff(['-y', '-i', png, '-q:v', '2', p(J, '결과/썸네일.jpg')], ctx); fs.rmSync(png, { force: true });
+    ctx.log('썸네일 완성');
+  }
+
+  const STEPS = { script: stepScript, voice: stepVoice, clips: stepClips, render: stepRender, thumb: stepThumb };
+  function runStep(J, step, opts = {}) {
+    const fn = STEPS[step]; if (!fn) throw new StepError('없는 단계예요: ' + step);
+    if (J.s.run && J.s.run.status === 'running') throw new StepError('다른 단계가 도는 중이에요.');
+    if (step !== 'script' && !J.s.scenes.length) throw new StepError('대본을 먼저 만들어 주세요.');
+    const R = J.s.run = { step, status: 'running', pct: 0, msg: '', log: [], started: Date.now(), preview: !!opts.preview };
+    const ctrl = J.ctrl = { aborted: false, child: null };
+    const ctx = { log: m => { R.log.push(String(m)); if (R.log.length > 80) R.log.splice(0, R.log.length - 80); R.msg = String(m); }, pct: n => { R.pct = n; }, aborted: () => ctrl.aborted, setChild: c => { ctrl.child = c; } };
+    save(J);
+    (async () => {
+      try { await fn(J, ctx, opts); R.status = 'done'; R.pct = 100; J.s.done[step + (opts.preview ? '_preview' : '')] = Date.now(); }
+      catch (e) { R.status = ctrl.aborted || e instanceof StopError ? 'stopped' : 'error'; R.msg = e instanceof StepError || e instanceof StopError ? e.message : `${e.message} ${lastLines(e.err, 2)}`; ctx.log(R.msg); }
+      R.ended = Date.now(); save(J);
+    })();
+    return detail(J);
+  }
+  function stop(J) { if (J.ctrl) { J.ctrl.aborted = true; try { J.ctrl.child?.kill('SIGTERM'); } catch {} } }
+
+  // /lf/list · /lf/start · /lf/<id> · /lf/<id>/save|run|stop|delete
+  async function route(method, pathname, body) {
+    try {
+      if (pathname === '/lf/list' && method === 'GET') return { json: { ok: true, items: [...jobs.values()].sort((a, b) => b.s.created - a.s.created).map(J => ({ id: J.id, topic: J.s.topic, title: J.s.title, created: J.s.created, running: J.s.run?.status === 'running', scenes: J.s.scenes.length, out: exists(p(J, '결과/롱폼.mp4')) })) } };
+      if (pathname === '/lf/start' && method === 'POST') return { json: start(body || {}) };
+      const m = /^\/lf\/([^/]+)(?:\/(save|run|stop))?$/.exec(pathname); if (!m) return null;
+      const J = get(decodeURIComponent(m[1])), act = m[2] || '';
+      if (!act && method === 'GET') return { json: detail(J) };
+      if (act === 'save' && method === 'POST') return { json: update(J, body || {}) };
+      if (act === 'run' && method === 'POST') { const b = body || {}; if (Object.keys(b).some(k => k !== 'step' && k !== 'preview')) update(J, b); return { json: runStep(J, b.step, { preview: !!b.preview }) }; }
+      if (act === 'stop' && method === 'POST') { stop(J); return { json: { ok: true } }; }
+      return null;
+    } catch (e) { if (e instanceof StepError) { const x = new Error(e.message); x.code = 400; throw x; } throw e; }
+  }
+  return { route, dirOf: id => get(id).dir, shutdown: () => { for (const J of jobs.values()) stop(J); }, anyRunning: () => [...jobs.values()].some(J => J.s.run && J.s.run.status === 'running') };
+}

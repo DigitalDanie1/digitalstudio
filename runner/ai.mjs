@@ -1738,3 +1738,6 @@ JSON 하나만 답해라: {"topics":[{"n":번호,"title":"","angle":"","hook":""
   if (!j.topics.length) throw new StepError(`링크 속 영상 ${cands.length}개 중에 이 채널·테마에 맞는 영상이 없었어요. 레슬링만 모인 링크(예: 채널 안 검색 주소 @채널/search?query=레슬링)를 넣어 보세요.`);
   return { scanned: cands.length, topics: j.topics.slice(0, n).map(y => { const x = list[+y.n - 1]; return { videoId: x.id, url: `https://www.youtube.com/watch?v=${x.id}`, srcTitle: x.title, views: x.views, from: x.from, title: String(y.title).trim().slice(0, 80), angle: String(y.angle || '').trim(), hook: String(y.hook || '').trim(), why: String(y.why || '').trim() }; }) };
 }
+
+// 롱폼 제작(longform.mjs)이 같은 Claude 호출·스킬 규칙·크롬을 써요
+export { askClaude, skills, CHROME };
