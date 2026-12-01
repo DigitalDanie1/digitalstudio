@@ -8,6 +8,7 @@ import assert from 'node:assert/strict';
 import { FFMPEG, probe, run } from './util.mjs';
 import { parseRanges, rangeSecs, rangeSpeed } from './util.mjs';
 import { pickHighlights, scoreSeries, graphicFactor, DT, GAP } from './highlights.mjs';
+import { parseTracklist, planSegments, thumbErrors } from './playlist.mjs';
 import { matItems, splitAnswer, CHANNEL_PROFILES, profileOf, promptFor, parseVtt, transcriptFor, parseScript, parseHook, hookFromTitle, parseLine, parseBanner, bannerFromTitle, bwSpans, buildAss, resolveLook, lookOf, LOOK_CHOICES, lookKeyOf, migrateState, srcCues, translateCues, buildSrcAss, STEP_DEFS, FX_PACKS, fxPackOf, buildFxEvents, fxVideoFilter, parseFxTimes, parseMark, chunkLine, stepLabels, clipMap, LOOK_PACK, SFX_SYNTH } from './steps.mjs';
 // 옛 버전과 비교하는 검사: backup-20261118-banner 폴더가 있는 맥에서만 실행 (없으면 건너뜀)
 let oldBuildAss = null;
@@ -762,6 +763,17 @@ try {
     const s = pickHighlights(two, { count: 2, len: 10 }), a = s.find(c => Math.abs(c.peak - 40) < 2), b = s.find(c => Math.abs(c.peak - 110) < 3);
     assert.ok(a && b && a.score > b.score && b.cuts >= 3, JSON.stringify(s));
     assert.equal(scoreSeries({ dt: DT, motion: [1, 1, 1, 1], loud: null, cuts: [] }).score.length, 4);   // 소리가 없는 영상도 계산돼요
+  });
+  await check('플레이리스트: 설명란 타임라인에서 곡 목록 · 재편집 조각은 같은 영상이 연달아 안 나와요 · 썸네일 카피 규칙', () => {
+    const t = parseTracklist('🎧\n0:00 Never Give Up\n4:11 Haunt\n7:42 Artist X - Song Y\n광고 줄', null, 600);
+    assert.deepEqual(t.map(x => [x.title, x.artist, x.dur]), [['Never Give Up', '', '4:11'], ['Haunt', '', '3:31'], ['Song Y', 'Artist X', '2:18']]);
+    assert.deepEqual(parseTracklist('타임라인 없음', null, 100), []);
+    const s = planSegments([10, 4, 12], 'mix', 99);
+    assert.ok(s.length >= 5 && s.every((x, i) => i === 0 || x.clip !== s[i - 1].clip || s.slice(i).every(y => y.clip === x.clip)));
+    assert.deepEqual(planSegments([10, 4, 12], 'mix', 99), s);   // 시드가 같으면 같은 조합
+    assert.notDeepEqual(planSegments([10, 4, 12], 'mix', 100), s);
+    assert.deepEqual(thumbErrors({ top: '태클 한 번에 끝', bottom: '상대는 일어나지 못했다', bg: 'red' }), []);
+    assert.equal(thumbErrors({ top: '그리고 이건 너무 긴 위 카피예요', bottom: 'x', bg: 'green' }).length, 3);
   });
   await check('하이라이트: 화면이 통째로 바뀌거나 밝기가 출렁이는 구간(중계 그래픽·카메라 휙)은 깎여요', () => {
     const n = 400, calm = Buffer.alloc(n * 144, 120), flash = Buffer.alloc(n * 144, 120);
