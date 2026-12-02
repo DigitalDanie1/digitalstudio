@@ -36,7 +36,10 @@ export function scriptErrors(j, minutes) {
     if (n < 4 || n > 120) return `장면 ${i + 1}번 내레이션이 ${n}자예요 (4~120자, 한 장면 = 1~2문장).`;
     if (!['card', 'clip'].includes(s.show)) return `장면 ${i + 1}번 show 는 card 또는 clip.`;
     if (s.show === 'card' && (!s.card || !CARD_KINDS.includes(s.card.kind))) return `장면 ${i + 1}번 card.kind 는 ${CARD_KINDS.join('·')} 중 하나.`;
+    if (s.show === 'card' && s.card.kind === 'number' && !String(s.card.value || '').trim()) return `장면 ${i + 1}번 number 카드에 value(큰 숫자)가 없어요.`;
+    if (s.show === 'card' && s.card.kind === 'vs' && !(s.card.left && s.card.left.name && s.card.right && s.card.right.name)) return `장면 ${i + 1}번 vs 카드에 left.name·right.name 이 없어요.`;
     if (s.show === 'clip' && !(s.clip && String(s.clip.query || '').trim())) return `장면 ${i + 1}번 clip.query (필요한 화면 설명)이 없어요.`;
+    if (s.show === 'clip' && /도식|그래픽|애니메이션|다이어그램|인포그래픽|일러스트|차트|그래프/.test(s.clip.query)) return `장면 ${i + 1}번은 도식·그래픽이 필요해요. 이런 장면은 show "card" (vs·list·number·title) 로 바꿔라. clip 은 실제로 찍힌 경기·훈련 영상만.`;
   }
   const total = j.scenes.reduce((a, s) => a + clean(s.say).length, 0), want = minutes * 60 * CPS;
   if (minutes && (total < want * 0.65 || total > want * 1.4)) return `내레이션이 모두 ${total}자예요. ${minutes}분이면 ${Math.round(want * 0.8)}~${Math.round(want * 1.15)}자 정도로.`;
@@ -65,11 +68,11 @@ export function normScenes(list) {
 // 설명 카드 HTML (1920x1080). 마스코트 = 브랜드/matstory_mascot.png (투명 배경 전신) → 없으면 프로필 동그라미
 export function cardHtml(card, o) {
   const len = [...String(card.title || '')].length, tsz = len <= 12 ? 118 : len <= 20 ? 96 : len <= 32 ? 76 : 62;
-  const a = o.accent || ACCENTS[0], k = card.kind, li = (x, n) => `<div class="li"><b style="background:${a}">${n}</b><span>${hesc(x)}</span></div>`;
+  const a = o.accent || ACCENTS[0], k = card.kind, li = (x, n) => `<div class="li"><b style="background:${a}">${n}</b><span>${hesc(String(x).replace(/^\s*(?:[①-⑩]|\d+[.)])\s*/, ''))}</span></div>`;
   const side = (s, c) => `<div class="vc" style="border-color:${c}"><div class="vn" style="color:${c}">${hesc(s.name)}</div>${(s.items || []).map(x => `<div class="vi">${hesc(x)}</div>`).join('')}</div>`;
   const body = k === 'chapter' ? `<div class="lab" style="color:${a}">POINT</div><div class="t" style="font-size:${Math.max(tsz, 96)}px">${hesc(card.title)}</div>${card.sub ? `<div class="s big" style="color:${a}">${hesc(card.sub)}</div>` : ''}`
     : k === 'list' ? `<div class="t sm">${hesc(card.title)}</div>${card.sub ? `<div class="s" style="color:${a}">${hesc(card.sub)}</div>` : ''}<div class="ls">${card.items.map((x, i) => li(x, i + 1)).join('')}</div>`
-    : k === 'number' ? `<div class="n" style="color:${a}">${hesc(card.value)}</div><div class="t sm">${hesc(card.title)}</div>${card.sub ? `<div class="s" style="color:#cfd3d8">${hesc(card.sub)}</div>` : ''}`
+    : k === 'number' ? `<div class="n" style="color:${a};font-size:${(() => { const n = [...String(card.value || '')].length; return n <= 4 ? 270 : n <= 6 ? 210 : n <= 9 ? 150 : 110; })()}px">${hesc(card.value)}</div><div class="t sm">${hesc(card.title)}</div>${card.sub ? `<div class="s" style="color:#cfd3d8">${hesc(card.sub)}</div>` : ''}`
     : k === 'vs' ? `<div class="t sm">${hesc(card.title)}</div><div class="vs">${side(card.left, a)}<div class="vx">VS</div>${side(card.right, '#cfd3d8')}</div>`
     : k === 'quote' ? `<div class="q" style="font-size:${Math.min(92, tsz)}px">“${hesc(card.title)}”</div>${card.sub ? `<div class="s" style="color:${a}">— ${hesc(card.sub)}</div>` : ''}`
     : `<div class="t" style="font-size:${tsz}px">${hesc(card.title)}</div>${card.sub ? `<div class="s" style="color:${a}">${hesc(card.sub)}</div>` : ''}`;
@@ -173,6 +176,7 @@ export function createLongform({ root, homeRoot }) {
 
 장면(scenes): 한 장면 = 내레이션 1~2문장 (15~60자, 2~8초). 장면마다 화면을 정한다:
 - show "card" (전체의 35~45%): card.kind = chapter(title "첫 번째" 처럼 번호, sub 포인트 이름) / title(큰 제목 + sub 부제) / list(title + items 2~5개) / number(value 큰 숫자 예 "2.3배", title 설명, sub 출처 예 "2019 메타분석") / vs(title, left {name, items}, right {name, items}) / quote(title = 인용문, sub = 누가). 카드 글은 짧게 (title 14자 안팎, items 각 16자 안팎).
+- 도식·그래픽·비교·숫자가 필요한 설명은 반드시 card 로 (vs·list·number·title). clip 은 실제로 찍힌 경기·훈련 영상만.
 - show "clip": clip.query = 어떤 실제 영상이 필요한지 구체적으로 (예 "레슬러 그립 파이팅 클로즈업", "UWW 결승 들어 던지기 장면", "체육관 스파링"). 남의 경기 영상을 길게 쓰지 않도록 clip 장면은 8초 이하.
 part: hook | intro | point | twist | summary | cta
 
