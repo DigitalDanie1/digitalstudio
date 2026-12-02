@@ -21,7 +21,7 @@
 .ypl-thumb{width:100%;max-width:640px;border-radius:8px;margin-top:8px;display:block}.ypl-mock{max-width:640px;aspect-ratio:16/9;display:grid;grid-template-rows:22% 56% 22%;border-radius:8px;overflow:hidden;margin-top:8px}
 .ypl-mock .t{background:#FFE600;color:#000;display:grid;place-items:center;font-weight:900;font-size:clamp(16px,3.6vw,34px);letter-spacing:-1px}.ypl-mock .m{display:grid;grid-template-columns:1fr 4px 1fr;background:#fff}.ypl-mock .m div{background:#222 center/cover}
 .ypl-mock .b{display:grid;place-items:center;color:#fff;font-weight:900;font-size:clamp(14px,3vw,28px);-webkit-text-stroke:1.5px #000;paint-order:stroke fill}
-.ypl-tfs{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px;margin-top:8px}.ypl-tf{display:flex;flex-direction:column;gap:4px;text-align:left;padding:8px;border:1px solid var(--line);border-radius:9px;background:#101318}.ypl-tf.on{border-color:var(--lime);box-shadow:0 0 0 1px var(--lime)}.ypl-tf b{font-size:12px}.ypl-tfm{position:relative;display:block;width:100%;aspect-ratio:16/9;border-radius:5px;overflow:hidden;background:#000}.ypl-tfm i{display:block}.ypl-cnt{font-size:10px}.ypl-cnt.bad{color:var(--red)}
+.ypl-tfs{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px;margin-top:8px}.ypl-tf{display:flex;flex-direction:column;gap:4px;text-align:left;padding:8px;border:1px solid var(--line);border-radius:9px;background:#101318}.ypl-tf.on{border-color:var(--lime);box-shadow:0 0 0 1px var(--lime)}.ypl-tf b{font-size:12px}.ypl-tfm{position:relative;display:block;width:100%;aspect-ratio:16/9;border-radius:5px;overflow:hidden;background:#000}.ypl-tfm i{display:block}.ypl-pv{position:relative;display:block;width:100%;aspect-ratio:16/9;overflow:hidden;border-radius:6px;background:#000}.ypl-pv iframe{position:absolute;left:0;top:0;width:1280px;height:720px;border:0;transform-origin:0 0;pointer-events:none}.ypl-live{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:14px;margin-top:12px;align-items:start}.ypl-live-form{display:flex;flex-direction:column;gap:8px}.ypl-live-form label{font-size:11px;color:var(--muted);display:flex;flex-direction:column;gap:4px}@media(max-width:820px){.ypl-live{grid-template-columns:1fr}}.ypl-drag{position:absolute;left:0;right:0;top:0;aspect-ratio:16/9;cursor:move;touch-action:none;border-radius:6px}.ypl-drag:hover{outline:2px dashed var(--lime);outline-offset:-2px}.ypl-posbox{border:1px solid var(--line);border-radius:8px;padding:8px 10px;display:flex;flex-direction:column;gap:6px}.ypl-pos{display:grid;grid-template-columns:52px repeat(3,minmax(0,1fr));gap:6px;align-items:center}.ypl-pos label{display:flex;flex-direction:column;gap:2px;font-size:10px}.ypl-pos input{width:100%;accent-color:var(--lime)}.ypl-cnt{font-size:10px}.ypl-cnt.bad{color:var(--red)}
 @media(max-width:720px){.ypl-tr{grid-template-columns:24px 1fr 70px 22px}.ypl-tr .ypl-art{display:none}.ypl-cl{grid-template-columns:22px 1fr 22px}.ypl-cl>*:not(.ypl-risk):not([data-ypl-cdel]){grid-column:2/3}}`;
   document.head.appendChild(st);
 
@@ -39,10 +39,18 @@
   const KIND = Object.fromEntries(KINDS.map(k => [k.id, k]));
   const RISK = { ok: ['✅', 'var(--green)'], warn: ['⚠️', 'var(--orange)'], bad: ['❌', 'var(--red)'] };
   const STYLES = [['mix', '🎲 섞기'], ['cinema', '🎬 시네마'], ['bw', '🎞️ 흑백 필름'], ['hype', '⚡ 하이프']];
-  const FONTS = [['paperlogy', '페이퍼로지'], ['jalnan', '잘난체'], ['aggro', '어그로체'], ['monsori', '몬소리'], ['scoredream', '에스코어 드림']];
+  const KFONTS = [['paperlogy', '페이퍼로지 블랙'], ['jalnan', '여기어때 잘난체'], ['aggro', 'SB 어그로체'], ['gmarket', 'G마켓 산스 볼드'], ['chab', '롯데리아 촵땡겨체'], ['ssurround', '카페24 써라운드'], ['monsori', '티몬 몬소리'], ['scoredream', '에스코어 드림 블랙'],
+    ['blackhan', '검은고딕'], ['bagel', '베이글 (둥글고 두껍게)'], ['dohyeon', '배민 도현'], ['jua', '배민 주아'], ['gugi', '구기'], ['bwpicture', '흑백사진'], ['dokdo', '동해 독도 (붓글씨)'], ['gothica1', '고딕 A1 블랙']];
+  const LFONTS = [['', '구도 기본'], ['none', '한글 글꼴 그대로'], ['graduate', 'Graduate · 대학 스포츠 슬랩'], ['bebas', 'Bebas Neue · 좁고 높게'], ['anton', 'Anton · 두껍고 좁게'], ['oswald', 'Oswald Bold'], ['teko', 'Teko · 스포츠 중계'], ['archivo', 'Archivo Black · 넓고 두껍게'], ['bungee', 'Bungee · 간판'], ['russo', 'Russo One · 격투 게임'], ['blackops', 'Black Ops One · 스텐실'], ['alfaslab', 'Alfa Slab · 포스터'], ['montserrat', 'Montserrat · 깔끔한 포스터'], ['poppins', 'Poppins · 둥근 굵게']];
+  const SCHEMES = [['matstory', 'MAT STORY 채널 색 (크림 · 빨강 테이프)'], ['vivid', '원색 (노랑 · 빨강 · 파랑)']];
+  const COLORS = [['yellow', '노랑'], ['red', '빨강'], ['blue', '파랑'], ['white', '흰색'], ['green', '초록']];
+  const PREVIEW_API = 61;
   // 썸네일 구도 · 레퍼런스: Mario Joos '15 thumbnail formats' / Kash '20 title + thumbnail formats'
-  const XREF = { mario: 'https://x.com/MarioJoos/status/2126740929394462798', kash: 'https://x.com/designbykashyap/status/2126452347127927207' };
+  const XREF = { mario: 'https://x.com/MarioJoos/status/2126740929394462798', kash: 'https://x.com/designbykashyap/status/2126452347127927207', yt: 'https://www.youtube.com/results?search_query=workout+wrestling+music', money: 'https://www.youtube.com/watch?v=zMm5QNQ1o2A' };
   const TF = [
+    { id: 'splitword', pl: true, name: '큰 단어 쪼개기 (LO | NG)', two: false, top: 10, bottom: 40, ref: 'money', tip: '거대한 단어를 양옆으로 쪼개고 가운데 인물. 아래 PLAYLIST + 한 줄 ([[강조]]). 나누는 곳은 / 로', a: '메인 장면 (인물이 가운데)', ph: ['JUST/SHOOT', '퇴근하고 매트로, we want [[JUST WRESTLE]]'] },
+    { id: 'sidestack', pl: true, name: '옆 세로 문구 (NEVER / GIVE / UP)', two: false, top: 16, bottom: 24, ref: 'yt', tip: '인물은 왼쪽, 오른쪽에 짧은 단어 3줄. 마지막 줄만 강조 색', a: '메인 장면 (인물이 왼쪽)', ph: ['NEVER GIVE UP', 'WRESTLING WORKOUT MIX'] },
+    { id: 'glowtitle', pl: true, name: '빛나는 기울임 제목', two: false, top: 14, bottom: 20, ref: 'yt', tip: '어두운 장면 + 빛나는 기울임 제목 (PRAY FOR EM). 강조 색이 빛 색', a: '메인 장면', ph: ['JUST SHOOT', '1 HOUR PLAYLIST'] },
     { id: 'tier3', name: '3단 원색', two: true, top: 12, bottom: 16, ref: '', tip: '노랑 후킹 / 액션 | 리액션 / 빨강·파랑 반전. 기본 추천', a: '왼쪽 · 액션', b: '오른쪽 · 리액션 (표정)', ph: ['태클 한 번에 끝', '상대는 일어나지 못했다'] },
     { id: 'leadtext', name: '리드 문구 + 강조', two: false, top: 14, bottom: 18, ref: 'mario', tip: '실제 장면 한 컷 + 큰 문구, 단어 하나만 노랑 강조. [[단어]]로 감싸요. 다큐·롱폼에 좋음', a: '메인 장면', ph: ['1분 만에 [[끝난]] 경기', '대학 레슬링 결승'] },
     { id: 'question', name: '맥락 질문', two: false, top: 12, bottom: 16, ref: 'mario', tip: '보는 사람이 안 하던 질문을 던져요. 짧은 수수께끼일수록 좋음', a: '메인 장면', ph: ['이게 가능해?', '체급 차이 20kg'] },
@@ -71,7 +79,7 @@
   const secs = d => { const p = String(d || '').trim().split(':').map(Number); return p.some(isNaN) ? 0 : p.reduce((a, n) => a * 60 + n, 0); };
   const clock = s => { s = Math.max(0, Math.round(s)); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(x).padStart(2, '0'); };
 
-  let J = null, jobs = null, loadingId = '', pollT = 0, frameSide = 'l', msg = '';
+  let J = null, jobs = null, loadingId = '', pollT = 0, frameSide = 'l', msg = '', moveTarget = 't';
   const ch = () => (typeof ytTab === 'function' && ytTab()) || 'yt-wrestling';
   const mem = () => { if (!db.ytPlaylists || typeof db.ytPlaylists !== 'object') db.ytPlaylists = {}; return db.ytPlaylists[ch()] = db.ytPlaylists[ch()] || { checks: {} }; };
   const fileUrl = rel => `${RUNNER}/pl/${encodeURIComponent(J.id)}/file?path=${encodeURIComponent(rel)}&t=${J.run?.ended || J.created || 0}`;
@@ -115,7 +123,7 @@
     lines.push('', '#wrestling #workoutmusic #playlist #레슬링');
     return lines.join('\n');
   }
-  const tlen = s => len(String(s || '').replace(/\[\[|\]\]/g, ''));
+  const tlen = s => len(String(s || '').replace(/\[\[|\]\]|\//g, ''));
   function thumbErrs(t) {
     const F = TFB[t.format] || TFB.tier3, e = [];
     if (!t.top || tlen(t.top) > F.top) e.push(`큰 카피 ${F.top}자 이하`);
@@ -177,46 +185,79 @@
       <p class="small" style="margin-top:10px"><b>올리기 전 점검 ${CHECKS.filter(([k]) => (m.checks || {})[k]).length}/${CHECKS.length}</b></p>
       ${CHECKS.map(([k, t]) => `<label class="checkrow"><input type="checkbox" data-ypl-chk="${k}" ${(m.checks || {})[k] ? 'checked' : ''}> <span>${esc(t)}</span></label>`).join('')}`, off);
   }
+  // 썸네일 미리보기 = 실행기가 완성본과 같은 HTML 을 그려 줘요 (iframe)
+  function pvState(t, fid) {
+    const f = TFB[fid] || TFB.tier3, fr = J.frames || [], o = { ...t, format: f.id };
+    if (!o.left) o.left = fr[0] || ''; if (f.two && !o.right) o.right = fr[Math.min(6, fr.length - 1)] || o.left;
+    if (!o.top || fid !== t.format) o.top = fid === t.format && t.top ? t.top : f.ph[0];
+    if (!o.bottom || fid !== t.format) o.bottom = fid === t.format && t.bottom ? t.bottom : f.ph[1];
+    return o;
+  }
+  const pvUrl = o => `${RUNNER}/pl/${encodeURIComponent(J.id)}/thumbhtml?t=${encodeURIComponent(JSON.stringify(o))}`;
+  const canPv = () => !(typeof runnerApi === 'number' && runnerApi && runnerApi < PREVIEW_API);
+  const pvFrame = (o, cls, lazy) => `<span class="ypl-pv ${cls}"><iframe src="${esc(pvUrl(o))}" title="썸네일 미리보기" tabindex="-1" ${lazy ? 'loading="lazy"' : ''} sandbox="allow-scripts allow-same-origin"></iframe></span>`;
+  function fitPv() { document.querySelectorAll('.ypl-pv').forEach(b => { const f = b.querySelector('iframe'); if (f) f.style.transform = `scale(${b.clientWidth / 1280})`; }); }
+  window.addEventListener('resize', () => fitPv());
   function step5() {
     const off = !J || !(J.frames && J.frames.length), t = J ? J.thumb || {} : {}, F = TFB[t.format] || TFB.tier3, errs = J ? thumbErrs(t) : [];
     const fr = rel => rel ? fileUrl(rel) : '';
     const cnt = (s, max) => `<span class="ypl-cnt ${tlen(s) > max ? 'bad' : ''}">${tlen(s)}/${max}자</span>`;
     if (off) return card(5, '롱폼 썸네일 (클릭하기 좋게)', false, '<p class="small">3단계 재편집이 끝나면 장면을 골라 만들 수 있어요.</p>', true);
-    const side = F.two ? frameSide : 'l';
-    const gallery = `<div class="ypl-tfs" role="radiogroup" aria-label="썸네일 구도">${TF.map(f => `<button type="button" role="radio" aria-checked="${F.id === f.id}" class="ypl-tf ${F.id === f.id ? 'on' : ''}" data-ypl-tf="${f.id}">${tfMock(f.id)}<b>${esc(f.name)}</b><span class="small">${esc(f.tip)}</span>${f.ref ? `<a class="pl-link small" href="${XREF[f.ref]}" target="_blank" rel="noopener noreferrer">레퍼런스 ↗</a>` : '<span class="small muted">썸네일 기본 규칙</span>'}</button>`).join('')}</div>`;
-    return card(5, '롱폼 썸네일 (클릭하기 좋게)', !!J.thumbFile, `<p class="small"><b>구도부터 고르세요.</b> 레퍼런스: <a class="pl-link" href="${XREF.mario}" target="_blank" rel="noopener noreferrer">Mario Joos 15가지 구도 ↗</a> · <a class="pl-link" href="${XREF.kash}" target="_blank" rel="noopener noreferrer">Kash 20가지 제목+썸네일 공식 ↗</a></p>
+    const side = F.two ? frameSide : 'l', pv = canPv(), mat = (t.scheme || 'matstory') === 'matstory';
+    const posRow = (g, lab) => `<div class="ypl-pos"><b class="small">${lab}</b>${[[g + 'x', '←→', -640, 640, 0], [g + 'y', '↑↓', -360, 360, 0], [g + 's', '크기', 0.4, 1.8, 1]].map(([k, n, lo, hi, d]) => `<label class="small">${n}<input type="range" min="${lo}" max="${hi}" step="${k.endsWith('s') ? 0.05 : 2}" value="${t[k] ?? d}" data-ypl-pos="${k}"></label>`).join('')}</div>`;
+    const gallery = `<div class="ypl-tfs" role="radiogroup" aria-label="썸네일 구도">${TF.map(f => `<button type="button" role="radio" aria-checked="${F.id === f.id}" class="ypl-tf ${F.id === f.id ? 'on' : ''}" data-ypl-tf="${f.id}">${pv ? pvFrame(pvState(t, f.id), 'mini', true) : ''}<b>${f.pl ? '🎵 ' : ''}${esc(f.name)}</b><span class="small">${esc(f.tip)}</span>${f.ref ? `<a class="pl-link small" href="${XREF[f.ref]}" target="_blank" rel="noopener noreferrer">레퍼런스 ↗</a>` : '<span class="small muted">썸네일 기본 규칙</span>'}</button>`).join('')}</div>`;
+    setTimeout(fitPv, 0);
+    return card(5, '롱폼 썸네일 (클릭하기 좋게)', !!J.thumbFile, `<p class="small"><b>구도를 고르세요.</b> 카드마다 <b>내 장면으로 실제로 그린 모습</b>이에요. 🎵 = 플레이리스트에 많이 쓰는 구도.</p>
+      <p class="small">레퍼런스: <a class="pl-link" href="${XREF.yt}" target="_blank" rel="noopener noreferrer">유튜브 'workout wrestling music' 상위 영상 ↗</a> · <a class="pl-link" href="${XREF.money}" target="_blank" rel="noopener noreferrer">Money Comics 'WE WANT LONG' ↗</a> · <a class="pl-link" href="${XREF.mario}" target="_blank" rel="noopener noreferrer">Mario Joos 15가지 ↗</a> · <a class="pl-link" href="${XREF.kash}" target="_blank" rel="noopener noreferrer">Kash 20가지 ↗</a></p>
+      ${pv ? '' : '<p class="small warning">실행기를 업데이트하면 구도마다 실제 미리보기가 보여요.</p>'}
       ${gallery}
-      <div class="ypl-grid" style="margin-top:10px">
-        <label>큰 카피 ${cnt(t.top, F.top)}<input class="pl-input" data-ypl-th="top" value="${esc(t.top || '')}" placeholder="${esc(F.ph[0])}"></label>
-        <label>작은 카피 ${cnt(t.bottom, F.bottom)}<input class="pl-input" data-ypl-th="bottom" value="${esc(t.bottom || '')}" placeholder="${esc(F.ph[1])}"></label>
-        ${F.id === 'tier3' ? `<label>아래 띠 색<select class="pl-input" data-ypl-th="bg"><option value="red" ${t.bg !== 'blue' ? 'selected' : ''}>빨강 · 충격·압도 (모르면 빨강)</option><option value="blue" ${t.bg === 'blue' ? 'selected' : ''}>파랑 · 냉정한 기록·의외의 침착함</option></select></label>` : ''}
-        <label>글꼴<select class="pl-input" data-ypl-th="font">${FONTS.map(([k, n]) => `<option value="${k}" ${(t.font || 'paperlogy') === k ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
+      <div class="ypl-live">
+        <div class="ypl-live-pv" style="position:relative">${pv ? pvFrame(pvState(t, F.id), 'big') + '<div class="ypl-drag" data-ypl-drag title="끌어서 글 옮기기" aria-label="미리보기에서 글을 끌어서 옮기기"></div>' : ''}<p class="small muted" style="margin:4px 0 0">실시간 미리보기 · 글자를 치면 바로 바뀌고, 위에서 끌면 글이 움직여요 · 완성본도 이 모습 그대로</p></div>
+        <div class="ypl-live-form">
+          <label>큰 카피 ${cnt(t.top, F.top)}<input class="pl-input" data-ypl-th="top" value="${esc(t.top || '')}" placeholder="${esc(F.ph[0])}"></label>
+          <label>작은 카피 ${cnt(t.bottom, F.bottom)}<input class="pl-input" data-ypl-th="bottom" value="${esc(t.bottom || '')}" placeholder="${esc(F.ph[1])}"></label>
+          ${F.id === 'tier3' ? `<label>아래 띠 색<select class="pl-input" data-ypl-th="bg"><option value="red" ${t.bg !== 'blue' ? 'selected' : ''}>빨강 · 충격·압도</option><option value="blue" ${t.bg === 'blue' ? 'selected' : ''}>파랑 · 냉정한 기록</option></select></label>` : `<label>강조 색<select class="pl-input" data-ypl-th="color">${(mat ? [['yellow', '크림 (채널)'], ['red', '빨강 테이프 (채널)'], ['white', '흰색']] : COLORS).map(([k, n]) => `<option value="${k}" ${(t.color || 'yellow') === k ? 'selected' : ''}>${n}</option>`).join('')}</select></label>`}
+          <label>한글 글꼴<select class="pl-input" data-ypl-th="font">${KFONTS.map(([k, n]) => `<option value="${k}" ${(t.font || 'paperlogy') === k ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
+          <label>채널 색<select class="pl-input" data-ypl-th="scheme">${SCHEMES.map(([k, n]) => `<option value="${k}" ${(t.scheme || 'matstory') === k ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
+          <label>영문·숫자 글꼴<select class="pl-input" data-ypl-th="fontEn">${LFONTS.map(([k, n]) => `<option value="${k}" ${(t.fontEn || '') === k ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
+          <div class="ypl-posbox"><p class="small" style="margin:0"><b>글 위치·크기</b> · 미리보기에서 <button type="button" class="pl-chip ${moveTarget === 't' ? 'on' : ''}" data-ypl-move="t">큰 글</button> <button type="button" class="pl-chip ${moveTarget === 'b' ? 'on' : ''}" data-ypl-move="b">작은 글</button> 을 골라 끌어서 옮겨요 · <button type="button" class="pl-link" data-ypl-posreset>처음 자리로</button></p>${posRow('t', '큰 글')}${posRow('b', '작은 글')}</div>
+          <p class="small">${F.id === 'splitword' ? '쪼갤 곳에 / 를 넣어요 (JUST/WRESTLE). 영어 대문자가 제일 세요.' : '숫자·기록을 앞에 두고, 설명하는 문장은 빼요.'} 작은 카피에서 [[이렇게]] 감싸면 강조돼요.</p>
+        </div>
       </div>
-      <p class="small">숫자·기록을 앞에 두고, 설명하는 문장(그리고·그래서·했는데·하지만·그런데·때문에)은 빼요.</p>
-      <p class="small" style="margin-top:10px">장면 고르기: ${F.two ? `<button type="button" class="pl-chip ${side === 'l' ? 'on' : ''}" data-ypl-side="l">${esc(F.a)}</button> <button type="button" class="pl-chip ${side === 'r' ? 'on' : ''}" data-ypl-side="r">${esc(F.b)}</button> 을 누른 뒤 아래 장면을 클릭` : `아래에서 <b>${esc(F.a)}</b>을 클릭`}</p>
+      <p class="small" style="margin-top:10px">장면 고르기: ${F.two ? `<button type="button" class="pl-chip ${side === 'l' ? 'on' : ''}" data-ypl-side="l">${esc(F.a)}</button> <button type="button" class="pl-chip ${side === 'r' ? 'on' : ''}" data-ypl-side="r">${esc(F.b)}</button> 을 누른 뒤 아래 장면을 클릭` : `아래에서 <b>${esc(F.a)}</b>을 클릭하면 위 미리보기에 바로 들어가요`}</p>
       <div class="ypl-frames">${J.frames.map(f => `<button type="button" class="ypl-fr ${t.left === f ? 'l' : ''} ${F.two && t.right === f ? 'r' : ''}" data-ypl-frame="${esc(f)}" aria-label="장면 ${esc(f)}"><img src="${fr(f)}" alt="" loading="lazy">${t.left === f ? `<span>${esc(F.two ? F.a : '메인')}</span>` : F.two && t.right === f ? `<span>${esc(F.b)}</span>` : ''}</button>`).join('')}</div>
       ${errs.length ? `<p class="small warning">${errs.map(esc).join(' · ')}</p>` : ''}
-      <div class="actions"><button type="button" class="btn primary" data-ypl-run="thumb" ${dis(errs.length)}>썸네일 만들기</button>${J.chrome ? '' : '<span class="small">크롬이 없으면 3단 원색만 그릴 수 있어요.</span>'}</div>
+      <div class="actions"><button type="button" class="btn primary" data-ypl-run="thumb" ${dis(errs.length)}>이대로 썸네일 만들기 (1280x720)</button>${J.chrome ? '' : '<span class="small">크롬이 없으면 3단 원색만 그릴 수 있어요.</span>'}</div>
       ${J.thumbFile ? `<img class="ypl-thumb" src="${fileUrl(J.thumbFile)}" alt="완성 썸네일"><p class="small"><a class="pl-link" href="${fileUrl(J.thumbFile)}&dl=1">썸네일 내려받기 ↓</a> · 1280x720</p>` : ''}
       <details class="pl-peek" style="margin-top:10px"><summary>제목 공식 20개 (Kash) · 누르면 1단계 영상 제목에 들어가요</summary><div class="pl-chips">${TITLES.map(x => `<button type="button" class="pl-chip" data-ypl-title="${esc(x)}">${esc(x)}</button>`).join('')}</div></details>`);
   }
-  // 구도 카드용 작은 배치 그림 (CSS만)
-  function tfMock(id) {
-    const Y = '#FFE600', R = '#E10600', ph = 'background:#3a4150', box = (st, tx) => `<i style="position:absolute;${st}">${tx || ''}</i>`;
-    const inner = {
-      tier3: box(`left:0;right:0;top:0;height:22%;background:${Y}`) + box(`left:0;width:49%;top:22%;height:56%;${ph}`) + box(`right:0;width:49%;top:22%;height:56%;${ph}`) + box(`left:0;right:0;bottom:0;height:22%;background:${R}`),
-      leadtext: box(`inset:0;${ph}`) + box(`left:8%;bottom:14%;width:50%;height:12%;background:#fff`) + box(`left:30%;bottom:14%;width:16%;height:12%;background:${Y}`),
-      question: box(`inset:0;${ph}`) + box(`right:8%;top:10%;width:48%;height:24%;background:${Y};border:2px solid #000;transform:rotate(-4deg)`),
-      circle: box(`inset:0;${ph}`) + box(`right:8%;top:22%;width:34%;height:60%;border-radius:50%;border:3px solid ${R};background:#5a6375`),
-      transform: box(`left:0;width:49%;top:0;bottom:0;background:#2a2f38`) + box(`right:0;width:49%;top:0;bottom:0;${ph}`) + box(`left:40%;top:42%;width:20%;height:14%;background:${Y};clip-path:polygon(0 30%,60% 30%,60% 0,100% 50%,60% 100%,60% 70%,0 70%)`),
-      versus: box(`left:0;width:49%;top:0;bottom:0;${ph}`) + box(`right:0;width:49%;top:0;bottom:0;${ph}`) + box(`left:42%;top:36%;width:16%;height:28%;border-radius:50%;background:${R};border:2px solid #fff`),
-      poster: box(`inset:0;background:radial-gradient(#4a5160,#0b0d10)`) + box(`left:25%;right:25%;bottom:24%;height:12%;background:#F1EBDD`) + box(`left:42%;right:42%;bottom:18%;height:3%;background:#D3242E`),
-      name: box(`inset:0;${ph}`) + box(`left:8%;top:14%;width:44%;height:30%;background:#fff;border:2px solid #000`),
-      blur: box(`inset:0;${ph}`) + box(`left:50%;right:0;top:0;bottom:0;background:#7a8394;filter:blur(2px)`) + box(`left:62%;top:34%;color:#fff;font-weight:900;font-size:14px;font-style:normal`, '???'),
-      midref: box(`inset:0;${ph}`) + box(`left:6%;top:10%;width:30%;height:16%;background:${R};border-radius:3px`) + box(`left:8%;bottom:12%;width:46%;height:12%;background:#fff`),
-    }[id] || '';
-    return `<span class="ypl-tfm" aria-hidden="true">${inner}</span>`;
-  }
+  // 글 위치: 슬라이더·드래그는 iframe 에 postMessage 로 바로 옮기고(다시 그리지 않음), 손을 떼면 저장
+  const posOf = () => { const t = (J && J.thumb) || {}; return { type: 'fnpos', tx: t.tx || 0, ty: t.ty || 0, ts: t.ts ?? 1, bx: t.bx || 0, by: t.by || 0, bs: t.bs ?? 1 }; };
+  const sendPos = () => { const f = document.querySelector('.ypl-pv.big iframe'); if (f && f.contentWindow) f.contentWindow.postMessage(posOf(), '*'); };
+  const syncSliders = () => document.querySelectorAll('.ypl [data-ypl-pos]').forEach(x => { const v = (J.thumb || {})[x.dataset.yplPos]; if (v !== undefined) x.value = v; });
+  document.addEventListener('input', e => { const el = e.target; if (!el.matches || !el.matches('.ypl [data-ypl-pos]') || !J) return; J.thumb = { ...(J.thumb || {}), [el.dataset.yplPos]: Number(el.value) }; sendPos(); });
+  let drag = null;
+  document.addEventListener('pointerdown', e => {
+    const o = e.target.closest && e.target.closest('[data-ypl-drag]'); if (!o || !J) return;
+    const t = J.thumb || {}, k = moveTarget; drag = { o, x: e.clientX, y: e.clientY, ox: t[k + 'x'] || 0, oy: t[k + 'y'] || 0, k }; o.setPointerCapture(e.pointerId); e.preventDefault();
+  });
+  document.addEventListener('pointermove', e => {
+    if (!drag) return; const r = 1280 / drag.o.clientWidth;
+    J.thumb = { ...(J.thumb || {}), [drag.k + 'x']: Math.round(drag.ox + (e.clientX - drag.x) * r), [drag.k + 'y']: Math.round(drag.oy + (e.clientY - drag.y) * r) };
+    sendPos(); syncSliders();
+  });
+  document.addEventListener('pointerup', async () => { if (!drag) return; const k = drag.k; drag = null; await save({ thumb: { [k + 'x']: J.thumb[k + 'x'], [k + 'y']: J.thumb[k + 'y'] } }); });
+  // 글자를 치는 동안 큰 미리보기만 바로 바꿔요 (저장은 칸을 벗어날 때)
+  let pvT = 0;
+  document.addEventListener('input', e => {
+    const el = e.target; if (!el.matches || !el.matches('.ypl [data-ypl-th]') || !J) return;
+    clearTimeout(pvT); pvT = setTimeout(() => {
+      const t = { ...(J.thumb || {}) }; document.querySelectorAll('.ypl [data-ypl-th]').forEach(x => { t[x.dataset.yplTh] = x.value; });
+      const f = document.querySelector('.ypl-pv.big iframe'); if (f) f.src = pvUrl(pvState(t, t.format || 'tier3'));
+      const lab = el.closest('label')?.querySelector('.ypl-cnt'), F = TFB[t.format] || TFB.tier3;
+      if (lab) { const max = el.dataset.yplTh === 'top' ? F.top : F.bottom; lab.textContent = `${tlen(el.value)}/${max}자`; lab.classList.toggle('bad', tlen(el.value) > max); }
+    }, 250);
+  });
 
   window.ytPlaylistEmbed = function () {
     if (runnerOnline === false) return '<p class="pl-error" role="alert"><b>실행기가 꺼져 있어요.</b> 플레이리스트는 맥 실행기가 만들어요. <code>~/Desktop/유투브/실행기/실행기 켜기.command</code> 를 더블클릭하세요.</p>';
@@ -250,6 +291,8 @@
     const sty = b('[data-ypl-style]'); if (sty) { await save({ style: sty.dataset.yplStyle }); render(); return; }
     const tfb = b('[data-ypl-tf]'); if (tfb && !e.target.closest('a')) { await save({ thumb: { format: tfb.dataset.yplTf } }); frameSide = 'l'; render(); return; }
     const tt = b('[data-ypl-title]'); if (tt) { await save({ title: tt.dataset.yplTitle }); toast('1단계 영상 제목에 넣었어요. [ ] 부분을 바꿔 주세요.'); render(); return; }
+    const mv = b('[data-ypl-move]'); if (mv) { moveTarget = mv.dataset.yplMove; document.querySelectorAll('.ypl [data-ypl-move]').forEach(x => x.classList.toggle('on', x === mv)); return; }
+    if (b('[data-ypl-posreset]')) { await save({ thumb: { tx: 0, ty: 0, ts: 1, bx: 0, by: 0, bs: 1 } }); render(); return; }
     const side = b('[data-ypl-side]'); if (side) { frameSide = side.dataset.yplSide; render(); return; }
     const fr = b('[data-ypl-frame]'); if (fr) { const two = (TFB[(J.thumb || {}).format] || TFB.tier3).two, k = !two || frameSide === 'l' ? 'left' : 'right'; await save({ thumb: { [k]: fr.dataset.yplFrame } }); if (two && frameSide === 'l') frameSide = 'r'; render(); return; }
     const rs = b('[data-ypl-run]'); if (rs) { await runStep(rs.dataset.yplRun); return; }
@@ -266,6 +309,7 @@
     else if (el.dataset.yplC !== undefined) { const c = J.clips[+el.dataset.yplC]; if (c) { c[el.dataset.k] = el.value.trim(); await save({ clips: J.clips }); } }
     else if (el.dataset.yplMusic) await save({ musicMode: el.dataset.yplMusic });
     else if (el.matches('[data-ypl-flip]')) await save({ flip: el.checked });
+    else if (el.dataset.yplPos) { await save({ thumb: { [el.dataset.yplPos]: Number(el.value) } }); return; }
     else if (el.dataset.yplTh) await save({ thumb: { [el.dataset.yplTh]: el.value.trim() } });
     else if (el.matches('[data-ypl-funnel]')) { m.funnel = el.value.trim(); persist(); }
     else if (el.dataset.yplChk) { m.checks = m.checks || {}; m.checks[el.dataset.yplChk] = el.checked; persist(); }

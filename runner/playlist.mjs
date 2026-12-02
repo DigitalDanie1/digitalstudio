@@ -97,9 +97,103 @@ export const THUMB_FORMATS = {
   name: { name: '이름', two: false, top: 10, bottom: 16 },
   blur: { name: '흐림 (정답 숨기기)', two: false, top: 12, bottom: 10 },
   midref: { name: '장면 + 레퍼런스 라벨', two: false, top: 10, bottom: 14 },
+  // 유튜브 'workout wrestling music' 상위 영상 + Money Comics 'LONG' 썸네일에서 온 플레이리스트 구도
+  splitword: { name: '큰 단어 쪼개기 (LO | NG)', two: false, top: 10, bottom: 40 },
+  sidestack: { name: '옆 세로 문구 (NEVER / GIVE / UP)', two: false, top: 16, bottom: 24 },
+  glowtitle: { name: '빛나는 기울임 제목', two: false, top: 14, bottom: 20 },
 };
+// 썸네일 글꼴. 한글 = kfont, 영문·숫자 = lfont (영문 글꼴이 먼저 적용되고 한글은 한글 글꼴로)
+const NOON = 'https://fastly.jsdelivr.net/gh/projectnoonnu/';
+export const PL_KFONTS = {
+  paperlogy: { name: '페이퍼로지 블랙', fam: 'FN Paperlogy', file: NOON + '2408-3@1.0/Paperlogy-9Black.woff2' },
+  jalnan: { name: '여기어때 잘난체', fam: 'FN Jalnan', file: NOON + 'noonfonts_four@1.2/JalnanOTF00.woff' },
+  aggro: { name: 'SB 어그로체', fam: 'FN SBAggro', file: NOON + 'noonfonts_2108@1.1/SBAggroB.woff' },
+  gmarket: { name: 'G마켓 산스 볼드', fam: 'FN Gmarket', file: NOON + 'noonfonts_2001@1.1/GmarketSansBold.woff' },
+  chab: { name: '롯데리아 촵땡겨체', fam: 'FN Chab', file: NOON + 'noonfonts_2302@1.0/LOTTERIACHAB.woff2' },
+  ssurround: { name: '카페24 써라운드', fam: 'FN Ssurround', file: NOON + 'noonfonts_2105_2@1.0/Cafe24Ssurround.woff' },
+  monsori: { name: '티몬 몬소리', fam: 'FN Monsori', file: NOON + 'noonfonts_two@1.0/TmonMonsori.woff' },
+  scoredream: { name: '에스코어 드림 블랙', fam: 'FN SCoreDream', file: NOON + 'noonfonts_six@1.2/S-CoreDream-9Black.woff' },
+  blackhan: { name: '검은고딕 (Black Han Sans)', fam: 'Black Han Sans', g: 'Black+Han+Sans' },
+  bagel: { name: '베이글 (Bagel Fat One)', fam: 'Bagel Fat One', g: 'Bagel+Fat+One' },
+  dohyeon: { name: '배민 도현', fam: 'Do Hyeon', g: 'Do+Hyeon' },
+  jua: { name: '배민 주아', fam: 'Jua', g: 'Jua' },
+  gugi: { name: '구기', fam: 'Gugi', g: 'Gugi' },
+  bwpicture: { name: '흑백사진', fam: 'Black And White Picture', g: 'Black+And+White+Picture' },
+  dokdo: { name: '동해 독도 (붓글씨)', fam: 'East Sea Dokdo', g: 'East+Sea+Dokdo' },
+  gothica1: { name: '고딕 A1 블랙', fam: 'Gothic A1', g: 'Gothic+A1:wght@900' },
+};
+export const PL_LFONTS = {
+  none: { name: '한글 글꼴 그대로', fam: '' },
+  graduate: { name: 'Graduate (대학 스포츠 슬랩)', fam: 'Graduate', g: 'Graduate' },
+  bebas: { name: 'Bebas Neue (좁고 높게)', fam: 'Bebas Neue', g: 'Bebas+Neue' },
+  anton: { name: 'Anton (두껍고 좁게)', fam: 'Anton', g: 'Anton' },
+  oswald: { name: 'Oswald Bold', fam: 'Oswald', g: 'Oswald:wght@700' },
+  teko: { name: 'Teko (스포츠 중계)', fam: 'Teko', g: 'Teko:wght@700' },
+  archivo: { name: 'Archivo Black (넓고 두껍게)', fam: 'Archivo Black', g: 'Archivo+Black' },
+  bungee: { name: 'Bungee (간판)', fam: 'Bungee', g: 'Bungee' },
+  russo: { name: 'Russo One (게임·격투)', fam: 'Russo One', g: 'Russo+One' },
+  blackops: { name: 'Black Ops One (스텐실)', fam: 'Black Ops One', g: 'Black+Ops+One' },
+  alfaslab: { name: 'Alfa Slab (서부·포스터)', fam: 'Alfa Slab One', g: 'Alfa+Slab+One' },
+  montserrat: { name: 'Montserrat ExtraBold (깔끔한 포스터)', fam: 'Montserrat', g: 'Montserrat:wght@800' },
+  poppins: { name: 'Poppins ExtraBold', fam: 'Poppins', g: 'Poppins:wght@800' },
+};
+// 채널 색 (MAT STORY = runner/ai.mjs AI_STYLES 의 brand: cream F1EBDD · tape D3242E · 먹색 100E0C). vivid = 원색 그대로
+export const PL_SCHEMES = { matstory: 'MAT STORY 채널 색 (크림·빨강 테이프)', vivid: '원색 (노랑·빨강·파랑)' };
+const MAT = { cream: '#F1EBDD', tape: '#D3242E', ink: '#100E0C' };
+const num = (v, lo, hi, d) => { const n = Number(v); return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : d; };
+const ACCENT = { yellow: '#FFD21F', red: '#E10600', blue: '#1E6BFF', white: '#FFFFFF', green: '#00D26A' };
+// 썸네일 HTML (완성본과 실시간 미리보기가 같은 코드). L, R = 그림 주소(file:// 또는 http)
+export function thumbHtml(t, L, R) {
+  const h = s => String(s || '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const K = PL_KFONTS[t.font] || PL_KFONTS.paperlogy, Lf = PL_LFONTS[t.fontEn] || (['splitword', 'sidestack', 'glowtitle'].includes(t.format) ? PL_LFONTS[{ splitword: 'graduate', sidestack: 'bebas', glowtitle: 'anton' }[t.format]] : PL_LFONTS.none);
+  const scheme = PL_SCHEMES[t.scheme] ? t.scheme : 'matstory', mat = scheme === 'matstory';
+  const bot = t.bg === 'blue' ? '#0047FF' : '#E10600', fmt = THUMB_FORMATS[t.format] ? t.format : 'tier3', AC = mat ? ({ yellow: MAT.cream, red: MAT.tape, white: '#FFFFFF' }[t.color || 'yellow'] || ACCENT[t.color]) : (ACCENT[t.color] || ACCENT.yellow);
+  const hi = x => h(x).replace(/\[\[(.+?)\]\]/g, '<mark>$1</mark>'), plain = x => h(String(x || '').replace(/\[\[|\]\]/g, ''));
+  const img = f => `url('${String(f || '').replace(/'/g, '%27')}')`, arrow = `<svg viewBox="0 0 100 60" width="190" height="114"><path d="M2 22h62V4l34 26-34 26V38H2z" fill="#FFE600" stroke="#000" stroke-width="5" stroke-linejoin="round"/></svg>`;
+  const top = String(t.top || '').replace(/\[\[|\]\]/g, ''), cut = top.includes('/') ? top.indexOf('/') : Math.ceil(top.replace(/\s+$/, '').length / 2);
+  const [w1, w2] = top.includes('/') ? [top.slice(0, cut).trim(), top.slice(cut + 1).trim()] : [top.slice(0, cut).trim(), top.slice(cut).trim()];
+  const stack = (top.includes('/') ? top.split('/') : top.split(/\s+/)).map(x => x.trim()).filter(Boolean).slice(0, 4);
+  const sub = x => h(x).replace(/\[\[(.+?)\]\]/g, `<b style="color:${mat ? MAT.tape : AC === '#FFFFFF' ? '#FFD21F' : AC}">$1</b>`);
+  const body = {
+    tier3: `<div class="band" style="top:0;background:#FFE600"><div id="t" class="k" style="font-size:118px;color:#000">${plain(t.top)}</div></div><div style="position:absolute;left:0;top:158px;width:1280px;height:404px;display:flex;gap:8px;background:#fff"><div class="ph" style="background-image:${img(L)}"></div><div class="ph" style="background-image:${img(R)}"></div></div><div class="band" style="top:562px;background:${bot}"><div id="b" class="k ol" style="font-size:92px">${plain(t.bottom)}</div></div>`,
+    leadtext: `<div class="full" style="background-image:${img(L)}"></div><div class="shade" style="background:linear-gradient(0deg,rgba(0,0,0,.9),rgba(0,0,0,0) 62%)"></div><div style="position:absolute;left:60px;right:60px;bottom:56px"><div id="t" class="k" style="font-size:120px;color:#fff">${hi(t.top)}</div><div id="b" class="k" style="font-size:52px;color:#FFE600;margin-top:16px">${plain(t.bottom)}</div></div>`,
+    question: `<div class="full" style="background-image:${img(L)}"></div><div style="position:absolute;right:50px;top:60px;transform:rotate(-3deg);background:#FFE600;border:8px solid #000;border-radius:22px;padding:18px 34px;box-shadow:12px 12px 0 #000"><div id="t" class="k" style="font-size:96px;color:#000">${plain(t.top)}</div></div><div style="position:absolute;left:60px;bottom:50px"><div id="b" class="k ol" style="font-size:74px">${plain(t.bottom)}</div></div>`,
+    circle: `<div class="full" style="background-image:${img(L)}"></div><div class="shade" style="background:rgba(0,0,0,.12)"></div><div style="position:absolute;right:70px;top:140px;width:420px;height:420px;border-radius:50%;border:14px solid #E10600;background:${img(R)} center/170% no-repeat;box-shadow:0 0 0 8px #fff,0 18px 50px rgba(0,0,0,.6)"></div><div style="position:absolute;right:500px;top:330px;transform:rotate(180deg)">${arrow}</div><div style="position:absolute;right:120px;top:50px;background:#FFE600;padding:10px 26px;border:6px solid #000"><div id="t" class="k" style="font-size:70px;color:#000">${plain(t.top)}</div></div><div style="position:absolute;left:60px;bottom:50px"><div id="b" class="k ol" style="font-size:78px">${plain(t.bottom)}</div></div>`,
+    transform: `<div style="position:absolute;inset:0;display:flex;gap:10px;background:#000"><div class="ph" style="background-image:${img(L)};filter:grayscale(.6) brightness(.85)"></div><div class="ph" style="background-image:${img(R)};filter:saturate(1.25)"></div></div><div class="lab" style="left:60px;background:#fff;color:#000"><div id="t" class="k" style="font-size:88px">${plain(t.top)}</div></div><div class="lab" style="right:60px;background:#00C853;color:#000"><div id="b" class="k" style="font-size:88px">${plain(t.bottom)}</div></div><div style="position:absolute;left:545px;top:300px">${arrow}</div>`,
+    versus: `<div style="position:absolute;inset:0;display:flex;gap:10px;background:#000"><div class="ph" style="background-image:${img(L)}"></div><div class="ph" style="background-image:${img(R)}"></div></div><div class="lab" style="left:40px;background:#000;color:#fff;border:5px solid #fff"><div id="t" class="k" style="font-size:72px">${plain(t.top)}</div></div><div class="lab" style="right:40px;background:#000;color:#fff;border:5px solid #fff"><div id="b" class="k" style="font-size:72px">${plain(t.bottom)}</div></div><div style="position:absolute;left:540px;top:260px;width:200px;height:200px;border-radius:50%;background:#E10600;border:10px solid #fff;display:grid;place-items:center"><div class="k" style="font-size:96px;color:#fff;font-style:italic">VS</div></div>`,
+    poster: `<div class="full" style="background-image:${img(L)};filter:contrast(1.1) saturate(.75)"></div><div class="shade" style="background:radial-gradient(ellipse at center,rgba(0,0,0,0) 35%,rgba(0,0,0,.85) 100%),linear-gradient(0deg,rgba(0,0,0,.85),rgba(0,0,0,0) 55%)"></div><div style="position:absolute;left:0;right:0;bottom:70px;text-align:center"><div id="t" class="k" style="font-size:128px;color:#F1EBDD;letter-spacing:4px;display:inline-block">${plain(t.top)}</div><div style="width:240px;height:12px;background:#D3242E;margin:22px auto 18px"></div><div id="b" class="k" style="font-size:42px;color:#F1EBDD;letter-spacing:6px;display:inline-block">${plain(t.bottom)}</div></div>`,
+    name: `<div class="full" style="background-image:${img(L)}"></div><div class="shade" style="background:linear-gradient(90deg,rgba(0,0,0,.85),rgba(0,0,0,0) 60%)"></div><div style="position:absolute;left:60px;top:90px;max-width:760px"><div id="t" class="k ol" style="font-size:150px;white-space:normal;line-height:.95">${plain(t.top)}</div><div id="b" class="k" style="font-size:52px;color:#FFE600;margin-top:22px">${plain(t.bottom)}</div></div>`,
+    blur: `<div class="full" style="background-image:${img(L)}"></div><div style="position:absolute;left:640px;top:0;right:0;bottom:0;backdrop-filter:blur(26px);-webkit-backdrop-filter:blur(26px);background:rgba(0,0,0,.15)"></div><div style="position:absolute;left:640px;right:0;top:230px;text-align:center"><div id="b" class="k ol" style="font-size:200px">${plain(t.bottom)}</div></div><div style="position:absolute;left:50px;top:50px;background:#FFE600;padding:10px 26px;border:6px solid #000"><div id="t" class="k" style="font-size:76px;color:#000">${plain(t.top)}</div></div>`,
+    midref: `<div class="full" style="background-image:${img(L)}"></div><div class="shade" style="background:linear-gradient(0deg,rgba(0,0,0,.75),rgba(0,0,0,0) 45%)"></div><div style="position:absolute;left:50px;top:46px;background:#E10600;padding:10px 26px;border-radius:12px"><div id="t" class="k" style="font-size:66px;color:#fff">${plain(t.top)}</div></div><div style="position:absolute;left:60px;bottom:50px"><div id="b" class="k ol" style="font-size:92px">${plain(t.bottom)}</div></div>`,
+    splitword: `<div class="full" style="background-image:${img(L)}"></div><div class="shade" style="background:linear-gradient(0deg,rgba(0,0,0,.75),rgba(0,0,0,0) 34%)"></div>
+      <div id="t1" class="k big" style="position:absolute;left:4px;top:6px;font-size:520px;color:${AC};text-align:left">${h(w1)}</div><div id="t2" class="k big" style="position:absolute;right:4px;top:6px;font-size:520px;color:${AC};text-align:right">${h(w2)}</div>
+      <div style="position:absolute;left:0;right:0;bottom:22px;text-align:center"><div class="k" style="font-size:44px;color:#fff;letter-spacing:1px;text-shadow:0 3px 10px #000">PLAYLIST</div><div id="b" class="k" style="font-size:32px;color:#fff;font-weight:500;letter-spacing:0;text-shadow:0 3px 10px #000;display:inline-block">${sub(t.bottom)}</div></div>`,
+    sidestack: `<div class="full" style="background-image:${img(L)};background-position:30% center"></div><div class="shade" style="background:linear-gradient(270deg,rgba(0,0,0,.85),rgba(0,0,0,.35) 45%,rgba(0,0,0,0) 65%)"></div>
+      <div style="position:absolute;right:56px;top:0;bottom:0;display:flex;flex-direction:column;justify-content:center;align-items:flex-end;max-width:560px">${stack.map((x, i) => `<div class="k sk" style="font-size:${stack.length > 3 ? 120 : 150}px;color:${i === stack.length - 1 ? AC : '#fff'};line-height:.92;text-shadow:0 6px 24px rgba(0,0,0,.6)">${h(x)}</div>`).join('')}${t.bottom ? `<div id="b" class="k" style="font-size:36px;color:#fff;margin-top:18px;letter-spacing:2px">${sub(t.bottom)}</div>` : ''}</div>`,
+    glowtitle: `<div class="full" style="background-image:${img(L)};filter:contrast(1.08) brightness(.85)"></div><div class="shade" style="background:radial-gradient(ellipse at 50% 40%,rgba(0,0,0,0) 30%,rgba(0,0,0,.8) 100%)"></div>
+      <div style="position:absolute;left:0;right:0;bottom:90px;text-align:center"><div id="t" class="k" style="display:inline-block;font-size:150px;color:#fff;font-style:italic;transform:skewX(-8deg);letter-spacing:2px;text-shadow:0 0 18px ${AC},0 0 42px ${AC},0 0 80px ${AC}">${plain(t.top)}</div></div>${t.bottom ? `<div style="position:absolute;left:48px;top:40px"><div id="b" class="k" style="font-size:40px;color:#fff;letter-spacing:3px;border-left:8px solid ${AC};padding-left:14px">${plain(t.bottom)}</div></div>` : ''}`,
+  }[fmt];
+  const gfams = [K, Lf].filter(f => f && f.g).map(f => 'family=' + f.g).join('&');
+  const fam = `${Lf.fam ? `'${Lf.fam}',` : ''}'${K.fam}','Apple SD Gothic Neo',sans-serif`;
+  const pos = o => `#t,#t1,#t2,.sk{translate:${num(o.tx, -1200, 1200, 0)}px ${num(o.ty, -700, 700, 0)}px;scale:${num(o.ts, 0.3, 2, 1)}}#b{translate:${num(o.bx, -1200, 1200, 0)}px ${num(o.by, -700, 700, 0)}px;scale:${num(o.bs, 0.3, 2, 1)}}`;
+  let out = `<!doctype html><html><head><meta charset="utf-8">${gfams ? `<link rel="stylesheet" href="https://fonts.googleapis.com/css2?${gfams}&display=block">` : ''}<style>${K.file ? `@font-face{font-family:'${K.fam}';src:url("${K.file}");font-weight:900}` : ''}
+*{margin:0;padding:0;box-sizing:border-box}html,body{width:1280px;height:720px;overflow:hidden;background:#000;position:relative}
+.k{font-family:${fam};font-weight:900;white-space:nowrap;word-break:keep-all;letter-spacing:-2px;line-height:1.05}.big{line-height:.9;letter-spacing:-4px;text-shadow:0 8px 30px rgba(0,0,0,.35)}
+.ol{color:#fff;-webkit-text-stroke:7px #000;paint-order:stroke fill;text-shadow:0 6px 18px rgba(0,0,0,.5)}mark{background:#FFE600;color:#000;padding:0 14px;border-radius:8px}
+.band{position:absolute;left:0;width:1280px;height:158px;display:flex;align-items:center;justify-content:center}
+.full{position:absolute;inset:0;background-size:cover;background-position:center}.shade{position:absolute;inset:0}.ph{flex:1;background-size:cover;background-position:center}
+.lab{position:absolute;top:44px;padding:12px 28px;border-radius:14px}</style></head><body>${body}
+<script>document.fonts.ready.then(()=>{const fit=(el,max)=>{if(!el)return;let f=parseFloat(getComputedStyle(el).fontSize);while(el.scrollWidth>max&&f>30){f-=4;el.style.fontSize=f+'px'}};
+for(const id of ['t','b'])fit(document.getElementById(id),1180);
+const a=document.getElementById('t1'),b=document.getElementById('t2');if(a&&b){fit(a,610);fit(b,610);const m=Math.min(parseFloat(a.style.fontSize||520),parseFloat(b.style.fontSize||520));a.style.fontSize=b.style.fontSize=m+'px'}
+document.querySelectorAll('.sk').forEach(e=>fit(e,560));document.body.dataset.ready=1});
+addEventListener('message',e=>{const d=e.data;if(!d||d.type!=='fnpos')return;const n=(v,a,b,x)=>{v=Number(v);return Number.isFinite(v)?Math.min(b,Math.max(a,v)):x};document.getElementById('pos').textContent='#t,#t1,#t2,.sk{translate:'+n(d.tx,-1200,1200,0)+'px '+n(d.ty,-700,700,0)+'px;scale:'+n(d.ts,.3,2,1)+'}#b{translate:'+n(d.bx,-1200,1200,0)+'px '+n(d.by,-700,700,0)+'px;scale:'+n(d.bs,.3,2,1)+'}'})</script></body></html>`;
+  out = out.replace('</head>', `<style id="pos">${pos(t)}</style></head>`);
+  if (mat) out = out.replace(/#FFE600/g, MAT.cream).replace(/#E10600/g, MAT.tape).replace(/#00C853/g, MAT.tape).replace(/#0047FF/g, MAT.tape).replace(/color:#fff\b/g, 'color:' + MAT.cream).replace(/background:#000\b/g, 'background:' + MAT.ink).replace(/#000\b/g, MAT.ink);
+  return out;
+}
 export function thumbErrors(t) {
-  const len = s => [...String(s || '').replace(/\s|\[\[|\]\]/g, '')].length, banned = /(그리고|그래서|했는데|하지만|그런데|때문에)/, e = [];
+  const len = s => [...String(s || '').replace(/\s|\[\[|\]\]|\//g, '')].length, banned = /(그리고|그래서|했는데|하지만|그런데|때문에)/, e = [];
   const F = THUMB_FORMATS[t.format] || THUMB_FORMATS.tier3;
   if (!t.top || len(t.top) > F.top) e.push(`위(큰) 카피는 ${F.top}자 이하로 (띄어쓰기 빼고)`);
   if (!t.bottom || len(t.bottom) > F.bottom) e.push(`아래(작은) 카피는 ${F.bottom}자 이하로`);
@@ -150,7 +244,8 @@ export function createPlaylist({ root }) {
     if (Array.isArray(b.clips)) J.s.clips = b.clips.slice(0, 60).map(c => ({ url: String(c.url || '').trim().slice(0, 600), range: String(c.range || '').trim().slice(0, 40), kind: String(c.kind || 'own'), note: String(c.note || '').slice(0, 200) }));
     if (PL_STYLES[b.style]) J.s.style = b.style;
     if (typeof b.flip === 'boolean') J.s.flip = b.flip;
-    if (b.thumb && typeof b.thumb === 'object') J.s.thumb = { ...J.s.thumb, ...Object.fromEntries(['top', 'bottom', 'bg', 'left', 'right', 'font', 'format'].filter(k => typeof b.thumb[k] === 'string').map(k => [k, b.thumb[k].slice(0, 200)])) };
+    if (b.thumb && typeof b.thumb === 'object') { const P = { tx: [-1200, 1200], ty: [-700, 700], ts: [0.3, 2], bx: [-1200, 1200], by: [-700, 700], bs: [0.3, 2] }; for (const [k, [lo, hi]] of Object.entries(P)) if (b.thumb[k] !== undefined) J.s.thumb = { ...J.s.thumb, [k]: num(b.thumb[k], lo, hi, k.endsWith('s') ? 1 : 0) }; }
+    if (b.thumb && typeof b.thumb === 'object') J.s.thumb = { ...J.s.thumb, ...Object.fromEntries(['top', 'bottom', 'bg', 'left', 'right', 'font', 'fontEn', 'color', 'format', 'scheme'].filter(k => typeof b.thumb[k] === 'string').map(k => [k, b.thumb[k].slice(0, 200)])) };
     if (typeof b.desc === 'string') J.s.desc = b.desc.slice(0, 5000);
     save(J); return detail(J);
   }
@@ -251,31 +346,8 @@ export function createPlaylist({ root }) {
     ctx.log('끝: ' + out);
   }
   async function renderThumbChrome(J, t, L, R) {
-    const h = s => String(s || '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-    const F = THUMB_FONTS[t.font] || THUMB_FONTS[THUMB_FONT_DEFAULT], url = f => 'file://' + encodeURI(f).replace(/#/g, '%23');
-    const bot = t.bg === 'blue' ? '#0047FF' : '#E10600', fmt = THUMB_FORMATS[t.format] ? t.format : 'tier3';
-    const hi = x => h(x).replace(/\[\[(.+?)\]\]/g, '<mark>$1</mark>'), plain = x => h(String(x || '').replace(/\[\[|\]\]/g, ''));
-    const img = f => `url('${url(f)}')`, arrow = `<svg viewBox="0 0 100 60" width="190" height="114"><path d="M2 22h62V4l34 26-34 26V38H2z" fill="#FFE600" stroke="#000" stroke-width="5" stroke-linejoin="round"/></svg>`;
-    const body = {
-      tier3: `<div class="band" style="top:0;background:#FFE600"><div id="t" class="k" style="font-size:118px;color:#000">${plain(t.top)}</div></div><div style="position:absolute;left:0;top:158px;width:1280px;height:404px;display:flex;gap:8px;background:#fff"><div class="ph" style="background-image:${img(L)}"></div><div class="ph" style="background-image:${img(R)}"></div></div><div class="band" style="top:562px;background:${bot}"><div id="b" class="k ol" style="font-size:92px">${plain(t.bottom)}</div></div>`,
-      leadtext: `<div class="full" style="background-image:${img(L)}"></div><div class="shade" style="background:linear-gradient(0deg,rgba(0,0,0,.9),rgba(0,0,0,0) 62%)"></div><div style="position:absolute;left:60px;right:60px;bottom:56px"><div id="t" class="k" style="font-size:120px;color:#fff">${hi(t.top)}</div><div id="b" class="k" style="font-size:52px;color:#FFE600;margin-top:16px">${plain(t.bottom)}</div></div>`,
-      question: `<div class="full" style="background-image:${img(L)}"></div><div style="position:absolute;right:50px;top:60px;transform:rotate(-3deg);background:#FFE600;border:8px solid #000;border-radius:22px;padding:18px 34px;box-shadow:12px 12px 0 #000"><div id="t" class="k" style="font-size:96px;color:#000">${plain(t.top)}</div></div><div style="position:absolute;left:60px;bottom:50px"><div id="b" class="k ol" style="font-size:74px">${plain(t.bottom)}</div></div>`,
-      circle: `<div class="full" style="background-image:${img(L)}"></div><div class="shade" style="background:rgba(0,0,0,.12)"></div><div style="position:absolute;right:70px;top:140px;width:420px;height:420px;border-radius:50%;border:14px solid #E10600;background:${img(R)} center/170% no-repeat;box-shadow:0 0 0 8px #fff,0 18px 50px rgba(0,0,0,.6)"></div><div style="position:absolute;right:500px;top:330px;transform:rotate(180deg)">${arrow}</div><div style="position:absolute;right:120px;top:50px;background:#FFE600;padding:10px 26px;border:6px solid #000"><div id="t" class="k" style="font-size:70px;color:#000">${plain(t.top)}</div></div><div style="position:absolute;left:60px;bottom:50px"><div id="b" class="k ol" style="font-size:78px">${plain(t.bottom)}</div></div>`,
-      transform: `<div style="position:absolute;inset:0;display:flex;gap:10px;background:#000"><div class="ph" style="background-image:${img(L)};filter:grayscale(.6) brightness(.85)"></div><div class="ph" style="background-image:${img(R)};filter:saturate(1.25)"></div></div><div class="lab" style="left:60px;background:#fff;color:#000"><div id="t" class="k" style="font-size:88px">${plain(t.top)}</div></div><div class="lab" style="right:60px;background:#00C853;color:#000"><div id="b" class="k" style="font-size:88px">${plain(t.bottom)}</div></div><div style="position:absolute;left:545px;top:300px">${arrow}</div>`,
-      versus: `<div style="position:absolute;inset:0;display:flex;gap:10px;background:#000"><div class="ph" style="background-image:${img(L)}"></div><div class="ph" style="background-image:${img(R)}"></div></div><div class="lab" style="left:40px;background:#000;color:#fff;border:5px solid #fff"><div id="t" class="k" style="font-size:72px">${plain(t.top)}</div></div><div class="lab" style="right:40px;background:#000;color:#fff;border:5px solid #fff"><div id="b" class="k" style="font-size:72px">${plain(t.bottom)}</div></div><div style="position:absolute;left:540px;top:260px;width:200px;height:200px;border-radius:50%;background:#E10600;border:10px solid #fff;display:grid;place-items:center"><div class="k" style="font-size:96px;color:#fff;font-style:italic">VS</div></div>`,
-      poster: `<div class="full" style="background-image:${img(L)};filter:contrast(1.1) saturate(.75)"></div><div class="shade" style="background:radial-gradient(ellipse at center,rgba(0,0,0,0) 35%,rgba(0,0,0,.85) 100%),linear-gradient(0deg,rgba(0,0,0,.85),rgba(0,0,0,0) 55%)"></div><div style="position:absolute;left:0;right:0;bottom:70px;text-align:center"><div id="t" class="k" style="font-size:128px;color:#F1EBDD;letter-spacing:4px;display:inline-block">${plain(t.top)}</div><div style="width:240px;height:12px;background:#D3242E;margin:22px auto 18px"></div><div id="b" class="k" style="font-size:42px;color:#F1EBDD;letter-spacing:6px;display:inline-block">${plain(t.bottom)}</div></div>`,
-      name: `<div class="full" style="background-image:${img(L)}"></div><div class="shade" style="background:linear-gradient(90deg,rgba(0,0,0,.85),rgba(0,0,0,0) 60%)"></div><div style="position:absolute;left:60px;top:90px;max-width:760px"><div id="t" class="k ol" style="font-size:150px;white-space:normal;line-height:.95">${plain(t.top)}</div><div id="b" class="k" style="font-size:52px;color:#FFE600;margin-top:22px">${plain(t.bottom)}</div></div>`,
-      blur: `<div class="full" style="background-image:${img(L)}"></div><div style="position:absolute;left:640px;top:0;right:0;bottom:0;backdrop-filter:blur(26px);-webkit-backdrop-filter:blur(26px);background:rgba(0,0,0,.15)"></div><div style="position:absolute;left:640px;right:0;top:230px;text-align:center"><div id="b" class="k ol" style="font-size:200px">${plain(t.bottom)}</div></div><div style="position:absolute;left:50px;top:50px;background:#FFE600;padding:10px 26px;border:6px solid #000"><div id="t" class="k" style="font-size:76px;color:#000">${plain(t.top)}</div></div>`,
-      midref: `<div class="full" style="background-image:${img(L)}"></div><div class="shade" style="background:linear-gradient(0deg,rgba(0,0,0,.75),rgba(0,0,0,0) 45%)"></div><div style="position:absolute;left:50px;top:46px;background:#E10600;padding:10px 26px;border-radius:12px"><div id="t" class="k" style="font-size:66px;color:#fff">${plain(t.top)}</div></div><div style="position:absolute;left:60px;bottom:50px"><div id="b" class="k ol" style="font-size:92px">${plain(t.bottom)}</div></div>`,
-    }[fmt];
-    const html = `<!doctype html><html><head><meta charset="utf-8"><style>@font-face{font-family:${F.family};src:url("${F.file}");font-weight:900}
-*{margin:0;padding:0;box-sizing:border-box}html,body{width:1280px;height:720px;overflow:hidden;background:#000;position:relative}
-.k{font-family:${F.family},'Apple SD Gothic Neo',sans-serif;font-weight:900;white-space:nowrap;word-break:keep-all;letter-spacing:-2px;line-height:1.05}
-.ol{color:#fff;-webkit-text-stroke:7px #000;paint-order:stroke fill;text-shadow:0 6px 18px rgba(0,0,0,.5)}mark{background:#FFE600;color:#000;padding:0 14px;border-radius:8px}
-.band{position:absolute;left:0;width:1280px;height:158px;display:flex;align-items:center;justify-content:center}
-.full{position:absolute;inset:0;background-size:cover;background-position:center}.shade{position:absolute;inset:0}.ph{flex:1;background-size:cover;background-position:center}
-.lab{position:absolute;top:44px;padding:12px 28px;border-radius:14px}</style></head><body>${body}
-<script>document.fonts.ready.then(()=>{for(const id of ['t','b']){const el=document.getElementById(id);if(!el)continue;const max=Math.min(1200,(el.parentElement.getBoundingClientRect().width||1200)+400);let f=parseFloat(getComputedStyle(el).fontSize);while(el.scrollWidth>Math.min(1180,max)&&f>36){f-=4;el.style.fontSize=f+'px'}}})</script></body></html>`;
+    const url = f => 'file://' + encodeURI(f).replace(/#/g, '%23');
+    const html = thumbHtml(t, url(L), url(R));
     const hf = p(J, '결과/썸네일.html'), png = p(J, '결과/썸네일.png');
     fs.writeFileSync(hf, html); fs.rmSync(png, { force: true });
     await new Promise((res, rej) => { const c = spawn(CHROME, ['--headless=new', '--disable-gpu', '--hide-scrollbars', '--no-first-run', '--allow-file-access-from-files', `--user-data-dir=${path.join(os.tmpdir(), 'fieldnote-chrome-pl')}`, '--virtual-time-budget=8000', '--window-size=1280,720', `--screenshot=${png}`, url(hf)], { stdio: 'ignore' });
@@ -336,5 +408,12 @@ export function createPlaylist({ root }) {
       return null;
     } catch (e) { if (e instanceof StepError) { const x = new Error(e.message); x.code = 400; throw x; } throw e; }
   }
-  return { route, dirOf: id => get(id).dir, shutdown: () => { for (const J of jobs.values()) stop(J); }, anyRunning: () => [...jobs.values()].some(J => J.s.run && J.s.run.status === 'running') };
+  // 실시간 미리보기: 사이트가 iframe 으로 열어요. t = 지금 화면의 썸네일 설정(저장 전이어도 됨)
+  function thumbPreview(id, t) {
+    const J = get(id), q = { ...(J.s.thumb || {}), ...(t && typeof t === 'object' ? t : {}) };
+    const rel = r => { const f = r && path.resolve(J.dir, String(r)); return f && f.startsWith(J.dir + path.sep) && exists(f) ? `file?path=${encodeURIComponent(path.relative(J.dir, f))}` : ''; };
+    const F = THUMB_FORMATS[q.format] || THUMB_FORMATS.tier3, L = rel(q.left) || rel((J.s.thumb || {}).left), R = F.two ? (rel(q.right) || L) : L;
+    return thumbHtml(q, L, R);
+  }
+  return { route, dirOf: id => get(id).dir, shutdown: () => { for (const J of jobs.values()) stop(J); }, thumbPreview, anyRunning: () => [...jobs.values()].some(J => J.s.run && J.s.run.status === 'running') };
 }
