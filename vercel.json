@@ -3,6 +3,10 @@
   "framework": null,
   "rewrites": [
     {
+      "source": "/fieldnote-thumbstudio.js",
+      "destination": "/outputs/fieldnote-thumbstudio.js"
+    },
+    {
       "source": "/fieldnote-manual-ai.js",
       "destination": "/outputs/fieldnote-manual-ai.js"
     },
