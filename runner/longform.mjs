@@ -65,7 +65,7 @@ export function normScenes(list) {
   }));
 }
 
-// 설명 카드 HTML (1920x1080). 마스코트 = 브랜드/matstory_mascot.png (투명 배경 전신) → 없으면 프로필 동그라미
+// 설명 카드 HTML (1920x1080). 마스코트 = 브랜드/matstory_mascot.png (투명 배경, 여백 없이 잘라 둔 정사각형 → 카드 760px · 썸네일 500px) → 없으면 프로필 동그라미
 export function cardHtml(card, o) {
   const len = [...String(card.title || '')].length, tsz = len <= 12 ? 118 : len <= 20 ? 96 : len <= 32 ? 76 : 62;
   const a = o.accent || ACCENTS[0], k = card.kind, li = (x, n) => `<div class="li"><b style="background:${a}">${n}</b><span>${hesc(String(x).replace(/^\s*(?:[①-⑩]|\d+[.)])\s*/, ''))}</span></div>`;
@@ -81,7 +81,7 @@ export function cardHtml(card, o) {
 html,body{margin:0;width:1920px;height:1080px;overflow:hidden;background:#0b0d10;font-family:'Noto Sans KR','Apple SD Gothic Neo',sans-serif;color:#f4f5f6}
 .bg{position:absolute;inset:0;background:radial-gradient(ellipse 55% 75% at 76% 58%,#2b313b 0%,#13161b 58%,#08090b 100%)}
 .bg:after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,rgba(8,9,11,.92) 0%,rgba(8,9,11,.55) 48%,rgba(8,9,11,0) 70%)}
-.ms{position:absolute;right:40px;bottom:-10px;height:1000px;filter:drop-shadow(0 30px 60px #000)}
+.ms{position:absolute;right:40px;bottom:-10px;height:760px;filter:drop-shadow(0 30px 60px #000)}
 .av{position:absolute;right:200px;top:240px;width:560px;height:560px;border-radius:50%;object-fit:cover}
 .L{position:absolute;left:140px;top:0;bottom:0;width:920px;display:flex;flex-direction:column;justify-content:center;gap:30px}
 .lab{font-family:'Black Han Sans';font-size:40px;letter-spacing:8px}
@@ -101,9 +101,9 @@ export function thumbHtml(t, o) {
   return `<!doctype html><html><head><meta charset="utf-8"><link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&display=block" rel="stylesheet"><style>
 html,body{margin:0;width:1280px;height:720px;overflow:hidden;background:#07080a}
 .bg{position:absolute;inset:0;background:radial-gradient(ellipse 50% 80% at 78% 50%,#3a1216 0%,#16090b 55%,#07080a 100%)}
-.ms{position:absolute;right:10px;bottom:-20px;height:760px;filter:drop-shadow(0 20px 40px #000)}
+.ms{position:absolute;right:-10px;bottom:-20px;height:500px;filter:drop-shadow(0 20px 40px #000)}
 .av{position:absolute;right:90px;top:120px;width:460px;height:460px;border-radius:50%;object-fit:cover;box-shadow:0 0 0 12px #07080a,0 0 0 18px #D3242E,0 30px 90px #000}
-.T{position:absolute;left:56px;top:0;bottom:0;width:760px;display:flex;flex-direction:column;justify-content:center;gap:6px;transform:skewX(-7deg)}
+.T{position:absolute;left:56px;top:0;bottom:0;width:690px;display:flex;flex-direction:column;justify-content:center;gap:6px;transform:skewX(-7deg)}
 .l{font-family:'Black Han Sans';line-height:1.02;letter-spacing:-3px;white-space:nowrap;-webkit-text-stroke:3px #000;paint-order:stroke fill;text-shadow:0 8px 0 #000}
 .l1{color:#fff;font-size:${o.s1}px}.l2{color:#FF2B35;font-size:${o.s2}px}
 .ar{position:absolute;left:${o.arrowX}px;top:330px;width:120px;height:60px}
@@ -121,7 +121,7 @@ export function createLongform({ root, homeRoot }) {
   }
   const get = id => { const J = jobs.get(String(id || '')); if (!J) throw new StepError('없는 롱폼 작업이에요.'); return J; };
   const brand = rel => { const f = path.join(homeRoot, '브랜드', rel); return exists(f) ? f : ''; };
-  const fileUrl = f => 'file://' + f.split(path.sep).map(encodeURIComponent).join('/');
+  const fileUrl = f => 'file://' + f.split(path.sep).map(encodeURIComponent).join('/') + '?v=' + Math.round(fs.statSync(f).mtimeMs); // 그림을 바꾸면 카드 캐시도 새로
   const art = () => ({ mascot: brand('matstory_mascot.png') ? fileUrl(brand('matstory_mascot.png')) : '', avatar: brand('matstory_avatar.png') ? fileUrl(brand('matstory_avatar.png')) : '', logo: brand('matstory_mark.png') ? fileUrl(brand('matstory_mark.png')) : '' });
   const timeline = J => { let t = 0; return J.s.scenes.map(s => { const d = Math.max(1.4, (s.dur || clean(s.say).length / CPS) + 0.2), a = t; t += d; return { a, b: t, d }; }); };
   const detail = J => {
@@ -308,7 +308,7 @@ JSON 하나만 답해라:
   async function stepThumb(J, ctx) {
     if (!CHROME) throw new StepError('크롬이 없어서 썸네일을 못 그려요.');
     const t = { l1: clean(J.s.thumb.l1), l2: clean(J.s.thumb.l2) }; if (!t.l1 || !t.l2) throw new StepError('썸네일 두 줄을 적어 주세요.');
-    const n = s => [...s].reduce((a, c) => a + (c === ' ' ? 0.3 : /[ -~]/.test(c) ? 0.55 : 1), 0), fit = (s, base) => Math.min(base, Math.floor(700 / Math.max(1, n(s))));
+    const n = s => [...s].reduce((a, c) => a + (c === ' ' ? 0.3 : /[ -~]/.test(c) ? 0.55 : 1), 0), fit = (s, base) => Math.min(base, Math.floor(650 / Math.max(1, n(s))));
     const png = p(J, '결과/썸네일.png');
     await shot(thumbHtml(t, { ...art(), s1: fit(t.l1, 150), s2: fit(t.l2, 170) }), png, 1280, 720, ctx);
     await ff(['-y', '-i', png, '-q:v', '2', p(J, '결과/썸네일.jpg')], ctx); fs.rmSync(png, { force: true });
