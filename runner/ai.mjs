@@ -51,7 +51,7 @@ const TALK_RULES = ['자막과 문장은 모두 한국어로만. 영어 문장�
 export const AI_STYLES = {
   'yt-mat': { ...SPORT, genre: '레슬링', name: 'MAT STORY', handle: '@matstoryhq', logo: '브랜드/matstory_avatar.png', logoAlt: '브랜드/matstory_logo.png', watermark: ['MAT', 'STORY'],
     // 채널 애셋(프로필 구두·레슬링화 + 배너 MAT/STORY·빨간 막대): ~/Desktop/유투브/브랜드 의 투명 PNG, 없으면 예전처럼 글자·옛 로고로
-    brand: { mark: '브랜드/matstory_mark.png', lockup: '브랜드/matstory_lockup.png', handle: '브랜드/matstory_handle.png', tape: 'D3242E', cream: 'F1EBDD', thumb: 'poster', tag: '퇴근 후 분석' }, yellow: 'FFD600', red: 'FF3B30', tone: '반말, 짧고 세게. 레슬링을 모르는 사람도 알아듣게. 위 제목 2줄 끝에 "ㄷㄷ" 가능.',
+    brand: { mascot: '브랜드/matstory_mascot.png', mark: '브랜드/matstory_mark.png', lockup: '브랜드/matstory_lockup.png', handle: '브랜드/matstory_handle.png', tape: 'D3242E', cream: 'F1EBDD', thumb: 'poster', tag: '퇴근 후 분석' }, yellow: 'FFD600', red: 'FF3B30', tone: '반말, 짧고 세게. 레슬링을 모르는 사람도 알아듣게. 위 제목 2줄 끝에 "ㄷㄷ" 가능.',
     // 화자: 채널이 아니라 퇴근하고 매트에 가는 30대 직장인 생활체육 레슬러 (MAT STORY | Wrestling Breakdowns After Work)
     voice: `이 채널은 방송·해설 채널이 아니라, 퇴근하고 매트에 가는 30대 직장인 생활체육 레슬러 한 사람이 운영한다 (20대 후반에 레슬링을 시작한 일반인, 주 5회 운동).
 - 말투는 운동 끝나고 친구한테 영상 보여 주며 하는 말. 프로 해설자·뉴스 말투, "여러분", "오늘은 ~를 알아보겠습니다" 금지.
@@ -1264,10 +1264,17 @@ async function render(E, ctx, st, plan, fin, outRel) {
 
 // ---------- 6. 인트로·아웃트로: 채널 로고가 들어간 후크 클립을 만들고 본편 앞뒤에 붙여요 ----------
 export const BRAND_STYLES = ['legacy', 'documentary', 'analysis', 'impact'];
+// 시리즈 인트로 (기획: ~/Desktop/유투브/시리즈_기획.md). 인트로에서만 골라요 — 고르면 그 영상이 그 시리즈 몇 화가 돼요
+export const SERIES = {
+  breakdown: { tag: 'BREAKDOWN', color: 'D3242E', ink: 'F1EBDD', name: '🔍 기술분석', tone: '기술 하나를 풀어 주는 시리즈. 인트로는 "이 기술이 왜 통하는지" 궁금하게 만드는 질문·결과. 차분하지만 확신 있게.' },
+  noway: { tag: 'NO WAY', color: 'FFD600', ink: '000000', name: '🔥 흥미', tone: '"말도 안 돼" 장면 시리즈 (괴력·변칙·일상·동물 레슬링). 인트로는 짧고 세게, 감탄·숫자·믿기 힘든 결과. 답은 숨긴다.' },
+  reacts: { tag: '9-TO-5 REACTS', color: '2F6BFF', ink: 'FFFFFF', name: '😂 코믹', tone: '퇴근한 30대 직장인이 웃긴 레슬링 장면에 리액션하는 시리즈. l1 은 상황 설명(위 글), l2 는 캐릭터 말풍선에 들어갈 아재 한마디(자조·아재개그, 예: "이거 완전 나잖아"). 선수 조롱 금지, 웃음은 상황과 나 자신에게.' },
+};
 export function normalizeBrandStyle(value) {
-  const pick = v => BRAND_STYLES.includes(v) ? v : 'legacy';
-  return { intro: pick(value?.intro), outro: pick(value?.outro) };
+  const pick = (v, extra) => BRAND_STYLES.includes(v) || (extra && SERIES[v]) ? v : 'legacy';
+  return { intro: pick(value?.intro, true), outro: pick(value?.outro) };
 }
+export const normalizeSeriesNo = v => Number.isInteger(+v) && +v > 0 && +v < 1000 ? +v : 0;
 const IN_D = 2.2, OUT_D = 3.2;
 // 작업판 미리보기용: 인트로·아웃트로 글 색·테이프 (aibrand 와 같은 값)
 export function brandAssetOf(E, k) { const st = styleOf(E), B = st.brand || {}, root = E.homeRoot || path.join(HOME, 'Desktop/유투브');
@@ -1292,6 +1299,7 @@ async function aibrand(E, ctx) {
   prog({ info: [['로고', hasLogo ? '있음' : '없음 (글자로)']] });
   const short = (t, n) => String(t || '').replace(/\[\[|\]\]/g, '').length <= n;
   // 내가 직접 쓴 인트로·아웃트로 글 (비운 칸만 Claude). 전에 만든 글이 있으면 빈 칸은 그걸 써서 Claude 없이 바로 다시 그려요
+  const brandStyle = normalizeBrandStyle(E.s.brandStyle), SER = SERIES[brandStyle.intro] || null, serNo = normalizeSeriesNo(E.s.seriesNo);
   const MY = E.s.brandText || {}, myI = MY.intro || {}, myO = MY.outro || {};
   const myAny = [myI.l1, myI.l2, myO.l1, myO.l2, myO.cta].some(t => String(t || '').trim());
   let prevB = null; try { prevB = readJson(E.p('편집/AI인트로아웃트로.json')); } catch {}
@@ -1313,15 +1321,14 @@ ${storyTxt(plan)}
 [편집 뇌] 인트로는 서사 질문을 던지고(답은 숨긴다), 아웃트로는 결의 펀치를 되받아 질문으로 돌려준다 (예: 인트로 "올림픽 챔피언을 / [[못 알아본]] 외국인들" → 아웃트로 "결국 알아본 방법은? / 댓글로 맞혀 봐").
 사실은 조사 파일 ${E.p('조사/research.md')} 의 A·B 등급만 쓴다 (Read 로 확인). ${st.check}
 말투: ${st.tone}
-${st.voice ? '화자: ' + st.voice + '\n' : ''}- 인트로: 0.1초 만에 스크롤을 멈추게 하는 한 방. 결과·숫자·반전·질문 중 하나. 인사·채널 소개·"오늘은" 금지. l1 은 짧은 도발(10자 이내), l2 는 핵심 한 방(12자 이내). 강조 단어 하나만 [[단어]].
+${st.voice ? '화자: ' + st.voice + '\n' : ''}${SER ? `시리즈: ${SER.tag}${serNo ? ' #' + serNo : ''} (${SER.name}) — ${SER.tone} 인트로 화면에 시리즈 이름이 따로 붙으니 문장에 시리즈 이름은 쓰지 않는다.\n` : ''}- 인트로: 0.1초 만에 스크롤을 멈추게 하는 한 방. 결과·숫자·반전·질문 중 하나. 인사·채널 소개·"오늘은" 금지. l1 은 짧은 도발(10자 이내), l2 는 핵심 한 방(12자 이내). 강조 단어 하나만 [[단어]].
 - 아웃트로: 끝까지 본 사람이 다시 보거나 구독하게 만드는 한 방. l1 은 여운/반전/질문(12자 이내), l2 는 다음 편 예고나 떡밥(12자 이내), cta 는 구독 유도 한 줄(14자 이내, 예: "구독하고 다음 기술 보기").
 JSON 하나만 답해라: {"intro":{"l1":"","l2":""},"outro":{"l1":"","l2":"","cta":""}}${fixed}`,
     x => { if (!x.intro || !x.outro) return 'intro, outro 가 있어야 해요.'; mergeMy(x); const okL = (k, f, n) => String((k === 'intro' ? myI : myO)[f] || '').trim() || short(x[k][f], n);
       return !okL('intro', 'l1', 12) || !okL('intro', 'l2', 14) ? '인트로 문장이 너무 길어요.' : !okL('outro', 'l1', 14) || !okL('outro', 'l2', 14) || !okL('outro', 'cta', 16) ? '아웃트로 문장이 너무 길어요.' : ''; });
   mergeMy(j);
   }
-  const brandStyle = normalizeBrandStyle(E.s.brandStyle);
-  j.style = brandStyle;
+  j.style = brandStyle; if (SER) j.series = { id: brandStyle.intro, no: serNo };
   writeJson(E.p('편집/AI인트로아웃트로.json'), j);
   prog({ stage: 'intro', info: [['인트로 후크', [j.intro.l1, j.intro.l2].join(' / ')], ['아웃트로 후크', [j.outro.l1, j.outro.l2, j.outro.cta].filter(Boolean).join(' / ')]] });
   const Y = bgr(st.yellow), R = bgr(st.red), hi = t => esc(t).replace(/\[\[(.+?)\]\]/g, `{\\c${Y}}$1{\\c&HFFFFFF&}`);
@@ -1333,6 +1340,7 @@ Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour,
 Style: Big,${FONT},156,&H00FFFFFF&,&H000000FF&,&H00000000&,&H00000000&,-1,0,0,0,100,100,0,0,1,11,0,5,0,0,0,1
 Style: Mid,${FONT},100,&H00FFFFFF&,&H000000FF&,&H00000000&,&H00000000&,-1,0,0,0,100,100,0,0,1,9,0,5,0,0,0,1
 Style: Small,${FONT},56,&H00FFFFFF&,&H000000FF&,&H00000000&,&H00000000&,-1,0,0,0,100,100,0,0,1,4,0,5,0,0,0,1
+Style: Tag,${FONT},60,&H00FFFFFF&,&H000000FF&,&H002E24D3&,&H00000000&,-1,0,0,0,100,100,0,0,3,16,0,5,0,0,0,1
 ${TAPE ? `Style: Tape,${FONT},76,${CREAM},&H000000FF&,${TAPE},&H00000000&,-1,0,0,0,100,100,0,0,3,16,0,5,0,0,0,1\n` : ''}
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
@@ -1368,7 +1376,47 @@ ${lines.filter(Boolean).map(([a, sty, txt, layer = 1]) => `Dialogue: ${layer},${
       `[0:v]setpts=PTS-STARTPTS,${bg},tpad=stop_mode=clone:stop_duration=${d},trim=duration=${d},fps=30,setsar=1,subtitles=filename='${q(assPath)}':fontsdir='${fd}',format=yuv420p[v];[0:a]asetpts=PTS-STARTPTS,aresample=48000,aformat=channel_layouts=stereo,apad,atrim=duration=${d},afade=t=out:st=${d - 0.2}:d=0.2[a]`,
       '-map', '[v]', '-map', '[a]', '-t', String(d), '-c:v', 'libx264', '-crf', '19', '-preset', 'veryfast', '-c:a', 'aac', '-b:a', '160k', E.p(intro ? '편집/AI인트로.mp4' : '편집/AI아웃트로.mp4')], liveCtx(ctx, E, 'aibrand', `${intro ? '인트로' : '아웃트로'} · ${style}`, d, prog));
   }
-  if (brandStyle.intro !== 'legacy') await renderBrandPart('intro', brandStyle.intro);
+  // 시리즈 인트로 3종: 🔍 BREAKDOWN 필름룸(흑백 격자·빨간 꼬리표) / 🔥 NO WAY 노란 도장 쾅 + 화면 흔들림 / 😂 9-TO-5 REACTS 파란 꼬리표 + 캐릭터 말풍선
+  async function renderSeriesIntro(id) {
+    const S = SERIES[id], d = IN_D, T = j.intro, tag = S.tag + (serNo ? ' #' + serNo : ''), C = bgr(S.color), INK = bgr(S.ink), WHT = '&HFFFFFF&', BLK = '&H000000&';
+    const plain = t => esc(t).replace(/\[\[|\]\]/g, ''), mark = (t, c, back) => esc(t).replace(/\[\[(.+?)\]\]/g, `{\\c${c}}$1{\\c${back}}`).replace(/\[\[|\]\]/g, '');
+    const fitW = (t, base, w) => { const n = [...String(t).replace(/\[\[|\]\]/g, '')].reduce((a, c) => a + (c === ' ' ? 0.35 : /[ -~]/.test(c) ? 0.6 : 1), 0); return Math.min(base, Math.floor(w / Math.max(1, n * 0.7))); };   // 이 글꼴은 한 글자가 글자 크기의 약 0.7칸
+    const tagBox = (x, y, an, size, rot = 0, popIn = false) => [0, 'Tag', `{\\an${an}\\pos(${x},${y})\\fs${size}\\c${INK}\\3c${C}\\bord${Math.round(size * 0.28)}${rot ? `\\frz${rot}` : ''}${popIn ? '\\fscx170\\fscy170\\t(0,130,\\fscx100\\fscy100)' : '\\fad(90,0)'}}` + esc(tag)];
+    const mascot = brandFile(root, B.mascot), crop = `crop=${W}:${layOf(st).vh}:0:${layOf(st).vy},scale=-2:${H},crop=${W}:${H}`;
+    let lines, vf, extra = [];
+    if (id === 'breakdown') {
+      lines = [tagBox(84, 190, 7, 84),
+        [0.05, 'Small', `{\\an9\\pos(996,200)\\fs52\\alpha&H40&\\bord3}▶ REPLAY  0.5x`],
+        [0.08, 'Mid', `{\\an7\\move(40,340,84,340,0,180)\\fs${fitW(T.l1, 140, 920)}\\bord7\\fad(120,0)}` + mark(T.l1, C, WHT)],
+        [0.2, 'Big', `{\\an7\\move(40,510,84,510,0,180)\\fs${fitW(T.l2, 196, 860)}\\c${C}\\bord9\\fad(120,0)}` + plain(T.l2)],
+        [0.5, 'Small', `{\\an1\\pos(84,1840)\\fs52\\bord3\\fad(150,0)}${esc([st.name, st.handle].filter(Boolean).join('  ·  '))}`]];
+      vf = `[0:v]${crop},scale=w='${W}*(1+0.035*t)':h=-2:eval=frame,crop=${W}:${H},eq=saturation=0.45:brightness=-0.2:contrast=1.08,drawgrid=w=108:h=108:t=1:c=white@0.07,drawbox=x=0:y=0:w=iw:h=760:color=black@0.5:t=fill,drawbox=x=84:y=298:w=170:h=7:color=0x${S.color}:t=fill,fps=30,setsar=1`;
+    } else if (id === 'noway') {
+      lines = [[0.1, 'Tag', tagBox(540, 340, 5, 150, -5, true)[2]],
+        [0.28, 'Mid', `{\\an5\\pos(540,600)\\fs${fitW(T.l1, 150, 900)}\\bord10\\fscx130\\fscy130\\t(0,140,\\fscx100\\fscy100)}` + mark(T.l1, C, WHT)],
+        [0.4, 'Big', `{\\an5\\pos(540,800)\\fs${fitW(T.l2, 210, 880)}\\c${C}\\bord13\\fscx140\\fscy140\\t(0,140,\\fscx100\\fscy100)}` + plain(T.l2)],
+        [0.6, 'Small', `{\\an2\\pos(540,1840)\\fs52\\bord3}${esc([st.name, st.handle].filter(Boolean).join('  ·  '))}`]];
+      // 도장이 찍히는 순간(0.1~0.45초) 화면이 흔들려요
+      vf = `[0:v]${crop},scale=w='${W + 60}*(1+0.06*t)':h=-2:eval=frame,crop=${W}:${H}:x='(iw-${W})/2+if(between(t,0.1,0.45),14*sin(t*95),0)':y='(ih-${H})/2+if(between(t,0.1,0.45),11*cos(t*120),0)',eq=saturation=1.35:brightness=-0.1:contrast=1.1,fade=in:st=0:d=0.16:color=white,drawbox=x=0:y=0:w=iw:h=920:color=black@0.32:t=fill,fps=30,setsar=1`;
+    } else {   // reacts
+      const bub = fitW(T.l2, 120, 620);
+      lines = [tagBox(84, 170, 7, 80),
+        [0.05, 'Mid', `{\\an7\\pos(84,300)\\fs${fitW(T.l1, 132, 920)}\\bord8\\fad(100,0)}` + mark(T.l1, C, WHT)],
+        [0.55, 'Tag', `{\\an5\\pos(${mascot ? 640 : 540},${mascot ? 1120 : 1300})\\fs${bub}\\c${BLK}\\3c${WHT}\\bord${Math.round(bub * 0.42)}\\frz2\\fscx60\\fscy60\\t(0,140,\\fscx100\\fscy100)}` + plain(T.l2)],
+        mascot ? [0.55, 'Small', `{\\an7\\pos(${mascot ? 470 : 380},${mascot ? 1160 : 1340})\\p1\\c${WHT}\\bord0\\shad0}m 0 0 l 110 0 l 10 120{\\p0}`, 0] : null];
+      vf = `[0:v]${crop},eq=brightness=-0.05:saturation=1.1,drawbox=x=0:y=0:w=iw:h=520:color=black@0.45:t=fill,fps=30,setsar=1`;
+      if (mascot) { extra = ['-loop', '1', '-t', String(d), '-i', mascot];
+        vf += `[bg];[1:v]scale=760:-1,format=rgba,fade=in:st=0.25:d=0.1:alpha=1[ms];[bg][ms]overlay=x='-60':y='H-h+40+max(0\\,0.42-t)*1500':eval=frame`; }   // 아래에서 쑥 올라와요
+    }
+    const assPath = E.p('편집/AI인트로.ass');
+    fs.writeFileSync(assPath, ass(d, lines.filter(Boolean)));
+    ctx.log(`시리즈 인트로 그리는 중… (${tag})`);
+    await ff(['-ss', '0', '-t', String(d), '-i', E.p('편집/AI1차컷.mp4'), ...extra, '-filter_complex',
+      `${vf},tpad=stop_mode=clone:stop_duration=${d},trim=duration=${d},subtitles=filename='${q(assPath)}':fontsdir='${fd}',format=yuv420p[v];[0:a]asetpts=PTS-STARTPTS,aresample=48000,aformat=channel_layouts=stereo,apad,atrim=duration=${d},afade=t=out:st=${d - 0.3}:d=0.3[a]`,
+      '-map', '[v]', '-map', '[a]', '-t', String(d), '-c:v', 'libx264', '-crf', '19', '-preset', 'veryfast', '-c:a', 'aac', '-b:a', '160k', E.p('편집/AI인트로.mp4')], liveCtx(ctx, E, 'aibrand', `시리즈 인트로 · ${tag}`, d, prog));
+  }
+  if (SER) await renderSeriesIntro(brandStyle.intro);
+  else if (brandStyle.intro !== 'legacy') await renderBrandPart('intro', brandStyle.intro);
   else {
   // 인트로: 본편 인트로 장면을 꽉 채워 살짝 줌인 + 흰 섬광 + 후크 2줄 + 로고
   const inAss = E.p('편집/AI인트로.ass');
