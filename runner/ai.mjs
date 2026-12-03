@@ -1701,10 +1701,7 @@ export async function ensureSdr(E, ctx) {
     const rel = `원본/sdr_${i + 1}.mp4`;
     ctx.log('원본이 HDR 영상이에요. 색이 틀어지지 않게 일반(SDR) 영상으로 한 번 바꿔요… (영상 길이의 절반쯤 걸려요)');
     try {
-      await ff(['-y', '-init_hw_device', 'opencl=ocl', '-filter_hw_device', 'ocl', '-i', file, '-map', '0:v:0', '-map', '0:a?',
-        '-vf', 'format=p010le,hwupload,tonemap_opencl=tonemap=hable:desat=0:t=bt709:m=bt709:p=bt709:r=tv:format=nv12,hwdownload,format=nv12,format=yuv420p',
-        '-c:v', 'libx264', '-crf', '16', '-preset', 'veryfast', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709',
-        '-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart', E.p(rel)], ctx);
+      await toSdr(file, E.p(rel), ctx);
       info.sdrFile = rel; changed = true; ctx.log(`일반 영상으로 바꿨어요: ${rel}`);
     } catch (e) {
       if (e instanceof StopError) throw e;
@@ -1713,6 +1710,22 @@ export async function ensureSdr(E, ctx) {
     }
   }
   if (changed) writeJson(E.p('소스.json'), list);
+  // 스타일·자막은 1차 컷 영상(AI1차컷*.mp4) 위에 그려요. HDR 원본으로 만든 1차 컷이 남아 있으면 그것도 같은 길이 그대로 일반 영상으로 바꿔요 (Claude 다시 안 불러요)
+  let cuts = []; try { cuts = fs.readdirSync(E.p('편집')).filter(f => /^AI1차컷(_\w+)?\.mp4$/.test(f)); } catch {}
+  for (const f of cuts) {
+    const abs = E.p('편집', f); if (!isHdrRaw((await probe(abs, ctx)).raw)) continue;
+    const tmp = E.p('편집', '.sdr_' + f);
+    ctx.log(`1차 컷(${f})도 HDR 이라 일반 영상으로 바꿔요…`);
+    try { await toSdr(abs, tmp, ctx); fs.renameSync(tmp, abs); }
+    catch (e) { if (e instanceof StopError) throw e; fs.rmSync(tmp, { force: true }); ctx.log('1차 컷 변환을 못 했어요: ' + lastLines(e.err || e.message)); }
+  }
+}
+// HDR → SDR (BT.709): 맥 OpenCL 톤매핑. 소리·길이는 그대로
+async function toSdr(src, dst, ctx) {
+  await ff(['-y', '-init_hw_device', 'opencl=ocl', '-filter_hw_device', 'ocl', '-i', src, '-map', '0:v:0', '-map', '0:a?',
+    '-vf', 'format=p010le,hwupload,tonemap_opencl=tonemap=hable:desat=0:t=bt709:m=bt709:p=bt709:r=tv:format=nv12,hwdownload,format=nv12,format=yuv420p',
+    '-c:v', 'libx264', '-crf', '16', '-preset', 'veryfast', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709',
+    '-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart', dst], ctx);
 }
 const withSdr = fn => async (E, ctx) => { await ensureSdr(E, ctx); return fn(E, ctx); };
 export const AI_FN = { aicut: withSdr(aicut), aistyle: withSdr(aistyle), aisubs: withSdr(aisubs), aibrand: withSdr(aibrand), aithumb: withSdr(aithumb), aiupload };
