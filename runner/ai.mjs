@@ -222,7 +222,7 @@ const styleOf = E => { const rs = isRefLook(E.s.look) && E.s.refStyle && E.s.ref
 function source(E) {
   let info; try { info = readJson(E.p('소스.json'))[0]; } catch { info = null; }
   if (!info) throw new StepError('소스 확인이 먼저예요.');
-  const file = info.local ? info.url.replace(/^file:\/\//, '') : info.full && E.p(info.full);
+  const file = info.sdrFile && exists(E.p(info.sdrFile)) ? E.p(info.sdrFile) : info.local ? info.url.replace(/^file:\/\//, '') : info.full && E.p(info.full);
   if (!file || !exists(file)) throw new StepError('영상을 아직 못 받았어요. 영상 받기를 먼저 해 주세요.');
   return { ...info, file };
 }
@@ -1684,7 +1684,38 @@ JSON 하나만 답해라:
   ctx.log(`업로드 글 완성: "${pack.title}"`);
 }
 
-export const AI_FN = { aicut, aistyle, aisubs, aibrand, aithumb, aiupload };
+// ---------- HDR 원본 → 일반(SDR) 한 번만 바꾸기 ----------
+// HDR(PQ·HLG) 영상을 그대로 쓰면 완성본에 HDR 표시가 따라가서, 폰·브라우저가 화면 전체를 HDR 로 보여 줘요.
+// 그러면 위 제목 노랑(#FFD600)이 주황처럼, 빨강이 탁하게 보여요. 그래서 AI 단계 전에 원본을 한 번 SDR(BT.709)로 바꿔 둬요 (소스.json sdrFile).
+export const isHdrRaw = raw => /smpte2084|arib-std-b67/i.test(String(raw || ''));
+export async function ensureSdr(E, ctx) {
+  let list; try { list = readJson(E.p('소스.json')); } catch { return; }
+  if (!Array.isArray(list)) return;
+  let changed = false;
+  for (const [i, info] of list.entries()) {
+    if (!info || (info.sdrFile && exists(E.p(info.sdrFile))) || info.sdrChecked) continue;
+    const file = info.local ? String(info.url || '').replace(/^file:\/\//, '') : info.full && E.p(info.full);
+    if (!file || !exists(file)) continue;
+    const pr = await probe(file, ctx);
+    if (!isHdrRaw(pr.raw)) { info.sdrChecked = true; changed = true; continue; }
+    const rel = `원본/sdr_${i + 1}.mp4`;
+    ctx.log('원본이 HDR 영상이에요. 색이 틀어지지 않게 일반(SDR) 영상으로 한 번 바꿔요… (영상 길이의 절반쯤 걸려요)');
+    try {
+      await ff(['-y', '-init_hw_device', 'opencl=ocl', '-filter_hw_device', 'ocl', '-i', file, '-map', '0:v:0', '-map', '0:a?',
+        '-vf', 'format=p010le,hwupload,tonemap_opencl=tonemap=hable:desat=0:t=bt709:m=bt709:p=bt709:r=tv:format=nv12,hwdownload,format=nv12,format=yuv420p',
+        '-c:v', 'libx264', '-crf', '16', '-preset', 'veryfast', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709',
+        '-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart', E.p(rel)], ctx);
+      info.sdrFile = rel; changed = true; ctx.log(`일반 영상으로 바꿨어요: ${rel}`);
+    } catch (e) {
+      if (e instanceof StopError) throw e;
+      fs.rmSync(E.p(rel), { force: true }); info.sdrChecked = true; changed = true;
+      ctx.log('HDR → 일반 변환을 못 했어요 (이 맥에서 OpenCL 을 못 씀). 원본 그대로 써요. 색이 조금 다르게 보일 수 있어요: ' + lastLines(e.err || e.message));
+    }
+  }
+  if (changed) writeJson(E.p('소스.json'), list);
+}
+const withSdr = fn => async (E, ctx) => { await ensureSdr(E, ctx); return fn(E, ctx); };
+export const AI_FN = { aicut: withSdr(aicut), aistyle: withSdr(aistyle), aisubs: withSdr(aisubs), aibrand: withSdr(aibrand), aithumb: withSdr(aithumb), aiupload };
 
 // ---------- 테마별 소스 링크 -> 주제 뽑기 (작업판 'AI 주제 발굴') ----------
 // 링크(채널·영상·재생목록)에서 영상 목록을 yt-dlp 로 모으고, Claude 가 테마에 맞는 영상을 골라 주제(한국어 제목·각도·후크)로 만들어요.
