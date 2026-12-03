@@ -293,7 +293,8 @@ async function askClaude(E, ctx, prompt, check) {
     tl.done();
     if (!err) return j;
     ctx.log('  답에 문제가 있어요: ' + err);
-    p = al(prompt) + `\n\n방금 네 답의 문제: ${err}\n고쳐서 JSON 하나만 다시 답해라.`;
+    const prev = s >= 0 && e > s ? text.slice(s, e + 1) : '';
+    p = al(prompt) + `\n\n${prev ? `방금 네 답 (이것을 바탕으로 문제만 고쳐라, 프레임을 처음부터 다시 볼 필요 없다):\n${prev.slice(0, 12000)}\n\n` : ''}방금 네 답의 문제: ${err}\n고쳐서 JSON 하나만 다시 답해라.`;
   }
   throw new StepError('Claude 답을 쓸 수 없었어요. 로그를 보고 다시 실행해 주세요.');
 }
@@ -634,10 +635,21 @@ async function renderCut(E, ctx, info, lay = LAY.mat, outRel = '편집/AI1차컷
 }
 
 // ---------- 4. 스타일 입히기 / 5. 자막: Claude 가 AI완성.json 을 쓰고 그려요 ----------
+// 동그라미·화살표 좌표 정리: 화살표를 x1,y1,x2,y2 로 주면 끝점(x2,y2)을 x,y 로, 0~100 은 % 로 보고 0~1 로. 그래도 0~1 밖이면 그 이펙트만 빼요.
+export function fixFxXY(fx) {
+  const pct = v => v == null || v === '' || !Number.isFinite(+v) ? v : +v > 1 && +v <= 100 ? +v / 100 : +v;
+  return fx.filter(f => {
+    const o = f && f[2]; if (!o || !['ring', 'arrow'].includes(o.type)) return true;
+    if (o.type === 'arrow' && (o.x == null || o.y == null) && o.x2 != null && o.y2 != null) { o.x = o.x2; o.y = o.y2; }
+    o.x = pct(o.x); o.y = pct(o.y);
+    return Number.isFinite(+o.x) && Number.isFinite(+o.y) && +o.x >= 0 && +o.x <= 1 && +o.y >= 0 && +o.y <= 1;
+  });
+}
 const fineList = E => { try { return fs.readdirSync(E.p(AN)).filter(f => f.startsWith('fine_')).sort().map(f => E.p(AN, f)).join(', '); } catch { return ''; } };
 function checkFinal(plan, needCaps, st = {}) {
   const d = plan.duration, inT = (a, b) => a >= 0 && b > a && b <= d + 0.6, in01 = v => +v >= 0 && +v <= 1;
   return j => {
+    if (!needCaps && Array.isArray(j.fx)) j.fx = fixFxXY(j.fx);   // 좌표 모양이 달라도 다시 묻지 않고 맞춰요 (화살표 x1~y2 → 끝점, % → 비율, 못 고치면 그 이펙트만 빼기)
     if (!needCaps) for (const [i, f] of (j.fx || []).entries()) if (f && f[2] && ['ring', 'arrow'].includes(f[2].type) && !(in01(f[2].x) && in01(f[2].y))) return `fx ${i + 1}번 x, y 는 0~1 이어야 해요.`;
     if (!needCaps) for (const [i, f] of (j.fx || []).entries()) if (f && f[2] && f[2].type === 'ring') {
       if (f[2].t != null && [...String(f[2].t)].length > 8) return `fx ${i + 1}번 동그라미 이름(t)이 길어요 (6자 안팎).`;
