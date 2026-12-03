@@ -1156,6 +1156,53 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
       }).join('')}</div></fieldset>`).join('')}</section>`;
   }
   const BRJ = {};
+
+  // ===== 스타일 입히기 미리보기: 1차 컷 영상 위에 고른 스타일의 틀·위 제목 2줄(입력하는 대로)·예시 라벨·동그라미·SLOW·로고·출처 =====
+  // 좌표는 실행기 ai.mjs 와 같아요 (1080x1920, mat: 경기 화면 y470~1440, 제목 y262·354 84px, 로고 1050,1424, 출처 y1466)
+  const ST_LAY = { mat: { vy: 470, vh: 970, bg: '#000' }, full: { vy: 0, vh: 1920, bg: '#000' }, rank: { vy: 430, vh: 608, bg: '#111' }, post: { vy: 500, vh: 866, bg: '#fff' } };
+  const lookLay = id => ({ 'yt-replay': 'full', 'yt-breakdown': 'full', 'yt-wordpop': 'full', 'yt-top5': 'rank', 'yt-post': 'post' })[id] || 'mat';
+  function ytStPrevMount() {
+    const box = document.getElementById('plStPrev'); if (!box) return;
+    const epId = box.dataset.ep, ep = (runnerData && runnerData.episodes || []).find(e => e.ep === epId); if (!ep) return;
+    const step = id => (ep.steps || []).find(x => x.id === id) || {}, has = (id, r) => (step(id).outputs || []).find(o => o.path === r && o.exists);
+    const cut = has('aicut', '편집/AI1차컷.mp4'); if (!cut) { box.innerHTML = ''; return; }
+    const lay = lookLay(ep.look), L = ST_LAY[lay], T = ytTitleDraft(ep), FR = ep.aiFrame || {};
+    const BL = ep.brandLook || {}, Y = '#' + (BL.yellow || 'FFD600'), R = '#' + (BL.red || 'FF3B30');
+    const hi = (t, base, acc) => esc(t || '').replace(/\[\[(.+?)\]\]/g, `<span style="color:${acc}">$1</span>`);
+    const l1 = T.l1 || FR.l1 || '', l2 = T.l2 || FR.l2 || '', auto = !T.l1 && !T.l2;
+    const credit = (String(ep.note || '').split('·').pop() || '').trim() || '원본 채널';
+    const key = cut.mtime + '|' + lay;
+    if (box.dataset.k !== key) {   // 영상·틀이 바뀔 때만 다시 그려요 (제목은 아래에서 글자만 바꿔요)
+      box.dataset.k = key;
+      const k = Math.max(1, L.vh / 970), vw = 1080 * k, vh = 1920 * k;
+      const ex = (h, css) => `<div style="position:absolute;${css}">${h}</div>`;
+      box.innerHTML = `<div style="display:flex;gap:16px;flex-wrap:wrap;align-items:flex-start;margin:10px 0 4px">
+        <div style="width:270px;height:480px;border-radius:18px;overflow:hidden;position:relative;flex:none;box-shadow:0 0 0 1px var(--line)">
+          <div style="width:1080px;height:1920px;transform:scale(.25);transform-origin:0 0;position:absolute;left:0;top:0;background:${L.bg};font-family:-apple-system,'Apple SD Gothic Neo','Pretendard',sans-serif">
+            <div style="position:absolute;left:0;top:${L.vy}px;width:1080px;height:${L.vh}px;overflow:hidden">
+              <video src="${esc(ytSrc(ep, cut.path, cut.mtime))}" muted autoplay loop playsinline style="position:absolute;width:${vw}px;height:${vh}px;left:${(1080 - vw) / 2}px;top:${L.vh / 2 - 955 * k}px;object-fit:fill"></video></div>
+            <div data-sp="l1" style="position:absolute;left:0;width:1080px;top:${lay === 'full' ? 150 : lay === 'post' ? 250 : 262}px;transform:translateY(-50%);text-align:center;font-size:84px;font-weight:900;letter-spacing:-2px;color:${lay === 'post' ? '#111' : Y};${lay === 'full' ? 'text-shadow:0 4px 14px #000,0 0 6px #000;' : ''}white-space:nowrap"></div>
+            <div data-sp="l2" style="position:absolute;left:0;width:1080px;top:${lay === 'full' ? 245 : lay === 'post' ? 350 : 354}px;transform:translateY(-50%);text-align:center;font-size:84px;font-weight:900;letter-spacing:-2px;color:${lay === 'post' ? '#111' : R};${lay === 'full' ? 'text-shadow:0 4px 14px #000,0 0 6px #000;' : ''}white-space:nowrap"></div>
+            ${ex(`<div style="background:${R};color:#fff;font-size:50px;font-weight:800;padding:6px 18px">선수 이름 (팀)</div><div style="background:rgba(48,48,48,.8);color:#fff;font-size:36px;padding:4px 18px;display:inline-block">대회 · 체급</div>`, `left:44px;top:${L.vy + 35}px`)}
+            ${ex(`<div style="background:${Y};color:#000;font-size:44px;font-weight:900;padding:6px 16px;border-radius:6px">SLOW 0.5x</div>`, `right:30px;top:${L.vy + 35}px`)}
+            ${ex(`<div style="width:240px;height:240px;border:12px solid ${Y};border-radius:50%;box-shadow:0 0 18px rgba(0,0,0,.6)"></div><div style="position:absolute;left:250px;top:80px;color:#fff;font-size:60px;font-weight:900;white-space:nowrap;text-shadow:0 3px 10px #000">← 기술 이름</div>`, `left:330px;top:${L.vy + L.vh * 0.42}px`)}
+            ${lay === 'mat' ? ex(`<div style="text-align:right;font-size:46px;font-weight:900;line-height:1;color:#fff">MAT<br><span style="color:${Y}">STORY</span></div>`, 'right:30px;top:1330px') + ex(`<div style="width:1080px;text-align:center;color:#fff;font-size:34px">영상: ${esc(credit)}</div>`, 'left:0;top:1466px') : ''}
+            ${ex(`<div style="width:900px;margin-left:90px;text-align:center;color:rgba(255,255,255,.55);font-size:44px;border:4px dashed rgba(255,255,255,.35);border-radius:16px;padding:14px 0">하단 자막 자리 (5단계)</div>`, `left:0;top:${lay === 'mat' ? 1560 : L.vy + L.vh - 260}px`)}
+          </div></div>
+        <div class="small" style="max-width:300px;display:grid;gap:6px">
+          <b style="font-size:14px">스타일 입힌 모습 미리보기</b>
+          <span>스타일: <b>${esc(aiLookName(ep.look))}</b>${lay === 'mat' ? '' : ' · 대략적인 모습'}</span>
+          <span>위 두 줄은 <b>입력하는 대로 바로</b> 바뀌어요. <span data-sp="auto"></span></span>
+          <span>선수 라벨·동그라미·SLOW 는 <b>예시 자리</b>예요. 실제 선수 이름·기술 이름·점수 도장은 Claude 가 조사하고 장면을 보고 정해요.</span>
+          <span>아래 빈칸은 다음 단계(자막)에서 채워요.</span></div></div>`;
+    }
+    const a = box.querySelector('[data-sp="l1"]'), b = box.querySelector('[data-sp="l2"]'), au = box.querySelector('[data-sp="auto"]');
+    const fit = t => { const n = [...String(t).replace(/\[\[|\]\]/g, '')].reduce((x, c) => x + (/[ -~]/.test(c) ? 0.55 : 1), 0); return Math.min(84, Math.floor(1000 / Math.max(1, n))); };
+    if (a) { a.innerHTML = hi(l1, Y, '#fff') || '<span style="opacity:.35">첫째 줄</span>'; a.style.fontSize = fit(l1) + 'px'; }
+    if (b) { b.innerHTML = hi(l2, R, Y) || '<span style="opacity:.35">둘째 줄</span>'; b.style.fontSize = fit(l2) + 'px'; }
+    if (au) au.textContent = auto ? (FR.l1 ? '(비워 두면 전에 Claude 가 쓴 제목이 보여요)' : '(비워 두면 Claude 가 써요)') : '';
+  }
+
   function ytBrPrevMount() {
     const box = document.getElementById('plBrPrev'); if (!box) return;
     const epId = box.dataset.ep, ep = (runnerData && runnerData.episodes || []).find(e => e.ep === epId); if (!ep) return;
@@ -1598,7 +1645,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
       body: () => lookOk && cutDone ? `<div class="pl-ya-form"><b>위 고정 제목 직접 쓰기</b> <span class="small">${tiOk ? '(영상 내내 위에 떠 있는 두 줄 · 비우면 Claude 가 써요 · [[단어]] 는 강조색)' : '(맥 실행기를 업데이트하면 쓸 수 있어요)'}</span>
         <label>첫째 줄 <span class="small">(노랑)</span><input class="pl-input" id="plTiL1" data-pl-ti="l1" maxlength="30" ${tiOk ? '' : 'disabled'} placeholder="${esc(FR0.l1 || '예: 키르기스 거한 슈플렉스')}" value="${esc(TI.l1)}"></label>
         <label>둘째 줄 <span class="small">(빨강)</span><input class="pl-input" id="plTiL2" data-pl-ti="l2" maxlength="30" ${tiOk ? '' : 'disabled'} placeholder="${esc(FR0.l2 || '예: 누구 붙어도 이기나 ㄷㄷ')}" value="${esc(TI.l2)}"></label>
-        ${tiOk && styDone ? '<p style="margin:2px 0 0"><button type="button" class="btn" data-pl-retitle ' + (runIn(ST) || busyElse(ST) ? 'disabled' : '') + '>제목만 바꿔 다시 그리기</button> <span class="small">조사·라벨은 그대로, Claude 없이 바로 (자막·인트로는 다시 만들어야 해요)</span></p>' : ''}</div>` : '',
+        ${tiOk && styDone ? '<p style="margin:2px 0 0"><button type="button" class="btn" data-pl-retitle ' + (runIn(ST) || busyElse(ST) ? 'disabled' : '') + '>제목만 바꿔 다시 그리기</button> <span class="small">조사·라벨은 그대로, Claude 없이 바로 (자막·인트로는 다시 만들어야 해요)</span></p>' : ''}</div>${ep ? `<div data-keep-id="stpv-${esc(ep.ep)}" id="plStPrev" data-ep="${esc(ep.ep)}"></div>` : ''}` : '',
       desc: !lookOk ? '스타일을 고르면 열려요.' : (sport ? 'Claude 가 경기·선수·기록을 조사하고(A·B 등급 사실만), 위 2줄 제목(인트로 후크)·선수 라벨·점수 팝업·기술 동그라미를 정해서 고른 스타일로 입혀요.' : 'Claude 가 화자·발언·배경을 조사하고(A·B 등급 사실만), 위 2줄 제목(인트로 후크)·화자 라벨을 정해서 고른 스타일로 입혀요.'),
       btn: () => runIn(ST) ? '실행 멈춤' : styDone ? '다시 입히기' : '스타일 입히기',
       attrs: stopOr(ST, 'data-ya-steps="aistyle"'), cls: runIn(ST) ? 'danger' : '',
@@ -2229,7 +2276,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
   window.ytGoScript = function () { const { steps } = evalSteps('youtube'), k = steps.findIndex(x => x.id === 'g-voice'); if (k >= 0) { T.view.youtube = k; repaint('youtube', true); } };
   window.ytRepaint = function () { repaint('youtube'); };
   function afterPaint(c) {
-    if (c === 'youtube') { ytDeskRefresh(); setTimeout(ytPrevSync, 0); setTimeout(ytUpTextHydrate, 0); setTimeout(ytSubEdMount, 0); setTimeout(ytThPrevMount, 0); setTimeout(ytBrPrevMount, 0); setTimeout(ytMkMount, 0); }
+    if (c === 'youtube') { ytDeskRefresh(); setTimeout(ytPrevSync, 0); setTimeout(ytUpTextHydrate, 0); setTimeout(ytSubEdMount, 0); setTimeout(ytThPrevMount, 0); setTimeout(ytBrPrevMount, 0); setTimeout(ytStPrevMount, 0); setTimeout(ytMkMount, 0); }
     if (window.CodexImg) setTimeout(() => CodexImg.hydrate(), 0);
     if (c === 'insta') setTimeout(() => window.InstaToon && window.InstaToon.hydrateArt(), 0);
     if (c === 'youtube' && T.logOpen) { const el = document.getElementById('plLog'), ep = ytItem().ep; if (el && ep) runnerFetch(`/log?ep=${encodeURIComponent(ep.ep)}&step=${T.logOpen}&tail=6000`).then(t => { el.textContent = t || '(로그 없음)'; el.scrollTop = el.scrollHeight; }).catch(e => { el.textContent = '로그를 못 읽었어요: ' + e.message; }); }
@@ -2435,7 +2482,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
     else if (t.dataset.plTh) { const { it } = evalSteps('youtube'); ytThumbDraft(it.ep)[t.dataset.plTh] = t.value; if (t.dataset.plTh === 'font' || t.dataset.plTh === 'fontEn') { db[t.dataset.plTh === 'font' ? 'ytThumbFont' : 'ytThumbFontEn'] = t.value; persist(); t.closest('[role=radiogroup]').querySelectorAll('.pl-chip').forEach(c => c.classList.toggle('on', c.contains(t))); } ytThPrevMount(); }
     else if (t.dataset.plBrstyle) { const { it } = evalSteps('youtube'); ytBrandDraft(it.ep).styles[t.dataset.plBrstyle] = t.value; repaint('youtube', true); ytBrPrevMount(); }
     else if (t.dataset.plBr) { const { it } = evalSteps('youtube'); ytBrandDraft(it.ep)[t.dataset.plBr] = t.value; ytBrPrevMount(); }
-    else if (t.dataset.plTi) { const { it } = evalSteps('youtube'); ytTitleDraft(it.ep)[t.dataset.plTi] = t.value; }
+    else if (t.dataset.plTi) { const { it } = evalSteps('youtube'); ytTitleDraft(it.ep)[t.dataset.plTi] = t.value; ytStPrevMount(); }
     else if (t.dataset.yl) { if (t.dataset.yl === 'url') ylSetUrl(t.value); else if (t.dataset.yl === 'title') { YL.title = t.value; YL.edited = true; } else YL.view = t.value; }
     else if (t.dataset.yaNew === 'fxtimes') { const { it } = evalSteps('youtube'); ytPipe.fxTimes = t.value; ytPipe.fxIdea = it.idea ? it.idea.id : ''; if (!ytPipe.fxPack) ytPipe.fxPack = ytFxPick(it, it.ep); document.querySelector('#plRoot [data-ya-act="fxpack"]')?.removeAttribute('disabled'); ytOutRefresh(); ytPrevSync(); }
     else if (t.dataset.yaNew === 'fxlabels') { const { it } = evalSteps('youtube'); ytPipe.fxLabels = t.value; ytPipe.fxIdea = it.idea ? it.idea.id : ''; if (!ytPipe.fxPack) ytPipe.fxPack = ytFxPick(it, it.ep); document.querySelector('#plRoot [data-ya-act="fxpack"]')?.removeAttribute('disabled'); ytOutRefresh(); ytPrevSync(); }
