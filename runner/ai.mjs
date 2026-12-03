@@ -27,7 +27,7 @@ const SPORT = {
   roles: 'intro|score|slow|after|outro',
   who: '선수/팀/대회. 누가 어느 쪽인지는 싱글릿 글씨·색·점수판 이름 같은 화면 근거로만 정하고 근거를 괄호로 적어라. 확실하지 않으면 빈칸',
   check: '1차 컷의 who 와 moments 의 선수 구분(누가 누구를 넘겼는지, 누가 이겼는지)은 틀릴 수 있다. 조사 결과와 프레임(싱글릿 글씨·색)으로 다시 확인한다.',
-  fx: '인트로가 끝난 직후 선수 라벨 하나 (type label, k=이름 (팀/국가), s=대회 · 체급). 점수판 컷에 점수 팝업 (type pop, text=큰 숫자 예 "4 : 0", sub=설명, y 600~700). 커리어 숫자 같은 큰 사실이 확인되면 pop 하나 더.',
+  fx: '인트로가 끝난 직후 선수 라벨 하나 (type label, k=이름 (팀/국가), s=대회 · 체급). 점수 팝업(type pop)은 쓰지 않는다.',
   caps: '- slow 컷에는 그 단계 이름을 "① ...", "② ...", "③ ..." 로 그 컷 구간에 정확히 맞춘다.',
   thumbL: '주인공의 결정적 액션 컷', thumbR: '관중/상대/코치의 리액션 컷 (얼굴 표정이 보여야 함)',
 };
@@ -43,7 +43,7 @@ const TALK = {
   roles: 'intro|main|react|outro',
   who: '화자 이름·직함·자리(토론회, 설교, 인터뷰 등). 화면 이름 자막이나 중계 자막 근거로만 적고 근거를 괄호로. 확실하지 않으면 빈칸',
   check: '1차 컷의 who 와 moments 는 틀릴 수 있다. 조사 결과와 화면 이름 자막·중계 자막으로 다시 확인한다.',
-  fx: '인트로가 끝난 직후 화자 라벨 하나 (type label, k=이름, s=직함 · 자리). 확인된 핵심 숫자가 있으면 팝업 하나 (type pop, text=숫자, sub=설명, y 600~700). 없으면 팝업 없음.',
+  fx: '인트로가 끝난 직후 화자 라벨 하나 (type label, k=이름, s=직함 · 자리). 점수·숫자 팝업(type pop)은 쓰지 않는다.',
   caps: '- 화자의 영어 발언은 뜻이 바뀌지 않게 한국어로 옮기고, 그 말이 나오는 시각에 맞춘다. 영상에 없는 말을 지어내지 마라.',
   thumbL: '화자가 가장 강한 표정·손짓을 하는 컷', thumbR: '청중/상대의 리액션 컷 (얼굴 표정이 보여야 함)',
 };
@@ -120,7 +120,7 @@ export const VTYPES = {
 4) outro (2~4초): 같은 기술을 원속도로 처음부터 끝까지 한 번 더.
 전체 출력 길이는 30~55초.`,
     roles: 'intro|setup|slow|outro',
-    fx: '인트로가 끝난 직후 선수 라벨 하나 (type label, k=이름 (팀/국가), s=대회 · 체급). 점수 팝업은 꼭 필요할 때만.',
+    fx: '인트로가 끝난 직후 선수 라벨 하나 (type label, k=이름 (팀/국가), s=대회 · 체급). 점수 팝업(type pop)은 쓰지 않는다.',
     caps: '- slow 컷마다 "① 단계 이름" 다음 줄에 왜 되는지 한 줄 (손·발·무게중심·타이밍 중 하나). 결과 자랑보다 원리 설명.' },
   top5: { vname: 'TOP 5', multi: true,
     pick: '서로 다른 장면 3~5개: 각각 한 번에 보이는 결정적 기술·역전·명장면. 비슷한 장면 중복 금지',
@@ -214,8 +214,8 @@ const brainCaps = `[편집 뇌 · 자막 3레이어] 자막은 컷과 컷을 이
 
 // 레퍼런스 쇼츠 룩 (look = "ref-<영상ID>"): 스타일 입히기 때 그 쇼츠를 받아 Claude 가 보고 가장 가까운 틀 + 색·제목·이펙트·자막 규칙을 정해요 (E.s.refStyle)
 export const isRefLook = l => /^ref-[\w-]{11}$/.test(l || '');
-const REF_BASES = { 'yt-mat': '검은 바탕, 위에 큰 2줄 제목(노랑/빨강), 가운데 경기 화면, 아래 자막, 선수 라벨·점수 팝업', 'yt-replay': '꽉 찬 경기 화면, 짧은 말자막, 결정적 순간 링, 위 제목 없음', 'yt-breakdown': '꽉 찬 화면, 핵심 부위 링·화살표, ①②③ 해설 자막, SLOW 표시', 'yt-top5': '위 "TOP N" + 키워드, 흐린 배경 위 경기 화면, 아래 순위 목록', 'yt-wordpop': '꽉 찬 화면, 가운데 한 단어씩 튀어나오는 자막, 화살표·링', 'yt-post': '흰 바탕 SNS 게시물 모양, 검은 굵은 제목 2줄, 가운데 영상, 아래 채널 한마디 카드' };
-const REF_FX = { 'yt-mat': 'label, pop, badge, ring', 'yt-top5': 'ring', 'yt-post': 'ring' };
+const REF_BASES = { 'yt-mat': '검은 바탕, 위에 큰 2줄 제목(노랑/빨강), 가운데 경기 화면, 아래 자막, 선수 라벨', 'yt-replay': '꽉 찬 경기 화면, 짧은 말자막, 결정적 순간 링, 위 제목 없음', 'yt-breakdown': '꽉 찬 화면, 핵심 부위 링·화살표, ①②③ 해설 자막, SLOW 표시', 'yt-top5': '위 "TOP N" + 키워드, 흐린 배경 위 경기 화면, 아래 순위 목록', 'yt-wordpop': '꽉 찬 화면, 가운데 한 단어씩 튀어나오는 자막, 화살표·링', 'yt-post': '흰 바탕 SNS 게시물 모양, 검은 굵은 제목 2줄, 가운데 영상, 아래 채널 한마디 카드' };
+const REF_FX = { 'yt-mat': 'label, badge, ring', 'yt-top5': 'ring', 'yt-post': 'ring' };
 const styleOf = E => { const rs = isRefLook(E.s.look) && E.s.refStyle && E.s.refStyle.look === E.s.look ? E.s.refStyle : null;
   const st = rs ? { ...AI_STYLES[rs.base], ...rs.over } : AI_STYLES[E.s.look || ''] || AI_STYLES[CH_STYLE[E.s.channel] || 'yt-mat']; const v = st.kind === 'sport' && VTYPES[E.s.vtype]; return v ? { ...st, ...v } : st; };
 
@@ -649,7 +649,7 @@ const fineList = E => { try { return fs.readdirSync(E.p(AN)).filter(f => f.start
 function checkFinal(plan, needCaps, st = {}) {
   const d = plan.duration, inT = (a, b) => a >= 0 && b > a && b <= d + 0.6, in01 = v => +v >= 0 && +v <= 1;
   return j => {
-    if (!needCaps && Array.isArray(j.fx)) j.fx = fixFxXY(j.fx);   // 좌표 모양이 달라도 다시 묻지 않고 맞춰요 (화살표 x1~y2 → 끝점, % → 비율, 못 고치면 그 이펙트만 빼기)
+    if (!needCaps && Array.isArray(j.fx)) j.fx = fixFxXY(j.fx).filter(f => !(f && f[2] && f[2].type === 'pop'));   // 점수 팝업은 어떤 스타일이든 자동으로 넣지 않아요   // 좌표 모양이 달라도 다시 묻지 않고 맞춰요 (화살표 x1~y2 → 끝점, % → 비율, 못 고치면 그 이펙트만 빼기)
     if (!needCaps) for (const [i, f] of (j.fx || []).entries()) if (f && f[2] && ['ring', 'arrow'].includes(f[2].type) && !(in01(f[2].x) && in01(f[2].y))) return `fx ${i + 1}번 x, y 는 0~1 이어야 해요.`;
     if (!needCaps) for (const [i, f] of (j.fx || []).entries()) if (f && f[2] && f[2].type === 'ring') {
       if (f[2].t != null && [...String(f[2].t)].length > 8) return `fx ${i + 1}번 동그라미 이름(t)이 길어요 (6자 안팎).`;
@@ -717,8 +717,8 @@ export async function analyzeRef(id, channel, ctx) {
   await ff(['-i', vid, '-vf', `fps=${(1 / step).toFixed(3)},scale=216:-2,tile=5x4`, '-q:v', '4', path.join(sheets, 's_%02d.jpg')], ctx);
   const list = fs.readdirSync(sheets).sort().map((f, i) => `- ${path.join(sheets, f)} (${r1(i * 20 * step)}~${r1(Math.min(dur, (i * 20 + 19) * step))}초)`).join('\n');
   const talk = kind === 'talk', chKey = CH_STYLE[channel] || 'yt-mat';
-  const bases = talk ? { mat: '검은 바탕, 위 2줄 제목, 가운데 영상, 아래 자막, 화자 라벨·숫자 팝업', full: '꽉 찬 화면, 자막과 라벨을 영상 위에 얹기, 위 제목 작게', post: '흰 바탕 SNS 게시물 모양, 검은 굵은 제목 2줄, 가운데 영상, 아래 채널 한마디 카드' } : REF_BASES;
-  const fxTypes = talk ? 'mat·full 은 label, pop. post 는 없음 (빈 배열)' : 'mat 은 ' + REF_FX['yt-mat'] + ', top5·post 는 ring 만, 나머지는 ring, arrow, label, pop';
+  const bases = talk ? { mat: '검은 바탕, 위 2줄 제목, 가운데 영상, 아래 자막, 화자 라벨', full: '꽉 찬 화면, 자막과 라벨을 영상 위에 얹기, 위 제목 작게', post: '흰 바탕 SNS 게시물 모양, 검은 굵은 제목 2줄, 가운데 영상, 아래 채널 한마디 카드' } : REF_BASES;
+  const fxTypes = talk ? 'mat·full 은 label. post 는 없음 (빈 배열)' : 'mat 은 ' + REF_FX['yt-mat'] + ', top5·post 는 ring 만, 나머지는 ring, arrow, label (점수 팝업 pop 은 쓰지 않는다)';
   ctx.log('Claude 가 레퍼런스의 편집·강조·이펙트·후크를 뜯어봐요…');
   const j = await askClaude({ dir }, ctx, `너는 바이럴 쇼츠 편집 분석가다. 레퍼런스 쇼츠 "${title}" (https://www.youtube.com/shorts/${id}, ${r1(dur)}초) 를 뜯어봐서, 무엇이 사람들의 눈을 붙잡는지 편집자가 바로 따라할 수 있게 정리한다.
 프레임 시트 (Read 로 모두 본다. 5x4 타일, 왼쪽 위부터 가로로, 한 칸 = ${step}초. n번째 칸(0부터)의 시각 = 시트 시작초 + n x ${step}):
@@ -872,7 +872,7 @@ async function aistyle(E, ctx) {
 - [편집 뇌] 위 제목은 이 쇼츠의 서사 질문을 프레임으로 건다. l1 = 상황(누가·무엇을, 예 "정지현의 레슬링을 본" / "격투기 선수를 던져"), l2 = 질문·반전 키워드 (예 "외국 파이터들의 반응" / "버리는 레슬링 레전드"). 결의 답(누가 이겼는지, 정체)을 다 말하지 않는다. 숫자가 서사의 핵심이면 넣는다.
 - fx: ${st.fx} 남발 금지. 아웃트로에는 fx 를 두지 않는다.${st.kind === 'sport' ? '\n- ' + MARK_RULE : ''}${st.extra ? '\n- ' + st.extra : ''}
 - credits: [[0, ${plan.duration}, "원본 채널명"]]
-JSON 하나만 답해라: {"frame":{"l1":"","l2":""},"fx":[[시작,끝,{"type":"label","k":"","s":""}],[시작,끝,{"type":"pop","text":"","sub":"","y":660}]${st.kind === 'sport' ? ',[시작,끝,{"type":"ring","x":0.5,"y":0.5,"r":0.1,"t":"미끼"}]' : ''}${st.lay && st.lay !== 'mat' ? ',[시작,끝,{"type":"arrow","x":0.5,"y":0.5}]' : ''}]${st.extraJson || ''},"credits":[[0,${plan.duration},"${info.channel || ''}"]],"facts":["쓴 사실과 근거 한 줄씩"]}`, checkFinal(plan, false, st));
+JSON 하나만 답해라: {"frame":{"l1":"","l2":""},"fx":[[시작,끝,{"type":"label","k":"","s":""}]${st.kind === 'sport' ? ',[시작,끝,{"type":"ring","x":0.5,"y":0.5,"r":0.1,"t":"미끼"}]' : ''}${st.lay && st.lay !== 'mat' ? ',[시작,끝,{"type":"arrow","x":0.5,"y":0.5}]' : ''}]${st.extraJson || ''},"credits":[[0,${plan.duration},"${info.channel || ''}"]],"facts":["쓴 사실과 근거 한 줄씩"]}`, checkFinal(plan, false, st));
   j.captions = []; j.frame = myTitle(E, j.frame);   // 내가 적은 제목이 있으면 그걸로
   writeJson(E.p('편집/AI완성.json'), j); writeJson(E.p('편집/AI스타일.json'), j);   // 자막 단계는 늘 이 원본에서 시작
   fs.rmSync(E.p('편집/AI완성.mp4'), { force: true });
@@ -1128,7 +1128,7 @@ export function buildAss(fin, plan, st, src) {
   for (const [a, b, t] of fin.credits || []) add(a, b, 4, 'Credit', `{\\an8\\pos(540,1466)}영상: ${esc(t)}`);
   for (const [a, b, t, en] of fin.captions || []) add(a, b, 3, 'Cap', `{\\an2\\pos(540,1345)}${cs ? (latin(t) && `{\\fs${Math.round(cs.cap.size * 0.75)}}`) : latin(t)}${hi(capQ(cs, wrapMain(t)))}${enTail(en)}`);
   mineEv(fin, add, VY + 40);
-  for (const [a, b, f] of fin.fx || []) {
+  for (const [a, b, f] of (fin.fx || []).filter(x => x && x[2] && x[2].type !== 'pop')) {
     if (f.type === 'label') { add(a, b, 6, 'Label', `{\\an7\\pos(44,505)}${esc(f.k)}`); if (f.s) add(a, b, 6, 'Sub', `{\\an7\\pos(44,598)}${esc(f.s)}`); }
     else if (f.type === 'pop') {
       const y = +f.y || 660;
@@ -1163,7 +1163,7 @@ function buildAssLay(fin, plan, st, src) {
   // 화살표: 끝이 (x,y) 를 가리켜요. 오른쪽 위에서 왼쪽 아래로.
   const arrow = (a, b, f, col) => { const [X, Yp] = xy(+f.x, +f.y);
     add(a, b, 9, 'Draw', `{\\an7\\pos(${X - 60},${Yp - 180})\\org(${X},${Yp})\\frz-35\\1c${col}\\3c&H000000&\\bord3\\fscx70\\fscy70\\t(0,160,\\fscx100\\fscy100)\\p1}m 60 180 l 0 105 l 38 105 l 38 0 l 82 0 l 82 105 l 120 105 l 60 180`); };
-  const fxs = fin.fx || [];
+  const fxs = (fin.fx || []).filter(x => x && x[2] && x[2].type !== 'pop');   // 점수 팝업은 그리지 않아요
   for (const [a, b, f] of fxs) {
     if (!f) continue;
     if (f.type === 'ring') ring(a, b, f, st.ring ? bgr(st.ring) : Y, !!st.glow);
