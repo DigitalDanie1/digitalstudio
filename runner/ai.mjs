@@ -795,7 +795,7 @@ export async function marksOf(E) {
   (j.fx || []).forEach((x, k) => { const f = x && x[2]; if (!f || f.type !== 'ring') return;
     const [X, Yp] = ringAt(f, conv), rx = ringR(f), ry = Math.round(rx * 0.8), cy = Math.min(L.vy + L.vh - ry - 10, Math.max(L.vy + ry + 10, Yp));
     marks.push({ k, a: r1(+x[0]), b: r1(+x[1]), t: String(f.t || ''), r: +(+f.r || 0.11).toFixed(3), side: f.side || 'auto', px: X, py: cy, moved: hasPx(f) }); });
-  return { w: W, h: H, vy: L.vy, vh: L.vh, dur: plan.duration, col: '#' + (st.ring || st.yellow || 'FFD600'), glow: !!st.glow, marks, at: fs.statSync(E.p('편집/AI스타일.json')).mtimeMs };
+  return { w: W, h: H, vy: L.vy, vh: L.vh, dur: plan.duration, col: '#' + (st.ring || st.yellow || 'FFD600'), glow: !!st.glow, marks, base: markBase(E, st), at: fs.statSync(E.p('편집/AI스타일.json')).mtimeMs };
 }
 // 그 시각의 깨끗한 화면 (제목·자막·동그라미 없이, 틀만) → 편집/동그라미/f_<0.1초>.jpg
 export async function markFrame(E, t) {
