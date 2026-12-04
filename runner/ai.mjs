@@ -94,7 +94,7 @@ Object.assign(AI_STYLES, {
 });
 // 기술 동그라미: 모든 레슬링(sport) 스타일 공통. 스타일·레퍼런스의 fx 규칙 뒤에 늘 붙여요 (레퍼런스가 fx 없음이어도 동그라미는 넣어요).
 export const MARK_RULE = `[기술 동그라미 · 모든 스타일 공통, 위 fx 규칙보다 우선] 기술이 들어가는 순간(미끼, 손목·팔 잡기, 발 넣기, 레벨 체인지, 허리 감기, 엘보 핀치, 마무리)마다 그 부위에 동그라미 하나 (type ring, x, y = 원본 프레임에서 그 부위 중심 0~1 (0=왼쪽/위), r = 동그라미 반지름 0.07~0.16 (화면 폭 비율, 팔·어깨 하나면 0.1 안팎, 두 사람 몸통이면 0.15), t = 그 순간 이름 2~6자 예 "미끼", "손목 컨트롤", "엘보 핀치"). slow 컷마다 1개가 기본, 전체 2~5개, 한 번에 1개만, 하나에 1.2~2.5초. 부위가 거의 안 움직이는 순간을 골라 프레임 시트에서 위치를 정확히 본다. 인트로·아웃트로에는 두지 않는다.`;
-export const AI_OUT = { aicut: ['편집/AI컷.json', '편집/AI1차컷.mp4'], aistyle: ['조사/research.md', '편집/AI완성.json', '편집/AI스타일본.mp4'], aisubs: ['편집/AI자막.json', '편집/AI완성.mp4'], aibrand: ['편집/AI인트로.mp4', '편집/AI아웃트로.mp4', '편집/AI최종.mp4'], aithumb: ['편집/AI썸네일.jpg', '편집/AI썸네일.json', '편집/AI썸네일_장면.jpg'], aiupload: ['업로드/업로드.txt', '업로드/업로드.json', '업로드/영상.mp4', '업로드/썸네일.jpg'] };
+export const AI_OUT = { aidraft: ['편집/AI가안.json'], aicut: ['편집/AI컷.json', '편집/AI1차컷.mp4'], aistyle: ['조사/research.md', '편집/AI완성.json', '편집/AI스타일본.mp4'], aisubs: ['편집/AI자막.json', '편집/AI완성.mp4'], aibrand: ['편집/AI인트로.mp4', '편집/AI아웃트로.mp4', '편집/AI최종.mp4'], aithumb: ['편집/AI썸네일.jpg', '편집/AI썸네일.json', '편집/AI썸네일_장면.jpg'], aiupload: ['업로드/업로드.txt', '업로드/업로드.json', '업로드/영상.mp4', '업로드/썸네일.jpg'] };
 
 // 맥의 Claude Code 스킬(~/.claude/skills). 단계마다 해당 스킬 규칙을 먼저 읽고 따르게 해요. 없으면 건너뛰어요.
 const SKILL_DIR = path.join(HOME, '.claude/skills');
@@ -219,10 +219,18 @@ const REF_FX = { 'yt-mat': 'label, badge, ring', 'yt-top5': 'ring', 'yt-post': '
 const styleOf = E => { const rs = isRefLook(E.s.look) && E.s.refStyle && E.s.refStyle.look === E.s.look ? E.s.refStyle : null;
   const st = rs ? { ...AI_STYLES[rs.base], ...rs.over } : AI_STYLES[E.s.look || ''] || AI_STYLES[CH_STYLE[E.s.channel] || 'yt-mat']; const v = st.kind === 'sport' && VTYPES[E.s.vtype]; return v ? { ...st, ...v } : st; };
 
+// 원본 여러 개를 한 영상으로 이어 붙인 합본의 구간 설명 (Claude 프롬프트의 "원본 제목"으로 들어가요)
+export const partsTitle = parts => `원본 ${parts.length}개 합본 — ` + parts.map((p, i) => `[${Math.round(p.offset)}~${Math.round(p.offset + p.dur)}초] 원본${i + 1} "${p.title || ''}" (${p.channel || ''})`).join(' / ');
 function source(E) {
-  let info; try { info = readJson(E.p('소스.json'))[0]; } catch { info = null; }
+  let list; try { list = readJson(E.p('소스.json')); } catch { list = null; }
+  const m0 = Array.isArray(list) && list.length > 1 && list[0] && list[0].mergedFile && exists(E.p(list[0].mergedFile)) ? list[0] : null;
+  if (m0) {
+    const parts = list.map(x => ({ title: x.title, channel: x.channel, url: x.url, local: !!x.local, offset: +x.offset || 0, dur: +x.mdur || 0 }));
+    return { ...m0, file: E.p(m0.mergedFile), subFile: undefined, ranges: [], local: false, url: parts.map(x => x.url).filter(Boolean).join(' '), title: partsTitle(parts), channel: [...new Set(parts.map(x => x.channel).filter(Boolean))].join(' · '), parts };
+  }
+  let info = Array.isArray(list) ? list[0] : null;
   if (!info) throw new StepError('소스 확인이 먼저예요.');
-  const file = info.sdrFile && exists(E.p(info.sdrFile)) ? E.p(info.sdrFile) : info.local ? info.url.replace(/^file:\/\//, '') : info.full && E.p(info.full);
+  const file = srcFileOf(E, info);
   if (!file || !exists(file)) throw new StepError('영상을 아직 못 받았어요. 영상 받기를 먼저 해 주세요.');
   return { ...info, file };
 }
@@ -471,6 +479,9 @@ async function aicut(E, ctx) {
   const rgs = (Array.isArray(info.ranges) ? info.ranges : []).map(r => rangeSecs(r)).filter(([a, b]) => Number.isFinite(a) && Number.isFinite(b) && b > a).map(([a, b]) => [Math.max(0, a - 2), Math.min(dur, b + 2)]);
   const span = rgs.length ? [Math.min(...rgs.map(x => x[0])), Math.max(...rgs.map(x => x[1]))] : [0, dur], spanDur = span[1] - span[0];
   let win = span, picks = rgs.length > 1 ? rgs : null, story = null;
+  const dr = !rgs.length && E.s.draft && Array.isArray(E.s.draft.picks) ? E.s.draft.picks.map(([a, b]) => [Math.max(0, +a), Math.min(dur, +b)]).filter(([a, b]) => b > a).sort((x, y) => x[0] - y[0]) : [];
+  if (dr.length) { picks = dr.length > 1 ? dr : null; win = [dr[0][0], dr[dr.length - 1][1]]; story = E.s.draft.story || null;
+    ctx.log(`고른 가안 ${(+E.s.draft.i || 0) + 1}번으로 잘라요: ${dr.map(x => `${r1(x[0])}~${r1(x[1])}`).join(', ')}`); }
   if (picks) ctx.log(`하이라이트로 고른 구간 ${picks.length}개 안에서만 잘라요: ${picks.map(x => `${r1(x[0])}~${r1(x[1])}`).join(', ')}`);
   else if (rgs.length) ctx.log(`하이라이트로 고른 구간 ${r1(span[0])}~${r1(span[1])}초 안에서만 잘라요.`);
   // 작업판에서 컷이 어떻게 되고 있는지 실시간으로 보게: 단계·본 장면 시트·고른 구간·컷 계획을 그때그때 적어요
@@ -478,7 +489,7 @@ async function aicut(E, ctx) {
   const prog = o => { Object.assign(P, o); try { writeJson(E.p('편집/AI컷_진행.json'), { ...P, t: Date.now() }); } catch {} };
   const shots = pre => { try { return fs.readdirSync(E.p(AN)).filter(f => f.startsWith(pre)).sort().map(f => AN + '/' + f); } catch { return []; } };
   prog({});
-  if (!picks && spanDur > Math.max(60, T * 1.5)) {
+  if (!dr.length && !picks && spanDur > Math.max(60, T * 1.5)) {
     ctx.log(rgs.length ? '고른 구간을 2초 간격으로 훑어봐요…' : '전체 영상을 2초 간격으로 훑어봐요…');
     const coarse = await sheets(E, ctx, info.file, 'coarse', span[0], spanDur, 0.5, 6, 5, 320);
     prog({ stage: 'pick', sheets: shots('coarse_') });
@@ -1716,7 +1727,8 @@ JSON 하나만 답해라:
       return '';
     });
   const pick = j.titles[+j.pick] || j.titles[0];
-  const credit = srcs.map(s => `- ${s.channel ? s.channel + ' · ' : ''}${s.title || ''}${s.local ? '' : s.url ? ' (' + s.url + ')' : ''}${ranges.length ? ' · 사용 구간 ' + ranges.join(', ') : ''}`);
+  const multi = srcs.length > 1 && srcs.every(x => Number.isFinite(+x.mdur) && +x.mdur > 0), per = multi ? partRanges(srcs.map(x => ({ offset: +x.offset || 0, dur: +x.mdur })), plan.cuts) : null;
+  const credit = srcs.map((s, i) => { const rg = per ? per[i] : ranges; if (per && !rg.length) return null; return `- ${s.channel ? s.channel + ' · ' : ''}${s.title || ''}${s.local ? '' : s.url ? ' (' + s.url + ')' : ''}${rg.length ? ' · 사용 구간 ' + rg.join(', ') : ''}`; }).filter(Boolean);
   const desc = [...j.desc_ko.filter(Boolean), '', ...j.desc_en.filter(Boolean), '',
     ...(short ? (j.steps.length ? ['[기술 단계]', ...j.steps] : []) : ['[Chapters]', ...j.chapters.map(([t, n]) => `${t} ${n}`)]), ...(short ? (j.steps.length ? [''] : []) : ['']),
     '[출처 · Source]', ...(credit.length ? credit : ['- (없음)']), 'Clips used for commentary and analysis.', st.disclaimer || '경기 장면은 해설·분석 목적으로 일부만 사용했습니다.', '',
@@ -1730,6 +1742,78 @@ JSON 하나만 답해라:
   writeJson(E.p('업로드/업로드.json'), pack);
   fs.writeFileSync(E.p('업로드/업로드.txt'), `제목\n${pack.title}\n\n다른 제목\n${titles.map((t, i) => `${i + 1}. ${t.full}\n   EN: ${t.fullEn}`).join('\n')}\n\n설명란\n${desc}\n\n고정 댓글\n${pack.pinned}\n\n태그\n${pack.tags.join(', ')}\n\n영상: 업로드/영상.mp4 (${vid.replace('편집/', '')})\n썸네일: ${thumb || '(없음)'}\n\n※ 실행기는 유튜브에 직접 올리지 않아요. YouTube Studio 에 위 내용을 복사해 올리세요.\n`);
   ctx.log(`업로드 글 완성: "${pack.title}"`);
+}
+
+const srcFileOf = (E, info) => info.sdrFile && exists(E.p(info.sdrFile)) ? E.p(info.sdrFile) : info.local ? String(info.url || '').replace(/^file:\/\//, '') : info.full && E.p(info.full);
+// 합본 시각 → 원본마다 쓴 구간 (설명란 출처용). parts = [{offset, dur}]
+export function partRanges(parts, cuts) {
+  const per = parts.map(() => []);
+  for (const c of Array.isArray(cuts) ? cuts : []) {
+    let a = +c.a; const b = +c.b; if (!(b > a)) continue;
+    for (const [i, p] of parts.entries()) { const s = +p.offset || 0, e = s + (+p.dur || 0); if (a < e && b > s) per[i].push({ a: Math.max(a, s) - s, b: Math.min(b, e) - s }); }
+  }
+  return per.map(r => upRanges(r));
+}
+
+// ---------- 가안: 1차 컷을 그리기 전에 Claude 가 쇼츠 가안 2~3개를 내고, 내가 하나 골라 장면을 빼고 확정해요 ----------
+// 편집/AI가안.json {file, dur, parts, drafts:[{concept, engine, engineName, question, punch, total, scenes:[{a,b,role,why,img,src,la,lb}]}]}
+// 고른 가안은 /run aicut body.draft {i, keep} → E.s.draft {i, picks, story} → 1차 컷이 장면 고르기를 건너뛰고 그 장면으로 잘라요.
+const DRAFT_ROLES = ['hook', '근거', '전환', '마무리'];
+async function aidraft(E, ctx) {
+  const st = styleOf(E), info = source(E), dur = (await probe(info.file, ctx)).duration;
+  if (!dur) throw new StepError('영상 길이를 못 읽었어요.');
+  delete E.s.draft;
+  const T = +E.s.target >= 10 ? Math.min(180, Math.round(+E.s.target)) : 0, sLo = T ? Math.max(8, Math.round(T * 0.6)) : 15, sHi = T ? Math.round(T * 1.3) : 40, tMax = (T ? Math.round(T * 1.6) + 5 : 60) + 25;
+  const tr = transcript(E, info), eks = Object.keys(engOf(st));
+  ctx.log(info.parts ? `원본 ${info.parts.length}개 합본을 2초 간격으로 훑어봐요…` : '전체 영상을 2초 간격으로 훑어봐요…');
+  const coarse = await sheets(E, ctx, info.file, 'coarse', 0, dur, 0.5, 6, 5, 320);
+  ctx.log('Claude 가 가안 2~3개를 짜요…');
+  const j = await askClaude(E, ctx, `너는 ${st.genre} 쇼츠 편집자다. 아래 영상으로 만들 세로 쇼츠의 가안을 서로 다른 방향으로 2~3개 낸다. 사람이 이 중 하나를 골라 1차 컷을 만든다.
+영상: "${info.title}" (${info.channel}), 길이 ${Math.round(dur)}초.${info.parts ? ' 여러 원본의 장면을 섞어 하나의 이야기로 엮어도 된다 (같은 기술 비교, 한 선수 모음, 역전 흐름 등). 단 원본마다 다른 사람·다른 경기일 수 있다: 이름·자막·얼굴로 같은 사람임이 확실할 때만 한 인물로 엮고, 아니면 "다른 선수들의 같은 기술"처럼 사실대로 엮는다. 한 장면은 한 원본 안에서만 (위 [초~초] 경계를 넘지 말 것).' : ''}
+아래 썸네일 시트를 Read 도구로 전부 보고 판단해라:
+${coarse}
+${tr ? '영어 중계 자막(원본 시각):\n' + tr : ''}
+${brainPick(st)}
+MONEY 를 고르는 기준: ${st.pick}.
+가안마다: concept = 한 줄 컨셉 (예: "같은 싱글렉 3경기 비교", "1분 만에 뒤집힌 역전"), engine, question = 이 쇼츠가 던질 질문, punch = 결을 닫는 한 줄(원본에 있는 것만), scenes = 쓸 장면 2~5개 [{a, b, role, why}] (role 은 ${DRAFT_ROLES.join('|')}, 각 b-a 는 3~${sHi}초, 합계 ${sLo}~${tMax}초, 결정적 순간 앞 2초 이상 포함).
+가안끼리는 장면 조합이나 이야기 방향이 확실히 달라야 한다. 시각은 시트에서 직접 확인한 초(소수점 1자리).
+JSON 하나만 답해라: {"drafts":[{"concept":"","engine":"${eks.join('|')}","question":"","punch":"","scenes":[{"a":0,"b":0,"role":"hook","why":"한 줄"}]}]}`,
+    x => {
+      if (!Array.isArray(x.drafts) || x.drafts.length < 2 || x.drafts.length > 3) return 'drafts 는 2~3개여야 해요.';
+      for (const [i, d] of x.drafts.entries()) {
+        if (!d || !String(d.concept || '').trim()) return `${i + 1}번 가안에 concept 가 없어요.`;
+        if (!eks.includes(d.engine)) d.engine = eks[0];
+        if (!Array.isArray(d.scenes) || !d.scenes.length || d.scenes.length > 5) return `${i + 1}번 가안 scenes 는 1~5개여야 해요.`;
+        for (const [k, c] of d.scenes.entries()) { if (!(+c.b > +c.a)) return `${i + 1}번 가안 ${k + 1}번 장면 b 가 a 보다 커야 해요.`; if (+c.a < 0 || +c.b > dur + 1) return `${i + 1}번 가안 장면 시각은 0~${Math.round(dur)}초 안이어야 해요.`; if (!DRAFT_ROLES.includes(c.role)) c.role = k ? '근거' : 'hook'; }
+        const tot = d.scenes.reduce((t, c) => t + (c.b - c.a), 0); if (tot > tMax + 10) return `${i + 1}번 가안 장면 합계 ${r1(tot)}초가 너무 길어요 (${tMax}초 이하).`;
+      }
+      return '';
+    });
+  fs.mkdirSync(E.p('편집/가안'), { recursive: true });
+  for (const f of fs.readdirSync(E.p('편집/가안'))) fs.rmSync(E.p('편집/가안', f), { force: true });
+  const parts = info.parts || null, partOf = t => parts ? Math.max(0, parts.findIndex(p => t >= p.offset && t < p.offset + p.dur)) : 0;
+  const drafts = [];
+  for (const [i, d] of j.drafts.entries()) {
+    const scenes = [];
+    for (const [k, c] of d.scenes.entries()) {
+      const a = r1(Math.max(0, +c.a)), pe = parts ? parts[partOf(a)].offset + parts[partOf(a)].dur : dur, b = r1(Math.min(dur, pe, +c.b)), mid = r1((a + b) / 2), img = `편집/가안/d${i + 1}_${k + 1}.jpg`;
+      try { await ff(['-y', '-ss', String(mid), '-i', info.file, '-frames:v', '1', '-vf', 'scale=360:-2', '-q:v', '4', E.p(img)], ctx); } catch (e) { if (e instanceof StopError) throw e; }
+      const si = partOf(a), off = parts ? parts[si].offset : 0;
+      scenes.push({ a, b, role: c.role, why: String(c.why || '').slice(0, 120), img: exists(E.p(img)) ? img : '', src: si, la: r1(a - off), lb: r1(b - off) });
+    }
+    drafts.push({ concept: String(d.concept).trim(), engine: d.engine, engineName: engOf(st)[d.engine].name, question: String(d.question || '').trim(), punch: String(d.punch || '').trim(), total: r1(scenes.reduce((t, c) => t + c.b - c.a, 0)), scenes });
+  }
+  writeJson(E.p('편집/AI가안.json'), { at: Date.now(), file: path.relative(E.dir, info.file), dur: r1(dur), parts: parts ? parts.map(p => ({ title: p.title, channel: p.channel, offset: p.offset, dur: p.dur })) : [{ title: info.title, channel: info.channel, offset: 0, dur: r1(dur) }], drafts });
+  ctx.log(`가안 ${drafts.length}개: ${drafts.map((d, i) => `${i + 1}) ${d.concept}`).join(' · ')}`);
+}
+// 고른 가안 → 1차 컷에 넘길 장면·서사 (keep = 남길 장면 번호들)
+export function draftChoice(E, sel) {
+  let J; try { J = readJson(E.p('편집/AI가안.json')); } catch { throw new StepError('가안이 없어요. 가안 만들기를 먼저 해 주세요.'); }
+  const d = J.drafts[+sel.i]; if (!d) throw new StepError('그런 가안이 없어요.');
+  const keep = Array.isArray(sel.keep) ? sel.keep.map(Number).filter(k => d.scenes[k]) : d.scenes.map((_, k) => k);
+  if (!keep.length) throw new StepError('장면을 하나 이상 남겨 주세요.');
+  const sc = keep.map(k => d.scenes[k]);
+  return { i: +sel.i, picks: sc.map(c => [c.a, c.b]), story: { engine: d.engine, engineName: d.engineName, question: d.question, punch: d.punch, materials: sc.map(c => ({ a: c.a, b: c.b, tags: [c.role], why: c.why })) } };
 }
 
 // ---------- HDR 원본 → 일반(SDR) 한 번만 바꾸기 ----------
@@ -1758,6 +1842,7 @@ export async function ensureSdr(E, ctx) {
     }
   }
   if (changed) writeJson(E.p('소스.json'), list);
+  if (list.length > 1) await ensureMerged(E, ctx, list);
   // 스타일·자막은 1차 컷 영상(AI1차컷*.mp4) 위에 그려요. HDR 원본으로 만든 1차 컷이 남아 있으면 그것도 같은 길이 그대로 일반 영상으로 바꿔요 (Claude 다시 안 불러요)
   let cuts = []; try { cuts = fs.readdirSync(E.p('편집')).filter(f => /^AI1차컷(_\w+)?\.mp4$/.test(f)); } catch {}
   for (const f of cuts) {
@@ -1768,6 +1853,30 @@ export async function ensureSdr(E, ctx) {
     catch (e) { if (e instanceof StopError) throw e; fs.rmSync(tmp, { force: true }); ctx.log('1차 컷 변환을 못 했어요: ' + lastLines(e.err || e.message)); }
   }
 }
+// 원본이 여러 개면 한 영상(원본/merged.mp4)으로 이어 붙여요: 1920x1080 안에 맞추고(남는 곳은 검게), 30fps, 소리 없는 원본은 무음.
+// 원본마다 합본 속 시작(offset)·길이(mdur)를 소스.json 에 적어 두고, 출처·사용 구간을 원본 시각으로 되돌릴 때 써요.
+async function ensureMerged(E, ctx, list) {
+  const files = list.map(x => srcFileOf(E, x));
+  if (files.some(f => !f || !exists(f))) throw new StepError('원본 영상을 아직 다 못 받았어요. 영상 받기를 먼저 해 주세요.');
+  const key = 'v2|' + files.map(f => f + ':' + Math.round(fs.statSync(f).mtimeMs)).join('|');
+  if (list[0].mergeKey === key && list[0].mergedFile && exists(E.p(list[0].mergedFile))) return;
+  ctx.log(`원본 ${list.length}개를 한 영상으로 이어 붙여요… (가안·1차 컷은 이 합본에서 장면을 골라요)`);
+  const prs = []; for (const f of files) prs.push(await probe(f, ctx));
+  if (prs.some(p => !p.duration)) throw new StepError('원본 영상 길이를 못 읽었어요.');
+  // 화면 방향: 세로 원본이 더 길면 세로(1080x1920) 합본, 아니면 가로 — 세로 쇼츠끼리 섞을 때 검은 띠가 안 생기게
+  const portSecs = prs.reduce((t, p) => t + (p.width && p.height && p.height > p.width ? p.duration : 0), 0), total = prs.reduce((t, p) => t + p.duration, 0);
+  const [W, H] = portSecs > total / 2 ? [1080, 1920] : [1920, 1080];
+  const fc = [], args = [];
+  files.forEach((f, i) => { args.push('-i', f);
+    fc.push(`[${i}:v]scale=${W}:${H}:force_original_aspect_ratio=decrease,pad=${W}:${H}:(ow-iw)/2:(oh-ih)/2:black,fps=30,setsar=1,format=yuv420p[v${i}]`);
+    fc.push(prs[i].hasAudio ? `[${i}:a]aresample=48000,aformat=channel_layouts=stereo[a${i}]` : `anullsrc=r=48000:cl=stereo,atrim=0:${prs[i].duration.toFixed(3)}[a${i}]`); });
+  fc.push(`${files.map((_, i) => `[v${i}][a${i}]`).join('')}concat=n=${files.length}:v=1:a=1[v][a]`);
+  await ff(['-y', ...args, '-filter_complex', fc.join(';'), '-map', '[v]', '-map', '[a]', '-c:v', 'libx264', '-crf', '18', '-preset', 'veryfast',
+    '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart', E.p('원본/merged.mp4')], ctx);
+  let t = 0; list.forEach((x, i) => { x.offset = r1(t); x.mdur = r1(prs[i].duration); t += prs[i].duration; });
+  list[0].mergedFile = '원본/merged.mp4'; list[0].mergeKey = key; writeJson(E.p('소스.json'), list);
+  ctx.log(`합본 완성: ${list.map((x, i) => `원본${i + 1} ${x.offset}~${r1(x.offset + x.mdur)}초`).join(' · ')}`);
+}
 // HDR → SDR (BT.709): 맥 OpenCL 톤매핑. 소리·길이는 그대로
 async function toSdr(src, dst, ctx) {
   await ff(['-y', '-init_hw_device', 'opencl=ocl', '-filter_hw_device', 'ocl', '-i', src, '-map', '0:v:0', '-map', '0:a?',
@@ -1776,7 +1885,7 @@ async function toSdr(src, dst, ctx) {
     '-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart', dst], ctx);
 }
 const withSdr = fn => async (E, ctx) => { await ensureSdr(E, ctx); return fn(E, ctx); };
-export const AI_FN = { aicut: withSdr(aicut), aistyle: withSdr(aistyle), aisubs: withSdr(aisubs), aibrand: withSdr(aibrand), aithumb: withSdr(aithumb), aiupload };
+export const AI_FN = { aidraft: withSdr(aidraft), aicut: withSdr(aicut), aistyle: withSdr(aistyle), aisubs: withSdr(aisubs), aibrand: withSdr(aibrand), aithumb: withSdr(aithumb), aiupload };
 
 // ---------- 테마별 소스 링크 -> 주제 뽑기 (작업판 'AI 주제 발굴') ----------
 // 링크(채널·영상·재생목록)에서 영상 목록을 yt-dlp 로 모으고, Claude 가 테마에 맞는 영상을 골라 주제(한국어 제목·각도·후크)로 만들어요.

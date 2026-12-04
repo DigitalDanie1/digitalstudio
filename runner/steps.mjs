@@ -22,6 +22,7 @@ export const STEP_DEFS = [
   { id: 'script', name: '대본', gate: true },
   { id: 'mix', name: '목소리·음악' },
   { id: 'upload', name: '업로드 패키지' },
+  { id: 'aidraft', name: 'AI 가안' },
   { id: 'aicut', name: 'AI 하이라이트 1차 컷' },
   { id: 'aistyle', name: 'AI 스타일 입히기' },
   { id: 'aisubs', name: 'AI 자막' },
@@ -332,7 +333,7 @@ export function outputsFor(id, E) {
     case 'subs': return ['편집/자막본.mp4', ...(exists(E.p('편집/원본자막.ass')) ? ['편집/원본자막.ass'] : [])];
     case 'fx': return ['편집/완성본.mp4'];
     case 'mix': return ['편집/최종본.mp4'];
-    case 'aicut': case 'aistyle': case 'aisubs': case 'aibrand': case 'aithumb': case 'aiupload': return AI_OUT[id];
+    case 'aidraft': case 'aicut': case 'aistyle': case 'aisubs': case 'aibrand': case 'aithumb': case 'aiupload': return AI_OUT[id];
     case 'upload': return ['업로드/업로드.txt', '업로드/업로드.json', '업로드/영상.mp4', '업로드/썸네일.jpg'];
     default: return [];
   }

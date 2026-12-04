@@ -700,7 +700,7 @@
     return `<section class="pl-player" id="ytPlayer" aria-label="편집본"><div class="pl-player-h"><b>편집본</b><span class="pl-player-v">${esc(v.label)}</span><a class="pl-link" href="${esc(src)}" target="_blank" rel="noopener noreferrer">새 창에서 열기 ↗</a></div><video id="ytPlayerVid" controls playsinline preload="metadata" src="${esc(src)}"></video></section>`;
   }
   // ===== 링크 제공 (1단계): 유튜브 링크 → 제목 → 주제 =====
-  const YL = { url: '', title: '', view: '', orig: '', author: '', state: '', vid: '', edited: false, timer: 0 };
+  const YL = { url: '', title: '', view: '', orig: '', author: '', state: '', vid: '', edited: false, timer: 0, more: [] };
   const YT_URL_RE = /^https?:\/\/(?:www\.|m\.)?(?:youtube\.com\/(?:watch\?(?:[^#]*&)?v=|shorts\/)|youtu\.be\/)([\w-]{6,})/;
   const ytVidOf = u => { const m = String(u || '').trim().match(YT_URL_RE); return m ? m[1] : ''; };
   // 인스타 게시물·릴스 링크 (실행기 yt-dlp 로 받아요). 제목은 실행기 GET /linkinfo (api 52) 가 본문 첫 줄로 읽어 줘요
@@ -711,7 +711,7 @@
     const g = (typeof YT_SOURCE_CHANNELS !== 'undefined' ? YT_SOURCE_CHANNELS : []).find(x => x.id === ch), seen = {};
     return (g ? g.sources : []).filter(s => s.enabled !== false && s.candidate && s.candidate.url && !seen[s.candidate.url] && (seen[s.candidate.url] = 1)).slice(0, 4);
   }
-  function ytLinkReset() { Object.assign(YL, { url: '', title: '', view: '', orig: '', author: '', state: '', vid: '', ig: false, edited: false, upMsg: '' }); clearTimeout(YL.timer); }
+  function ytLinkReset() { Object.assign(YL, { url: '', title: '', view: '', orig: '', author: '', state: '', vid: '', ig: false, edited: false, upMsg: '', more: [] }); clearTimeout(YL.timer); }
   function ylPaint() {
     const o = document.getElementById('plYlOrig'), t = document.getElementById('plYlTitle'), h = document.getElementById('plYlHint');
     if (o) o.textContent = YL.orig ? `원본: ${YL.orig}${YL.author ? ' · ' + YL.author : ''}` : '';
@@ -777,7 +777,8 @@
       const def = typeof ytTabDefs === 'function' ? ytTabDefs(ch)[0] : null;
       const topicId = (hit && hit.candidate.topic) || (def && def.id) || (g && g.sources[0] && g.sources[0].topics[0]) || '';
       const note = [YL.view.trim(), YL.orig ? '원본 영상: ' + YL.orig + (YL.author ? ' · ' + YL.author : '') : ''].filter(Boolean).join('\n\n');
-      idea = { id: uid(), title, note, sources: url, preferredChannel: 'youtube', ytChannel: ch, ytFormat: ytPipe.format === 'long' ? 'long' : 'shorts', ...(ytPipe.format !== 'long' && ytPipe.resub ? { ytResub: true } : {}), topicId, sample: false, created: Date.now() };
+      const extra = (YL.more || []).map(u => u.trim()).filter(u => u && u !== url && (/^(\/|~\/)/.test(u) || ytVidOf(u) || igIdOf(u))).slice(0, 4);
+      idea = { id: uid(), title, note, sources: [url, ...extra].join('\n'), preferredChannel: 'youtube', ytChannel: ch, ytFormat: ytPipe.format === 'long' ? 'long' : 'shorts', ...(ytPipe.format !== 'long' && ytPipe.resub ? { ytResub: true } : {}), topicId, sample: false, created: Date.now() };
       db.ideas.unshift(idea);
     }
     if (!idea.ytStarted) idea.ytStarted = Date.now();
@@ -816,7 +817,8 @@
         const vids = ytLinkSources(ytLock || ytTab());
         const chips = vids.length ? `<div class="pl-chips" role="group" aria-label="추천 소스 영상">${vids.map(x => `<button type="button" class="pl-chip" data-pl-ylchip="${esc(x.candidate.url)}" title="${esc(x.candidate.title || '')}">${esc(x.name)}</button>`).join('')}</div>` : '';
         const orig = YL.orig ? `원본: ${esc(YL.orig)}${YL.author ? ' · ' + esc(YL.author) : ''}` : '';
-        const form = `<div class="pl-yl"><label>유튜브·인스타 영상 링크<input class="pl-input pl-yl-url" id="plYlUrl" data-yl="url" placeholder="https://www.youtube.com/watch?v=… 또는 https://www.instagram.com/reel/…" autocomplete="off" value="${esc(YL.url)}"></label>${chips}
+        const moreRows = `${(YL.more || []).map((u, i) => `<div class="pl-yl-more"><input class="pl-input" data-yl-more="${i}" placeholder="영상 링크 ${i + 2}" autocomplete="off" value="${esc(u)}"><button type="button" class="btn ghost" data-yl-more-del="${i}" aria-label="링크 ${i + 2} 빼기">✕</button></div>`).join('')}${(YL.more || []).length < 4 ? `<button type="button" class="pl-link" data-yl-more-add>＋ 링크 추가 <span class="small">(여러 영상을 섞어 한 편으로 · 최대 5개 · 다음 단계에서 가안을 보고 골라요)</span></button>` : '<p class="small">링크는 5개까지예요.</p>'}`;
+        const form = `<div class="pl-yl"><label>유튜브·인스타 영상 링크<input class="pl-input pl-yl-url" id="plYlUrl" data-yl="url" placeholder="https://www.youtube.com/watch?v=… 또는 https://www.instagram.com/reel/…" autocomplete="off" value="${esc(YL.url)}"></label>${moreRows}${chips}
           <label class="pl-yl-file">또는 내 영상 파일 올리기 <span class="small">(mp4·mov 등, 맥 실행기로 바로 올라가요)</span><input type="file" id="plYlFile" accept="video/*,.mkv" ${runnerOnline === false ? 'disabled' : ''}></label>
           <p class="small" id="plYlUp" aria-live="polite">${esc(YL.upMsg || '')}</p>
           <p class="small pl-yl-orig" id="plYlOrig" aria-live="polite">${orig}</p>
@@ -1230,6 +1232,47 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
     if (b) { b.innerHTML = hi(l2, R, Y) || '<span style="opacity:.35">둘째 줄</span>'; b.style.fontSize = fit(l2) + 'px'; }
     if (au) au.textContent = auto ? (FR.l1 ? '(비워 두면 전에 Claude 가 쓴 제목이 보여요)' : '(비워 두면 Claude 가 써요)') : '';
   }
+
+
+  // ===== 가안 보기: 편집/AI가안.json 을 불러와 가안마다 장면 카드(썸네일·원본 번호·원본 시각·역할·이유), 고르기·빼기·재생 =====
+  const DRS = {};
+  const drT = x => { x = Math.max(0, +x || 0); return Math.floor(x / 60) + ':' + String(Math.floor(x % 60)).padStart(2, '0'); };
+  function ytDraftMount() {
+    const box = document.getElementById('plDraft'); if (!box) return;
+    const epId = box.dataset.ep, ep = (runnerData && runnerData.episodes || []).find(e => e.ep === epId); if (!ep) return;
+    const o = ((ep.steps || []).find(x => x.id === 'aidraft') || {}).outputs || [], js = o.find(x => x.path === '편집/AI가안.json' && x.exists); if (!js) return;
+    const fileUrl = r => `${RUNNER}/file?ep=${encodeURIComponent(epId)}&path=${encodeURIComponent(r)}&t=${js.mtime || ''}`;
+    const S = DRS[epId] || (DRS[epId] = { m: null, j: null, sel: 0, drop: {} });
+    if (S.m !== js.mtime) { S.m = js.mtime; S.j = null; S.sel = 0; S.drop = {}; fetch(fileUrl('편집/AI가안.json')).then(r => r.json()).then(j => { S.j = j; box.dataset.k = ''; ytDraftMount(); }).catch(() => { box.innerHTML = '<p class="pl-error">가안을 못 불러왔어요.</p>'; }); box.innerHTML = '<p class="small">가안 불러오는 중…</p>'; return; }
+    if (!S.j) return;
+    const key = S.m + '|' + S.sel + '|' + JSON.stringify(S.drop); if (box.dataset.k === key) return; box.dataset.k = key;
+    const J = S.j, P = J.parts || [], multi = P.length > 1, run = !!ep.running;
+    box.innerHTML = `${multi ? `<p class="small" style="margin:0 0 8px">합본: ${P.map((p, i) => `<b>원본${i + 1}</b> ${esc(p.title || '')}`).join(' · ')}</p>` : ''}
+      <div class="dr-list">${J.drafts.map((d, i) => { const dr = S.drop[i] || {}, kept = d.scenes.filter((_, k) => !dr[k]), tot = kept.reduce((t, c) => t + c.b - c.a, 0);
+        return `<section class="dr ${S.sel === i ? 'on' : ''}"><label class="dr-h"><input type="radio" name="plDrSel" data-dr-sel="${i}" ${S.sel === i ? 'checked' : ''}><span><b>가안 ${i + 1}</b> · ${esc(d.concept)}</span></label>
+          <p class="small dr-q">[${esc(d.engineName || d.engine)}] ${esc(d.question)}${d.punch ? ` · 마무리: "${esc(d.punch)}"` : ''} · 장면 ${kept.length}개 · 약 ${Math.round(tot)}초</p>
+          <div class="dr-scenes">${d.scenes.map((c, k) => `<figure class="dr-sc ${dr[k] ? 'off' : ''}"><button type="button" class="dr-img" data-dr-play="${i}:${k}" title="이 구간 재생">${c.img ? `<img src="${esc(fileUrl(c.img))}" alt="">` : ''}<span>▶</span></button>
+            <figcaption><b>${esc(({ hook: '후크' })[c.role] || c.role)}</b>${multi ? ` · 원본${c.src + 1}` : ''} · ${drT(c.la)}~${drT(c.lb)} <span class="small">(${(c.b - c.a).toFixed(1)}초)</span><br><span class="small">${esc(c.why || '')}</span></figcaption>
+            <button type="button" class="btn ghost dr-x" data-dr-drop="${i}:${k}">${dr[k] ? '다시 넣기' : '빼기'}</button></figure>`).join('')}</div></section>`; }).join('')}</div>
+      <video id="plDrVid" class="dr-vid" controls muted playsinline preload="metadata" src="${esc(fileUrl(J.file))}"></video>
+      <p style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><button type="button" class="btn primary" data-dr-go ${run ? 'disabled' : ''}>이 가안으로 1차 컷 만들기 (가안 ${S.sel + 1})</button><span class="small">${run ? '다른 단계가 도는 중이에요.' : '고른 장면 그대로 잘라요. 순서·후크는 Claude 가 다시 짜요.'}</span></p>`;
+  }
+  document.addEventListener('click', e => {
+    const box = e.target.closest && e.target.closest('#plDraft'); if (!box) return;
+    const S = DRS[box.dataset.ep]; if (!S || !S.j) return;
+    const sel = e.target.closest('[data-dr-sel]'); if (sel) { S.sel = +sel.dataset.drSel; ytDraftMount(); return; }
+    const dp = e.target.closest('[data-dr-drop]'); if (dp) { const [i, k] = dp.dataset.drDrop.split(':').map(Number); const d = S.drop[i] || (S.drop[i] = {}); d[k] = !d[k]; S.sel = i; ytDraftMount(); return; }
+    const pl = e.target.closest('[data-dr-play]'); if (pl) { const [i, k] = pl.dataset.drPlay.split(':').map(Number), c = S.j.drafts[i].scenes[k], v = document.getElementById('plDrVid'); if (!v) return;
+      v.currentTime = c.a; v.play().catch(() => {}); const stop = () => { if (v.currentTime >= c.b) { v.pause(); v.removeEventListener('timeupdate', stop); } }; v.addEventListener('timeupdate', stop); v.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); return; }
+    const go = e.target.closest('[data-dr-go]'); if (go) {
+      const epId = box.dataset.ep, ep = (runnerData.episodes || []).find(x => x.ep === epId), d = S.j.drafts[S.sel], dr = S.drop[S.sel] || {}, keep = d.scenes.map((_, k) => k).filter(k => !dr[k]);
+      if (!keep.length) { toast('장면을 하나 이상 남겨 주세요.'); return; }
+      if ((ep.steps || []).some(x => x.id === 'aicut' && x.status === 'done') && !confirm('1차 컷을 이 가안으로 다시 만들어요. 스타일·자막도 다시 해야 해요. 계속할까요?')) return;
+      const idea = ytItem().idea, vtype = (idea && ytPipe.vtypeIdea === idea.id && ytPipe.vtype) || ep.vtype || 'highlight', target = idea && ytPipe.targetIdea === idea.id && ytPipe.target != null ? ytPipe.target : (ep.target || 0);
+      go.disabled = true;
+      runnerFetch('/run', { ep: epId, steps: ['aicut'], draft: { i: S.sel, keep }, vtype, target }).then(() => { toast(`고른 가안(${S.sel + 1}번)으로 1차 컷을 만들어요 (몇 분).`); runnerRefresh(); }).catch(err => { go.disabled = false; toast(err.message); });
+    }
+  });
 
   function ytBrPrevMount() {
     const box = document.getElementById('plBrPrev'); if (!box) return;
@@ -1662,7 +1705,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
     b.playbackRate = 1; if (a.paused !== b.paused) { if (a.paused) b.pause(); else if (t >= (+m > 0 ? +m : 0)) b.play().catch(() => {}); } };
   for (const ev of ['play', 'pause', 'seeked', 'timeupdate']) document.addEventListener(ev, e => { const a = e.target; if (a && a.dataset && a.dataset.baRole === 'a') baFollow(a); }, true);
   function ytAiCards(it, ep, off) {
-    const names = ['1차 컷 (영상 종류)', '스타일 선택', '스타일 입히기', '동그라미 고치기', '자막', '인트로·아웃트로', '썸네일', '업로드 (제목·설명란)'];
+    const names = ['가안 (장면 고르기)', '1차 컷 (영상 종류)', '스타일 선택', '스타일 입히기', '동그라미 고치기', '자막', '인트로·아웃트로', '썸네일', '업로드 (제목·설명란)'];
     const chId = it.idea ? ytCh(it.idea) : ytTab(), sport = chId === 'yt-wrestling' || chId === 'yt-wrestling-kr', myLook = AI_CH[chId] || 'yt-mat';
     const st = id => (ep && (ep.steps || []).find(x => x.id === id)) || { status: 'todo', outputs: [] }, ok = id => st(id).status === 'done';
     const out = (id, p) => (st(id).outputs || []).find(o => o.path === p && o.exists);
@@ -1700,7 +1743,21 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
     // 쇼츠 길이: 1차 컷의 출력 길이 목표 (0 = 영상 종류에 맞게 알아서)
     const tpick = it.idea && ytPipe.targetIdea === it.idea.id && ytPipe.target != null ? ytPipe.target : (ep && ep.target) || 0;
     const lenChips = () => runnerApi >= 29 ? `<p class="small" style="margin-top:12px"><b>쇼츠 길이</b> · 1차 컷을 이 길이에 맞춰 잘라요. 바꾸면 "AI 가 다시 자르기"로 다시 잘라요.</p><div class="pl-chips" role="radiogroup" aria-label="쇼츠 길이">${[[0, '알아서'], [15, '15초'], [30, '30초'], [45, '45초'], [60, '1분'], [70, '1분 10초'], [90, '1분 30초'], [120, '2분']].map(([v, l]) => `<button type="button" role="radio" aria-checked="${tpick === v}" class="pl-chip ${tpick === v ? 'on' : ''}" data-ya-target="${v}">${l}</button>`).join('')}</div>` : '';
-    const c1 = card(0, {
+    // ⓪ 가안: 1차 컷을 그리기 전에 Claude 가 원본(여러 개면 합본)을 보고 가안 2~3개를 짜요 → 하나 골라 장면을 빼고 → 그 가안으로 1차 컷 (건너뛰어도 돼요)
+    const DR = ['research', 'download', 'aidraft'], drDone = ok('aidraft'), drOk = runnerApi >= 65;
+    const cDr = card(0, {
+      desc: !it.idea ? '앞 단계를 끝내면 열려요.' : !drOk ? '실행기를 업데이트하면 가안을 먼저 볼 수 있어요. 지금은 바로 1차 컷 단계로 가세요.' : drDone ? '가안 하나를 고르고, 빼고 싶은 장면은 "빼기"를 누른 뒤 "이 가안으로 1차 컷 만들기"를 누르세요. 장면을 누르면 그 구간이 재생돼요.' : `1차 컷을 그리기 전에 Claude 가 원본${(it.idea.sources || '').split(/\n/).filter(Boolean).length > 1 ? ' 여러 개를 한 영상으로 이어 붙여' : '을'} 보고 서로 다른 가안 2~3개를 짜요 (몇 분). 고른 가안으로 1차 컷을 만들어요. 건너뛰려면 다음 단계에서 바로 "1차 컷 만들기".`,
+      btn: () => runIn(DR) ? '실행 멈춤' : drDone ? '가안 다시 짜기' : '가안 만들기',
+      attrs: stopOr(DR, `data-ya-act="aidraft"${drDone ? ' data-ya-confirm="가안을 새로 짜요. 지금 가안은 사라져요. 계속할까요?"' : ''}`),
+      cls: runIn(DR) ? 'danger' : '',
+      hideBtn: () => !drOk,
+      disabled: () => !it.idea || off || runnerOnline === null || old || busyElse(DR),
+      isDone: () => drDone || cutDone,
+      statusLine: runLine(DR),
+      result: () => ep ? errOf(DR) + (runnerApi >= 19 && runIn(DR) ? ytStepLive(ep, 'aidraft', true) : '') : '',
+      body: () => ep && drDone ? `<div data-keep-id="dr-${esc(ep.ep)}" id="plDraft" data-ep="${esc(ep.ep)}"></div>` : '',
+    });
+    const c1 = card(1, {
       desc: !it.idea ? '앞 단계를 끝내면 열려요.' : (sport ? `먼저 어떤 영상을 원하는지 고르세요. Claude 가 영상을 처음부터 끝까지 보고 그 종류(지금: ${(VT.find(v => v.id === vpick) || VT[0]).name})로 1차 컷을 만들어요. 인트로는 제일 충격적인 순간부터, 아웃트로는 다시 보고 싶게 잘라요.` : 'Claude 가 영상과 영어 자막을 처음부터 끝까지 보고 가장 센 발언을 골라 1차 컷을 만들어요. 인트로는 가장 센 한 마디부터, 문장 중간에서 끊지 않고, 아웃트로는 결론 한 마디나 반박 직전에서 끊어요.'),
       btn: () => runIn(CUT) ? '실행 멈춤' : cutDone ? 'AI 가 다시 자르기' : '1차 컷 만들기',
       attrs: stopOr(CUT, `data-ya-act="aicut"${cutDone ? ' data-ya-confirm="1차 컷을 다시 만들어요. 스타일·자막도 다시 해야 해요. 계속할까요?"' : ''}`),
@@ -1715,7 +1772,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
     const refLooks = ytRefLooks(chId), choices = [myLook, ...(sport ? YT_AI_LOOKS.map(l => l.id) : []), ...refLooks.map(r => r.id)];
     const picked = it.idea && ytPipe.lookIdea === it.idea.id && choices.includes(ytPipe.look) ? ytPipe.look : '';
     const pick = picked || (lookOk && choices.includes(ep.look) ? ep.look : myLook), same = lookOk && ep.look === pick;
-    const c2 = card(1, {
+    const c2 = card(2, {
       peek: sport || refLooks.length > 0,   // 레슬링: 1차 컷 전에도 눌러서 스타일을 미리 볼 수 있어요
       desc: sport || (refLooks.length && !cutDone) ? (cutDone ? '이 쇼츠에 입힐 편집 스타일을 고르세요. 바꾸면 스타일 입히기부터 다시 해요 (1차 컷은 그대로).' : '미리 골라 두세요. 1차 컷이 끝나면 "이 스타일로 정하기"가 열려요.') : !cutDone ? '1차 컷이 끝나면 열려요.' : (refLooks.length ? '이 쇼츠에 입힐 편집 스타일을 고르세요. 기본 스타일 또는 레퍼런스 탭의 쇼츠 중에서 골라요 (말투·사실 규칙은 채널 그대로).' : '이 쇼츠에 입힐 편집 스타일을 고르세요. 레퍼런스 탭에 쇼츠를 넣으면 여기서 고를 수 있어요.'),
       btn: same ? '이 스타일로 정했어요' : lookOk ? '이 스타일로 바꾸기' : '이 스타일로 정하기',
@@ -1727,7 +1784,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
     });
     const ST = ['aistyle'], styDone = ok('aistyle');
     const TI = ytTitleDraft(ep), FR0 = (ep && ep.aiFrame) || {}, tiOk = runnerApi >= 40;
-    const c3 = card(2, {
+    const c3 = card(3, {
       body: () => lookOk && cutDone ? `<div class="pl-ya-form"><b>위 고정 제목 직접 쓰기</b> <span class="small">${tiOk ? '(영상 내내 위에 떠 있는 두 줄 · 비우면 Claude 가 써요 · [[단어]] 는 강조색)' : '(맥 실행기를 업데이트하면 쓸 수 있어요)'}</span>
         <label>첫째 줄 <span class="small">(노랑)</span><input class="pl-input" id="plTiL1" data-pl-ti="l1" maxlength="30" ${tiOk ? '' : 'disabled'} placeholder="${esc(FR0.l1 || '예: 키르기스 거한 슈플렉스')}" value="${esc(TI.l1)}"></label>
         <label>둘째 줄 <span class="small">(빨강)</span><input class="pl-input" id="plTiL2" data-pl-ti="l2" maxlength="30" ${tiOk ? '' : 'disabled'} placeholder="${esc(FR0.l2 || '예: 누구 붙어도 이기나 ㄷㄷ')}" value="${esc(TI.l2)}"></label>
@@ -1740,7 +1797,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
       result: () => ep ? errOf(ST) + (runnerApi >= 19 && (runIn(ST) || styDone) ? ytStepLive(ep, ST[0], runIn(ST)) : '') + (styDone ? ba('aicut', '편집/AI1차컷.mp4', 'aistyle', '편집/AI스타일본.mp4', '1차 컷', '스타일 입힌 뒤 (자막 전)') + getf('aistyle', [['편집/AI스타일본.mp4', '스타일본 영상']]) + (out('aistyle', '조사/research.md') ? `<p class="small">${ytFileLink(ep.ep, { path: '조사/research.md' })} · 제목·라벨에 쓴 사실의 근거</p>` : '') : '') + logs(ST) : '',
     });
     // ⑤ 동그라미 고치기: 스타일을 입힌 뒤 기술 동그라미 자리·크기·이름표·시간을 직접 고치고 Claude 없이 다시 그리기 (안 고쳐도 다음 단계로)
-    const cMk = card(3, {
+    const cMk = card(4, {
       body: () => styDone && sport ? (true ? (runnerApi >= 48 ? '<div class="mk" id="plMk" data-keep-id="mk"></div>' : '<p class="small">맥 실행기를 업데이트하면 동그라미를 직접 옮기고 이름표 글을 고칠 수 있어요.</p>') : '') : '',
       desc: !styDone ? '스타일을 입히면 열려요.' : !sport ? '이 스타일에는 기술 동그라미가 없어요. 다음 단계로 넘어가세요.' : '스타일을 입힐 때 Claude 가 넣은 기술 동그라미를 직접 옮기고, 크기·이름표·나오는 시간을 고쳐요. 고칠 게 없으면 다음 단계로 넘어가세요.',
       hideBtn: () => true,
@@ -1792,7 +1849,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
       </div>${capPick}
       <p class="small">둘 다 켜면 말이 나오는 곳은 음성 자막, 나머지는 기술 설명이 들어가요. "한국어 + 영어"는 큰 한국어 아래 작은 영어 줄로 나와요. 자막이 필요 없으면 아래 "자막 없이 다음 단계로".</p>
       ${!subDone && !subSkip ? '<p><button type="button" class="pl-link" data-pl-subskip>자막 없이 다음 단계로 →</button></p>' : ''}`;
-    const c4 = card(4, {
+    const c4 = card(5, {
       body: () => styDone ? subForm : '',
       desc: !styDone ? '스타일을 입히면 열려요.' : subSkip && !subDone ? '자막 없이 넘어갔어요. 넣고 싶으면 골라서 "자막 넣기"를 누르세요.' : '넣을 자막을 고르세요. 두 가지 모두 자동으로 만들고, 각각 한국어·영어·한+영을 고를 수 있어요.',
       btn: () => runIn(SU) ? '실행 멈춤' : nb ? (subDone ? '하단 비우고 다시 그리기' : '하단 비우고 그리기') : subDone ? '자막 다시 쓰기' : '자막 넣기',
@@ -1803,7 +1860,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
     });
     const BR = ['aibrand'], brDone = ok('aibrand'), BT = ytBrandDraft(ep), brOk = runnerApi >= 41;
     const brIn = (k, lab, ph) => `<label>${lab}<input class="pl-input" data-pl-br="${k}" maxlength="30" placeholder="${esc(ph)}" value="${esc(BT[k])}" ${brOk ? '' : 'disabled'}></label>`;
-    const c5 = card(5, {
+    const c5 = card(6, {
       body: () => styDone ? `${ytBrandStyles(ep, off || busyElse(BR) || runIn(BR))}<div class="pl-ya-form">${brIn('i1', '인트로 첫 줄 <span class="small">(짧은 도발 · 10자 안팎)</span>', '예: 이 아저씨 누군데')}${brIn('i2', '인트로 둘째 줄 <span class="small">(크게 · [[단어]] 는 강조)</span>', '예: 아무도 [[못 버텨]]')}
         ${brIn('o1', '아웃트로 첫 줄 <span class="small">(여운·반전·질문)</span>', '예: 다음은 누가 버틸까?')}${brIn('o2', '아웃트로 둘째 줄 <span class="small">(다음 편 떡밥)</span>', '예: 2탄 바로 간다')}${brIn('cta', '구독 유도 한 줄 <span class="small">(14자 안팎)</span>', '예: 구독하고 다음 기술 보기')}</div>
         <p class="small">${brOk ? '비운 칸은 전에 만든 글 그대로, 처음이면 Claude 가 써요. 이미 만든 뒤 글만 바꾸면 Claude 없이 바로 다시 그려요.' : '실행기를 업데이트하면 직접 쓸 수 있어요.'}</p>
@@ -1828,7 +1885,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
         <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b>✨ 카피 추천</b><span class="small">이 영상의 장면·자막·조사를 보고 Claude 가 각도가 다른 후보를 뽑아요 (1~3분). 누르면 아래 칸에 들어가요.</span></div>
         <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap"><input class="pl-input" id="plThNote" style="flex:1;min-width:200px" maxlength="300" placeholder="원하는 방향 (선택) · 예: 직장인 시점으로, 더 도발적으로" value="${esc(TCI.note[ep.ep] || '')}"><button type="button" class="btn primary" data-pl-thidea ${busy || runIn(TH) || busyElse(TH) ? 'disabled' : ''}>${busy ? '뽑는 중… (1~3분)' : I ? '다시 추천 받기' : '추천 받기'}</button></div>
         ${err ? `<p class="pl-error">${esc(err)}</p>` : ''}${I && I.ideas ? `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px;margin-top:10px">${I.ideas.map(card).join('')}</div><p class="small" style="margin:6px 0 0">언어: ${lang === 'ko' ? '한국어' : lang === 'en' ? '영어' : '한국어 + 영어판'} (채널 머리글의 자막 언어)</p>` : ''}</div>`; };
-    const c6 = card(6, {
+    const c6 = card(7, {
       body: () => cutDone ? `${ytThumbScenes(ep, off || runIn(TH) || busyElse(TH))}${thIdeas()}<div class="pl-ya-form"><label>상단 카피 직접 쓰기 <span class="small">(비우면 Claude 가 써요 · 큰 노랑 글씨, [[단어]] 는 빨강)</span><input class="pl-input" id="plThTop" data-pl-th="top" maxlength="30" placeholder="예: 금메달이 잡았다" value="${esc(TT.top)}"></label>
         <label>하단 카피 직접 쓰기 <span class="small">(비우면 Claude 가 써요 · 흰 글씨, 빨강/파랑 띠)</span><input class="pl-input" id="plThBot" data-pl-th="bot" maxlength="40" placeholder="예: 도발했다가 1초 만에 넘어갔다" value="${esc(TT.bot)}"></label>
         ${ep && (ep.brandLook || {}).thumb === 'poster' ? (() => { Object.values(TF_KO).forEach(f => tfLoad(f.file || f.css)); Object.values(TF_EN).forEach(f => tfLoad(f.css)); const ok = runnerApi >= 44, chips = (k, list, sample) => `<div role="radiogroup" style="display:flex;gap:6px;flex-wrap:wrap">${Object.entries(list).map(([v, f]) => `<label class="pl-chip ${TT[k] === v ? 'on' : ''}" style="cursor:pointer;display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:6px 10px"><input type="radio" name="plTh_${k}" data-pl-th="${k}" value="${v}" ${TT[k] === v ? 'checked' : ''} ${ok ? '' : 'disabled'} style="position:absolute;opacity:0"><span style="font-family:${esc(k === 'font' ? tfFamily(f, { family: '' }) : (f.family || "'Pretendard'") + ',sans-serif')};font-weight:${k === 'font' ? f.weight : 900};font-size:20px;line-height:1.1">${sample}</span><span class="small">${esc(f.name)}</span></label>`).join('')}</div>`;
@@ -1855,7 +1912,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
         ${U.pinned ? `<div><b>고정 댓글</b>${cp('plUpPin', U.pinned)}</div>` : ''}
         ${(U.tags || []).length ? `<div><b>태그</b> <span class="small">(YouTube Studio → 자세히 보기 → 태그)</span>${cp('plUpTags', U.tags.join(', '))}</div>` : ''}
         <p class="small">Studio 에서: 제목 칸 → 설명 칸 → 썸네일 업로드 → 공개 후 고정 댓글. 출처·사용 구간은 실행기가 자동으로 넣어요.</p></div>`;
-    const c7 = card(7, {
+    const c7 = card(8, {
       body: () => fin ? upBody() : '',
       desc: !fin ? '인트로·아웃트로까지 끝나면 열려요.' : !upOk ? '실행기를 업데이트하면 Claude 가 제목·설명란을 써 줘요. 지금은 최종본과 썸네일만 내려받을 수 있어요.' : upDone ? '복사해서 YouTube Studio 에 붙여 넣으세요. 영상·썸네일도 아래에서 받을 수 있어요.' : 'Claude 가 이 영상의 장면·자막·썸네일을 보고 제목 3안(한국어 + 영어판), 설명란, 해시태그, 고정 댓글을 써요 (1~2분). 출처와 사용 구간은 자동으로 들어가요.',
       btn: () => runIn(UP) ? '실행 멈춤' : upDone ? '다시 쓰기' : '제목·설명란 만들기',
@@ -1865,7 +1922,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
       isDone: () => upDone, statusLine: runLine(UP),
       result: () => fin ? errOf(UP) + (runnerApi >= 19 && runIn(UP) ? ytStepLive(ep, UP[0], true) : '') + `<div class="pl-files">${['편집/AI최종.mp4', '편집/AI썸네일.jpg', '편집/AI인트로.mp4', subDone ? '편집/AI완성.mp4' : '편집/AI스타일본.mp4', '편집/AI아웃트로.mp4'].map(dl).join(' ')}</div>` : '',
     });
-    return [c1, c2, c3, cMk, c4, c5, c6, c7];
+    return [cDr, c1, c2, c3, cMk, c4, c5, c6, c7];
   }
   // ===== ④ 1차 편집 · ⑤ 자막 넣기 · ⑥ 2차 편집 · ⑦ 최종 편집안 다운로드 =====
   function ytEditCards(it, ep, off) {
@@ -1965,8 +2022,8 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
     if (ep) {
       const ok = id => (ep.steps || []).some(x => x.id === id && x.status === 'done'), r = ep.round || 0, fb = (ep.feedbackAt || 0) > (ep.editAt || 0);
       if (AI_CH[ytCh(i)]) {   // AI 작업판 9칸
-        const af = [true, ok('aicut'), ok('aicut') && aiLookOk(ep.look), ok('aistyle'), ok('aistyle'), ok('aisubs') || !!(db.ytSubSkip || {})[ep.ep] || ok('aibrand'), ok('aibrand'), ok('aithumb'), ok('aibrand') && ok('aithumb')], an = af.filter(Boolean).length, ak = af.findIndex(x => !x);
-        const AN = ['원본 링크', '1차 컷', '스타일 선택', '스타일 입히기', '동그라미 고치기', '자막', '인트로·아웃트로', '썸네일', '다운로드'], ab = [];
+        const af = [true, ok('aidraft') || ok('aicut'), ok('aicut'), ok('aicut') && aiLookOk(ep.look), ok('aistyle'), ok('aistyle'), ok('aisubs') || !!(db.ytSubSkip || {})[ep.ep] || ok('aibrand'), ok('aibrand'), ok('aithumb'), ok('aibrand') && ok('aithumb')], an = af.filter(Boolean).length, ak = af.findIndex(x => !x);
+        const AN = ['원본 링크', '가안', '1차 컷', '스타일 선택', '스타일 입히기', '동그라미 고치기', '자막', '인트로·아웃트로', '썸네일', '다운로드'], ab = [];
         if (ep.running) ab.push('<i class="b run">실행 중</i>');
         if ((ep.steps || []).some(x => ['research', 'download', 'aicut', 'aistyle', 'aibrand', 'aithumb'].includes(x.id) && x.status === 'failed')) ab.push('<i class="b fail">실패</i>');
         return `${an}/${af.length} 단계 · ${esc(ak < 0 ? '끝' : AN[ak])}${ab.length ? `<span class="pl-wbs">${ab.join('')}</span>` : ''}`;
@@ -2371,7 +2428,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
   window.ytGoScript = function () { const { steps } = evalSteps('youtube'), k = steps.findIndex(x => x.id === 'g-voice'); if (k >= 0) { T.view.youtube = k; repaint('youtube', true); } };
   window.ytRepaint = function () { repaint('youtube'); };
   function afterPaint(c) {
-    if (c === 'youtube') { ytDeskRefresh(); setTimeout(ytPrevSync, 0); setTimeout(ytUpTextHydrate, 0); setTimeout(ytSubEdMount, 0); setTimeout(ytThPrevMount, 0); setTimeout(ytBrPrevMount, 0); setTimeout(ytStPrevMount, 0); setTimeout(ytMkMount, 0); }
+    if (c === 'youtube') { ytDeskRefresh(); setTimeout(ytPrevSync, 0); setTimeout(ytUpTextHydrate, 0); setTimeout(ytSubEdMount, 0); setTimeout(ytThPrevMount, 0); setTimeout(ytBrPrevMount, 0); setTimeout(ytDraftMount, 0); setTimeout(ytStPrevMount, 0); setTimeout(ytMkMount, 0); }
     if (window.CodexImg) setTimeout(() => CodexImg.hydrate(), 0);
     if (c === 'insta') setTimeout(() => window.InstaToon && window.InstaToon.hydrateArt(), 0);
     if (c === 'youtube' && T.logOpen) { const el = document.getElementById('plLog'), ep = ytItem().ep; if (el && ep) runnerFetch(`/log?ep=${encodeURIComponent(ep.ep)}&step=${T.logOpen}&tail=6000`).then(t => { el.textContent = t || '(로그 없음)'; el.scrollTop = el.scrollHeight; }).catch(e => { el.textContent = '로그를 못 읽었어요: ' + e.message; }); }
@@ -2508,7 +2565,9 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
     if (t.hasAttribute('data-pl-ytreset')) { ytResetAll(); return; }
     if (t.dataset.plWiphide) { ytWipPurge(t.dataset.plWiphide); return; }
     if (t.dataset.plYtpick) { selectYt(t.dataset.plYtpick); T.view.youtube = null; repaint('youtube', true); return; }
-    if (t.dataset.plYlchip) { ylSetUrl(t.dataset.plYlchip, true); return; }
+    if (t.dataset.plYlchip) { if (YL.url.trim() && (YL.more || []).length < 4 && YL.url.trim() !== t.dataset.plYlchip) { const k = YL.more.findIndex(x => !x.trim()); if (k >= 0) YL.more[k] = t.dataset.plYlchip; else YL.more.push(t.dataset.plYlchip); repaint('youtube', true); toast('링크를 하나 더 넣었어요.'); return; } ylSetUrl(t.dataset.plYlchip, true); return; }
+    if (t.hasAttribute('data-yl-more-add')) { YL.more = YL.more || []; if (YL.more.length < 4) YL.more.push(''); repaint('youtube', true); setTimeout(() => { const i = document.querySelector(`[data-yl-more="${YL.more.length - 1}"]`); if (i) i.focus(); }, 30); return; }
+    if (t.dataset.ylMoreDel != null) { YL.more.splice(+t.dataset.ylMoreDel, 1); repaint('youtube', true); return; }
     if (t.hasAttribute('data-pl-outtoggle')) { T.outOpen = !ytOutOpen(); ytOutRefresh(); return; }
     if (t.dataset.plOutmode) { YP.mode = t.dataset.plOutmode === 'mock' ? 'mock' : 'real'; ytOutRefresh(); return; }
     if (t.dataset.yaFxpick) { const { it } = ctx(); ytPipe.fxPack = t.dataset.yaFxpick; ytPipe.fxIdea = it.idea ? it.idea.id : ''; repaint('youtube', true); return; }
@@ -2582,6 +2641,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
     else if (t.dataset.plBrstyle) { const { it } = evalSteps('youtube'); ytBrandDraft(it.ep).styles[t.dataset.plBrstyle] = t.value; repaint('youtube', true); ytBrPrevMount(); }
     else if (t.dataset.plBr) { const { it } = evalSteps('youtube'); ytBrandDraft(it.ep)[t.dataset.plBr] = t.value; ytBrPrevMount(); }
     else if (t.dataset.plTi) { const { it } = evalSteps('youtube'); ytTitleDraft(it.ep)[t.dataset.plTi] = t.value; ytStPrevMount(); }
+    else if (t.dataset.ylMore != null) { YL.more[+t.dataset.ylMore] = t.value; }
     else if (t.dataset.yl) { if (t.dataset.yl === 'url') ylSetUrl(t.value); else if (t.dataset.yl === 'title') { YL.title = t.value; YL.edited = true; } else YL.view = t.value; }
     else if (t.dataset.yaNew === 'fxtimes') { const { it } = evalSteps('youtube'); ytPipe.fxTimes = t.value; ytPipe.fxIdea = it.idea ? it.idea.id : ''; if (!ytPipe.fxPack) ytPipe.fxPack = ytFxPick(it, it.ep); document.querySelector('#plRoot [data-ya-act="fxpack"]')?.removeAttribute('disabled'); ytOutRefresh(); ytPrevSync(); }
     else if (t.dataset.yaNew === 'fxlabels') { const { it } = evalSteps('youtube'); ytPipe.fxLabels = t.value; ytPipe.fxIdea = it.idea ? it.idea.id : ''; if (!ytPipe.fxPack) ytPipe.fxPack = ytFxPick(it, it.ep); document.querySelector('#plRoot [data-ya-act="fxpack"]')?.removeAttribute('disabled'); ytOutRefresh(); ytPrevSync(); }
@@ -2729,6 +2789,13 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
 @keyframes lm-mk-draw{0%{stroke-dashoffset:1;opacity:1}20%{stroke-dashoffset:0}86%{stroke-dashoffset:0;opacity:1}100%{stroke-dashoffset:0;opacity:0}}
 @keyframes lm-mk-lab{0%,22%{opacity:0}30%,86%{opacity:1}100%{opacity:0}}
 @media (prefers-reduced-motion:reduce){.lm-mk .mk-o{animation:none;stroke-dashoffset:0}.lm-mk .mk-l{animation:none;opacity:1}}
+.pl-yl-more{display:flex;gap:6px;align-items:center;margin-top:6px}.pl-yl-more .pl-input{flex:1}
+.dr-list{display:grid;gap:12px}.dr{border:1px solid var(--line);border-radius:12px;padding:12px;background:var(--panel2)}.dr.on{border-color:var(--pc,#c4f27b);box-shadow:0 0 0 1px var(--pc,#c4f27b) inset}
+.dr-h{display:flex;gap:8px;align-items:center;cursor:pointer;font-size:16px}.dr-q{margin:4px 0 10px}
+.dr-scenes{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px}.dr-sc{margin:0;display:grid;gap:6px;border:1px solid var(--line);border-radius:10px;padding:6px;background:var(--panel)}.dr-sc.off{opacity:.35}
+.dr-img{position:relative;padding:0;border:0;background:#000;border-radius:8px;overflow:hidden;height:180px;cursor:pointer}.dr-img img{width:100%;height:100%;object-fit:contain;display:block}.dr-img span{position:absolute;inset:auto 6px 6px auto;background:rgba(0,0,0,.6);color:#fff;border-radius:6px;padding:0 6px;font-size:13px}
+.dr-sc figcaption{font-size:13px;line-height:1.4}.dr-x{justify-self:start;padding:4px 10px}
+.dr-vid{width:100%;max-width:520px;max-height:520px;border-radius:10px;background:#000;margin:12px 0 4px;display:block}
 .mk-box{border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0;background:var(--panel2)}
 .mk-h{display:flex;flex-direction:column;gap:4px;margin-bottom:12px}.mk-h b{font-size:16px}
 .mk-row{display:flex;gap:16px;align-items:flex-start}
