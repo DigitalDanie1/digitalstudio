@@ -468,12 +468,19 @@ const liveCtx = (ctx, E, id, label, total, prog) => { let last = 0; const rel = 
 const fxTxt = fx => (fx || []).map(f => { const o = f[2] || {}; return `${r1(+f[0])}-${r1(+f[1])}초 ${o.type === 'ring' ? '동그라미' : o.type || ''} ${[o.k, o.s, o.text, o.sub, o.t].filter(Boolean).join(' ')}`.trim(); }).join(' / ');
 
 // ---------- 2. 하이라이트 1차 컷 ----------
+// 사용자 기획 메모 (작업판 '내가 원하는 영상'): 1차 컷·가안에서 장르 규칙보다 먼저 따라요
+export const briefOf = E => String(E.s.brief || '').trim().slice(0, 1500);
+const briefBlock = (E, what) => { const b = briefOf(E); return b ? `\n★★ 사용자 기획 — 가장 먼저 따를 것 (장르 규칙·서사 엔진·영상 종류 설명과 부딪히면 이 기획이 이긴다). ${what}. 기획에 적힌 장면·순서·길이·강조·분위기를 빠짐없이 반영한다. 원본에 없어서 못 하는 부분은 지어내거나 비슷한 걸로 바꾸지 말고 brief_gap 에 적는다.\n[기획 시작]\n${b}\n[기획 끝]\n` : ''; };
+const BRIEF_JSON = ',"brief_fit":["기획 요구 하나마다: 무엇을 → 어느 컷(원본 몇 초)에서 어떻게 반영했는지"],"brief_gap":"원본에 없어 못 한 것 (없으면 빈 문자열)"';
+const briefCheck = j => !Array.isArray(j.brief_fit) || !j.brief_fit.length ? 'brief_fit 에 기획 요구를 하나씩 어디에 반영했는지 적어라.' : typeof j.brief_gap !== 'string' ? 'brief_gap 은 문자열이어야 해요 (없으면 "").' : '';
+
 async function aicut(E, ctx) {
   if (isRefLook(E.s.look) && readRefAnalysis(E.s.look.slice(4), refKind(E.s.channel))) await refStyle(E, ctx);   // 분석한 레퍼런스를 골랐으면 컷 리듬도 따라요
   const st = styleOf(E);
   const info = source(E), dur = (await probe(info.file, ctx)).duration;
   if (!dur) throw new StepError('영상 길이를 못 읽었어요.');
   const tr = transcript(E, info), trTxt = tr ? '영어 중계 자막(원본 시각):\n' + tr : '(중계 자막 없음)';
+  const BR = briefOf(E); if (BR) ctx.log(`내 기획대로 잘라요: "${BR.length > 80 ? BR.slice(0, 80) + '…' : BR}"`);
   // 쇼츠 길이 (작업판에서 고른 목표 초) · 하이라이트 찾기로 만든 에피소드는 고른 구간 안에서만 봐요
   const T = +E.s.target >= 10 ? Math.min(180, Math.round(+E.s.target)) : 0, tol = T ? Math.max(3, Math.round(T * 0.1)) : 0;
   const rgs = (Array.isArray(info.ranges) ? info.ranges : []).map(r => rangeSecs(r)).filter(([a, b]) => Number.isFinite(a) && Number.isFinite(b) && b > a).map(([a, b]) => [Math.max(0, a - 2), Math.min(dur, b + 2)]);
@@ -500,7 +507,7 @@ async function aicut(E, ctx) {
 아래 썸네일 시트를 Read 도구로 전부 보고 판단해라:
 ${coarse}
 ${trTxt}
-고를 기준: ${st.pick}.
+고를 기준: ${st.pick}.${briefBlock(E, '이번에는 기획에 맞는 장면을 고른다')}
 JSON 하나만 답해라: {"picks":[{"a": 시작초, "b": 끝초, "why": "한 줄"}]}  (장면 3~5개, 각 b-a 는 4~${pMax}초, 결정적 순간 앞 2초 이상 포함)`,
         j => !Array.isArray(j.picks) || j.picks.length < 3 || j.picks.length > 5 ? 'picks 는 3~5개여야 해요.' : j.picks.some(x => !(x.b > x.a) || x.a < span[0] - 1 || x.b > span[1] + 1 || x.b - x.a > pMax + 5) ? `각 장면은 ${Math.round(span[0])}~${Math.round(span[1])}초 안, ${pMax + 5}초 이하.` : '');
       picks = pk.picks.map(x => [Math.max(0, +x.a), Math.min(dur, +x.b)]);
@@ -517,7 +524,7 @@ ${coarse}
 ${trTxt}
 ${brainPick(st)}
 MONEY 를 고르는 기준: ${st.pick}.
-이번 할 일: 서사 재료 구간 1~4개를 고른다. MONEY 구간은 결정적 순간 앞 3초 이상 포함. 재료가 한곳에 모여 있으면 구간 하나로 충분하다.
+이번 할 일: 서사 재료 구간 1~4개를 고른다. MONEY 구간은 결정적 순간 앞 3초 이상 포함. 재료가 한곳에 모여 있으면 구간 하나로 충분하다.${briefBlock(E, '이번에는 기획에 필요한 재료 구간을 고른다 (기획이 말하는 장면이 빠지면 안 된다)')}
 JSON 하나만 답해라: {"engine":"${eks.join('|')}","question":"이 쇼츠가 던질 질문 한 문장","punch":"결에서 닫을 한 줄(대사·개그·교훈, 원본에 있는 것. 원본 대사면 자막·음성에 나온 그대로, 지어내거나 바꾸지 않는다)","picks":[{"a":시작초,"b":끝초,"tags":["TAUNT"],"why":"한 줄"}]}  (각 구간 b-a 는 3~${sHi}초, 합계 ${sLo}~${tMax}초)`,
       j => { const p = j.picks; if (!eks.includes(j.engine)) return `engine 은 ${eks.join(', ')} 중 하나여야 해요.`; if (!String(j.question || '').trim()) return 'question 이 없어요.';
         if (!Array.isArray(p) || !p.length || p.length > 4) return 'picks 는 1~4개여야 해요.';
@@ -543,7 +550,7 @@ ${trTxt}
 
 할 일: 세로 쇼츠 1차 컷 편집안을 짠다. 인트로와 아웃트로가 제일 중요하다. 둘 다 후크여야 한다. 스크롤을 멈추게 하는 장면으로 시작한다.
 ${brainCut(st, T)}${E.s.resub ? '\n' + RESUB_CUT : ''}
-${story ? `앞에서 정한 서사 (따르되, 프레임을 보고 더 맞는 게 있으면 바꿔도 된다): ${JSON.stringify(story)}\n` : ''}장르 규칙 (MONEY 를 보여 주는 방법):
+${briefBlock(E, '이번에는 1차 컷 편집안을 기획대로 짠다. 아래 장르 규칙은 기획이 말하지 않은 부분에만 쓴다')}${story ? (dr.length ? `사용자가 고른 가안 (이 장면들과 흐름을 그대로 따른다. 장면을 바꾸거나 빼지 않는다): ${JSON.stringify(story)}\n` : `앞에서 정한 서사 (따르되, 프레임을 보고 더 맞는 게 있으면 바꿔도 된다${BR ? ' — 단 기획에서 벗어나지 않게' : ''}): ${JSON.stringify(story)}\n`) : ''}장르 규칙 (MONEY 를 보여 주는 방법):
 ${st.cut}
 ${T ? `목표 출력 길이: ${T}초 (${T - tol}~${T + tol}초). 위 설명에 적힌 전체 길이보다 이 목표를 따른다. 원속도 컷을 늘리거나 줄여서 맞춘다.\n` : ''}각 컷의 출력 길이는 (b-a)/speed. 첫 컷은 반드시 intro, 마지막 컷은 반드시 outro.
 시각은 반드시 프레임에서 직접 확인한 원본 초(소수점 1자리)로 적어라.
@@ -553,7 +560,7 @@ JSON 하나만 답해라:
  "moments":[{"t":원본초,"what":"그 순간 화면에 보이는 것","tag":"TAUNT 등 태그"}],
  "cuts":[{"a":원본초,"b":원본초,"speed":1,"role":"${st.roles}","beat":"hook|기|승|전|결","tag":"MONEY 등 태그","step":"슬로우 단계 이름(slow 일 때만)"}],
  "who":"${st.who}",
- "crop_bottom": 화면 아래쪽 중계 띠(뉴스 티커·광고 띠 등)가 차지하는 높이 비율 0~0.25 (없으면 0. 장면이 잘리지 않게)${E.s.resub ? RESUB_JSON : ''}}`,
+ "crop_bottom": 화면 아래쪽 중계 띠(뉴스 티커·광고 띠 등)가 차지하는 높이 비율 0~0.25 (없으면 0. 장면이 잘리지 않게)${E.s.resub ? RESUB_JSON : ''}${BR ? BRIEF_JSON : ''}}`,
     j => {
       const c = j.cuts;
       if (!Array.isArray(c) || c.length < 3) return 'cuts 가 3개 이상 있어야 해요.';
@@ -566,9 +573,10 @@ JSON 하나만 답해라:
       if (!eks.includes(sy.engine) || !String(sy.question || '').trim()) return `story 에 engine(${eks.join(', ')} 중 하나)과 question 이 있어야 해요.`;
       if (c.some(x => !BEATS.includes(x.beat))) return 'cuts 마다 beat(hook, 기, 승, 전, 결)가 있어야 해요.';
       if (c[0].beat !== 'hook' || c[c.length - 1].beat !== '결') return '첫 컷 beat 는 hook, 마지막 컷 beat 는 결이어야 해요.';
-      for (let i = 1; i < c.length; i++) if (BEATS.indexOf(c[i].beat) < BEATS.indexOf(c[i - 1].beat)) return `${i + 1}번째 컷 beat 순서가 거꾸로예요 (hook → 기 → 승 → 전 → 결).`;
-      if (c.length >= 5 && !c.some(x => x.beat === '전')) return '전(판이 커지는 구간) 컷이 없어요.';
-      if (c.length >= 4 && c.every((x, i) => !i || +x.a >= +c[i - 1].a)) return '원본 시간순 그대로예요. hook 은 뒤쪽 장면을 앞으로 당겨야 해요.';
+      if (BR) { const bad = briefCheck(j); if (bad) return bad; }
+      if (!BR) for (let i = 1; i < c.length; i++) if (BEATS.indexOf(c[i].beat) < BEATS.indexOf(c[i - 1].beat)) return `${i + 1}번째 컷 beat 순서가 거꾸로예요 (hook → 기 → 승 → 전 → 결).`;
+      if (!BR && c.length >= 5 && !c.some(x => x.beat === '전')) return '전(판이 커지는 구간) 컷이 없어요.';
+      if (!BR && !dr.length && c.length >= 4 && c.every((x, i) => !i || +x.a >= +c[i - 1].a)) return '원본 시간순 그대로예요. hook 은 뒤쪽 장면을 앞으로 당겨야 해요.';
       for (const [i, x] of c.entries()) {
         if (!(+x.b > +x.a)) return `${i + 1}번째 컷의 b 가 a 보다 커야 해요.`;
         if (x.a < 0 || x.b > dur + 0.5) return `${i + 1}번째 컷이 영상 길이(0~${r1(dur)}초)를 벗어나요.`;
@@ -581,7 +589,10 @@ JSON 하나만 답해라:
       return total > 58 ? `출력 길이가 ${r1(total)}초예요. 58초 이하로 줄여라.` : total < 15 ? `출력 길이가 ${r1(total)}초예요. 너무 짧아요.` : '';
     });
   plan.story = { ...(story || {}), ...plan.story, engineName: engOf(st)[plan.story.engine].name };
-  writeJson(E.p('편집/AI컷.json'), { window: win, target: T || null, vtype: E.s.vtype || 'highlight', sheets: fine, ...plan });
+  if (BR) { E.s.briefGap = String(plan.brief_gap || '').trim().slice(0, 400);
+    for (const x of plan.brief_fit || []) ctx.log(`  기획 반영: ${String(x).slice(0, 160)}`);
+    ctx.log(E.s.briefGap ? `  기획에서 못 한 것: ${E.s.briefGap}` : '  기획을 전부 반영했어요.'); } else delete E.s.briefGap;
+  writeJson(E.p('편집/AI컷.json'), { window: win, target: T || null, vtype: E.s.vtype || 'highlight', brief: BR || null, sheets: fine, ...plan });
   prog({ stage: 'render', story: plan.story, why: `[${plan.story.engineName}] ${plan.story.question}`, cuts: plan.cuts.map(c => ({ a: r1(+c.a), b: r1(+c.b), role: c.role || '', beat: c.beat || '', tag: c.tag || '', speed: +c.speed || 1, note: String(c.step || c.note || c.why || '').slice(0, 60) })) });
   for (const f of ['편집/AI완성.json', '편집/AI스타일본.mp4', '편집/AI완성.mp4']) fs.rmSync(E.p(f), { force: true });
   for (const id of ['aistyle', 'aisubs', 'aibrand', 'aithumb']) if (E.s.steps[id]) E.s.steps[id] = { status: 'todo' };
@@ -1767,7 +1778,7 @@ async function aidraft(E, ctx) {
   const tr = transcript(E, info), eks = Object.keys(engOf(st));
   ctx.log(info.parts ? `원본 ${info.parts.length}개 합본을 2초 간격으로 훑어봐요…` : '전체 영상을 2초 간격으로 훑어봐요…');
   const coarse = await sheets(E, ctx, info.file, 'coarse', 0, dur, 0.5, 6, 5, 320);
-  ctx.log('Claude 가 가안 2~3개를 짜요…');
+  ctx.log(briefOf(E) ? `Claude 가 내 기획대로 가안 2~3개를 짜요… ("${briefOf(E).slice(0, 60)}${briefOf(E).length > 60 ? '…' : ''}")` : 'Claude 가 가안 2~3개를 짜요…');
   const j = await askClaude(E, ctx, `너는 ${st.genre} 쇼츠 편집자다. 아래 영상으로 만들 세로 쇼츠의 가안을 서로 다른 방향으로 2~3개 낸다. 사람이 이 중 하나를 골라 1차 컷을 만든다.
 영상: "${info.title}" (${info.channel}), 길이 ${Math.round(dur)}초.${info.parts ? ' 여러 원본의 장면을 섞어 하나의 이야기로 엮어도 된다 (같은 기술 비교, 한 선수 모음, 역전 흐름 등). 단 원본마다 다른 사람·다른 경기일 수 있다: 이름·자막·얼굴로 같은 사람임이 확실할 때만 한 인물로 엮고, 아니면 "다른 선수들의 같은 기술"처럼 사실대로 엮는다. 한 장면은 한 원본 안에서만 (위 [초~초] 경계를 넘지 말 것).' : ''}
 아래 썸네일 시트를 Read 도구로 전부 보고 판단해라:
@@ -1776,8 +1787,8 @@ ${tr ? '영어 중계 자막(원본 시각):\n' + tr : ''}
 ${brainPick(st)}
 MONEY 를 고르는 기준: ${st.pick}.
 가안마다: concept = 한 줄 컨셉 (예: "같은 싱글렉 3경기 비교", "1분 만에 뒤집힌 역전"), engine, question = 이 쇼츠가 던질 질문, punch = 결을 닫는 한 줄(원본에 있는 것만), scenes = 쓸 장면 2~5개 [{a, b, role, why}] (role 은 ${DRAFT_ROLES.join('|')}, 각 b-a 는 3~${sHi}초, 합계 ${sLo}~${tMax}초, 결정적 순간 앞 2초 이상 포함).
-가안끼리는 장면 조합이나 이야기 방향이 확실히 달라야 한다. 시각은 시트에서 직접 확인한 초(소수점 1자리).
-JSON 하나만 답해라: {"drafts":[{"concept":"","engine":"${eks.join('|')}","question":"","punch":"","scenes":[{"a":0,"b":0,"role":"hook","why":"한 줄"}]}]}`,
+가안끼리는 장면 조합이나 이야기 방향이 확실히 달라야 한다. 시각은 시트에서 직접 확인한 초(소수점 1자리).${briefBlock(E, '가안 2~3개 모두 이 기획 안에서 짠다. 가안끼리는 기획을 해석하는 방식(장면 선택·순서·강조)만 다르게 하고, 기획 밖의 다른 영상을 제안하지 않는다. 가안마다 못 한 것은 그 가안의 gap 에 적는다')}
+JSON 하나만 답해라: {"drafts":[{"concept":"","engine":"${eks.join('|')}","question":"","punch":""${briefOf(E) ? ',"gap":"이 가안에서 기획 중 원본에 없어 못 한 것 (없으면 빈 문자열)"' : ''},"scenes":[{"a":0,"b":0,"role":"hook","why":"한 줄"}]}]}`,
     x => {
       if (!Array.isArray(x.drafts) || x.drafts.length < 2 || x.drafts.length > 3) return 'drafts 는 2~3개여야 해요.';
       for (const [i, d] of x.drafts.entries()) {
@@ -1801,9 +1812,9 @@ JSON 하나만 답해라: {"drafts":[{"concept":"","engine":"${eks.join('|')}","
       const si = partOf(a), off = parts ? parts[si].offset : 0;
       scenes.push({ a, b, role: c.role, why: String(c.why || '').slice(0, 120), img: exists(E.p(img)) ? img : '', src: si, la: r1(a - off), lb: r1(b - off) });
     }
-    drafts.push({ concept: String(d.concept).trim(), engine: d.engine, engineName: engOf(st)[d.engine].name, question: String(d.question || '').trim(), punch: String(d.punch || '').trim(), total: r1(scenes.reduce((t, c) => t + c.b - c.a, 0)), scenes });
+    drafts.push({ gap: String(d.gap || '').trim().slice(0, 200), concept: String(d.concept).trim(), engine: d.engine, engineName: engOf(st)[d.engine].name, question: String(d.question || '').trim(), punch: String(d.punch || '').trim(), total: r1(scenes.reduce((t, c) => t + c.b - c.a, 0)), scenes });
   }
-  writeJson(E.p('편집/AI가안.json'), { at: Date.now(), file: path.relative(E.dir, info.file), dur: r1(dur), parts: parts ? parts.map(p => ({ title: p.title, channel: p.channel, offset: p.offset, dur: p.dur })) : [{ title: info.title, channel: info.channel, offset: 0, dur: r1(dur) }], drafts });
+  writeJson(E.p('편집/AI가안.json'), { brief: briefOf(E) || null, at: Date.now(), file: path.relative(E.dir, info.file), dur: r1(dur), parts: parts ? parts.map(p => ({ title: p.title, channel: p.channel, offset: p.offset, dur: p.dur })) : [{ title: info.title, channel: info.channel, offset: 0, dur: r1(dur) }], drafts });
   ctx.log(`가안 ${drafts.length}개: ${drafts.map((d, i) => `${i + 1}) ${d.concept}`).join(' · ')}`);
 }
 // 고른 가안 → 1차 컷에 넘길 장면·서사 (keep = 남길 장면 번호들)
@@ -1857,7 +1868,10 @@ export async function ensureSdr(E, ctx) {
 // 원본마다 합본 속 시작(offset)·길이(mdur)를 소스.json 에 적어 두고, 출처·사용 구간을 원본 시각으로 되돌릴 때 써요.
 async function ensureMerged(E, ctx, list) {
   const files = list.map(x => srcFileOf(E, x));
-  if (files.some(f => !f || !exists(f))) throw new StepError('원본 영상을 아직 다 못 받았어요. 영상 받기를 먼저 해 주세요.');
+  if (files.some(f => !f || !exists(f))) {
+    if (list[0].mergedFile && exists(E.p(list[0].mergedFile)) && list.every(x => x.mdur > 0)) { ctx.log('원본 중 없어진 파일이 있어서, 전에 만든 합본을 그대로 써요.'); return; }
+    throw new StepError('원본 영상을 아직 다 못 받았어요. 영상 받기를 먼저 해 주세요.');
+  }
   const key = 'v2|' + files.map(f => f + ':' + Math.round(fs.statSync(f).mtimeMs)).join('|');
   if (list[0].mergeKey === key && list[0].mergedFile && exists(E.p(list[0].mergedFile))) return;
   ctx.log(`원본 ${list.length}개를 한 영상으로 이어 붙여요… (가안·1차 컷은 이 합본에서 장면을 골라요)`);

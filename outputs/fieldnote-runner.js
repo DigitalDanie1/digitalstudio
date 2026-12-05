@@ -340,7 +340,7 @@ document.addEventListener('click', async e => {
         const steps = [...['research', 'download'].filter(id => !done(id)), a];
         const vtype = (typeof ytPipe === 'object' && ytPipe.vtypeIdea === idea.id && ytPipe.vtype) || (cur && cur.vtype) || 'highlight';
         const tg = typeof ytPipe === 'object' && ytPipe.targetIdea === idea.id && ytPipe.target != null ? ytPipe.target : (cur && cur.target) || 0;
-        await runnerFetch('/run', { ep, steps, vtype, target: tg }); runnerOpenLog = steps[0]; runnerSelectedStep = null;
+        await runnerFetch('/run', { ep, steps, vtype, target: tg, ...(runnerApi >= 66 ? { brief: String(idea.ytBrief || '') } : {}), ...(runnerApi >= 66 && a === 'aicut' && cur && String(idea.ytBrief || '').trim() !== (cur.brief || '') ? { draft: null } : {}) });   // 기획을 바꾸고 다시 자르면 예전 가안 대신 새 기획으로 runnerOpenLog = steps[0]; runnerSelectedStep = null;
         toast(a === 'aidraft' ? '가안을 짜기 시작했어요. Claude 가 영상을 보는 데 몇 분 걸려요.' : '1차 컷을 시작했어요. Claude 가 영상을 보는 데 몇 분 걸려요.');
       } else if (a === 'fxpack') {
         // ③ 최종 결과물 레퍼런스(이펙트 팩): 고른 팩과 더 강조할 시간을 저장. 바뀌면 이펙트부터 다시 만들어요.
