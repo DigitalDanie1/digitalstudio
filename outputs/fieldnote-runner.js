@@ -55,6 +55,7 @@ async function runnerRefresh() {
   const live = document.getElementById('ytAutoLive');
   if (live) runnerPaint(live);
   if (runnerOpenLog) runnerShowLog(runnerOpenLog, true);
+  try { if (typeof window.fnAfterRunner === 'function') window.fnAfterRunner(); } catch (_) {}   // 자막 편집기: 새로 만든 자막이 생기면 바로 채우기
   const busy = runnerData?.episodes?.some(e => e.running);
   clearTimeout(runnerTimer);
   if (document.getElementById('ytAuto')) runnerTimer = setTimeout(runnerRefresh, busy ? 2000 : 8000);

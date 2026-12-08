@@ -419,6 +419,7 @@ async function whisperCues(E, ctx, info, plan, lang, prog) {
 
 // 자막 편집기용: 원문 자막 덩어리 (Claude 없이 바로)
 export function aiSegs(E) { const plan = readJson(E.p('편집/AI컷.json')); return { dur: plan.duration, segs: segsOf(E, source(E), plan).map(g => ({ s: g.s, e: g.e, t: g.t })) }; }
+export const junkSpeech = t => { const c = String(t || '').replace(/[\s.,!?…~\-'"]+/g, ''); return c.length <= 1 || /(.{1,4})\1{6,}/u.test(c) || (c.length > 40 && new Set(c).size <= 3); };
 const segsOf = (E, info, plan) => { const f = info.subFile && E.p(info.subFile); return f && exists(f) ? speechSegs(parseVtt(fs.readFileSync(f, 'utf8')), plan.cuts) : []; };
 // Claude 답 {lines:[[[S번호..],"한국어"]], captions:[[a,b,"글"]]} -> captions 하나로. lines 의 시각은 S 시각 그대로.
 export function mergeCaps(j, segs) {
@@ -1001,6 +1002,8 @@ async function aisubs(E, ctx) {
   if (wantSpeech) {
     try { segs = speechSegs(await whisperCues(E, ctx, info, plan, lang, prog), plan.cuts); ctx.log(`  받아 적은 말: ${segs.length}덩어리 (${LNAME})`); }
     catch (e) { if (e instanceof StopError) throw e; ctx.log('  ' + e.message + ' · 유튜브 영어 자막으로 대신해요.'); segs = L === 'en' ? segsOf(E, info, plan) : []; }
+  // 음성 인식 헛소리 빼기: '아아아아…' 같은 반복, 한 글자 감탄사('아', '어')만 있는 줄
+  { const n0 = segs.length; segs = segs.filter(g => !junkSpeech(g.t)); if (segs.length < n0) ctx.log(`  헛소리 ${n0 - segs.length}줄 뺌 (반복·한 글자)`); }
   }
   const talk = segs.reduce((t, g) => t + (g.e - g.s), 0);
   if (wantSpeech && talk < 1.5 && !o.ai) { o.ai = true; ctx.log('  말이 거의 없는 영상이에요. 하단은 기술 설명 자막으로 채워요.'); }
