@@ -51,7 +51,7 @@ const TALK_RULES = ['자막과 문장은 모두 한국어로만. 영어 문장�
 export const AI_STYLES = {
   'yt-mat': { ...SPORT, genre: '레슬링', name: 'MAT STORY', handle: '@matstoryhq', logo: '브랜드/matstory_avatar.png', logoAlt: '브랜드/matstory_logo.png', watermark: ['MAT', 'STORY'],
     // 채널 애셋(프로필 구두·레슬링화 + 배너 MAT/STORY·빨간 막대): ~/Desktop/유투브/브랜드 의 투명 PNG, 없으면 예전처럼 글자·옛 로고로
-    brand: { mascot: '브랜드/matstory_mascot.png', mark: '브랜드/matstory_mark.png', lockup: '브랜드/matstory_lockup.png', handle: '브랜드/matstory_handle.png', tape: 'D3242E', cream: 'F1EBDD', thumb: 'poster', tag: '퇴근 후 분석' }, yellow: 'FFD600', red: 'FF3B30', tone: '반말, 짧고 세게. 레슬링을 모르는 사람도 알아듣게. 위 제목 2줄 끝에 "ㄷㄷ" 가능.',
+    brand: { corner: '브랜드/matstory_corner.png', mascot: '브랜드/matstory_mascot.png', mark: '브랜드/matstory_mark.png', lockup: '브랜드/matstory_lockup.png', handle: '브랜드/matstory_handle.png', tape: 'D3242E', cream: 'F1EBDD', thumb: 'poster', tag: '퇴근 후 분석' }, yellow: 'FFD600', red: 'FF3B30', tone: '반말, 짧고 세게. 레슬링을 모르는 사람도 알아듣게. 위 제목 2줄 끝에 "ㄷㄷ" 가능.',
     // 화자: 채널이 아니라 퇴근하고 매트에 가는 30대 직장인 생활체육 레슬러 (MAT STORY | Wrestling Breakdowns After Work)
     voice: `이 채널은 방송·해설 채널이 아니라, 퇴근하고 매트에 가는 30대 직장인 생활체육 레슬러 한 사람이 운영한다 (20대 후반에 레슬링을 시작한 일반인, 주 5회 운동).
 - 말투는 운동 끝나고 친구한테 영상 보여 주며 하는 말. 프로 해설자·뉴스 말투, "여러분", "오늘은 ~를 알아보겠습니다" 금지.
@@ -639,7 +639,7 @@ function srcPre(plan, pr, inL, tag) {
 }
 
 // 화면 틀: 영상 칸 y(vy)·높이(vh)·바탕. mat 이 기본 (1차 컷은 늘 이 틀로 만들고, 다른 틀은 스타일을 입힐 때 같은 컷으로 다시 그려요)
-const MASCOT = { w: 250, x: W - 250 - 30, y: 1365, rise: 140 };   // 오른쪽 아래 채널 마스코트 자리 (mat 틀)
+const MASCOT = { w: 270, x: W - 270 - 22, y: 1362, rise: 150 };   // 오른쪽 아래 채널 마스코트(+@핸들 띠) 자리 (mat 틀)
 const LAY = { mat: { vy: VY, vh: VH, bg: 'black' }, full: { vy: 0, vh: H, bg: 'black' }, rank: { vy: 430, vh: 608, bg: 'blur' }, post: { vy: 500, vh: 866, bg: 'white' } };
 const layOf = st => LAY[st.lay] || LAY.mat;
 async function renderCut(E, ctx, info, lay = LAY.mat, outRel = '편집/AI1차컷.mp4') {
@@ -1293,7 +1293,7 @@ async function render(E, ctx, st, plan, fin, outRel) {
   const root = E.homeRoot || path.join(HOME, 'Desktop/유투브'), logoPath = brandFile(root, st.logo, st.logoAlt), logo = st.lay === 'post' && !!logoPath;
   // 워터마크: 채널 애셋 PNG(배너 MAT/STORY + 빨간 막대)가 있으면 그림으로, 없으면 예전처럼 글자로
   // 채널 마스코트(빨간 원 캐릭터)가 있으면 그걸 오른쪽 아래 고정으로, 없으면 MAT/STORY 마크
-  const mascotPath = lay === LAY.mat && !logo ? brandFile(root, st.brand?.mascot) : null;
+  const mascotPath = lay === LAY.mat && !logo ? brandFile(root, st.brand?.corner, st.brand?.mascot) : null;
   const markPath = lay === LAY.mat && !logo ? (mascotPath || brandFile(root, st.brand?.mark)) : null;
   const assF = E.p('편집/AI완성.ass'); fs.writeFileSync(assF, buildAss(fin, plan, markPath ? { ...st, watermark: null } : st, src));
   const bgmDir = path.join(E.homeRoot || path.join(HOME, 'Desktop/유투브'), '소리/BGM');
@@ -1302,7 +1302,7 @@ async function render(E, ctx, st, plan, fin, outRel) {
   const sub = `subtitles=filename='${q(assF)}':fontsdir='${q(process.env.FIELDNOTE_AI_FONT_DIR || FONT_DIR)}'`, li = bgm ? 2 : 1;
   const sub2 = lay === LAY.mat && CAP_STYLES[fin.capStyle]?.top === 'white' ? `drawbox=x=0:y=0:w=${W}:h=${VY}:color=white:t=fill,${sub}` : sub;   // 흰 위 칸 자막 모양
   // 워터마크 그림 (오른쪽 끝 1050, 아래 1428 = 경기 화면 오른쪽 아래). 로고(post 틀)와는 같이 쓰이지 않아요 (워터마크는 mat 틀만)
-  // 마스코트: 250px, 경기 화면 오른쪽 아래 모서리에 반쯤 걸치게(위 1365 = 자막 바닥 1345 아래), 처음 0.45초에 아래에서 올라와요
+  // 마스코트(빨간 원 뺀 캐릭터 + @MATSTORYHQ 띠, 없으면 프로필 마스코트): 270px, 경기 화면 오른쪽 아래 모서리에 반쯤 걸치게(위 1365 = 자막 바닥 1345 아래), 처음 0.45초에 아래에서 올라와요
   const v0 = mascotPath ? `[${li}:v]scale=${MASCOT.w}:-1,format=rgba[mk];[0:v][mk]overlay=x=${MASCOT.x}:y='${MASCOT.y}+${MASCOT.rise}*pow(max(0,1-t/0.45),2)':eval=frame[vm];[vm]`
     : markPath ? `[${li}:v]format=rgba,colorchannelmixer=aa=0.92[mk];[0:v][mk]overlay=x=908:y=1326[vm];[vm]` : '[0:v]';
   const vf = logo ? `[${li}:v]scale=110:-1,format=rgba[lg];[0:v][lg]overlay=x=70:y=118[vl];[vl]${sub2}[vo]` : `${v0}${sub2}[vo]`;
