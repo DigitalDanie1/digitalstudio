@@ -725,6 +725,27 @@ ${memoBlock(E, '  - 위 제목·후크(인트로)·결(아웃트로)·[[강조�
 // ~/Desktop/유투브/레퍼런스/<영상ID>/ 에 ref.mp4, 시트/, 장면/, analysis-sport.json|analysis-talk.json
 export const refDir = id => path.join(HOME, 'Desktop/유투브/레퍼런스', id);
 export const refKind = ch => AI_STYLES[CH_STYLE[ch] || 'yt-mat'].kind !== 'sport' ? 'talk' : 'sport';
+// (조회수는 로그인 필요 없어서 --ignore-config: 맥의 yt-dlp 설정에 쿠키 옵션이 있어도 안 막혀요)
+// 스타일 선택 묶음용: 슬로우를 쓰는 쇼츠인지 (분석 글의 리듬·이펙트·강조에서 · 적용 팁은 우리 쪽 제안이라 뺌), 조회수 (meta.json 에 7일 캐시, yt-dlp 로 뒤에서 받아요)
+export const refSlow = a => [a.rhythm, ...['effects', 'emphasis'].flatMap(k => Array.isArray(a[k]) ? a[k] : [])].map(x => typeof x === 'string' ? x : JSON.stringify(x || ''))
+  .some(t => /슬로우|슬로모|slow[\s-]?mo|SLOW|느린\s*재생|0\.5\s*배|x0\.5/i.test(t) && !/(슬로우|slow)[^.,;]{0,20}(없음|없이|안 씀|안 쓰|쓰지 않|최소|금지)|모두 없음/i.test(t));
+const refViewQ = new Set(); let refViewBusy = false;
+export function refViews(id) {
+  let m = {}; try { m = readJson(path.join(refDir(id), 'meta.json')); } catch {}
+  if (!(Date.now() - (+m.viewsAt || 0) < 7 * 864e5)) { refViewQ.add(id); pumpRefViews(); }
+  return Number.isFinite(+m.views) && m.views !== null ? +m.views : null;
+}
+async function pumpRefViews() {
+  if (refViewBusy) return; refViewBusy = true;
+  try {
+    while (refViewQ.size) {
+      const id = refViewQ.values().next().value; refViewQ.delete(id);
+      let v = NaN; try { v = parseInt((await run(YTDLP, ['--ignore-config', '--skip-download', '--no-warnings', '--no-playlist', '-O', '%(view_count)s', 'https://www.youtube.com/shorts/' + id], {})).out.trim(), 10); } catch {}
+      const f = path.join(refDir(id), 'meta.json'); let m = {}; try { m = readJson(f); } catch {}
+      fs.mkdirSync(refDir(id), { recursive: true }); writeJson(f, { ...m, ...(Number.isFinite(v) ? { views: v } : {}), viewsAt: Date.now() });
+    }
+  } finally { refViewBusy = false; }
+}
 export const readRefAnalysis = (id, kind) => { try { const a = readJson(path.join(refDir(id), `analysis-${kind}.json`)); return a.id === id && a.v === 2 ? a : null; } catch { return null; } };
 const KINDS = ['hook', 'cut', 'zoom', 'slow', 'text', 'effect', 'reveal', 'loop'];
 export async function analyzeRef(id, channel, ctx) {
