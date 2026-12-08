@@ -2396,12 +2396,12 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
     const { A, it, steps, done, now, lastIdx } = evalSteps(c);
     const allDone = now >= steps.length;
     let v = T.view[c]; const maxV = Math.min(now, lastIdx);
-    if (v == null || (v > maxV && !(steps[v] && steps[v].peek)) || v < 0) v = maxV;
+    if (v == null || v > lastIdx || v < 0) v = maxV;   // 단계는 순서 상관없이 아무 데나 볼 수 있어요 (안 끝난 단계는 그 단계 버튼만 잠겨요)
     const s = steps[v], N = steps.length;
     const pc = platformColor(PF_NAME[c]);
     const list = A.list(it), cur = it.key;
     const bar = `<ol class="pl-bar" aria-label="작업 단계">${steps.map((st, k) => {
-      const st8 = done[k] ? 'done' : k === now ? 'now' : 'todo', can = k <= now || !!st.peek;
+      const st8 = done[k] ? 'done' : k === now ? 'now' : 'todo', can = true;
       return `<li class="${st8} ${k === v ? 'view' : ''}"><button type="button" ${can ? `data-pl-go="${k}"` : 'disabled'} ${k === v ? 'aria-current="step"' : ''}><span class="pl-n" aria-hidden="true">${done[k] ? '✓' : k + 1}</span><span class="pl-nm">${esc(st.name)}</span></button></li>`;
     }).join('')}</ol>`;
     const items = c === 'youtube' ? ytWipHtml(it.idea ? it.idea.id : '') : `<div class="pl-items"><label><span>작업 중</span><select data-pl-item aria-label="작업 중인 글">${list.length ? '' : '<option value="">작업 없음</option>'}${list.map(o => `<option value="${esc(o.key)}" ${o.key === cur ? 'selected' : ''}>${esc(o.label.length > 36 ? o.label.slice(0, 36) + '…' : o.label)}</option>`).join('')}</select></label><button type="button" class="pl-newbtn" data-pl-new>＋ 새 작업</button></div>`;
@@ -2412,7 +2412,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
     const res = s.result ? s.result(it) : '';
     const err = T.err[c] ? `<p class="pl-error" role="alert">${esc(T.err[c])}</p>` : '';
     const statusLine = s.statusLine ? s.statusLine() : '';
-    const next = v < lastIdx ? `<button type="button" class="pl-nav-btn ${done[v] ? 'go' : ''}" data-pl-next ${done[v] ? '' : 'disabled'}>다음 단계 →</button>` : '';
+    const next = v < lastIdx ? `<button type="button" class="pl-nav-btn ${done[v] ? 'go' : ''}" data-pl-next>${done[v] ? '다음 단계 →' : '건너뛰고 다음 →'}</button>` : '';
     const finish = allDone ? `<div class="pl-finish"><b>🎉 이 작업이 끝났어요.</b> ${esc(PLATFORM_PLAYBOOK[PF_NAME[c]]?.metric ? '올린 뒤 볼 숫자: ' + PLATFORM_PLAYBOOK[PF_NAME[c]].metric : '')}<button type="button" class="pl-primary again" data-pl-new>＋ 새 작업 시작</button></div>` : '';
     const lastLabel = v === lastIdx ? '<span class="pl-tag">마지막 · 업로드</span>' : '';
     const yt = c === 'youtube', doneN = done.filter(Boolean).length;
@@ -2433,7 +2433,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
   function ytDeskHtml() {
     const { it, steps, done, now } = evalSteps('youtube'), n = steps.length, count = done.filter(Boolean).length, complete = now >= n;
     const current = Math.min(now, n - 1), thumb = steps.findIndex(st => /썸네일/.test(st.name)), ep = it.ep;
-    const can = k => k >= 0 && (k <= now || !!steps[k].peek);
+    const can = k => k >= 0 && k < steps.length;
     const viewed = Number(document.getElementById('plRoot')?.dataset.v ?? current);
     const title = it.title || it.idea?.title || '아직 선택한 영상이 없어요';
     const running = ep?.running, active = running ? (ep.steps || []).find(st => st.id === running) : null;
@@ -2551,7 +2551,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
     const desk = e.target.closest('#plYtDesk [data-pl-deskgo]');
     if (desk && !desk.disabled) {
       const k = Number(desk.dataset.plDeskgo), { steps, now } = evalSteps('youtube');
-      if (Number.isInteger(k) && k >= 0 && k < steps.length && (k <= now || steps[k].peek)) { go('youtube', k); document.getElementById('plRoot')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+      if (Number.isInteger(k) && k >= 0 && k < steps.length && true) { go('youtube', k); document.getElementById('plRoot')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
       return;
     }
     const root = e.target.closest('#plRoot'); if (!root) return;
