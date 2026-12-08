@@ -999,7 +999,7 @@
   function ytTitleDraft(ep) { const k = 'h:' + (ep ? ep.ep : ''); if (!YD[k]) { const o = (ep && ep.titleText) || {}; YD[k] = { l1: o.l1 || '', l2: o.l2 || '' }; } return YD[k]; }
   // 인트로·아웃트로 글 (내가 직접 · 비우면 전에 만든 글, 없으면 Claude)
   function ytBrandDraft(ep) { const k = 'b:' + (ep ? ep.ep : ''); if (!YD[k]) { const o = (ep && ep.brandText) || {}, i = o.intro || {}, u = o.outro || {}; YD[k] = { i1: i.l1 || '', i2: i.l2 || '', o1: u.l1 || '', o2: u.l2 || '', cta: u.cta || '', sno: ep?.seriesNo ? String(ep.seriesNo) : '', styles: { intro: ep?.brandStyle?.intro || 'legacy', outro: ep?.brandStyle?.outro || 'legacy' } }; } return YD[k]; }
-  window.ytAiExtra = (ep, ids) => { const x = {}; if (ids.includes('aibrand')) { const b = ytBrandDraft(ep); x.brand = { style: { ...b.styles }, seriesNo: +b.sno || 0, intro: { l1: b.i1, l2: b.i2 }, outro: { l1: b.o1, l2: b.o2, cta: b.cta } }; } if (ids.includes('aistyle')) x.title = { ...ytTitleDraft(ep) }; if (ids.includes('aisubs')) x.subs = { ...ytSubDraft(ep) }; if (ids.includes('aithumb')) x.thumb = { ...ytThumbDraft(ep) }; return x; };
+  window.ytAiExtra = (ep, ids) => { const x = {}; if (['aistyle', 'aisubs', 'aiupload'].some(k => ids.includes(k)) && runnerApi >= 67) { const i = ep && ep.ideaId ? db.ideas.find(d => d.id === ep.ideaId) : null; x.keyMemo = String((i && i.ytKeyMemo) || ''); } if (ids.includes('aibrand')) { const b = ytBrandDraft(ep); x.brand = { style: { ...b.styles }, seriesNo: +b.sno || 0, intro: { l1: b.i1, l2: b.i2 }, outro: { l1: b.o1, l2: b.o2, cta: b.cta } }; } if (ids.includes('aistyle')) x.title = { ...ytTitleDraft(ep) }; if (ids.includes('aisubs')) x.subs = { ...ytSubDraft(ep) }; if (ids.includes('aithumb')) x.thumb = { ...ytThumbDraft(ep) }; return x; };
   // 만든 자막 목록 (편집/AI자막.json) 은 실행기에서 받아 와서 기억해요
   const SJ = {};
   function ytSubJson(ep, o) { const k = ep.ep + ':' + (o.mtime || ''); if (SJ[k] !== undefined) return SJ[k]; SJ[k] = null;
@@ -1853,8 +1853,12 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
       </div>${capPick}
       <p class="small">둘 다 켜면 말이 나오는 곳은 음성 자막, 나머지는 기술 설명이 들어가요. "한국어 + 영어"는 큰 한국어 아래 작은 영어 줄로 나와요. 자막이 필요 없으면 아래 "자막 없이 다음 단계로".</p>
       ${!subDone && !subSkip ? '<p><button type="button" class="pl-link" data-pl-subskip>자막 없이 다음 단계로 →</button></p>' : ''}`;
+    // 핵심 메모: 강조할 포인트 + 내가 아는 정보 → 위 제목·자막·설명란이 먼저 따라요 (실행기 api 67, idea.ytKeyMemo · 자막·업로드 칸이 같은 메모)
+    const memoBox = (step, what) => { if (!it.idea) return ''; const okM = runnerApi >= 67, cur = String(it.idea.ytKeyMemo || '').trim(), changed = okM && ok(step) && (ep && (ep.keyMemo || '')) !== cur;
+      return `<div class="pl-brief"><label for="plKeyMemo_${step}"><b>핵심 메모</b> <span class="small">— 이 영상에서 강조할 포인트와 내가 확실히 아는 정보(선수 이름·국적·대회·기술 이름). 적으면 ${what}이 이걸 먼저 따르고, 여기 없는 이름·기록은 지어내지 않아요. 자막·설명란이 같은 메모를 써요.</span></label>
+      <textarea id="plKeyMemo_${step}" class="pl-input" data-ya-keymemo rows="3" maxlength="800" placeholder="${esc('예) 카자흐스탄 국가대표 여자 선수 · 허리 감아 메치기가 포인트 · 체육관 훈련인 줄 알았는데 국제대회 · 직장인은 1초도 못 버팀')}" ${okM ? '' : 'disabled'}>${esc(it.idea.ytKeyMemo || '')}</textarea>${okM ? (changed ? `<p class="small">메모를 바꿨어요. 다시 만들면 반영돼요.</p>` : '') : '<p class="small">맥 실행기를 업데이트하면 쓸 수 있어요.</p>'}</div>`; };
     const c4 = card(5, {
-      body: () => styDone ? subForm : '',
+      body: () => styDone ? memoBox('aisubs', '자막') + subForm : '',
       desc: !styDone ? '스타일을 입히면 열려요.' : subSkip && !subDone ? '자막 없이 넘어갔어요. 넣고 싶으면 골라서 "자막 넣기"를 누르세요.' : '넣을 자막을 고르세요. 두 가지 모두 자동으로 만들고, 각각 한국어·영어·한+영을 고를 수 있어요.',
       btn: () => runIn(SU) ? '실행 멈춤' : nb ? (subDone ? '하단 비우고 다시 그리기' : '하단 비우고 그리기') : subDone ? '자막 다시 쓰기' : '자막 넣기',
       attrs: stopOr(SU, 'data-ya-steps="aisubs"'), cls: runIn(SU) ? 'danger' : '',
@@ -1917,7 +1921,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
         ${(U.tags || []).length ? `<div><b>태그</b> <span class="small">(YouTube Studio → 자세히 보기 → 태그)</span>${cp('plUpTags', U.tags.join(', '))}</div>` : ''}
         <p class="small">Studio 에서: 제목 칸 → 설명 칸 → 썸네일 업로드 → 공개 후 고정 댓글. 출처·사용 구간은 실행기가 자동으로 넣어요.</p></div>`;
     const c7 = card(8, {
-      body: () => fin ? upBody() : '',
+      body: () => fin ? (upOk ? memoBox('aiupload', '설명란') : '') + upBody() : '',
       desc: !fin ? '인트로·아웃트로까지 끝나면 열려요.' : !upOk ? '실행기를 업데이트하면 Claude 가 제목·설명란을 써 줘요. 지금은 최종본과 썸네일만 내려받을 수 있어요.' : upDone ? '복사해서 YouTube Studio 에 붙여 넣으세요. 영상·썸네일도 아래에서 받을 수 있어요.' : 'Claude 가 이 영상의 장면·자막·썸네일을 보고 제목 3안(한국어 + 영어판), 설명란, 해시태그, 고정 댓글을 써요 (1~2분). 출처와 사용 구간은 자동으로 들어가요.',
       btn: () => runIn(UP) ? '실행 멈춤' : upDone ? '다시 쓰기' : '제목·설명란 만들기',
       attrs: stopOr(UP, 'data-ya-steps="aiupload"'), cls: runIn(UP) ? 'danger' : '',
@@ -2645,6 +2649,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
     else if (t.dataset.plBrstyle) { const { it } = evalSteps('youtube'); ytBrandDraft(it.ep).styles[t.dataset.plBrstyle] = t.value; repaint('youtube', true); ytBrPrevMount(); }
     else if (t.dataset.plBr) { const { it } = evalSteps('youtube'); ytBrandDraft(it.ep)[t.dataset.plBr] = t.value; ytBrPrevMount(); }
     else if (t.dataset.plTi) { const { it } = evalSteps('youtube'); ytTitleDraft(it.ep)[t.dataset.plTi] = t.value; ytStPrevMount(); }
+    else if (t.dataset.yaKeymemo != null) { const { it } = evalSteps('youtube'); if (it.idea) { it.idea.ytKeyMemo = t.value.slice(0, 800); document.querySelectorAll('[data-ya-keymemo]').forEach(o => { if (o !== t) o.value = t.value; }); clearTimeout(ytBriefSave); ytBriefSave = setTimeout(() => persist(), 700); } }
     else if (t.dataset.yaBrief != null) { const { it } = evalSteps('youtube'); if (it.idea) { it.idea.ytBrief = t.value.slice(0, 1500); clearTimeout(ytBriefSave); ytBriefSave = setTimeout(() => persist(), 700); } }
     else if (t.dataset.ylMore != null) { YL.more[+t.dataset.ylMore] = t.value; }
     else if (t.dataset.yl) { if (t.dataset.yl === 'url') ylSetUrl(t.value); else if (t.dataset.yl === 'title') { YL.title = t.value; YL.edited = true; } else YL.view = t.value; }

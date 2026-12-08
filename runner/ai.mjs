@@ -470,6 +470,14 @@ const fxTxt = fx => (fx || []).map(f => { const o = f[2] || {}; return `${r1(+f[
 // ---------- 2. 하이라이트 1차 컷 ----------
 // 사용자 기획 메모 (작업판 '내가 원하는 영상'): 1차 컷·가안에서 장르 규칙보다 먼저 따라요
 export const briefOf = E => String(E.s.brief || '').trim().slice(0, 1500);
+// 핵심 메모 (작업판 '핵심 메모' 칸, E.s.keyMemo): 채널 주인이 강조할 포인트 + 확실히 아는 정보. 위 제목·자막·업로드 글이 먼저 따라요
+export const memoOf = E => String(E.s.keyMemo || '').trim().slice(0, 800);
+const memoBlock = (E, rules = '') => { const m = memoOf(E); return m ? `★ 채널 주인의 핵심 메모 — 가장 먼저 따른다. 무엇을 강조할지(핀트)는 이 메모가 정한다. 여기 적힌 이름·국적·소속·대회·기록은 주인이 확인한 사실이니 철자 그대로 쓴다.
+[메모 시작]
+${m}
+[메모 끝]
+${rules ? rules + '\n' : ''}  - 메모에 없는 사실을 덧붙여 부풀리지 않는다.
+` : ''; };
 const briefBlock = (E, what) => { const b = briefOf(E); return b ? `\n★★ 사용자 기획 — 가장 먼저 따를 것 (장르 규칙·서사 엔진·영상 종류 설명과 부딪히면 이 기획이 이긴다). ${what}. 기획에 적힌 장면·순서·길이·강조·분위기를 빠짐없이 반영한다. 원본에 없어서 못 하는 부분은 지어내거나 비슷한 걸로 바꾸지 말고 brief_gap 에 적는다.\n[기획 시작]\n${b}\n[기획 끝]\n` : ''; };
 const BRIEF_JSON = ',"brief_fit":["기획 요구 하나마다: 무엇을 → 어느 컷(원본 몇 초)에서 어떻게 반영했는지"],"brief_gap":"원본에 없어 못 한 것 (없으면 빈 문자열)"';
 const briefCheck = j => !Array.isArray(j.brief_fit) || !j.brief_fit.length ? 'brief_fit 에 기획 요구를 하나씩 어디에 반영했는지 적어라.' : typeof j.brief_gap !== 'string' ? 'brief_gap 은 문자열이어야 해요 (없으면 "").' : '';
@@ -709,7 +717,9 @@ ${plan.sheets || `원본 ${r1(plan.window[0])}초부터 0.2초 간격, 5x5 타�
 ${!noTr && transcript(E, info) ? '영어 중계 자막(원본 시각):\n' + transcript(E, info) : ''}
 말투: ${st.tone}
 ${st.voice ? '화자: ' + st.voice + '\n' : ''}${(st.rules || []).map(r => '- ' + r).join('\n')}
-사실은 화면/중계 자막에서 확인된 것, 또는 조사 파일 ${E.p('조사/research.md')} 의 A·B 등급만 쓴다. 확인 못 한 숫자/기록/과장은 쓰지 않는다. 시각은 모두 완성 영상 기준 초.`;
+${memoBlock(E, '  - 위 제목·후크(인트로)·결(아웃트로)·[[강조어]]는 메모의 포인트로 잡는다. 메모가 말하는 장면이 나올 때 그 정보를 자막에 살린다.')}사실은 ${memoOf(E) ? '위 핵심 메모, ' : ''}화면/중계 자막에서 확인된 것, 또는 조사 파일 ${E.p('조사/research.md')} 의 A·B 등급만 쓴다. 확인 못 한 숫자/기록/과장은 쓰지 않는다.
+- 1차 컷의 who(등장인물)는 짐작일 수 있다. 선수 이름·국적·소속·대회·나이·점수는 ${memoOf(E) ? '메모·' : ''}화면 글자·중계·조사 A·B 로 확인된 것만 쓰고 (원본 계정 이름·핸들을 선수 이름으로 바꿔 쓰지 않는다), 모르면 "이 선수", "빨간 싱글렛"처럼 화면에 보이는 걸로 부른다. 기술 이름도 확실하지 않으면 동작 그대로 쓴다 ("허리 감고 들기").
+시각은 모두 완성 영상 기준 초.`;
 
 // ---------- 레퍼런스 쇼츠 분석 (작업판에 먼저 보여 주고, 고르면 그대로 적용) ----------
 // ~/Desktop/유투브/레퍼런스/<영상ID>/ 에 ref.mp4, 시트/, 장면/, analysis-sport.json|analysis-talk.json
@@ -984,7 +994,7 @@ async function aisubs(E, ctx) {
     const j = await askClaude(E, ctx, `너는 ${st.genre} 쇼츠의 자막 번역가다. 원본: "${info.title}" (${info.channel}). 등장인물: ${JSON.stringify(plan.who || '')}
 아래는 영상에서 나오는 말을 음성 인식으로 받아 적은 것이다 (원문 언어: ${LNAME}). 번호마다 그 줄에 있는 말만 옮긴다.
 - 한 줄에 한 줄. 앞뒤 줄의 말을 끌어오거나 합치거나 요약하지 마라. 문장이 중간에 끊겨 있으면 끊긴 그대로 자연스럽게.
-- 받아 적기가 틀린 단어(이름, 기술 이름)는 앞뒤 뜻으로 바로잡는다. 없는 말을 지어내지 마라.
+- 받아 적기가 틀린 단어(이름, 기술 이름)는 앞뒤 뜻으로 바로잡는다. 없는 말을 지어내지 마라.${memoOf(E) ? `\n- 이름·기술 이름 철자는 채널 주인 메모를 따른다: ${JSON.stringify(memoOf(E))}` : ''}
 ${need.includes('ko') ? (L === 'ko' ? '- 한국어(ko): 원문 그대로 둔다. 잘못 들은 단어만 바로잡고, 줄당 18자 안팎에서 \\n 으로 나눈다.\n' : `- 한국어(ko): 말투 ${st.tone} 최대 2줄, 줄당 18자 이내, 줄바꿈은 \\n.\n`) : ''}${need.includes('en') ? (L === 'en' ? '- 영어(en): 원문 그대로 둔다. 잘못 들은 단어(이름·기술 이름)만 바로잡는다.\n' : '- 영어(en): 자연스러운 구어 영어, 최대 2줄, 줄당 32자 이내, 줄바꿈은 \\n.\n') : ''}${segs.map(x => `${x.id}. ${x.t}`).join('\n')}
 JSON 하나만 답해라: {${need.map(k => `"${k}":[[1,"..."],[2,"..."]]`).join(',')}}`,
       x => { for (const k of need) { const m = new Map((x[k] || []).map(r => [+r[0], String(r[1] || '')])); const miss = segs.filter(g => !m.get(g.id)); if (miss.length) return `${k} 에 빠진 번호가 있어요: ${miss.slice(0, 8).map(g => g.id).join(', ')}`;
@@ -1701,15 +1711,18 @@ async function aiupload(E, ctx) {
   const plan = rd('편집/AI컷.json', {}), fin = rd('편집/AI완성.json', {}), th = rd('편집/AI썸네일.json', {}), br = rd('편집/AI인트로아웃트로.json', {});
   const capsTxt = (() => { try { return fs.readFileSync(E.p('편집/AI자막.json'), 'utf8').slice(0, 3000); } catch { return ''; } })();
   const ranges = upRanges(plan.cuts), dur = r1((Array.isArray(plan.cuts) ? plan.cuts : []).reduce((t, c) => t + (c.b - c.a) / Math.min(1, Math.max(0.1, +c.speed || 1)), 0));
-  ctx.log('Claude 가 제목·설명란·해시태그를 써요…');
+  const emph = memoOf(E);
+  ctx.log(emph ? `Claude 가 핵심 메모대로 제목·설명란·해시태그를 써요… ("${emph.slice(0, 60)}${emph.length > 60 ? '…' : ''}")` : 'Claude 가 제목·설명란·해시태그를 써요…');
   const j = await askClaude(E, ctx, `${skills(ctx, ['upload-pack-maker'])}너는 ${st.name || 'MAT STORY'} 유튜브 채널(${st.genre}) ${short ? '쇼츠' : '롱폼'} 업로드 담당이다. 이 영상의 제목·설명란·해시태그·고정 댓글을 쓴다.
-${st.voice ? '채널 화자: ' + st.voice + '\n' : ''}영상 정보 (지어내지 말고 여기 있는 것만):
+${memoBlock(E, `  - 제목 3안 중 2안 이상에 메모의 키워드(또는 핵심 정보)를 앞쪽 20자 안에 넣는다.
+  - desc_ko 1줄과 desc_en 1줄에 반드시 넣는다. 정보(국적·소속·기록·대회 등)는 설명란에 그대로 살린다.
+  - hashtags 1개 이상, tags 2개 이상을 메모 키워드에서 만든다.`)}${st.voice ? '채널 화자: ' + st.voice + '\n' : ''}영상 정보 (지어내지 말고 여기 있는 것만):
 - 원본: ${JSON.stringify(srcs.map(s => ({ title: s.title, channel: s.channel })))}
 - 에피소드 제목·메모: ${JSON.stringify({ title: E.s.title, note: E.s.note || '' })}
 - 편집 서사: ${JSON.stringify(plan.story || null)} · 장면: ${JSON.stringify((plan.moments || []).slice(0, 12))} · 선수: ${JSON.stringify(plan.who || '')}
 - 화면 위 제목: ${JSON.stringify(fin.frame || E.s.titleText || null)} · 썸네일 카피: ${JSON.stringify({ top: th.top, bot: th.bot })} · 인트로·아웃트로: ${JSON.stringify(br.intro ? { intro: br.intro, outro: br.outro } : E.s.brandText || null)}
 - 자막 (일부): ${capsTxt || '(없음)'}
-- 조사 파일 ${E.p('조사/research.md')} 이 있으면 Read 로 보고 A·B 등급 사실만 쓴다. 확인 안 된 선수 이름·대회·기록은 쓰지 않는다.
+- 조사 파일 ${E.p('조사/research.md')} 이 있으면 Read 로 보고 A·B 등급 사실만 쓴다. 확인 안 된 선수 이름·대회·기록은 쓰지 않는다${emph ? ' (단 ★ 핵심 메모에 있는 정보는 써도 된다)' : ''}. 원본 계정 이름·핸들(예: suiduova_kaz)을 선수 이름으로 바꿔 쓰지 않는다 (출처 줄에는 자동으로 들어가요).
 규칙:
 - 제목은 한국어로 3안(ko). 각 안은 결과·질문·숫자 등 다른 각도. 핵심 단어(기술 이름·선수 이름)를 앞쪽 20자 안에. 해시태그(#)는 제목에 넣지 않는다 (따로 붙여요). 공백 포함 ${short ? 40 : 60}자 이하. 영상에 없는 내용은 약속하지 않는다.
 - 각 안마다 영어판(en)도: 같은 뜻, 자연스러운 영어, ${short ? 50 : 70}자 이하.
