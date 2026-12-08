@@ -639,6 +639,7 @@ function srcPre(plan, pr, inL, tag) {
 }
 
 // 화면 틀: 영상 칸 y(vy)·높이(vh)·바탕. mat 이 기본 (1차 컷은 늘 이 틀로 만들고, 다른 틀은 스타일을 입힐 때 같은 컷으로 다시 그려요)
+const MASCOT = { w: 250, x: W - 250 - 30, y: 1365, rise: 140 };   // 오른쪽 아래 채널 마스코트 자리 (mat 틀)
 const LAY = { mat: { vy: VY, vh: VH, bg: 'black' }, full: { vy: 0, vh: H, bg: 'black' }, rank: { vy: 430, vh: 608, bg: 'blur' }, post: { vy: 500, vh: 866, bg: 'white' } };
 const layOf = st => LAY[st.lay] || LAY.mat;
 async function renderCut(E, ctx, info, lay = LAY.mat, outRel = '편집/AI1차컷.mp4') {
@@ -1291,7 +1292,9 @@ async function render(E, ctx, st, plan, fin, outRel) {
   const pr = await probe(info.file, ctx), ar = srcArea(plan), src = ar ? { w: pr.width || 1920, h: Math.round((pr.height || 1080) * (ar[1] - ar[0])), cb: 0 } : { w: pr.width || 1920, h: pr.height || 1080, cb: Math.min(0.25, Math.max(0, +plan.crop_bottom || 0)) };
   const root = E.homeRoot || path.join(HOME, 'Desktop/유투브'), logoPath = brandFile(root, st.logo, st.logoAlt), logo = st.lay === 'post' && !!logoPath;
   // 워터마크: 채널 애셋 PNG(배너 MAT/STORY + 빨간 막대)가 있으면 그림으로, 없으면 예전처럼 글자로
-  const markPath = lay === LAY.mat && !logo ? brandFile(root, st.brand?.mark) : null;
+  // 채널 마스코트(빨간 원 캐릭터)가 있으면 그걸 오른쪽 아래 고정으로, 없으면 MAT/STORY 마크
+  const mascotPath = lay === LAY.mat && !logo ? brandFile(root, st.brand?.mascot) : null;
+  const markPath = lay === LAY.mat && !logo ? (mascotPath || brandFile(root, st.brand?.mark)) : null;
   const assF = E.p('편집/AI완성.ass'); fs.writeFileSync(assF, buildAss(fin, plan, markPath ? { ...st, watermark: null } : st, src));
   const bgmDir = path.join(E.homeRoot || path.join(HOME, 'Desktop/유투브'), '소리/BGM');
   const bgm = exists(bgmDir) ? fs.readdirSync(bgmDir).filter(f => /\.(mp3|m4a|wav|aac)$/i.test(f)).sort()[0] : null;
@@ -1299,7 +1302,9 @@ async function render(E, ctx, st, plan, fin, outRel) {
   const sub = `subtitles=filename='${q(assF)}':fontsdir='${q(process.env.FIELDNOTE_AI_FONT_DIR || FONT_DIR)}'`, li = bgm ? 2 : 1;
   const sub2 = lay === LAY.mat && CAP_STYLES[fin.capStyle]?.top === 'white' ? `drawbox=x=0:y=0:w=${W}:h=${VY}:color=white:t=fill,${sub}` : sub;   // 흰 위 칸 자막 모양
   // 워터마크 그림 (오른쪽 끝 1050, 아래 1428 = 경기 화면 오른쪽 아래). 로고(post 틀)와는 같이 쓰이지 않아요 (워터마크는 mat 틀만)
-  const v0 = markPath ? `[${li}:v]format=rgba,colorchannelmixer=aa=0.92[mk];[0:v][mk]overlay=x=908:y=1326[vm];[vm]` : '[0:v]';
+  // 마스코트: 250px, 경기 화면 오른쪽 아래 모서리에 반쯤 걸치게(위 1365 = 자막 바닥 1345 아래), 처음 0.45초에 아래에서 올라와요
+  const v0 = mascotPath ? `[${li}:v]scale=${MASCOT.w}:-1,format=rgba[mk];[0:v][mk]overlay=x=${MASCOT.x}:y='${MASCOT.y}+${MASCOT.rise}*pow(max(0,1-t/0.45),2)':eval=frame[vm];[vm]`
+    : markPath ? `[${li}:v]format=rgba,colorchannelmixer=aa=0.92[mk];[0:v][mk]overlay=x=908:y=1326[vm];[vm]` : '[0:v]';
   const vf = logo ? `[${li}:v]scale=110:-1,format=rgba[lg];[0:v][lg]overlay=x=70:y=118[vl];[vl]${sub2}[vo]` : `${v0}${sub2}[vo]`;
   // BGM 도 슬로우 구간에서는 꺼요
   const slowOff = plan.cuts.filter(c => (+c.speed || 1) < 1 && c.out).map(c => `volume=0:enable='between(t,${c.out[0]},${c.out[1]})'`).join(',');
