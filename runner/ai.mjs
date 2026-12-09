@@ -863,7 +863,7 @@ export async function marksOf(E) {
   const marks = [];
   (j.fx || []).forEach((x, k) => { const f = x && x[2]; if (!f || f.type !== 'ring') return;
     const [X, Yp] = ringAt(f, conv), rx = ringR(f), ry = Math.round(rx * 0.8), cy = Math.min(L.vy + L.vh - ry - 10, Math.max(L.vy + ry + 10, Yp));
-    marks.push({ k, a: r1(+x[0]), b: r1(+x[1]), t: String(f.t || ''), r: +(+f.r || 0.11).toFixed(3), side: f.side || 'auto', look: f.look === 'spot' ? 'spot' : 'ring', px: X, py: cy, moved: hasPx(f) }); });
+    marks.push({ k, a: r1(+x[0]), b: r1(+x[1]), t: String(f.t || ''), r: +(+f.r || 0.11).toFixed(3), side: f.side || 'auto', look: f.look === 'spot' ? 'spot' : 'ring', area: areaOf(f), px: X, py: cy, moved: hasPx(f) }); });
   return { w: W, h: H, vy: L.vy, vh: L.vh, dur: plan.duration, col: '#' + (st.ring || st.yellow || 'FFD600'), glow: !!st.glow, marks, base: markBase(E, st), at: fs.statSync(E.p('편집/AI스타일.json')).mtimeMs };
 }
 // 그 시각의 깨끗한 화면 (제목·자막·동그라미 없이, 틀만) → 편집/동그라미/f_<0.1초>.jpg
@@ -873,13 +873,14 @@ export async function markFrame(E, t) {
   if (mt(out) < mt(base)) { fs.mkdirSync(E.p('편집/동그라미'), { recursive: true }); await ff(['-y', '-ss', String(Math.max(0, +t)), '-i', E.p(base), '-frames:v', '1', '-vf', 'scale=540:-2', '-q:v', '4', E.p(out)], QUIET); }
   return out;
 }
-// 고친 내용 적용: edits = [{k, px, py, r, t, side, look, a, b, del}] (look = ring 동그라미 | spot 스포트라이트) (k 가 없거나 -1 이면 새 동그라미)
+// 고친 내용 적용: edits = [{k, px, py, r, t, side, look, area, a, b, del}] (look = ring 동그라미 | spot 스포트라이트, area = 내가 그린 강조 영역 · 빈 배열이면 지움) (k 가 없거나 -1 이면 새 동그라미)
 export function applyMarks(fx, edits, d) {
   const tm = (a, b) => { a = Math.max(0, Math.min(d - 0.3, +a || 0)); b = Math.max(a + 0.3, Math.min(d, +b || a + 2)); return [r1(a), r1(b)]; };
   const merge = (x, e) => { const f = { ...(x[2] || {}), type: 'ring' };
     if (hasPx(e)) { f.px = Math.round(+e.px); f.py = Math.round(+e.py); }
     if (e.r != null) f.r = +e.r; if (e.t != null) f.t = String(e.t); if (e.side) { if (e.side === 'auto') delete f.side; else f.side = e.side; }
     if (e.look) { if (e.look === 'spot') f.look = 'spot'; else delete f.look; }
+    if (Array.isArray(e.area)) { const ar = areaOf(e); if (ar.length) f.area = ar.map(p => p.map(q => [Math.round(+q[0]), Math.round(+q[1])])); else delete f.area; }
     if (!hasPx(f) && !(f.x >= 0)) { f.x = 0.5; f.y = 0.5; }
     return [...tm(e.a != null ? e.a : x[0], e.b != null ? e.b : x[1]), f]; };
   const out = [];
@@ -1155,18 +1156,37 @@ const smoothEllipse = (cx, cy, rx, ry, dir = 1) => { const pts = [], n = 48;
   for (let k = 0; k < n; k++) { const t = dir * 2 * Math.PI * k / n; pts.push(`${Math.round(cx + rx * Math.cos(t))} ${Math.round(cy + ry * Math.sin(t))}`); }
   return `m ${pts[0]} l ${pts.slice(1).join(' ')}`; };
 // 스포트라이트 (look 'spot'): 동그라미 바깥 경기 화면을 검게 누르고(가장자리 부드럽게), 안쪽은 노랗게 살짝 물들여요. 자막·제목보다 아래 층(1)이라 글은 그대로 보여요.
-function spotDraw(add, a, b, X, cy, rx, ry, L, col) {
-  const hx = Math.round(rx * 1.12), hy = Math.round(ry * 1.12), y1 = L.vy + L.vh, clip = `\\clip(0,${L.vy},${W},${y1})`, fade = '\\fad(220,180)';
-  add(a, b, 1, 'Draw', `{\\an7\\pos(0,0)${clip}\\1c&H000000&\\1a&H24&\\bord0\\shad0\\blur28${fade}\\p1}m 0 ${L.vy - 60} l ${W} ${L.vy - 60} l ${W} ${y1 + 60} l 0 ${y1 + 60} ${smoothEllipse(X, cy, hx, hy, -1)}`);
-  add(a, b, 1, 'Draw', `{\\an7\\pos(0,0)${clip}\\1c${col}\\1a&HD0&\\bord0\\shad0\\blur22${fade}\\p1}${smoothEllipse(X, cy, hx, hy)}`);
+// 스포트라이트 (look 'spot'): 강조 자리 바깥 경기 화면을 검게 누르고(가장자리 부드럽게), 안쪽은 노랗게 살짝 물들여요. 자막·제목보다 아래 층(1)이라 글은 그대로 보여요.
+// hole = 큰 네모 안에서 구멍이 되는 반대 방향 도형, fill = 같은 자리 정방향 도형 (ASS 그림 명령)
+function spotDraw(add, a, b, hole, fill, L, col) {
+  const y1 = L.vy + L.vh, clip = `\\clip(0,${L.vy},${W},${y1})`, fade = '\\fad(220,180)';
+  add(a, b, 1, 'Draw', `{\\an7\\pos(0,0)${clip}\\1c&H000000&\\1a&H24&\\bord0\\shad0\\blur28${fade}\\p1}m 0 ${L.vy - 60} l ${W} ${L.vy - 60} l ${W} ${y1 + 60} l 0 ${y1 + 60} ${hole}`);
+  add(a, b, 1, 'Draw', `{\\an7\\pos(0,0)${clip}\\1c${col}\\1a&HD0&\\bord0\\shad0\\blur22${fade}\\p1}${fill}`);
 }
+// 내가 그리거나 칠한 강조 영역 (f.area = [[[x,y],…],…], 완성 화면 1080x1920 좌표). 3점 넘는 도형만, 최대 8개
+export const areaOf = f => Array.isArray(f && f.area) ? f.area.filter(p => Array.isArray(p) && p.length >= 3 && p.every(q => Array.isArray(q) && Number.isFinite(+q[0]) && Number.isFinite(+q[1]))).slice(0, 8) : [];
+const polyArea = p => p.reduce((s, q, i) => { const r = p[(i + 1) % p.length]; return s + (+q[0]) * (+r[1]) - (+r[0]) * (+q[1]); }, 0);
+// dir = 1 정방향(네모와 같은 쪽), -1 반대 방향 = 네모 안의 구멍
+const polyPath = (p, dir = 1) => { const q = Math.sign(polyArea(p)) === dir ? p : [...p].reverse(); const pts = q.map(([x, y]) => `${Math.round(+x)} ${Math.round(+y)}`); return `m ${pts[0]} l ${pts.slice(1).join(' ')}`; };
 function markDraw(add, a, b, f, X, Yp, L, col, glow) {
-  const rx = ringR(f), ry = Math.round(rx * 0.8);
-  const cy = Math.min(L.vy + L.vh - ry - 10, Math.max(L.vy + ry + 10, Yp)), x0 = X - rx, y0 = cy - ry, shape = handEllipse(rx, ry);
-  if (f.look === 'spot') { spotDraw(add, a, b, X, cy, rx, ry, L, col); glow = true; }
-  const wipe = `\\clip(${x0 - 30},${y0 - 30},${x0 - 30},${y0 + 2 * ry + 30})\\t(0,280,\\clip(${x0 - 30},${y0 - 30},${x0 + 2 * rx + 40},${y0 + 2 * ry + 30}))`;
-  add(a, b, 8, 'Draw', `{\\an7\\pos(${x0},${y0})\\1a&HFF&\\3c&H000000&\\3a&H90&\\bord${glow ? 18 : 13}\\blur${glow ? 12 : 5}${glow ? `\\3c${col}\\3a&H70&` : ''}${wipe}\\fad(0,160)\\p1}${shape}`);
-  add(a, b, 9, 'Draw', `{\\an7\\pos(${x0},${y0})\\1a&HFF&\\3c${col}\\bord7\\blur0.8${wipe}\\fad(0,160)\\p1}${shape}`);
+  let rx = ringR(f), ry = Math.round(rx * 0.8);
+  let cy = Math.min(L.vy + L.vh - ry - 10, Math.max(L.vy + ry + 10, Yp));
+  const ar = f.look === 'spot' ? areaOf(f) : [];
+  if (ar.length) {   // 내가 정한 영역: 그 모양 그대로 구멍 + 노란 테두리
+    const xs = ar.flat().map(q => +q[0]), ys = ar.flat().map(q => +q[1]);
+    const bx0 = Math.min(...xs), bx1 = Math.max(...xs), by0 = Math.min(...ys), by1 = Math.max(...ys);
+    X = Math.round((bx0 + bx1) / 2); cy = Math.round((by0 + by1) / 2); rx = Math.max(30, Math.round((bx1 - bx0) / 2)); ry = Math.max(30, Math.round((by1 - by0) / 2));
+    spotDraw(add, a, b, ar.map(p => polyPath(p, -1)).join(' '), ar.map(p => polyPath(p, 1)).join(' '), L, col);
+    const shape = ar.map(p => polyPath(p, 1)).join(' '), clip = `\\clip(0,${L.vy},${W},${L.vy + L.vh})`;
+    add(a, b, 8, 'Draw', `{\\an7\\pos(0,0)${clip}\\1a&HFF&\\3c${col}\\3a&H70&\\bord18\\blur12\\fad(200,160)\\p1}${shape}`);
+    add(a, b, 9, 'Draw', `{\\an7\\pos(0,0)${clip}\\1a&HFF&\\3c${col}\\bord6\\blur0.8\\fad(200,160)\\p1}${shape}`);
+  } else {
+    const x0 = X - rx, y0 = cy - ry, shape = handEllipse(rx, ry);
+    if (f.look === 'spot') { const hx = Math.round(rx * 1.12), hy = Math.round(ry * 1.12); spotDraw(add, a, b, smoothEllipse(X, cy, hx, hy, -1), smoothEllipse(X, cy, hx, hy), L, col); glow = true; }
+    const wipe = `\\clip(${x0 - 30},${y0 - 30},${x0 - 30},${y0 + 2 * ry + 30})\\t(0,280,\\clip(${x0 - 30},${y0 - 30},${x0 + 2 * rx + 40},${y0 + 2 * ry + 30}))`;
+    add(a, b, 8, 'Draw', `{\\an7\\pos(${x0},${y0})\\1a&HFF&\\3c&H000000&\\3a&H90&\\bord${glow ? 18 : 13}\\blur${glow ? 12 : 5}${glow ? `\\3c${col}\\3a&H70&` : ''}${wipe}\\fad(0,160)\\p1}${shape}`);
+    add(a, b, 9, 'Draw', `{\\an7\\pos(${x0},${y0})\\1a&HFF&\\3c${col}\\bord7\\blur0.8${wipe}\\fad(0,160)\\p1}${shape}`);
+  }
   const t = String(f.t || '').replace(/[{}\\]/g, '').trim(); if (!t) return;
   const fs = 66, tw = Math.round(textW(t) * fs), AL = 96, ay = cy - Math.round(ry * 0.35), late = '\\alpha&HFF&\\t(240,360,\\alpha&H00&)';
   const right = X + rx + 18 + AL + 14 + tw <= W - 24, left = X - rx - 18 - AL - 14 - tw >= 24;

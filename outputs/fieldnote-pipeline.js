@@ -1462,6 +1462,51 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
   const MK = {};
   const MK_SIDES = [['auto', '자동'], ['left', '왼쪽'], ['right', '오른쪽'], ['top', '위']];
   const MK_LOOKS = [['ring', '동그라미'], ['spot', '스포트라이트 (나머지 검게)']];
+  // ===== 강조 영역 (스포트라이트, 실행기 api 76): 붓·타원·네모로 칠한 걸 1/6 크기 칸에 그려 두고, 바깥 윤곽만 따서 도형(완성 화면 좌표)으로 저장 =====
+  const MK_TOOLS = [['move', '✋ 옮기기'], ['brush', '🖌 칠하기'], ['ellipse', '⬭ 타원'], ['rect', '▭ 네모'], ['erase', '🧽 지우개']];
+  const AR_S = 6, AR_W = 180, AR_H = 320, AR_CV = new WeakMap();
+  const arOf = m => (m && m.look === 'spot' && Array.isArray(m.area) ? m.area.filter(p => p && p.length >= 3) : []);
+  function arCv(m) {
+    let c = AR_CV.get(m); if (c) return c;
+    c = document.createElement('canvas'); c.width = AR_W; c.height = AR_H; const g = c.getContext('2d'); g.fillStyle = '#fff';
+    for (const p of m.area || []) { g.beginPath(); p.forEach(([x, y], i) => i ? g.lineTo(x / AR_S, y / AR_S) : g.moveTo(x / AR_S, y / AR_S)); g.closePath(); g.fill(); }
+    AR_CV.set(m, c); return c;
+  }
+  // 칠한 칸 → 바깥 윤곽 도형들 (속 구멍은 메우고, 아주 작은 점은 버려요)
+  function arTrace(cv) {
+    const W = AR_W, H = AR_H, d = cv.getContext('2d').getImageData(0, 0, W, H).data, G = new Uint8Array(W * H);
+    for (let i = 0; i < W * H; i++) G[i] = d[i * 4 + 3] > 127 ? 1 : 0;
+    const out = new Uint8Array(W * H), q = [], push = i => { if (!G[i] && !out[i]) { out[i] = 1; q.push(i); } };
+    for (let x = 0; x < W; x++) { push(x); push((H - 1) * W + x); } for (let y = 0; y < H; y++) { push(y * W); push(y * W + W - 1); }
+    while (q.length) { const i = q.pop(), x = i % W, y = (i / W) | 0; if (x > 0) push(i - 1); if (x < W - 1) push(i + 1); if (y > 0) push(i - W); if (y < H - 1) push(i + W); }
+    for (let i = 0; i < W * H; i++) if (!out[i]) G[i] = 1;
+    const lab = new Int32Array(W * H), D8 = [[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1]], polys = []; let n = 0;
+    for (let s0 = 0; s0 < W * H && polys.length < 8; s0++) {
+      if (!G[s0] || lab[s0]) continue; n++; let cnt = 0; const stk = [s0]; lab[s0] = n;
+      while (stk.length) { const i = stk.pop(), x = i % W, y = (i / W) | 0; cnt++; for (const j of [x > 0 ? i - 1 : -1, x < W - 1 ? i + 1 : -1, y > 0 ? i - W : -1, y < H - 1 ? i + W : -1]) if (j >= 0 && G[j] && !lab[j]) { lab[j] = n; stk.push(j); } }
+      if (cnt < 12) continue;
+      const ins = (x, y) => x >= 0 && y >= 0 && x < W && y < H && lab[y * W + x] === n, pts = [s0]; let cur = s0, back = 4;
+      for (let it = 0; it < 4 * cnt + 16; it++) {   // 무어 이웃 따라 돌기 (시계 방향)
+        const cx = cur % W, cy = (cur / W) | 0; let nx = -1, fd = -1;
+        for (let k = 1; k <= 8; k++) { const dd = (back + k) % 8, x = cx + D8[dd][0], y = cy + D8[dd][1]; if (ins(x, y)) { nx = y * W + x; fd = dd; break; } }
+        if (nx < 0) break;
+        const pd = (fd + 7) % 8, bx = cx + D8[pd][0] - nx % W, by = cy + D8[pd][1] - ((nx / W) | 0); back = D8.findIndex(([x, y]) => x === bx && y === by);
+        if (cur === s0 && pts.length > 1 && nx === pts[1]) break;
+        cur = nx; pts.push(nx);
+      }
+      if (pts.length > 1 && pts[pts.length - 1] === s0) pts.pop();
+      let P = pts.map(i => [i % W + 0.5, ((i / W) | 0) + 0.5]);
+      const rdp = (A, e) => { if (A.length < 3) return A; const [ax, ay] = A[0], [bx, by] = A[A.length - 1], L = Math.hypot(bx - ax, by - ay) || 1; let mi = 0, md = 0;
+        for (let i = 1; i < A.length - 1; i++) { const dd = Math.abs((bx - ax) * (ay - A[i][1]) - (ax - A[i][0]) * (by - ay)) / L; if (dd > md) { md = dd; mi = i; } }
+        return md > e ? [...rdp(A.slice(0, mi + 1), e).slice(0, -1), ...rdp(A.slice(mi), e)] : [A[0], A[A.length - 1]]; };
+      if (P.length > 8) { const h = P.length >> 1; P = [...rdp(P.slice(0, h + 1), 0.8).slice(0, -1), ...rdp(P.slice(h).concat([P[0]]), 0.8).slice(0, -1)]; }
+      for (let k = 0; k < 2 && P.length >= 3 && P.length < 200; k++) P = P.flatMap((a, i) => { const b = P[(i + 1) % P.length]; return [[a[0] * 0.75 + b[0] * 0.25, a[1] * 0.75 + b[1] * 0.25], [a[0] * 0.25 + b[0] * 0.75, a[1] * 0.25 + b[1] * 0.75]]; });
+      if (P.length >= 3) polys.push(P.slice(0, 380).map(([x, y]) => [Math.round(x * AR_S), Math.round(y * AR_S)]));
+    }
+    return polys;
+  }
+  const arBox = ar => { const xs = ar.flat().map(q => q[0]), ys = ar.flat().map(q => q[1]); return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]; };
+  const arD = ar => ar.map(p => 'M' + p.map(q => q.join(' ')).join('L') + 'Z').join(' ');
   const mkKey = ep => { const s = (ep.steps || []).find(x => x.id === 'aistyle'); return ((s && s.outputs) || []).map(o => o.path + ':' + (o.mtime || 0)).join(','); };
   const mkR = r => Math.round(Math.min(260, Math.max(70, (+r || 0.11) * 1080)));
   const mkTW = t => [...String(t)].reduce((a, c) => a + (c === ' ' ? 0.25 : /[A-Z0-9]/.test(c) ? 0.47 : /[a-z]/.test(c) ? 0.38 : /[ -~]/.test(c) ? 0.4 : 0.72), 0);
@@ -1469,7 +1514,8 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
     for (let k = 0; k <= n; k++) { const t = a0 + (2 * Math.PI + 0.45) * k / n, w = 1 + 0.035 * Math.sin(3 * t + 0.6) + 0.02 * k / n; pts.push(`${Math.round(cx + rx * w * Math.cos(t))} ${Math.round(cy + ry * w * Math.sin(t))}`); }
     return 'M' + pts.join('L'); }
   function mkSvg(D, m) {
-    const rx = mkR(m.r), ry = Math.round(rx * 0.8), X = Math.round(m.px), cy = Math.min(D.vy + D.vh - ry - 10, Math.max(D.vy + ry + 10, Math.round(m.py))), col = esc(D.col);
+    let rx = mkR(m.r), ry = Math.round(rx * 0.8), X = Math.round(m.px), cy = Math.min(D.vy + D.vh - ry - 10, Math.max(D.vy + ry + 10, Math.round(m.py))); const col = esc(D.col), ar = arOf(m);
+    if (ar.length) { const [x0, y0, x1, y1] = arBox(ar); X = Math.round((x0 + x1) / 2); cy = Math.round((y0 + y1) / 2); rx = Math.max(30, Math.round((x1 - x0) / 2)); ry = Math.max(30, Math.round((y1 - y0) / 2)); }
     let lab = ''; const t = String(m.t || '').trim();
     if (t) { const tw = mkTW(t) * 66, AL = 96, ay = cy - Math.round(ry * 0.35);
       const right = X + rx + 18 + AL + 14 + tw <= 1056, left = X - rx - 18 - AL - 14 - tw >= 24;
@@ -1480,8 +1526,10 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
         lab = `<polygon points="${[q(0, 0), q(-17, -30), q(-5, -30), q(-5, -76), q(5, -76), q(5, -30), q(17, -30)].join(' ')}" fill="${col}" stroke="#000" stroke-width="3"/><text x="${X}" y="${tip - 82}" text-anchor="middle" fill="${col}">${esc(t)}</text>`; } }
     // 스포트라이트 (실행기 api 76): 경기 화면은 검게, 동그라미 안은 노랗게 — 실행기 spotDraw 와 같은 크기(1.12배)·진하기
     const hx = Math.round(rx * 1.12), hy = Math.round(ry * 1.12), spot = m.look === 'spot';
-    const sp = spot ? `<g clip-path="url(#mkVa)" style="filter:blur(9px)"><path d="M0 ${D.vy - 40}H1080V${D.vy + D.vh + 40}H0Z M${X + hx} ${cy}a${hx} ${hy} 0 1 0 ${-2 * hx} 0a${hx} ${hy} 0 1 0 ${2 * hx} 0Z" fill="#000" fill-opacity=".86" fill-rule="evenodd"/><ellipse cx="${X}" cy="${cy}" rx="${hx}" ry="${hy}" fill="${col}" fill-opacity=".19"/></g>` : '';
+    const hole = ar.length ? arD(ar) : `M${X + hx} ${cy}a${hx} ${hy} 0 1 0 ${-2 * hx} 0a${hx} ${hy} 0 1 0 ${2 * hx} 0Z`;
+    const sp = spot ? `<g clip-path="url(#mkVa)" style="filter:blur(9px)"><path d="M0 ${D.vy - 40}H1080V${D.vy + D.vh + 40}H0Z ${hole}" fill="#000" fill-opacity=".86" fill-rule="evenodd"/><path d="${hole}" fill="${col}" fill-opacity=".19"/></g>` : '';
     const glow = spot ? ` style="filter:drop-shadow(0 0 12px ${col})"` : D.glow ? ' style="filter:drop-shadow(0 0 10px #fff)"' : '';
+    if (ar.length) return `${sp}<g clip-path="url(#mkVa)"><path d="${hole}" fill="none" stroke="${col}" stroke-width="6" stroke-linejoin="round"${glow}/></g>${lab}`;
     return `${sp}<path d="${mkShape(X, cy, rx, ry)}" fill="none" stroke="#000" stroke-opacity=".45" stroke-width="16" stroke-linejoin="round"/><path d="${mkShape(X, cy, rx, ry)}" fill="none" stroke="${col}" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"${glow}/>${lab}`;
   }
   // 고른 쪽에 이름표가 안 들어가면 (화면 밖으로 잘림) 알려 줘요
@@ -1515,7 +1563,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
     const D = M.d, t = v && Number.isFinite(v.currentTime) ? v.currentTime : (M.t || 0), sel = M.list[M.sel];
     const on = M.list.map((x, i) => ({ x, i })).filter(({ x }) => !x.del && t >= x.a && t < x.b);
     const ghost = sel && !sel.del && !(t >= sel.a && t < sel.b) ? `<g opacity=".35">${mkSvg(D, sel)}</g>` : '';
-    st.querySelector('svg').innerHTML = `<defs><clipPath id="mkVa"><rect x="0" y="${D.vy}" width="1080" height="${D.vh}"/></clipPath></defs><rect x="2" y="${D.vy}" width="1076" height="${D.vh}" fill="none" stroke="#fff" stroke-opacity=".35" stroke-width="4" stroke-dasharray="18 14"/>${ghost}${on.map(({ x, i }) => `<g opacity="${i === M.sel ? 1 : 0.6}">${mkSvg(D, x)}</g>`).join('')}`;
+    st.querySelector('svg').innerHTML = `<defs><clipPath id="mkVa"><rect x="0" y="${D.vy}" width="1080" height="${D.vh}"/></clipPath></defs><rect x="2" y="${D.vy}" width="1076" height="${D.vh}" fill="none" stroke="#fff" stroke-opacity=".35" stroke-width="4" stroke-dasharray="18 14"/>${ghost}${on.map(({ x, i }) => `<g opacity="${i === M.sel ? 1 : 0.6}">${mkSvg(D, x)}</g>`).join('')}${M.cur && sel && sel.look === 'spot' && /brush|erase/.test(M.tool || '') ? `<circle cx="${M.cur[0]}" cy="${M.cur[1]}" r="${(M.brush || 70) / 2}" fill="none" stroke="#fff" stroke-width="4" stroke-dasharray="${M.tool === 'erase' ? '10 8' : '0'}"/>` : ''}`;
     const tl = el.querySelector('#plMkTl'); if (tl) {
       const pct = x => (Math.max(0, Math.min(D.dur, x)) / (D.dur || 1) * 100).toFixed(2) + '%';
       tl.querySelector('.mk-ph').style.left = pct(t);
@@ -1537,6 +1585,10 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
         <label class="wide">화살표 이름표 글 <span class="small">(비우면 동그라미만)</span><input class="pl-input" data-mk-f="t" maxlength="12" value="${esc(m.t)}" placeholder="예: 미끼, 손목 컨트롤"></label>
         <label>동그라미 크기<input type="range" data-mk-f="r" min="0.065" max="0.24" step="0.005" value="${m.r}"></label>
         ${runnerApi >= 76 ? `<label class="wide">모양<select class="pl-input" data-mk-f="look">${MK_LOOKS.map(([v, l]) => `<option value="${v}"${(m.look || 'ring') === v ? ' selected' : ''}>${l}</option>`).join('')}</select></label>` : ''}
+        ${runnerApi >= 76 && m.look === 'spot' ? `<div class="wide mk-time"><b>강조 영역</b> <span class="small">${arOf(m).length ? `내가 그린 영역 ${arOf(m).length}개` : '안 그리면 동그라미 모양 그대로'}</span>
+          <div class="mk-ctl" style="margin-top:6px">${MK_TOOLS.map(([v, l]) => `<button type="button" class="btn${(M.tool || 'move') === v ? ' primary' : ''}" data-mk-tool="${v}" aria-pressed="${(M.tool || 'move') === v}">${l}</button>`).join('')}</div>
+          <div class="mk-ctl" style="margin-top:6px"><label class="small">붓 크기 <input type="range" data-mk-brush min="16" max="260" step="4" value="${M.brush || 70}"></label><button type="button" class="btn ghost" data-mk-act="areaClear"${arOf(m).length ? '' : ' disabled'}>영역 지우기</button></div>
+          <p class="small" style="margin:4px 0 0">영상을 멈추고 화면 위를 칠하거나 끌어서 그려요. 여러 번 그리면 합쳐지고, 지우개로 덜어 내요. 영역은 그 자리에 고정이라 선수가 덜 움직이는 순간(슬로우 구간)에 쓰면 좋아요.</p></div>` : ''}
         <label>이름표 쪽<select class="pl-input" data-mk-f="side">${MK_SIDES.map(([v, l]) => `<option value="${v}"${m.side === v ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
         <p class="wide"><button type="button" class="btn" data-mk-act="del">${m.del ? '되살리기' : '이 동그라미 빼기'}</button></p></div>` : '<p class="small">동그라미가 없어요. "＋ 동그라미 추가"로 넣으세요.</p>';
     el.innerHTML = `<section class="mk-box"><div class="mk-h"><b>동그라미 고치기</b><span class="small">영상을 틀어 놓고 보면서 고쳐요. 화면을 누르거나 끌면 동그라미가 그 자리로 가고, "지금부터 나오기 / 지금까지 보이기"로 나오는 시간을 정해요. 다 고치고 "다시 그리기"를 누르면 Claude 없이 바로 그려요. 점선 = 영상 칸.</span></div>
@@ -1562,22 +1614,47 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
     const M = MK[epId], key = M.key;
     runnerFetch(`/marks?ep=${encodeURIComponent(epId)}`).then(d => {
       if (M.key !== key) return;
-      M.d = d; M.list = d.marks.map(x => ({ k: x.k, a: +x.a, b: +x.b, t: x.t || '', r: +x.r || 0.11, side: x.side || 'auto', look: x.look === 'spot' ? 'spot' : 'ring', px: +x.px, py: +x.py, del: false }));
+      M.d = d; M.list = d.marks.map(x => ({ k: x.k, a: +x.a, b: +x.b, t: x.t || '', r: +x.r || 0.11, side: x.side || 'auto', look: x.look === 'spot' ? 'spot' : 'ring', area: Array.isArray(x.area) ? x.area : [], px: +x.px, py: +x.py, del: false }));
       M.orig = JSON.stringify(M.list); M.sel = Math.min(M.sel || 0, Math.max(0, M.list.length - 1)); mkPaint(epId);
     }).catch(e => { if (M.key !== key) return; M.err = '동그라미를 못 불러왔어요: ' + (e.message || e); mkPaint(epId); });
   }
   function mkBind(el) {
     const cur = () => { const id = el.dataset.ep, M = MK[id]; return M && M.list ? { id, M, m: M.list[M.sel] } : null; };
-    const moveTo = (e, st) => { const c = cur(); if (!c || !c.m || el.classList.contains('off')) return; const R = st.getBoundingClientRect();
-      c.m.px = Math.round(Math.min(1080, Math.max(0, (e.clientX - R.left) / R.width * 1080))); c.m.py = Math.round(Math.min(1920, Math.max(0, (e.clientY - R.top) / R.height * 1920))); c.m.del = false; mkStage(c.id); };
-    el.addEventListener('pointerdown', e => { const st = e.target.closest('#plMkStage'); if (!st) return; e.preventDefault(); st.focus(); st.setPointerCapture(e.pointerId); moveTo(e, st);
+    const ptOf = (e, st) => { const R = st.getBoundingClientRect(); return [Math.round(Math.min(1080, Math.max(0, (e.clientX - R.left) / R.width * 1080))), Math.round(Math.min(1920, Math.max(0, (e.clientY - R.top) / R.height * 1920)))]; };
+    const moveTo = (e, st) => { const c = cur(); if (!c || !c.m || el.classList.contains('off')) return; const [x, y] = ptOf(e, st), dx = x - c.m.px, dy = y - c.m.py;
+      if (arOf(c.m).length) { c.m.area = c.m.area.map(p => p.map(([a, b]) => [Math.min(1080, Math.max(0, a + dx)), Math.min(1920, Math.max(0, b + dy))])); AR_CV.delete(c.m); }   // 영역도 같이 옮겨요
+      c.m.px = x; c.m.py = y; c.m.del = false; mkStage(c.id); };
+    // 영역 그리기: 붓·지우개는 지나간 자리, 타원·네모는 누른 곳부터 뗀 곳까지. 그릴 때마다 윤곽을 다시 따요
+    const arDraw = (c, tool, p0, p1, snap) => { const cv = arCv(c.m), g = cv.getContext('2d'), s = AR_S;
+      if (snap) g.putImageData(snap, 0, 0);
+      g.globalCompositeOperation = tool === 'erase' ? 'destination-out' : 'source-over'; g.fillStyle = g.strokeStyle = '#fff';
+      if (tool === 'brush' || tool === 'erase') { g.lineCap = g.lineJoin = 'round'; g.lineWidth = (c.M.brush || 70) / s; g.beginPath(); g.moveTo(p0[0] / s, p0[1] / s); g.lineTo(p1[0] / s + 0.01, p1[1] / s); g.stroke(); }
+      else { const x = Math.min(p0[0], p1[0]) / s, y = Math.min(p0[1], p1[1]) / s, w = Math.abs(p1[0] - p0[0]) / s, h = Math.abs(p1[1] - p0[1]) / s; g.beginPath();
+        if (tool === 'rect') g.rect(x, y, w, h); else g.ellipse(x + w / 2, y + h / 2, Math.max(0.5, w / 2), Math.max(0.5, h / 2), 0, 0, 2 * Math.PI); g.fill(); }
+      g.globalCompositeOperation = 'source-over';
+      c.m.area = arTrace(cv); c.m.del = false;
+      if (c.m.area.length) { const [x0, y0, x1, y1] = arBox(c.m.area); c.m.px = Math.round((x0 + x1) / 2); c.m.py = Math.round((y0 + y1) / 2); } };
+    el.addEventListener('pointermove', e => { const st = e.target.closest('#plMkStage'), c = cur(); if (!st || !c || !/brush|erase/.test(c.M.tool || '') || !c.m || c.m.look !== 'spot') return; c.M.cur = ptOf(e, st); mkLive(el, c.M); });
+    el.addEventListener('pointerleave', () => { const c = cur(); if (c && c.M.cur) { c.M.cur = null; mkLive(el, c.M); } }, true);
+    el.addEventListener('pointerdown', e => { const st = e.target.closest('#plMkStage'); if (!st) return; e.preventDefault(); st.focus(); st.setPointerCapture(e.pointerId);
+      const c = cur(), tool = c && c.m && c.m.look === 'spot' && runnerApi >= 76 ? c.M.tool || 'move' : 'move';
+      if (tool !== 'move' && !el.classList.contains('off')) {
+        const p0 = ptOf(e, st), snap = /ellipse|rect/.test(tool) ? arCv(c.m).getContext('2d').getImageData(0, 0, AR_W, AR_H) : null; let last = p0, raf = 0;
+        arDraw(c, tool, p0, p0, snap); mkStage(c.id);
+        const mv = ev => { const p = ptOf(ev, st); c.M.cur = p; if (snap) arDraw(c, tool, p0, p, snap); else { arDraw(c, tool, last, p); last = p; } if (!raf) raf = requestAnimationFrame(() => { raf = 0; mkStage(c.id); }); };
+        const up = () => { st.removeEventListener('pointermove', mv); st.removeEventListener('pointerup', up); st.removeEventListener('pointercancel', up); mkPaint(c.id); };
+        st.addEventListener('pointermove', mv); st.addEventListener('pointerup', up); st.addEventListener('pointercancel', up); return;
+      }
+      moveTo(e, st);
       const mv = ev => moveTo(ev, st), up = () => { st.removeEventListener('pointermove', mv); st.removeEventListener('pointerup', up); st.removeEventListener('pointercancel', up); };
       st.addEventListener('pointermove', mv); st.addEventListener('pointerup', up); st.addEventListener('pointercancel', up); });
     el.addEventListener('keydown', e => { if (!e.target.closest('#plMkStage')) return; const c = cur(); if (!c || !c.m) return;
       const d = e.shiftKey ? 40 : 10, dx = { ArrowLeft: -d, ArrowRight: d }[e.key] || 0, dy = { ArrowUp: -d, ArrowDown: d }[e.key] || 0; if (!dx && !dy) return;
-      e.preventDefault(); c.m.px = Math.min(1080, Math.max(0, c.m.px + dx)); c.m.py = Math.min(1920, Math.max(0, c.m.py + dy)); mkStage(c.id); });
+      e.preventDefault(); if (arOf(c.m).length) { c.m.area = c.m.area.map(p => p.map(([a, b]) => [Math.min(1080, Math.max(0, a + dx)), Math.min(1920, Math.max(0, b + dy))])); AR_CV.delete(c.m); }
+      c.m.px = Math.min(1080, Math.max(0, c.m.px + dx)); c.m.py = Math.min(1920, Math.max(0, c.m.py + dy)); mkStage(c.id); });
+    el.addEventListener('input', e => { if (e.target.matches && e.target.matches('[data-mk-brush]')) { const c = cur(); if (c) c.M.brush = +e.target.value; return; } });
     el.addEventListener('input', e => { const f = e.target.dataset && e.target.dataset.mkF, c = cur(); if (!f || !c || !c.m) return;
-      const v = e.target.value; if (f === 't') c.m.t = v.replace(/[{}\\]/g, '').slice(0, 12); else if (f === 'r') c.m.r = +v; else if (f === 'side') c.m.side = v; else if (f === 'look') c.m.look = v === 'spot' ? 'spot' : 'ring';
+      const v = e.target.value; if (f === 't') c.m.t = v.replace(/[{}\\]/g, '').slice(0, 12); else if (f === 'r') c.m.r = +v; else if (f === 'side') c.m.side = v; else if (f === 'look') { c.m.look = v === 'spot' ? 'spot' : 'ring'; mkPaint(c.id); return; }
       else if (f === 'a' || f === 'b') { const x = Math.max(0, Math.min(c.M.d.dur, +v || 0)); c.m[f] = x; if (c.m.b < c.m.a + 0.3) { if (f === 'a') c.m.b = Math.min(c.M.d.dur, c.m.a + 0.3); else c.m.a = Math.max(0, c.m.b - 0.3); } }
       mkStage(c.id); });
     const vid = () => el.querySelector('#plMkStage video');
@@ -1595,6 +1672,8 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
         const R = tl.getBoundingClientRect(); seek(c, (e.clientX - R.left) / R.width * c.M.d.dur); return; }
       const sb = e.target.closest('[data-mk-sel]'); if (sb) { c.M.sel = +sb.dataset.mkSel; c.M.t = c.M.list[c.M.sel].a + 0.05; mkPaint(c.id); return; }
       const a0 = e.target.closest('[data-mk-act]') && e.target.closest('[data-mk-act]').dataset.mkAct;
+      const tb = e.target.closest('[data-mk-tool]'); if (tb) { c.M.tool = tb.dataset.mkTool; c.M.cur = null; if (c.M.tool !== 'move') { const v = vid(); if (v && !v.paused) v.pause(); } mkPaint(c.id); return; }
+      if (a0 === 'areaClear' && c.m) { c.m.area = []; AR_CV.delete(c.m); mkPaint(c.id); return; }
       if (a0 === 'play') { const v = vid(); if (v) v.paused ? v.play() : v.pause(); return; }
       if (a0 === 'setA' || a0 === 'setB') { setAB(c, a0 === 'setA' ? 'a' : 'b'); return; }
       if (a0 === 'seekA' && c.m) { seek(c, c.m.a); const v = vid(); if (v && v.paused) v.play().catch(() => {}); return; }
@@ -1605,7 +1684,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
         c.M.list.push({ k: -1, a: Math.max(0, a), b: Math.min(D.dur, Math.max(0, a) + 2), t: '', r: 0.11, side: 'auto', px: 540, py: D.vy + Math.round(D.vh / 2), del: false }); c.M.sel = c.M.list.length - 1; mkPaint(c.id); return; }
       if (act === 'del' && c.m) { if (c.m.k < 0 && !c.m.del) { c.M.list.splice(c.M.sel, 1); c.M.sel = Math.max(0, c.M.sel - 1); } else c.m.del = !c.m.del; mkPaint(c.id); return; }
       if (act === 'reset') { c.M.list = JSON.parse(c.M.orig); c.M.sel = Math.min(c.M.sel, Math.max(0, c.M.list.length - 1)); mkPaint(c.id); return; }
-      if (act === 'save') { const edits = c.M.list.map(x => ({ k: x.k, px: x.px, py: x.py, r: x.r, t: x.t, side: x.side, look: x.look || 'ring', a: x.a, b: x.b, del: x.del }));
+      if (act === 'save') { const edits = c.M.list.map(x => ({ k: x.k, px: x.px, py: x.py, r: x.r, t: x.t, side: x.side, look: x.look || 'ring', area: x.area || [], a: x.a, b: x.b, del: x.del }));
         c.M.busy = true; mkStage(c.id);
         runnerFetch('/run', { ep: c.id, steps: ['aistyle'], marks: { edits } }).then(() => { toast('고친 동그라미로 다시 그려요 (Claude 없이, 1분 안팎).'); runnerRefresh(); })
           .catch(err => { c.M.busy = false; mkStage(c.id); toast(err.message); }); }
