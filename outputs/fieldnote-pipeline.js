@@ -1461,6 +1461,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
   // 좌표는 완성 화면 1080x1920. 모양·이름표 자리 계산은 실행기 ai.mjs markDraw 와 같아요.
   const MK = {};
   const MK_SIDES = [['auto', '자동'], ['left', '왼쪽'], ['right', '오른쪽'], ['top', '위']];
+  const MK_LOOKS = [['ring', '동그라미'], ['spot', '스포트라이트 (나머지 검게)']];
   const mkKey = ep => { const s = (ep.steps || []).find(x => x.id === 'aistyle'); return ((s && s.outputs) || []).map(o => o.path + ':' + (o.mtime || 0)).join(','); };
   const mkR = r => Math.round(Math.min(260, Math.max(70, (+r || 0.11) * 1080)));
   const mkTW = t => [...String(t)].reduce((a, c) => a + (c === ' ' ? 0.25 : /[A-Z0-9]/.test(c) ? 0.47 : /[a-z]/.test(c) ? 0.38 : /[ -~]/.test(c) ? 0.4 : 0.72), 0);
@@ -1477,7 +1478,11 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
         lab = `<polygon points="${[q(0, 0), q(30, -17), q(30, -5), q(AL, -5), q(AL, 5), q(30, 5), q(30, 17)].join(' ')}" fill="${col}" stroke="#000" stroke-width="3"/><text x="${tip + sd * (AL + 14)}" y="${ay}" text-anchor="${sd > 0 ? 'start' : 'end'}" dominant-baseline="central" fill="${col}">${esc(t)}</text>`;
       } else { const tip = cy - ry - 14, q = (dx, dy) => `${X + dx},${tip + dy}`;
         lab = `<polygon points="${[q(0, 0), q(-17, -30), q(-5, -30), q(-5, -76), q(5, -76), q(5, -30), q(17, -30)].join(' ')}" fill="${col}" stroke="#000" stroke-width="3"/><text x="${X}" y="${tip - 82}" text-anchor="middle" fill="${col}">${esc(t)}</text>`; } }
-    return `<path d="${mkShape(X, cy, rx, ry)}" fill="none" stroke="#000" stroke-opacity=".45" stroke-width="16" stroke-linejoin="round"/><path d="${mkShape(X, cy, rx, ry)}" fill="none" stroke="${col}" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"${D.glow ? ' style="filter:drop-shadow(0 0 10px #fff)"' : ''}/>${lab}`;
+    // 스포트라이트 (실행기 api 76): 경기 화면은 검게, 동그라미 안은 노랗게 — 실행기 spotDraw 와 같은 크기(1.12배)·진하기
+    const hx = Math.round(rx * 1.12), hy = Math.round(ry * 1.12), spot = m.look === 'spot';
+    const sp = spot ? `<g clip-path="url(#mkVa)" style="filter:blur(9px)"><path d="M0 ${D.vy - 40}H1080V${D.vy + D.vh + 40}H0Z M${X + hx} ${cy}a${hx} ${hy} 0 1 0 ${-2 * hx} 0a${hx} ${hy} 0 1 0 ${2 * hx} 0Z" fill="#000" fill-opacity=".86" fill-rule="evenodd"/><ellipse cx="${X}" cy="${cy}" rx="${hx}" ry="${hy}" fill="${col}" fill-opacity=".19"/></g>` : '';
+    const glow = spot ? ` style="filter:drop-shadow(0 0 12px ${col})"` : D.glow ? ' style="filter:drop-shadow(0 0 10px #fff)"' : '';
+    return `${sp}<path d="${mkShape(X, cy, rx, ry)}" fill="none" stroke="#000" stroke-opacity=".45" stroke-width="16" stroke-linejoin="round"/><path d="${mkShape(X, cy, rx, ry)}" fill="none" stroke="${col}" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"${glow}/>${lab}`;
   }
   // 고른 쪽에 이름표가 안 들어가면 (화면 밖으로 잘림) 알려 줘요
   const mkCut = m => { const t = String(m.t || '').trim(); if (!t || m.del) return false; const rx = mkR(m.r), w = rx + 18 + 96 + 14 + mkTW(t) * 66;
@@ -1496,7 +1501,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
     const el = document.getElementById('plMk'), M = MK[epId]; if (!el || el.dataset.ep !== epId || !M || !M.d) return;
     const m = M.list[M.sel], st = el.querySelector('#plMkStage'); if (!st) return;
     mkLive(el, M);
-    el.querySelectorAll('[data-mk-sel]').forEach(b => { const x = M.list[+b.dataset.mkSel]; b.textContent = `${x.a.toFixed(1)}~${x.b.toFixed(1)}초 · ${x.t || '(글 없음)'}`; b.classList.toggle('del', !!x.del); });
+    el.querySelectorAll('[data-mk-sel]').forEach(b => { const x = M.list[+b.dataset.mkSel]; b.textContent = `${x.a.toFixed(1)}~${x.b.toFixed(1)}초 · ${x.look === 'spot' ? '스포트 · ' : ''}${x.t || '(글 없음)'}`; b.classList.toggle('del', !!x.del); });
     const dirty = mkDirty(M), ep = ytItem().ep, run = !!(ep && ep.running);
     const sv = el.querySelector('[data-mk-act="save"]'), rs = el.querySelector('[data-mk-act="reset"]'), ms = el.querySelector('.mk-msg');
     if (sv) sv.disabled = !dirty || M.busy || run; if (rs) rs.disabled = !dirty || M.busy;
@@ -1510,7 +1515,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
     const D = M.d, t = v && Number.isFinite(v.currentTime) ? v.currentTime : (M.t || 0), sel = M.list[M.sel];
     const on = M.list.map((x, i) => ({ x, i })).filter(({ x }) => !x.del && t >= x.a && t < x.b);
     const ghost = sel && !sel.del && !(t >= sel.a && t < sel.b) ? `<g opacity=".35">${mkSvg(D, sel)}</g>` : '';
-    st.querySelector('svg').innerHTML = `<rect x="2" y="${D.vy}" width="1076" height="${D.vh}" fill="none" stroke="#fff" stroke-opacity=".35" stroke-width="4" stroke-dasharray="18 14"/>${ghost}${on.map(({ x, i }) => `<g opacity="${i === M.sel ? 1 : 0.6}">${mkSvg(D, x)}</g>`).join('')}`;
+    st.querySelector('svg').innerHTML = `<defs><clipPath id="mkVa"><rect x="0" y="${D.vy}" width="1080" height="${D.vh}"/></clipPath></defs><rect x="2" y="${D.vy}" width="1076" height="${D.vh}" fill="none" stroke="#fff" stroke-opacity=".35" stroke-width="4" stroke-dasharray="18 14"/>${ghost}${on.map(({ x, i }) => `<g opacity="${i === M.sel ? 1 : 0.6}">${mkSvg(D, x)}</g>`).join('')}`;
     const tl = el.querySelector('#plMkTl'); if (tl) {
       const pct = x => (Math.max(0, Math.min(D.dur, x)) / (D.dur || 1) * 100).toFixed(2) + '%';
       tl.querySelector('.mk-ph').style.left = pct(t);
@@ -1531,6 +1536,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
         <p class="small" style="margin:0"><button type="button" class="pl-link" data-mk-act="seekA">▶ 이 구간 보기</button> · 숫자를 고치거나, 영상을 멈추고 <b>[</b> 지금부터 · <b>]</b> 지금까지</p></div>
         <label class="wide">화살표 이름표 글 <span class="small">(비우면 동그라미만)</span><input class="pl-input" data-mk-f="t" maxlength="12" value="${esc(m.t)}" placeholder="예: 미끼, 손목 컨트롤"></label>
         <label>동그라미 크기<input type="range" data-mk-f="r" min="0.065" max="0.24" step="0.005" value="${m.r}"></label>
+        ${runnerApi >= 76 ? `<label class="wide">모양<select class="pl-input" data-mk-f="look">${MK_LOOKS.map(([v, l]) => `<option value="${v}"${(m.look || 'ring') === v ? ' selected' : ''}>${l}</option>`).join('')}</select></label>` : ''}
         <label>이름표 쪽<select class="pl-input" data-mk-f="side">${MK_SIDES.map(([v, l]) => `<option value="${v}"${m.side === v ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
         <p class="wide"><button type="button" class="btn" data-mk-act="del">${m.del ? '되살리기' : '이 동그라미 빼기'}</button></p></div>` : '<p class="small">동그라미가 없어요. "＋ 동그라미 추가"로 넣으세요.</p>';
     el.innerHTML = `<section class="mk-box"><div class="mk-h"><b>동그라미 고치기</b><span class="small">영상을 틀어 놓고 보면서 고쳐요. 화면을 누르거나 끌면 동그라미가 그 자리로 가고, "지금부터 나오기 / 지금까지 보이기"로 나오는 시간을 정해요. 다 고치고 "다시 그리기"를 누르면 Claude 없이 바로 그려요. 점선 = 영상 칸.</span></div>
@@ -1556,7 +1562,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
     const M = MK[epId], key = M.key;
     runnerFetch(`/marks?ep=${encodeURIComponent(epId)}`).then(d => {
       if (M.key !== key) return;
-      M.d = d; M.list = d.marks.map(x => ({ k: x.k, a: +x.a, b: +x.b, t: x.t || '', r: +x.r || 0.11, side: x.side || 'auto', px: +x.px, py: +x.py, del: false }));
+      M.d = d; M.list = d.marks.map(x => ({ k: x.k, a: +x.a, b: +x.b, t: x.t || '', r: +x.r || 0.11, side: x.side || 'auto', look: x.look === 'spot' ? 'spot' : 'ring', px: +x.px, py: +x.py, del: false }));
       M.orig = JSON.stringify(M.list); M.sel = Math.min(M.sel || 0, Math.max(0, M.list.length - 1)); mkPaint(epId);
     }).catch(e => { if (M.key !== key) return; M.err = '동그라미를 못 불러왔어요: ' + (e.message || e); mkPaint(epId); });
   }
@@ -1571,7 +1577,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
       const d = e.shiftKey ? 40 : 10, dx = { ArrowLeft: -d, ArrowRight: d }[e.key] || 0, dy = { ArrowUp: -d, ArrowDown: d }[e.key] || 0; if (!dx && !dy) return;
       e.preventDefault(); c.m.px = Math.min(1080, Math.max(0, c.m.px + dx)); c.m.py = Math.min(1920, Math.max(0, c.m.py + dy)); mkStage(c.id); });
     el.addEventListener('input', e => { const f = e.target.dataset && e.target.dataset.mkF, c = cur(); if (!f || !c || !c.m) return;
-      const v = e.target.value; if (f === 't') c.m.t = v.replace(/[{}\\]/g, '').slice(0, 12); else if (f === 'r') c.m.r = +v; else if (f === 'side') c.m.side = v;
+      const v = e.target.value; if (f === 't') c.m.t = v.replace(/[{}\\]/g, '').slice(0, 12); else if (f === 'r') c.m.r = +v; else if (f === 'side') c.m.side = v; else if (f === 'look') c.m.look = v === 'spot' ? 'spot' : 'ring';
       else if (f === 'a' || f === 'b') { const x = Math.max(0, Math.min(c.M.d.dur, +v || 0)); c.m[f] = x; if (c.m.b < c.m.a + 0.3) { if (f === 'a') c.m.b = Math.min(c.M.d.dur, c.m.a + 0.3); else c.m.a = Math.max(0, c.m.b - 0.3); } }
       mkStage(c.id); });
     const vid = () => el.querySelector('#plMkStage video');
@@ -1599,7 +1605,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
         c.M.list.push({ k: -1, a: Math.max(0, a), b: Math.min(D.dur, Math.max(0, a) + 2), t: '', r: 0.11, side: 'auto', px: 540, py: D.vy + Math.round(D.vh / 2), del: false }); c.M.sel = c.M.list.length - 1; mkPaint(c.id); return; }
       if (act === 'del' && c.m) { if (c.m.k < 0 && !c.m.del) { c.M.list.splice(c.M.sel, 1); c.M.sel = Math.max(0, c.M.sel - 1); } else c.m.del = !c.m.del; mkPaint(c.id); return; }
       if (act === 'reset') { c.M.list = JSON.parse(c.M.orig); c.M.sel = Math.min(c.M.sel, Math.max(0, c.M.list.length - 1)); mkPaint(c.id); return; }
-      if (act === 'save') { const edits = c.M.list.map(x => ({ k: x.k, px: x.px, py: x.py, r: x.r, t: x.t, side: x.side, a: x.a, b: x.b, del: x.del }));
+      if (act === 'save') { const edits = c.M.list.map(x => ({ k: x.k, px: x.px, py: x.py, r: x.r, t: x.t, side: x.side, look: x.look || 'ring', a: x.a, b: x.b, del: x.del }));
         c.M.busy = true; mkStage(c.id);
         runnerFetch('/run', { ep: c.id, steps: ['aistyle'], marks: { edits } }).then(() => { toast('고친 동그라미로 다시 그려요 (Claude 없이, 1분 안팎).'); runnerRefresh(); })
           .catch(err => { c.M.busy = false; mkStage(c.id); toast(err.message); }); }
