@@ -1564,7 +1564,8 @@ ${lines.filter(Boolean).map(([a, sty, txt, layer = 1]) => `Dialogue: ${layer},${
 // 쇼츠 크기 1080x1920, 쇼츠 목록에서 잘 보이는 배치 (레퍼런스: 검은 바탕 위에 화면 폭을 꽉 채우는 큰 카피 → 그 아래 장면).
 // 목록 카드는 위아래를 조금 잘라서 (약 9:14) 글자는 y 160 아래에 둬요. 장면 띠는 본편 경기 화면과 같은 높이 (y 680~1440)
 const TW = 1080, TH = 1920, TY = 300, BB = [455, 175], VB = [680, 760];   // TY = 상단 카피 가운데 y, BB/VB = [시작 y, 높이]
-// 채널 포스터 썸네일 (MAT STORY 'B 파이트 포스터' 시안): 장면 하나 꽉 + 위 큰 크림 제목(Black Han Sans) + 빨간 막대 + 아래 프로필·채널명.
+// 채널 포스터 썸네일 (2026-12 사용자 지정 레퍼런스 @magseek 쇼츠): 장면 하나 꽉(대비 세게·따뜻한 시네마 톤) + 아래 1/3 에 두 줄 제목
+// (1줄 흰 수식어, 2줄 [[핵심 단어]] 크게 주황) · 프로필·채널명·막대·작은 줄 없음. 예: "멈출 줄 모르는 / [[폭주]]", "심판의 목을 / [[조른 이유]]".
 // 글꼴이 맥에 없어서 크롬으로 그려요 (웹 글꼴). 크롬이 없거나 실패하면 null → 기본 3단 배치로 그려요
 // 포스터 제목 한글 글꼴 (작업판에서 골라요). 사용자가 견본 12개 중 고른 5개 · 모두 무료·상업 이용 가능 (눈누 jsDelivr 웹폰트, file = 글꼴 파일 주소) css = 불러올 주소, ls = 190px 기준 자간, lh = 줄 간격
 export const THUMB_FONTS = {
@@ -1590,27 +1591,27 @@ export const THUMB_LATIN = {
 };
 export const THUMB_LATIN_DEFAULT = 'anton';
 const CHROME = process.env.FIELDNOTE_CHROME || ['/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', path.join(HOME, 'Applications/Google Chrome.app/Contents/MacOS/Google Chrome')].find(exists) || '';
-async function posterThumb(E, ctx, j, st, frame) {
+export async function posterThumb(E, ctx, j, st, frame) {
   if (!CHROME) { ctx.log('  크롬이 없어서 기본 썸네일 모양으로 그려요.'); return null; }
   const B = st.brand || {}, logo = brandAssetOf(E, 'logo'), h = t => String(t || '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   // 위 제목 두 줄: "/" 로 직접 나누거나, 아니면 가운데에 가까운 띄어쓰기에서 나눠요
   const raw = String(j.top || '').trim(); let lines = raw.includes('/') ? raw.split('/').map(x => x.trim()).filter(Boolean).slice(0, 2) : [raw];
   if (lines.length === 1 && /\s/.test(raw) && raw.replace(/\[\[|\]\]/g, '').length > 4) { const sp = [...raw.matchAll(/\s+/g)].map(m => m.index), mid = raw.length / 2, k = sp.sort((a, b) => Math.abs(a - mid) - Math.abs(b - mid))[0]; lines = [raw.slice(0, k).trim(), raw.slice(k).trim()]; }
-  const red = t => h(t).replace(/\[\[(.+?)\]\]/g, '<span style="color:#D3242E">$1</span>');
+  const hi = t => h(t).replace(/\[\[(.+?)\]\]/g, '<span>$1</span>');
   const url = f => 'file://' + encodeURI(f).replace(/#/g, '%23');
   const F = THUMB_FONTS[j.font] || THUMB_FONTS[THUMB_FONT_DEFAULT], LT = THUMB_LATIN[j.fontEn] || THUMB_LATIN[THUMB_LATIN_DEFAULT], k = n => (n / 190).toFixed(4) + 'em';
   const html = `<!doctype html><html><head><meta charset="utf-8"><link href="https://fonts.googleapis.com/css2?family=Anton&family=JetBrains+Mono:wght@500&display=block" rel="stylesheet">${F.css ? `<link href="${F.css}" rel="stylesheet">` : ''}${F.file ? `<style>@font-face{font-family:${F.family};src:url('${F.file}');font-weight:100 900;font-display:block}</style>` : ''}${LT.css ? `<link href="${LT.css}" rel="stylesheet">` : ''}
-<style>*{margin:0;padding:0;box-sizing:border-box}html,body{width:1080px;height:1920px;overflow:hidden;background:#100E0C}
-.kr{font-family:${LT.family ? LT.family + ',' : ''}${F.family},'Apple SD Gothic Neo',sans-serif;font-weight:${F.weight};letter-spacing:${k(F.ls)};color:#${B.cream || 'F1EBDD'};white-space:nowrap}
-#bg{position:absolute;inset:0;background:url("${url(frame)}") center/cover;filter:contrast(1.08) saturate(.85)}
-#sh{position:absolute;inset:0;background:linear-gradient(180deg,rgba(16,14,12,.96) 0%,rgba(16,14,12,.85) 30%,rgba(16,14,12,0) 52%,rgba(16,14,12,0) 70%,rgba(16,14,12,.92) 88%)}
-#av{position:absolute;left:70px;top:1540px;width:150px;height:150px;border-radius:50%;background:url("${logo ? url(logo) : ''}") center/cover #222;box-shadow:0 0 0 6px #100E0C,0 0 0 10px #${B.cream || 'F1EBDD'}}</style></head><body>
-<div id="bg"></div><div id="sh"></div>
-<div style="position:absolute;top:200px;left:70px;right:60px"><div id="t" class="kr" style="font-size:${Math.round(190 * (F.sz || 1))}px;line-height:${F.lh}">${lines.map(red).join('<br>')}</div>
-<div style="width:300px;height:26px;background:#${B.tape || 'D3242E'};margin:40px 0 34px"></div><div id="b" class="kr" style="font-size:${Math.round(84 * (F.sz || 1))}px">${h(String(j.bot || '').replace(/\[\[|\]\]/g, ''))}</div></div>
-${logo ? '<div id="av"></div>' : ''}<div style="position:absolute;left:${logo ? 250 : 70}px;top:1560px;color:#${B.cream || 'F1EBDD'}"><div style="font-family:Anton,Impact,sans-serif;font-size:64px;line-height:1;letter-spacing:1px">${h(st.name || '')}</div>
-<div style="font-family:'JetBrains Mono',Menlo,monospace;font-size:26px;letter-spacing:3px;opacity:.8;margin-top:10px">${h(String(st.handle || '').toUpperCase())}${B.tag ? ' · ' + h(B.tag) : ''}</div></div>
-<script>document.fonts.ready.then(()=>{for(const [id,max] of [['t',950],['b',950]]){const el=document.getElementById(id);let fs=parseFloat(el.style.fontSize);while(el.scrollWidth>max&&fs>40){fs-=4;el.style.fontSize=fs+'px'}}})</script></body></html>`;
+<style>*{margin:0;padding:0;box-sizing:border-box}html,body{width:1080px;height:1920px;overflow:hidden;background:#0B0A09}
+.kr{font-family:${LT.family ? LT.family + ',' : ''}${F.family},'Apple SD Gothic Neo',sans-serif;font-weight:${F.weight};letter-spacing:${k(F.ls)};white-space:nowrap;display:table;margin:0 auto;transform:skewX(-5deg)}
+#bg{position:absolute;inset:0;background:url("${url(frame)}") center/cover;filter:contrast(1.28) saturate(1.18) brightness(.96) sepia(.14)}
+#vg{position:absolute;inset:0;background:radial-gradient(ellipse 85% 70% at 50% 38%,rgba(0,0,0,0) 45%,rgba(0,0,0,.55) 100%)}
+#sh{position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.25) 0%,rgba(0,0,0,0) 18%,rgba(0,0,0,0) 48%,rgba(0,0,0,.6) 66%,rgba(0,0,0,.92) 100%)}
+#t1{color:#fff;font-size:${Math.round(150 * (F.sz || 1))}px;line-height:1.08;text-shadow:0 8px 0 rgba(0,0,0,.45),0 0 46px rgba(0,0,0,.85)}
+#t2{color:#FFA41B;font-size:${Math.round(250 * (F.sz || 1))}px;line-height:1.02;text-shadow:0 10px 0 rgba(0,0,0,.5),0 0 60px rgba(0,0,0,.9)}
+#t1 span,#t2 span{color:#FFA41B}</style></head><body>
+<div id="bg"></div><div id="vg"></div><div id="sh"></div>
+<div style="position:absolute;left:40px;right:40px;bottom:${lines.length > 1 ? 170 : 210}px">${lines.length > 1 ? `<div id="t1" class="kr">${hi(lines[0])}</div><div id="t2" class="kr">${lines[1].includes('[[') ? hi(lines[1]) : h(lines[1])}</div>` : `<div id="t2" class="kr" style="color:#fff">${lines[0].includes('[[') ? hi(lines[0]) : '<span>' + h(lines[0]) + '</span>'}</div>`}</div>
+<script>document.fonts.ready.then(()=>{for(const id of ['t1','t2']){const el=document.getElementById(id);if(!el)continue;let fs=parseFloat(getComputedStyle(el).fontSize);while(el.scrollWidth>990&&fs>40){fs-=4;el.style.fontSize=fs+'px'}}})</script></body></html>`;
   const hf = E.p('편집/AI썸네일.html'), png = E.p('편집/AI썸네일.png');
   fs.writeFileSync(hf, html); try { fs.unlinkSync(png); } catch {}
   try {
@@ -1707,7 +1708,7 @@ ${st.voice ? '카피 화자: ' + st.voice + '\n' : ''}프레임 시트를 Read �
 ${coarse.length ? `- 전체 영상 2초 간격 6x5 타일: 시트 k(1부터) 타일 i 의 시각 = ((k-1)*30 + i)*2 초\n${coarse.map(f => '  ' + f).join('\n')}\n` : ''}- 고른 구간 0.2초 간격 5x5 타일:
 ${plan.sheets || `원본 ${r1(plan.window[0])}초부터: 시트 k 타일 i 의 시각 = ${r1(plan.window[0])} + ((k-1)*25 + i)*0.2 초\n${fine.map(f => '  ' + f).join('\n')}`}
 x 는 그 프레임에서 인물이 있는 가로 위치(0=왼쪽 끝, 0.5=가운데, 1=오른쪽 끝). 썸네일은 쇼츠 세로 화면이라 장면 칸이 세로로 길어서(각 540x760) x 기준으로 잘라낸다.
-${(st.brand || {}).thumb === 'poster' ? '이 채널 썸네일은 왼쪽(left) 장면 하나만 화면 가득 크게 쓴다. left 는 인물이 크게 잡히고 동작이 가장 폭발적인 프레임으로 골라라. 상단 카피는 두 줄로 크게 들어간다 (띄어쓰기로 나뉨).\n' : ''}${myTop ? `상단 카피는 내가 정했다. 그대로 쓴다: "${myTop}"\n` : ''}${myBot ? `하단 카피는 내가 정했다. 그대로 쓴다: "${myBot}"\n` : ''}JSON 하나만 답해라: {"top":"","bot":"","color":"red|blue","left":{"t":원본초,"x":0.5,"why":""},"right":{"t":원본초,"x":0.5,"why":""}}`,
+${(st.brand || {}).thumb === 'poster' ? '이 채널 썸네일은 왼쪽(left) 장면 하나만 화면 가득 크게 쓴다 (격투 매거진 포스터 느낌). left 는 선수 얼굴·표정이 크게 보이고 몸이 부딪히는 순간(들어 올림·메치기·잡기 직전)의 프레임으로 골라라. 멀리서 찍힌 전체 화면보다 두 사람이 가까이 크게 잡힌 프레임. x 는 얼굴 쪽에 맞춘다.\n상단 카피(top)는 화면 아래쪽에 두 줄로 크게 들어간다: "1줄 / 2줄" 로 "/" 를 넣어 나눈다. 1줄 = 흰 수식어(4~9자, 예 "멈출 줄 모르는", "심판의 목을", "혼돈의"), 2줄 = 별명·사건 핵심 단어(2~5자, 주황으로 아주 크게, 예 "폭주", "조른 이유", "거인", "괴물"). 선수를 캐릭터처럼 부르는 별명형이 좋다 ("반칙왕의 폭주", "한물간 괴물"). 하단 카피(bot)는 썸네일에 안 들어가고 기록용 한 줄.\n' : ''}${myTop ? `상단 카피는 내가 정했다. 그대로 쓴다: "${myTop}"\n` : ''}${myBot ? `하단 카피는 내가 정했다. 그대로 쓴다: "${myBot}"\n` : ''}JSON 하나만 답해라: {"top":"","bot":"","color":"red|blue","left":{"t":원본초,"x":0.5,"why":""},"right":{"t":원본초,"x":0.5,"why":""}}`,
     x => { Object.assign(x, selected); if (myTop) x.top = myTop; if (myBot) x.bot = myBot; return !x.top || !x.bot ? 'top, bot 이 있어야 해요.' : !myTop && nos(x.top) > 12 ? `상단 카피가 ${nos(x.top)}자예요 (12자 이하).` : !myBot && nos(x.bot) > 16 ? `하단 카피가 ${nos(x.bot)}자예요 (16자 이하).`
       : /(그리고|그래서|했는데|하면서)/.test((myTop ? '' : x.top) + (myBot ? '' : x.bot)) ? '내용 설명형 단어가 있어요.' : [myTop ? '' : x.top, myBot ? '' : x.bot].some(t => nos(t) >= 7 && !/\s/.test(t)) ? '띄어쓰기가 없어요. 맞춤법대로 띄어 써라.' : !['red', 'blue'].includes(x.color) ? 'color 는 red 또는 blue.'
       : ![x.left, x.right].every(f => f && typeof f.t === 'number' && Number.isFinite(f.t) && f.t >= 0 && f.t < dur && typeof f.x === 'number' && Number.isFinite(f.x) && f.x >= 0 && f.x <= 1) ? `left/right 의 t 는 0~${Math.round(dur)}, x 는 0~1.` : [x.left, x.right].some((f, i) => !selected[i ? 'right' : 'left'] && !(plan.cuts || []).some(c => f.t >= +c.a && f.t < +c.b)) ? '본편에 포함된 컷 안에서 장면을 골라라.' : !Object.keys(selected).length && Math.abs(x.left.t - x.right.t) < 0.5 ? '왼쪽과 오른쪽은 다른 장면이어야 해요.' : ''; });
@@ -2000,7 +2001,7 @@ export async function thumbCopyIdeas(E, ctx, { lang = 'both', note = '', count =
   const research = exists(E.p('조사/research.md')) ? `사실은 조사 파일 ${E.p('조사/research.md')} 의 A·B 등급만 (Read 로 확인). ${st.check || ''}` : '확인 안 된 사실(이름·기록·대회)은 쓰지 않는다.';
   const j = await askClaude(E, ctx, `${skills(ctx, ['thumbnail-3tier'])}너는 ${st.genre} 쇼츠 채널${st.name ? ` "${st.name}"` : ''} 의 썸네일 카피라이터다.
 이번 할 일: 이 영상의 쇼츠 썸네일 카피 후보 ${count}개. 쇼츠 목록에서 스크롤을 멈추게 하는 한 방.
-${poster ? '- 썸네일 모양: 위 큰 제목(2줄, 줄마다 짧게, "/" 로 줄 나눔, [[단어]] 하나만 빨강 강조) + 그 아래 작은 한 줄.' : '- 썸네일 모양: 위 노랑 큰 카피 + 아래 빨강/파랑 띠 카피.'}
+${poster ? '- 썸네일 모양 (격투 매거진 포스터): 장면 하나 꽉 + 화면 아래쪽 두 줄 제목. top = "1줄 / 2줄", 1줄은 흰 수식어(4~9자), 2줄은 주황으로 아주 크게 들어갈 별명·사건 핵심 단어(2~5자). 예 "멈출 줄 모르는 / 폭주", "심판의 목을 / 조른 이유", "혼돈의 / 거인". bot 은 썸네일에 안 들어가는 보조 한 줄.' : '- 썸네일 모양: 위 노랑 큰 카피 + 아래 빨강/파랑 띠 카피.'}
 - 위(top): 결정적 순간·인물·반전 중 하나. 공백 빼고 12자 이하. 아래(bot): 궁금증·도발·답을 숨긴 한 줄, 공백 빼고 16자 이하.
 - 후보끼리 각도가 겹치지 않게: 인물 권위 / 숫자·기록 / 반전 / 질문 / 도발 / 직장인 시점(채널 화자) 처럼 서로 다르게.
 - 내용 설명형 문장 금지 (그리고/그래서/했는데/하면서 금지). 낚시성 거짓 금지 — 영상에 실제로 있는 장면만.

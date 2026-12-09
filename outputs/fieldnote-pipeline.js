@@ -1364,7 +1364,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
         <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px"><label>원본 초 <input id="plThTime" class="pl-input" type="number" min="0" step="0.1" value="${selected?.t || 0}" style="width:110px"></label><label>가로 위치 <input id="plThX" type="range" min="0" max="1" step="0.01" value="${selected?.x ?? 0.5}"></label><button type="button" class="btn" data-pl-thcapture ${off || !src ? 'disabled' : ''}>영상의 현재 장면 선택</button><button type="button" class="btn ghost" data-pl-thtime ${off ? 'disabled' : ''}>입력한 시각 선택</button></div>
       </details></div>`;
   }
-  // 채널 포스터 썸네일 미리보기 (MAT STORY 'B 파이트 포스터'): 실행기 posterThumb 와 같은 배치·글꼴
+  // 채널 포스터 썸네일 미리보기 (격투 매거진 포스터 · 레퍼런스 @magseek): 실행기 posterThumb 와 같은 배치·글꼴 — 아래 1/3 두 줄 (흰 수식어 / 주황 핵심 단어)
   function ytThPoster(box, ep, step, has, fileUrl, J) {
     if (!document.getElementById('fnPosterFonts')) { const l = document.createElement('link'); l.id = 'fnPosterFonts'; l.rel = 'stylesheet'; l.href = 'https://fonts.googleapis.com/css2?family=Anton&family=Black+Han+Sans&family=JetBrains+Mono:wght@500&display=swap'; document.head.appendChild(l); }
     const L = ep.brandLook || {}, cream = '#' + (L.cream || 'F1EBDD'), red = '#' + (L.tape || 'D3242E'), epId = ep.ep;
@@ -1373,35 +1373,34 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
     const key = JSON.stringify(chosen) + 'p' + ((scene && scene.mtime) || '') + ((src && src.mtime) || '');
     if (box.dataset.k !== key) {
       box.dataset.k = key;
-      const bg = chosen?.path ? `<img src="${esc(fileUrl(chosen))}" alt="선택한 장면" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:contrast(1.08) saturate(.85)">` : scene ? `<img src="${esc(fileUrl(scene))}" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:contrast(1.08) saturate(.85)">`
-        : src ? `<video muted playsinline preload="auto" data-th-f="0.35" src="${esc(fileUrl(src))}" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:contrast(1.08) saturate(.85)"></video>` : '';
+      const bg = chosen?.path ? `<img src="${esc(fileUrl(chosen))}" alt="선택한 장면" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:contrast(1.28) saturate(1.18) brightness(.96) sepia(.14)">` : scene ? `<img src="${esc(fileUrl(scene))}" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:contrast(1.28) saturate(1.18) brightness(.96) sepia(.14)">`
+        : src ? `<video muted playsinline preload="auto" data-th-f="0.35" src="${esc(fileUrl(src))}" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:contrast(1.28) saturate(1.18) brightness(.96) sepia(.14)"></video>` : '';
       const cq = px => (px / 10.8).toFixed(3) + 'cqw', crop = y => `<div style="position:absolute;left:0;right:0;top:${(y / 19.2).toFixed(3)}%;border-top:1px dashed rgba(255,255,255,.5)"></div>`;
       box.innerHTML = `<p class="small" style="margin:14px 0 6px"><b style="color:var(--text)">미리보기</b> — MAT STORY 채널 포스터 (세로 1080x1920). 쓰는 대로 바로 바뀌어요. 점선 밖은 쇼츠 목록에서 잘려요. ${chosen ? '장면은 방금 선택한 순간.' : scene ? '장면은 지금 썸네일 장면.' : '장면은 예시 (실제 장면은 Claude 가 골라요).'}</p>
         <div style="display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap"><div data-pv style="position:relative;width:min(270px,60%);aspect-ratio:9/16;background:#100E0C;container-type:inline-size;overflow:hidden;border-radius:10px;border:1px solid var(--line)">${bg}
-          <div style="position:absolute;inset:0;background:linear-gradient(180deg,rgba(16,14,12,.96) 0%,rgba(16,14,12,.85) 30%,rgba(16,14,12,0) 52%,rgba(16,14,12,0) 70%,rgba(16,14,12,.92) 88%)"></div>
-          <div style="position:absolute;top:${cq(200)};left:${cq(70)};right:${cq(60)}"><div data-th="top" style="font-family:'Black Han Sans','Apple SD Gothic Neo',sans-serif;letter-spacing:${cq(-2)};line-height:.98;color:${cream};white-space:nowrap"></div>
-            <div style="width:${cq(300)};height:${cq(26)};background:${red};margin:${cq(40)} 0 ${cq(34)}"></div><div data-th="bot" style="font-family:'Black Han Sans','Apple SD Gothic Neo',sans-serif;letter-spacing:${cq(-2)};color:${cream};white-space:nowrap"></div></div>
-          ${L.logo ? `<img alt="" src="${RUNNER}/brand?ep=${encodeURIComponent(epId)}&k=logo" style="position:absolute;left:${cq(70)};top:${cq(1540)};width:${cq(150)};height:${cq(150)};border-radius:50%;object-fit:cover;box-shadow:0 0 0 ${cq(6)} #100E0C,0 0 0 ${cq(10)} ${cream}">` : ''}
-          <div style="position:absolute;left:${cq(L.logo ? 250 : 70)};top:${cq(1560)};color:${cream}"><div style="font-family:Anton,Impact,sans-serif;font-size:${cq(64)};line-height:1;letter-spacing:${cq(1)}">${esc(L.name || '')}</div>
-            <div style="font-family:'JetBrains Mono',Menlo,monospace;font-size:${cq(26)};letter-spacing:${cq(3)};opacity:.8;margin-top:${cq(10)}">${esc(String(L.handle || '').toUpperCase())}${L.tag ? ' · ' + esc(L.tag) : ''}</div></div>${crop(120)}${crop(1800)}</div>
+          <div style="position:absolute;inset:0;background:radial-gradient(ellipse 85% 70% at 50% 38%,rgba(0,0,0,0) 45%,rgba(0,0,0,.55) 100%)"></div>
+          <div style="position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.25) 0%,rgba(0,0,0,0) 18%,rgba(0,0,0,0) 48%,rgba(0,0,0,.6) 66%,rgba(0,0,0,.92) 100%)"></div>
+          <div data-th="wrap" style="position:absolute;left:${cq(40)};right:${cq(40)};bottom:${cq(170)};text-align:center"><div data-th="t1" style="color:#fff;line-height:1.08;white-space:nowrap;transform:skewX(-5deg);text-shadow:0 ${cq(8)} 0 rgba(0,0,0,.45),0 0 ${cq(46)} rgba(0,0,0,.85)"></div><br><div data-th="t2" style="color:#FFA41B;line-height:1.02;white-space:nowrap;transform:skewX(-5deg);text-shadow:0 ${cq(10)} 0 rgba(0,0,0,.5),0 0 ${cq(60)} rgba(0,0,0,.9)"></div></div>
+          ${crop(120)}${crop(1800)}</div>
         <p class="small" data-th-note style="margin:0;max-width:260px"></p></div>`;
       box.querySelectorAll('video[data-th-f]').forEach(v => v.addEventListener('loadedmetadata', () => { v.currentTime = (v.duration || 0) * +v.dataset.thF; }, { once: true }));
     }
     const T = ytThumbDraft(ep), escH = t => String(t || '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
     const FK = TF_KO[T.font] || TF_KO.paperlogy, FE = TF_EN[T.fontEn] || TF_EN.anton; tfLoad(FK.file || FK.css); tfLoad(FE.css);
-    box.querySelectorAll('[data-th="top"],[data-th="bot"]').forEach(el => { el.style.fontFamily = tfFamily(FK, FE); el.style.fontWeight = FK.weight; el.style.letterSpacing = (FK.ls / 190).toFixed(4) + 'em'; });
+    box.querySelectorAll('[data-th="t1"],[data-th="t2"]').forEach(el => { el.style.fontFamily = tfFamily(FK, FE); el.style.fontWeight = FK.weight; el.style.letterSpacing = (FK.ls / 190).toFixed(4) + 'em'; });
     const raw = String(T.top || '').trim() || J.top || '위 제목 / 두 줄', real = !!(String(T.top || '').trim() || J.top);
     let lines = raw.includes('/') ? raw.split('/').map(x => x.trim()).filter(Boolean).slice(0, 2) : [raw];
     if (lines.length === 1 && /\s/.test(raw) && raw.replace(/\[\[|\]\]/g, '').length > 4) { const sp = [...raw.matchAll(/\s+/g)].map(m => m.index), mid = raw.length / 2, k = sp.sort((a, b) => Math.abs(a - mid) - Math.abs(b - mid))[0]; lines = [raw.slice(0, k).trim(), raw.slice(k).trim()]; }
-    const pv = box.querySelector('[data-pv]'), W = pv ? pv.clientWidth * 950 / 1080 : 0;
+    const pv = box.querySelector('[data-pv]'), W = pv ? pv.clientWidth * 990 / 1080 : 0;
     const fitEl = (el, px) => { el.style.fontSize = (px / 10.8) + 'cqw'; el.style.display = 'inline-block'; let f = px; while (W && el.scrollWidth > W + 1 && f > 40) { f -= 4; el.style.fontSize = (f / 10.8) + 'cqw'; } };
-    const top = box.querySelector('[data-th="top"]'), bot = box.querySelector('[data-th="bot"]');
-    if (top) { top.style.lineHeight = FK.lh; top.innerHTML = lines.map(l => escH(l).replace(/\[\[(.+?)\]\]/g, `<span style="color:${red}">$1</span>`)).join('<br>'); top.style.opacity = real ? 1 : .45; fitEl(top, Math.round(190 * (FK.sz || 1))); }
-    const bt = String(T.bot || '').trim() || J.bot || '아래 한 줄 (비우면 Claude)';
-    if (bot) { bot.textContent = bt.replace(/\[\[|\]\]/g, ''); bot.style.opacity = (String(T.bot || '').trim() || J.bot) ? 1 : .45; fitEl(bot, Math.round(84 * (FK.sz || 1))); }
+    const t1 = box.querySelector('[data-th="t1"]'), t2 = box.querySelector('[data-th="t2"]'), wrap = box.querySelector('[data-th="wrap"]'), org = t => escH(t).replace(/\[\[(.+?)\]\]/g, '<span style="color:#FFA41B">$1</span>');
+    if (t1 && t2) { const two = lines.length > 1; t1.style.display = two ? 'inline-block' : 'none'; t1.innerHTML = two ? org(lines[0]) : '';
+      const l2 = two ? lines[1] : lines[0]; t2.innerHTML = two && !l2.includes('[[') ? escH(l2) : l2.includes('[[') ? org(l2) : `<span style="color:#FFA41B">${escH(l2)}</span>`; t2.style.color = two ? '#FFA41B' : '#fff';
+      if (wrap) wrap.style.bottom = (two ? 170 : 210) / 10.8 + 'cqw'; wrap.style.opacity = real ? 1 : .45;
+      if (two) fitEl(t1, Math.round(150 * (FK.sz || 1))); fitEl(t2, Math.round(250 * (FK.sz || 1))); }
     const fk = T.font + T.fontEn; if (document.fonts && box.dataset.fw !== fk) { box.dataset.fw = fk; setTimeout(() => document.fonts.ready.then(() => ytThPrevMount()), 300); }
     const note = box.querySelector('[data-th-note]');
-    if (note) note.innerHTML = ['위 제목은 띄어쓰기에서 두 줄로 나뉘어요. 직접 나누려면 <b>/</b> (예: 전설의 / 방어).', '<b>[[단어]]</b> 는 빨강.', step('aithumb').status === 'done' && J.layout !== 'poster' ? '지금 썸네일은 예전 모양이에요. "다시 만들기"를 누르면 이 모양으로 다시 그려요.' : ''].filter(Boolean).join('<br>');
+    if (note) note.innerHTML = ['제목은 아래쪽 두 줄: 앞줄 흰 수식어, 뒷줄 주황 큰 핵심 단어. 직접 나누려면 <b>/</b> (예: 멈출 줄 모르는 / 폭주).', '<b>[[단어]]</b> 는 주황. 아래 한 줄은 썸네일에 안 들어가요.', step('aithumb').status === 'done' && J.layout !== 'poster' ? '지금 썸네일은 예전 모양이에요. "다시 만들기"를 누르면 이 모양으로 다시 그려요.' : ''].filter(Boolean).join('<br>');
   }
   function ytThPrevMount() {
     const box = document.getElementById('plThPrev'); if (!box) return;
