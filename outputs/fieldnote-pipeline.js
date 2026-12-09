@@ -1490,6 +1490,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
     if (sv) sv.disabled = !dirty || M.busy || run; if (rs) rs.disabled = !dirty || M.busy;
     if (ms) ms.textContent = m && mkCut(m) ? '⚠ 이름표가 화면 밖으로 잘려요. 동그라미를 옮기거나 이름표 쪽을 바꾸세요.' : M.busy ? '다시 그리는 중…' : run ? '다른 단계가 도는 중이에요. 끝나면 다시 그릴 수 있어요.' : dirty ? '고친 게 있어요. 다시 그려야 영상에 들어가요.' : '영상과 같아요.';
     const dl = el.querySelector('[data-mk-act="del"]'); if (dl && m) dl.textContent = m.del ? '되살리기' : '이 동그라미 빼기';
+    if (m) for (const f of ['a', 'b']) { const inp = el.querySelector(`[data-mk-f="${f}"]`); if (inp && inp !== document.activeElement) inp.value = (Math.round(m[f] * 10) / 10).toFixed(1); }
   }
   // 실시간: 영상이 도는 시각에 보이는 동그라미를 그대로 그려요 (고르는 중인 동그라미는 시간 밖이어도 흐리게 보여서 끌 수 있어요)
   function mkLive(el, M) {
@@ -1513,11 +1514,12 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
     if (!M.d) { el.innerHTML = '<section class="mk-box"><p class="small">동그라미 불러오는 중…</p></section>'; return; }
     const m = M.list[M.sel], D = M.d, n = v => (Math.round(v * 10) / 10).toFixed(1);
     const fields = m ? `<div class="mk-f">
+        <div class="wide mk-time"><b>보이는 시간</b><div class="mk-f"><label>나오는 시각 (초)<input class="pl-input" type="number" data-mk-f="a" min="0" max="${D.dur}" step="0.1" value="${n(m.a)}"></label>
+        <label>사라지는 시각 (초)<input class="pl-input" type="number" data-mk-f="b" min="0" max="${D.dur}" step="0.1" value="${n(m.b)}"></label></div>
+        <p class="small" style="margin:0"><button type="button" class="pl-link" data-mk-act="seekA">▶ 이 구간 보기</button> · 숫자를 고치거나, 영상을 멈추고 <b>[</b> 지금부터 · <b>]</b> 지금까지</p></div>
         <label class="wide">화살표 이름표 글 <span class="small">(비우면 동그라미만)</span><input class="pl-input" data-mk-f="t" maxlength="12" value="${esc(m.t)}" placeholder="예: 미끼, 손목 컨트롤"></label>
         <label>동그라미 크기<input type="range" data-mk-f="r" min="0.065" max="0.24" step="0.005" value="${m.r}"></label>
         <label>이름표 쪽<select class="pl-input" data-mk-f="side">${MK_SIDES.map(([v, l]) => `<option value="${v}"${m.side === v ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
-        <details class="wide mk-fine"><summary class="small">시간 숫자로 고치기 (세밀하게)</summary><div class="mk-f" style="margin-top:8px"><label>나오는 시각 (초)<input class="pl-input" type="number" data-mk-f="a" min="0" max="${D.dur}" step="0.1" value="${n(m.a)}"></label>
-        <label>사라지는 시각 (초)<input class="pl-input" type="number" data-mk-f="b" min="0" max="${D.dur}" step="0.1" value="${n(m.b)}"></label></div></details>
         <p class="wide"><button type="button" class="btn" data-mk-act="del">${m.del ? '되살리기' : '이 동그라미 빼기'}</button></p></div>` : '<p class="small">동그라미가 없어요. "＋ 동그라미 추가"로 넣으세요.</p>';
     el.innerHTML = `<section class="mk-box"><div class="mk-h"><b>동그라미 고치기</b><span class="small">영상을 틀어 놓고 보면서 고쳐요. 화면을 누르거나 끌면 동그라미가 그 자리로 가고, "지금부터 나오기 / 지금까지 보이기"로 나오는 시간을 정해요. 다 고치고 "다시 그리기"를 누르면 Claude 없이 바로 그려요. 점선 = 영상 칸.</span></div>
       <div class="mk-row"><div class="mk-col"><div class="mk-stage" id="plMkStage" tabindex="0" role="application" aria-label="동그라미 자리: 끌거나 화살표 키로 옮기기"><video muted playsinline preload="auto" src="${esc(mkFileUrl(epId, D.base || '편집/AI1차컷.mp4'))}"></video><span class="mk-ld small"></span><svg viewBox="0 0 1080 1920" aria-hidden="true"></svg></div>
@@ -1577,6 +1579,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
       const a0 = e.target.closest('[data-mk-act]') && e.target.closest('[data-mk-act]').dataset.mkAct;
       if (a0 === 'play') { const v = vid(); if (v) v.paused ? v.play() : v.pause(); return; }
       if (a0 === 'setA' || a0 === 'setB') { setAB(c, a0 === 'setA' ? 'a' : 'b'); return; }
+      if (a0 === 'seekA' && c.m) { seek(c, c.m.a); const v = vid(); if (v && v.paused) v.play().catch(() => {}); return; }
       if (a0 === 'addNow') { const D = c.M.d, t = Math.round((vid() ? vid().currentTime : c.M.t || 0) * 10) / 10, a = Math.max(0, Math.min(D.dur - 0.5, t));
         c.M.list.push({ k: -1, a, b: Math.min(D.dur, a + 1.5), t: '', r: 0.11, side: 'auto', px: 540, py: D.vy + Math.round(D.vh / 2), del: false }); c.M.sel = c.M.list.length - 1; c.M.t = a; mkPaint(c.id); toast('화면을 눌러 동그라미 자리를 정하세요.'); return; }
       const act = e.target.closest('[data-mk-act]') && e.target.closest('[data-mk-act]').dataset.mkAct; if (!act) return;
@@ -2871,6 +2874,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
 .mk-chip.on{border-color:var(--pc);background:color-mix(in srgb,var(--pc) 14%,transparent)}.mk-chip.del{text-decoration:line-through;opacity:.6}.mk-chip.add{border-style:dashed;color:var(--muted)}
 .mk-f{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.mk-f label{display:grid;gap:6px;font-size:14px;color:#c3c8cf}.mk-f .wide{grid-column:1/-1;margin:0}
 .mk-f input[type=range]{width:100%;min-height:40px;accent-color:var(--pc)}
+.mk-time{display:grid;gap:8px;padding:12px;border:1px solid var(--pc);border-radius:10px;background:color-mix(in srgb,var(--pc) 7%,transparent)}.mk-time>b{font-size:14px}
 .mk-go{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.mk-go .mk-msg{color:var(--muted)}
 .mk.off .mk-stage{cursor:not-allowed;opacity:.75}
 @media (max-width:640px){.mk-row{flex-direction:column;align-items:center}.mk-side{width:100%}.mk-f{grid-template-columns:1fr}}
