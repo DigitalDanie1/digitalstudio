@@ -1,6 +1,7 @@
 // AI 편집 (yt-wrestling 작업판): 하이라이트 1차 컷 -> 스타일 입히기 -> 자막. 판단은 이 맥의 Claude Code(claude -p), 그리기는 ffmpeg.
 // 단계: aicut(편집/AI컷.json, AI1차컷.mp4) -> aistyle(편집/AI완성.json 제목·라벨·팝업, AI스타일본.mp4) -> aisubs(자막 추가, AI완성.mp4)
 // 인트로·아웃트로는 모든 단계에서 후크로 다뤄요: 컷(첫 컷 intro, 마지막 컷 outro) / 스타일(위 제목) / 자막(0초 후크, 마지막 줄 후크).
+// 경기(레슬링) 쇼츠 규칙 (조회 데이터 2026-12): 25~35초 · 0초 = 가장 센 장면(넘기기·들기) 콜드오픈 → 되감기 · 0~1초 동작 위에 큰 제목 훅 글자 · 페르소나는 코멘트 한 줄 + 아웃트로 한 줄.
 import fs from 'node:fs';
 import os from 'node:os';
 import { spawn } from 'node:child_process';
@@ -14,16 +15,20 @@ const CLAUDE = process.env.FIELDNOTE_CLAUDE || [path.join(HOME, '.local/bin/clau
 const FONT = process.env.FIELDNOTE_AI_FONT || FONT_NAME;
 const W = 1080, H = 1920, VY = 470, VH = 970;   // 화면 틀: 경기 화면은 y=470 부터 1080x970
 // 채널마다: 무엇을 하이라이트로 보는지(kind), 말투, 브랜드. 로고·핸들이 없으면 인트로·아웃트로는 글자만 넣어요.
+// 경기 쇼츠 기본 길이 (작업판 길이 '알아서'): 30초, 25~35초 안
+export const SPORT_LEN = 30;
 const SPORT = {
   kind: 'sport',
   pick: '한 번에 보이는 결정적 기술(들어 던지기, 테이크다운, 폴, 역전), 점수판이 크게 바뀌는 순간, 관중/중계가 터지는 순간',
-  cut: `결정적 기술 하나를 중심으로 짠다.
-1) intro (후크, 1.5~3초): 맥락 설명 없이 제일 충격적인 순간부터. 첫 프레임부터 몸이 움직이고 있어야 한다.
+  cut: `결정적 기술 하나를 중심으로 짠다. 결말 먼저 → 되감기 (클라이맥스 콜드오픈).
+1) intro (후크, 1.5~3초): 0초 첫 프레임 = 가장 센 장면(넘기는·들어올리는 순간)의 한가운데. 몸이 공중에 떠 있거나 막 들리는 프레임에서 시작해 착지까지 보여 준다. 설명·셋업·악수·대기 장면은 여기 넣지 않고 뒤로 보낸다 (조회 데이터: 첫 5~7초에 셋업이 나오면 유지율이 100% → 60% 로 떨어졌다).
+1-1) 그다음에 되감기: 그 순간이 나오기까지의 셋업(누가·체급 차이·상황)을 짧게.
 2) 점수판/결과가 보이는 장면이 있으면 짧게 (role score, 1.5~3초)
 3) 같은 기술을 슬로우로 다시: 동작을 2~3단계(예: 낮추기 / 허리 감기 / 넘기기)로 나눠 단계마다 컷 하나 (role slow, step 에 단계 이름). speed 는 0.15~0.5, 단계 하나가 출력에서 4~7초가 되게.
 4) 기술 뒤 반응/세리머니가 있으면 원속도 (role after)
 5) outro (후크, 2~4초): 다시 보고 싶게. 마지막 프레임이 intro 첫 프레임으로 이어지는 루프가 기본.
-전체 출력 길이는 30~50초.`,
+전체 출력 길이는 25~35초 (시청자는 길이와 상관없이 15~30초에서 나간다. 길게 끌지 않는다).
+소재: 경기 영상이 본편이다 (남녀 대결·체급 차이·해외 레전드가 잘 된다). 직접 찍은 훈련 장면은 넣더라도 맨 끝 2~3초만 (훈련 영상이 본편인 쇼츠는 80% 넘게 넘겨졌다).`,
   roles: 'intro|score|slow|after|outro',
   who: '선수/팀/대회. 누가 어느 쪽인지는 싱글릿 글씨·색·점수판 이름 같은 화면 근거로만 정하고 근거를 괄호로 적어라. 확실하지 않으면 빈칸',
   check: '1차 컷의 who 와 moments 의 선수 구분(누가 누구를 넘겼는지, 누가 이겼는지)은 틀릴 수 있다. 조사 결과와 프레임(싱글릿 글씨·색)으로 다시 확인한다.',
@@ -51,6 +56,7 @@ const TALK_RULES = ['자막과 문장은 모두 한국어로만. 영어 문장�
 export const AI_STYLES = {
   'yt-mat': { ...SPORT, genre: '레슬링', name: 'MAT STORY', handle: '@matstoryhq', logo: '브랜드/matstory_avatar.png', logoAlt: '브랜드/matstory_logo.png', watermark: ['MAT', 'STORY'],
     // 채널 애셋(프로필 구두·레슬링화 + 배너 MAT/STORY·빨간 막대): ~/Desktop/유투브/브랜드 의 투명 PNG, 없으면 예전처럼 글자·옛 로고로
+    outroLine: '퇴근하고 매트 가는 30대가 매주 분석합니다', outroLineEn: 'A 30-something office worker breaks down wrestling every week',
     brand: { corner: '브랜드/matstory_corner.png', mascot: '브랜드/matstory_mascot.png', mark: '브랜드/matstory_mark.png', lockup: '브랜드/matstory_lockup.png', handle: '브랜드/matstory_handle.png', tape: 'D3242E', cream: 'F1EBDD', thumb: 'poster', tag: '퇴근 후 분석' }, yellow: 'FFD600', red: 'FF3B30', tone: '반말, 짧고 세게. 레슬링을 모르는 사람도 알아듣게. 위 제목 2줄 끝에 "ㄷㄷ" 가능.',
     // 화자: 채널이 아니라 퇴근하고 매트에 가는 30대 직장인 생활체육 레슬러 (MAT STORY | Wrestling Breakdowns After Work)
     voice: `이 채널은 방송·해설 채널이 아니라, 퇴근하고 매트에 가는 30대 직장인 생활체육 레슬러 한 사람이 운영한다 (20대 후반에 레슬링을 시작한 일반인, 주 5회 운동).
@@ -60,6 +66,7 @@ export const AI_STYLES = {
 - 30대 아재 감성이 이 채널의 정체성이다: 몸이 예전 같지 않은 걸 아는 사람의 자조("이제 이거 하면 이틀 앓음", "20대 때 나였으면 했다"), 가끔 아재개그 한 줄, 젊은 선수 보고 감탄하는 삼촌 시선. 그렇다고 꼰대처럼 훈계하지 않는다.
 - 가르치려 들지 않고 같이 보는 사람처럼. 선수는 존중한다.
 - 내 경험처럼 쓰는 말은 직장인 레슬러라면 누구나 겪는 수준까지만. 대회 성적·숫자·특정 일화는 지어내지 않는다.
+- 페르소나는 영상 소재가 아니라 덧입히는 층이다: 경기 영상 위에 이 사람의 한 줄 코멘트 하나(예: "직접 해보면 이게 진짜 어려운 이유") + 아웃트로 한 줄("퇴근하고 매트 가는 30대가 매주 분석합니다") 정도만. 화면의 주인공은 경기 속 선수다.
 - 영어로 쓸 때도 같은 사람: "a tired 30-something office worker who wrestles after work". e.g. "Tried this after work. My back said no.", "Pros make it look easy. Monday me can't."` },
   'yt-christian': { ...TALK, genre: '기독교 해설', name: '', handle: '', logo: '브랜드/christian_logo.png', watermark: null, yellow: '3DE0C0', red: 'FFFFFF', cta: '0E1B33', rules: TALK_RULES,
     tone: '존댓말, 차분하지만 단호하게. 성경과 교리는 쉬운 말로. 이단성 주장에는 날카롭게, 교단의 공식 판단과 의견은 나눠서. 사람을 조롱하지 않는다.' },
@@ -165,7 +172,8 @@ const engOf = st => ENGINES[st.kind === 'sport' ? 'sport' : 'talk'];
 const TAGS = 'SETUP(누가·어디서·뭘 하는지) · DOUBT(주인공을 의심/모름) · TAUNT(도발·자신감 선언) · TRY(시도, 위기처럼 보이는 순간) · MONEY(압도·결정적 순간) · REACT(주변·상대 리액션 얼굴/소리) · ESCALATE(판이 커지는 정보: 더 센 상대, 남은 시간, 숫자) · REVEAL(정체·권위·진짜 요지 공개) · PUNCH(한 줄로 닫는 대사·개그·교훈)';
 const engList = st => Object.entries(engOf(st)).map(([k, e]) => `- ${k} (${e.name}): ${e.how}`).join('\n');
 // 1) 장면 고를 때: 재료(태그)부터 찾고 엔진 하나를 정한다
-const AJAE_PICK = `[MAT STORY 장면 고르기 = 30대 직장인 아재 레슬러의 눈] 같은 힘이면 이 사람이 "이거 나다" 할 재료를 먼저 고른다: 나이·체력 격차, 숨이 차는 순간, 일반인·동호인이 프로·메달리스트를 상대하는 장면, 지쳐도 다시 들어가는 순간, 따라 해 볼 만한 한 동작, 끝나고 웃거나 밥 먹는 사람 냄새 나는 장면.
+const AJAE_PICK = `[MAT STORY 소재 우선순위 — 조회 데이터 기준] 잘 된 쇼츠는 전부 경기 영상이었다: 남녀 대결 > 체급 차이(작은 선수가 큰 선수를 넘김) > 해외 레전드의 결정적 장면. MONEY 는 넘기는·들어올리는 순간이 화면에 크게 보이는 것을 먼저 고른다. 훈련·드릴 장면은 본편 재료로 고르지 않는다 (넣더라도 끝 2~3초).
+[MAT STORY 장면 고르기 = 30대 직장인 아재 레슬러의 눈] 같은 힘이면 이 사람이 "이거 나다" 할 재료를 먼저 고른다: 나이·체력 격차, 숨이 차는 순간, 일반인·동호인이 프로·메달리스트를 상대하는 장면, 지쳐도 다시 들어가는 순간, 따라 해 볼 만한 한 동작, 끝나고 웃거나 밥 먹는 사람 냄새 나는 장면.
 주의: 30대 아재는 영상 밖에서 보는 화자(나)다. 영상 속 인물을 '아재'·'일반인'으로 지어내지 마라. 영상 속 인물이 누구인지(예: 프로 선수, 체육관 수강생)는 화면 자막·이름표·말에서 확인된 대로만 쓰고, 모르면 모른다. 작업 제목·메모에 '아재'·'예시' 같은 말이 있어도 그건 말투 지시일 뿐 영상 내용이 아니다. 서사 질문은 영상 속 사실로 세우고, 아재 눈은 고르는 기준과 말투에만 쓴다.`;
 const AJAE_CUT = `- [MAT STORY] 숨 몰아쉬는 얼굴, 지쳐 눕는 순간, 끝나고 웃는 장면처럼 사람 냄새 나는 컷을 승·결에 하나 이상 넣는다. 셀프체크에 하나 더: 30대 직장인 아재가 "이거 나다" 할 순간이 있나.`;
 const brainPick = st => `[편집 뇌] 가장 센 한 장면만 고르지 마라. 서사 재료를 찾는다.
@@ -176,12 +184,12 @@ ${engList(st)}
 ${st.voice ? AJAE_PICK + '\n' : ''}재료는 원본 여기저기 흩어져 있어도 된다 (예: 12분의 도발 대사 + 20분의 스파링 + 28분의 소감). MONEY 가 없으면 그 영상은 약하다고 why 에 적는다.`;
 // 2) 컷 짤 때: 비트 배분·컷 규칙·셀프체크
 const brainCut = (st, T) => {
-  const L = T || 45, sec = p => Math.max(1, Math.round(L * p));
+  const L = T || (st.kind === 'sport' ? SPORT_LEN : 45), sec = p => Math.max(1, Math.round(L * p));
   return `[편집 뇌] 원본 시간순으로 줄이지 마라. 서사 질문 하나를 세우고 그 답으로 닫히게 재조립한다. 엔진 (하나만, 섞지 않는다):
 ${engList(st)}
 태그: ${TAGS}
 비트 배분 (출력 ${L}초 기준): hook 0~2초 / 기 약 ${sec(0.15)}초 (SETUP + DOUBT·TAUNT) / 승 약 ${sec(0.3)}초 (TRY → 첫 MONEY → REACT) / 전 약 ${sec(0.35)}초 (ESCALATE → 가장 큰 MONEY → REACT) / 결 약 ${sec(0.15)}초 (REVEAL·PUNCH).
-- hook: 정체공개·반전 계열이면 결의 REVEAL 대사를 맨 앞에 붙인다 (콜드오픈, 본편 결에서 같은 장면이 다시 나와 회수된다). 나머지는 가장 센 MONEY 를 0.8~2초만 보여 주고 결론은 숨긴다.
+- hook: 정체공개·반전 계열이면 결의 REVEAL 대사를 맨 앞에 붙인다 (콜드오픈, 본편 결에서 같은 장면이 다시 나와 회수된다). ${st.kind === 'sport' ? '경기(sport)는 결말 먼저: 가장 센 MONEY(넘기는·들어올리는 순간)를 0초 첫 프레임부터 착지까지 원속도로 1.5~3초 보여 주고, 그다음 기에서 되감아 셋업을 보여 준다. 0~3초에 셋업·설명·정지 화면을 넣지 않는다.' : '나머지는 가장 센 MONEY 를 0.8~2초만 보여 주고 결론은 숨긴다.'}
 - 컷마다 beat(hook|기|승|전|결)와 tag 를 붙인다. 첫 컷 = hook(intro), 마지막 컷 = 결(outro). beat 순서는 hook → 기 → 승 → 전 → 결 로만 간다.
 - 일반 컷은 출력 2.5초 이하. MONEY 만 예외 (원속도 한 번 + 슬로우 한 번 가능).
 - MONEY 바로 다음 컷은 REACT (리액션 얼굴·관중). 액션 → 리액션이 한 세트.
@@ -189,7 +197,7 @@ ${engList(st)}
 - 0.7초 넘게 아무 일도 안 일어나는 구간은 넣지 않는다. 같은 각도 3컷 연속 금지.
 - 마지막 컷은 얼굴(주인공이나 리액션한 사람)로 끝내는 것이 기본. 얼굴이 없으면 intro 첫 프레임으로 이어지는 루프.
 - 아래 장르 규칙(슬로우 단계, 말 끊지 않기 등)은 MONEY 를 보여 주는 방법이다. 이 비트 순서 안에서 쓴다.
-${st.voice ? AJAE_CUT + '\n' : ''}셀프체크 (하나라도 아니면 다시 짠다): 질문을 한 문장으로 쓸 수 있나 / 0~2초에 결과 예고나 최고 장면이 나오나 / 전에서 판이 커지나 / 결이 한 줄(대사·개그·교훈)로 닫히나 / 원본 시간순 그대로가 아닌가.`;
+${st.voice ? AJAE_CUT + '\n' : ''}셀프체크 (하나라도 아니면 다시 짠다): 질문을 한 문장으로 쓸 수 있나 / ${st.kind === 'sport' ? '0초 첫 프레임이 넘기는·들어올리는 동작 한가운데인가 (셋업·정지 화면이 아닌가) / 전체가 25~35초인가 /' : '0~2초에 결과 예고나 최고 장면이 나오나 /'} 전에서 판이 커지나 / 결이 한 줄(대사·개그·교훈)로 닫히나 / 원본 시간순 그대로가 아닌가.`;
 };
 // 3) 이후 단계(제목·자막·인트로/아웃트로·썸네일)가 보는 서사 요약
 export function storyTxt(plan) {
@@ -491,7 +499,8 @@ async function aicut(E, ctx) {
   const tr = transcript(E, info), trTxt = tr ? '영어 중계 자막(원본 시각):\n' + tr : '(중계 자막 없음)';
   const BR = briefOf(E); if (BR) ctx.log(`내 기획대로 잘라요: "${BR.length > 80 ? BR.slice(0, 80) + '…' : BR}"`);
   // 쇼츠 길이 (작업판에서 고른 목표 초) · 하이라이트 찾기로 만든 에피소드는 고른 구간 안에서만 봐요
-  const T = +E.s.target >= 10 ? Math.min(180, Math.round(+E.s.target)) : 0, tol = T ? Math.max(3, Math.round(T * 0.1)) : 0;
+  // 길이를 '알아서'(0)로 두면 경기(sport)는 30초 ±5 (25~35초, 조회 데이터: 15~30초에서 나감)
+  const T0 = +E.s.target >= 10 ? Math.min(180, Math.round(+E.s.target)) : 0, T = T0 || (st.kind === 'sport' ? SPORT_LEN : 0), tol = T0 ? Math.max(3, Math.round(T * 0.1)) : T ? 5 : 0;
   const rgs = (Array.isArray(info.ranges) ? info.ranges : []).map(r => rangeSecs(r)).filter(([a, b]) => Number.isFinite(a) && Number.isFinite(b) && b > a).map(([a, b]) => [Math.max(0, a - 2), Math.min(dur, b + 2)]);
   const span = rgs.length ? [Math.min(...rgs.map(x => x[0])), Math.max(...rgs.map(x => x[1]))] : [0, dur], spanDur = span[1] - span[0];
   let win = span, picks = rgs.length > 1 ? rgs : null, story = null;
@@ -586,6 +595,7 @@ JSON 하나만 답해라:
       if (!BR) for (let i = 1; i < c.length; i++) if (BEATS.indexOf(c[i].beat) < BEATS.indexOf(c[i - 1].beat)) return `${i + 1}번째 컷 beat 순서가 거꾸로예요 (hook → 기 → 승 → 전 → 결).`;
       if (!BR && c.length >= 5 && !c.some(x => x.beat === '전')) return '전(판이 커지는 구간) 컷이 없어요.';
       if (!BR && !dr.length && c.length >= 4 && c.every((x, i) => !i || +x.a >= +c[i - 1].a)) return '원본 시간순 그대로예요. hook 은 뒤쪽 장면을 앞으로 당겨야 해요.';
+      if (!BR && st.kind === 'sport' && !/MONEY/i.test(String(c[0].tag || ''))) return '첫 컷(hook)은 가장 센 MONEY(넘기는·들어올리는 순간)여야 해요. 결말 먼저 보여 주고 셋업은 뒤로 (콜드오픈 → 되감기).';
       for (const [i, x] of c.entries()) {
         if (!(+x.b > +x.a)) return `${i + 1}번째 컷의 b 가 a 보다 커야 해요.`;
         if (x.a < 0 || x.b > dur + 0.5) return `${i + 1}번째 컷이 영상 길이(0~${r1(dur)}초)를 벗어나요.`;
@@ -1337,6 +1347,8 @@ export function normalizeBrandStyle(value) {
 }
 export const normalizeSeriesNo = v => Number.isInteger(+v) && +v > 0 && +v < 1000 ? +v : 0;
 const IN_D = 2.2, OUT_D = 3.2;
+// 경기(sport) 쇼츠: 인트로를 본편 앞에 따로 붙이지 않고 본편 첫 IN_D 초 동작 장면 위에 훅 문장을 얹어요 (정지 카드·흰 섬광 없이, 0초 첫 프레임부터 글자가 보이게).
+const introOver = st => st.kind === 'sport';
 // 작업판 미리보기용: 인트로·아웃트로 글 색·테이프 (aibrand 와 같은 값)
 export function brandAssetOf(E, k) { const st = styleOf(E), B = st.brand || {}, root = E.homeRoot || path.join(HOME, 'Desktop/유투브');
   return k === 'logo' ? brandFile(root, st.logo, st.logoAlt) : k === 'lockup' ? brandFile(root, B.lockup) : k === 'handle' ? brandFile(root, B.handle) : null; }
@@ -1382,13 +1394,18 @@ ${storyTxt(plan)}
 [편집 뇌] 인트로는 서사 질문을 던지고(답은 숨긴다), 아웃트로는 결의 펀치를 되받아 질문으로 돌려준다 (예: 인트로 "올림픽 챔피언을 / [[못 알아본]] 외국인들" → 아웃트로 "결국 알아본 방법은? / 댓글로 맞혀 봐").
 사실은 조사 파일 ${E.p('조사/research.md')} 의 A·B 등급만 쓴다 (Read 로 확인). ${st.check}
 말투: ${st.tone}
-${st.voice ? '화자: ' + st.voice + '\n' : ''}${SER ? `시리즈: ${SER.tag}${serNo ? ' #' + serNo : ''} (${SER.name}) — ${SER.tone} 인트로 화면에 시리즈 이름이 따로 붙으니 문장에 시리즈 이름은 쓰지 않는다.\n` : ''}- 인트로: 0.1초 만에 스크롤을 멈추게 하는 한 방. 결과·숫자·반전·질문 중 하나. 인사·채널 소개·"오늘은" 금지. l1 은 짧은 도발(10자 이내), l2 는 핵심 한 방(12자 이내). 강조 단어 하나만 [[단어]].
-- 아웃트로: 끝까지 본 사람이 다시 보거나 구독하게 만드는 한 방. l1 은 여운/반전/질문(12자 이내), l2 는 다음 편 예고나 떡밥(12자 이내), cta 는 구독 유도 한 줄(14자 이내, 예: "구독하고 다음 기술 보기").
+${st.voice ? '화자: ' + st.voice + '\n' : ''}${SER ? `시리즈: ${SER.tag}${serNo ? ' #' + serNo : ''} (${SER.name}) — ${SER.tone} 인트로 화면에 시리즈 이름이 따로 붙으니 문장에 시리즈 이름은 쓰지 않는다.\n` : ''}- 인트로: 0.1초 만에 스크롤을 멈추게 하는 한 방. 결과·숫자·반전·질문 중 하나. 인사·채널 소개·"오늘은" 금지. l1 은 짧은 도발(10자 이내), l2 는 핵심 한 방(12자 이내). 강조 단어 하나만 [[단어]].${introOver(st) ? `
+  이 인트로 문장은 영상 0~1초에 경기 동작 위로 크게 뜨는 제목 훅이다 (따로 된 정지 카드가 아니다). 업로드 제목과 같은 말로, 의문형·과장형으로 쓴다. 남녀 대결·체급 차이·레전드면 그 대비를 숫자로 (예: "남자 99% / [[정리하는]] 여자 레슬러", "60kg가 / [[100kg]]를 던졌다?").` : ''}
+- 아웃트로: 끝까지 본 사람이 다시 보거나 구독하게 만드는 한 방. l1 은 여운/반전/질문(12자 이내), l2 는 다음 편 예고나 떡밥(12자 이내), ${st.outroLine && !String(myO.cta || '').trim() ? `cta 는 채널 고정 문장 "${st.outroLine}" 이 들어간다 (빈 문자열로 둔다)` : 'cta 는 구독 유도 한 줄(14자 이내, 예: "구독하고 다음 기술 보기")'}.
 JSON 하나만 답해라: {"intro":{"l1":"","l2":""},"outro":{"l1":"","l2":"","cta":""}}${fixed}`,
     x => { if (!x.intro || !x.outro) return 'intro, outro 가 있어야 해요.'; mergeMy(x); const okL = (k, f, n) => String((k === 'intro' ? myI : myO)[f] || '').trim() || short(x[k][f], n);
-      return !okL('intro', 'l1', 12) || !okL('intro', 'l2', 14) ? '인트로 문장이 너무 길어요.' : !okL('outro', 'l1', 14) || !okL('outro', 'l2', 14) || !okL('outro', 'cta', 16) ? '아웃트로 문장이 너무 길어요.' : ''; });
+      return !okL('intro', 'l1', 12) || !okL('intro', 'l2', 14) ? '인트로 문장이 너무 길어요.' : !okL('outro', 'l1', 14) || !okL('outro', 'l2', 14) || (!st.outroLine && !okL('outro', 'cta', 16)) ? '아웃트로 문장이 너무 길어요.' : ''; });
   mergeMy(j);
+  // 페르소나는 덧입히는 층: Claude 가 쓸 때 아웃트로 마지막 한 줄은 채널 고정 문장 (내가 cta 를 직접 쓰면 그걸로)
+  if (st.outroLine && !String(myO.cta || '').trim()) j.outro.cta = st.outroLine;
   }
+  if (st.outroLine && !String(j.outro.cta || '').trim()) j.outro.cta = st.outroLine;
+  const OVER = introOver(st);
   j.style = brandStyle; if (SER) j.series = { id: brandStyle.intro, no: serNo };
   writeJson(E.p('편집/AI인트로아웃트로.json'), j);
   prog({ stage: 'intro', info: [['인트로 후크', [j.intro.l1, j.intro.l2].join(' / ')], ['아웃트로 후크', [j.outro.l1, j.outro.l2, j.outro.cta].filter(Boolean).join(' / ')]] });
@@ -1419,7 +1436,7 @@ ${lines.filter(Boolean).map(([a, sty, txt, layer = 1]) => `Dialogue: ${layer},${
     const isImpact = style === 'impact', isAnalysis = style === 'analysis';
     const red = '&H4640ED&', white = '&HF5F5F5&';
     const ink = t => String.raw`{\c${white}}` + esc(t).replace(/\[\[(.+?)\]\]/g, (_, word) => String.raw`{\c${red}}${word}{\c${white}}`);
-    const line = (t, y, size, accent = false, center = false) => [0, 'Mid', String.raw`{\an${center ? 5 : 7}\pos(${center ? 540 : 84},${y})\fs${fit(t, size)}\bord0\shad1\fad(100,0)${accent ? String.raw`\c` + red : ''}}` + (accent ? esc(t).replace(/\[\[|\]\]/g, '') : ink(t))];
+    const line = (t, y, size, accent = false, center = false) => [0, 'Mid', String.raw`{\an${center ? 5 : 7}\pos(${center ? 540 : 84},${y})\fs${fit(t, size)}\bord${OVER && intro ? 6 : 0}\shad1${OVER && intro ? '' : '\\fad(100,0)'}${accent ? String.raw`\c` + red : ''}}` + (accent ? esc(t).replace(/\[\[|\]\]/g, '') : ink(t))];
     const name = st.name || '', handle = st.handle || '';
     const lines = isImpact
       ? [line(text.l1, 330, 112, false, true), line(text.l2, 510, 144, true, true), line(name, 1500, 64, false, true), line(handle, 1590, 38, false, true)]
@@ -1469,6 +1486,7 @@ ${lines.filter(Boolean).map(([a, sty, txt, layer = 1]) => `Dialogue: ${layer},${
       if (mascot) { extra = ['-loop', '1', '-t', String(d), '-i', mascot];
         vf += `[bg];[1:v]scale=760:-1,format=rgba,fade=in:st=0.25:d=0.1:alpha=1[ms];[bg][ms]overlay=x='-60':y='H-h+40+max(0\\,0.42-t)*1500':eval=frame`; }   // 아래에서 쑥 올라와요
     }
+    if (OVER) { lines = lines.map(l => l && l[1] !== 'Small' ? [0, l[1], String(l[2]).replace(/\\fad\(\d+,0\)/g, ''), ...l.slice(3)] : l); vf = vf.replace(',fade=in:st=0:d=0.16:color=white', ''); }   // 0초 첫 프레임부터 훅 글자 + 동작 (흰 섬광 없이)
     const assPath = E.p('편집/AI인트로.ass');
     fs.writeFileSync(assPath, ass(d, lines.filter(Boolean)));
     ctx.log(`시리즈 인트로 그리는 중… (${tag})`);
@@ -1488,8 +1506,8 @@ ${lines.filter(Boolean).map(([a, sty, txt, layer = 1]) => `Dialogue: ${layer},${
   ctx.log('인트로 그리는 중…');
   const inHd = TAPE && handleImg ? `[2:v]${fadeIn(0.5)}[hd];[lv][hd]overlay=x='(W-w)/2':y='1500-h/2'[lv2];[lv2]` : '[lv]';
   await ff(['-ss', '0', '-t', String(IN_D), '-i', E.p('편집/AI1차컷.mp4'), ...logoIn(IN_D), ...(TAPE && handleImg ? stillIn(handleImg, IN_D) : []), '-filter_complex',
-    `[0:v]crop=${W}:${VH}:0:${VY},scale=w='${H}*16/9*(1+0.05*t)':h=-2:eval=frame,crop=${W}:${H},eq=brightness=-0.13:saturation=1.25,fade=in:st=0:d=0.18:color=white,fps=30,setsar=1[bg];` +
-    `[1:v]${logoF(TAPE ? 330 : 470, 0.45)}[lg];[bg][lg]overlay=x='(W-w)/2':y='${TAPE ? 1300 : 1290}-h/2':eval=frame[lv];${inHd}subtitles=filename='${q(inAss)}':fontsdir='${fd}',format=yuv420p[v];` +
+    `[0:v]crop=${W}:${VH}:0:${VY},scale=w='${H}*16/9*(1+0.05*t)':h=-2:eval=frame,crop=${W}:${H},${OVER ? 'eq=brightness=-0.05:saturation=1.15' : 'eq=brightness=-0.13:saturation=1.25,fade=in:st=0:d=0.18:color=white'},fps=30,setsar=1[bg];` +
+    (OVER ? '[bg]null[lv];' : `[1:v]${logoF(TAPE ? 330 : 470, 0.45)}[lg];[bg][lg]overlay=x='(W-w)/2':y='${TAPE ? 1300 : 1290}-h/2':eval=frame[lv];`) + `${inHd}subtitles=filename='${q(inAss)}':fontsdir='${fd}',format=yuv420p[v];` +
     `[0:a]aresample=48000,aformat=channel_layouts=stereo,afade=t=out:st=${IN_D - 0.3}:d=0.3[a]`,
     '-map', '[v]', '-map', '[a]', '-t', String(IN_D), '-c:v', 'libx264', '-crf', '19', '-preset', 'veryfast', '-c:a', 'aac', '-b:a', '160k', E.p('편집/AI인트로.mp4')], liveCtx(ctx, E, 'aibrand', '인트로 그리는 중', IN_D, prog));
   }
@@ -1517,13 +1535,14 @@ ${lines.filter(Boolean).map(([a, sty, txt, layer = 1]) => `Dialogue: ${layer},${
   }
   await prog.snap(ctx, '편집/AI아웃트로.mp4', OUT_D * 0.7, '아웃트로');
   prog({ stage: 'join' });
-  ctx.log('인트로 + 본편 + 아웃트로 붙이는 중…');
+  ctx.log(OVER ? `본편 첫 ${IN_D}초를 훅 글자 얹은 장면으로 바꾸고 아웃트로 붙이는 중…` : '인트로 + 본편 + 아웃트로 붙이는 중…');
   const norm = i => `[${i}:v]fps=30,scale=${W}:${H},setsar=1,format=yuv420p[v${i}];[${i}:a]aresample=48000,aformat=channel_layouts=stereo[a${i}]`;
-  await ff(['-i', E.p('편집/AI인트로.mp4'), '-i', E.p(MAIN), '-i', E.p('편집/AI아웃트로.mp4'), '-filter_complex',
+  await ff(['-i', E.p('편집/AI인트로.mp4'), ...(OVER ? ['-ss', String(IN_D)] : []), '-i', E.p(MAIN), '-i', E.p('편집/AI아웃트로.mp4'), '-filter_complex',
     `${norm(0)};${norm(1)};${norm(2)};[v0][a0][v1][a1][v2][a2]concat=n=3:v=1:a=1[v][a]`,
-    '-map', '[v]', '-map', '[a]', '-c:v', 'libx264', '-crf', '19', '-preset', 'veryfast', '-c:a', 'aac', '-b:a', '160k', '-movflags', '+faststart', E.p('편집/AI최종.mp4')], liveCtx(ctx, E, 'aibrand', '인트로 + 본편 + 아웃트로 붙이는 중', IN_D + OUT_D + plan.duration, prog));
-  ctx.log(`완성: 편집/AI최종.mp4 (인트로 ${IN_D}초 + 본편 ${plan.duration}초 + 아웃트로 ${OUT_D}초)`);
-  prog({ stage: 'done', live: null, info: [['길이', `인트로 ${IN_D}초 + 본편 ${plan.duration}초 + 아웃트로 ${OUT_D}초`]] });
+    '-map', '[v]', '-map', '[a]', '-c:v', 'libx264', '-crf', '19', '-preset', 'veryfast', '-c:a', 'aac', '-b:a', '160k', '-movflags', '+faststart', E.p('편집/AI최종.mp4')], liveCtx(ctx, E, 'aibrand', '인트로 + 본편 + 아웃트로 붙이는 중', (OVER ? 0 : IN_D) + OUT_D + plan.duration, prog));
+  const lenTxt = OVER ? `본편 ${plan.duration}초 (첫 ${IN_D}초에 훅 글자) + 아웃트로 ${OUT_D}초` : `인트로 ${IN_D}초 + 본편 ${plan.duration}초 + 아웃트로 ${OUT_D}초`;
+  ctx.log(`완성: 편집/AI최종.mp4 (${lenTxt})`);
+  prog({ stage: 'done', live: null, info: [['길이', lenTxt]] });
 }
 
 // ---------- 7. 썸네일: 예쁘게 말고 3단 원색 대비 (상단 노랑 카피 / 액션·리액션 위아래 2분할 / 하단 빨강·파랑 반전 카피) ----------
@@ -1816,7 +1835,7 @@ async function aidraft(E, ctx) {
   const st = styleOf(E), info = source(E), dur = (await probe(info.file, ctx)).duration;
   if (!dur) throw new StepError('영상 길이를 못 읽었어요.');
   delete E.s.draft;
-  const T = +E.s.target >= 10 ? Math.min(180, Math.round(+E.s.target)) : 0, sLo = T ? Math.max(8, Math.round(T * 0.6)) : 15, sHi = T ? Math.round(T * 1.3) : 40, tMax = (T ? Math.round(T * 1.6) + 5 : 60) + 25;
+  const T = (+E.s.target >= 10 ? Math.min(180, Math.round(+E.s.target)) : 0) || (st.kind === 'sport' ? SPORT_LEN : 0), sLo = T ? Math.max(8, Math.round(T * 0.6)) : 15, sHi = T ? Math.round(T * 1.3) : 40, tMax = (T ? Math.round(T * 1.6) + 5 : 60) + 25;
   const tr = transcript(E, info), eks = Object.keys(engOf(st));
   ctx.log(info.parts ? `원본 ${info.parts.length}개 합본을 2초 간격으로 훑어봐요…` : '전체 영상을 2초 간격으로 훑어봐요…');
   const coarse = await sheets(E, ctx, info.file, 'coarse', 0, dur, 0.5, 6, 5, 320);
