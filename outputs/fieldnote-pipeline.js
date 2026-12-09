@@ -489,20 +489,22 @@
   YT_LOOK_MOCKS['yt-steps'] = '<i class="lm-v"></i><i class="lm-a" style="top:6%;left:16%;right:16%;padding:2px 0;background:#000;color:#fff;font-size:5px;font-weight:800">1. 낮추기</i><i class="lm-a lm-sub" style="top:80%;left:0;right:0">낮게 시작해요</i>';
   YT_LOOK_MOCKS['yt-words'] = '<i class="lm-v"></i><i class="lm-a lm-wd" style="top:58%;left:0;right:0">머리를 <u style="color:#3EE6FF">낮추고</u></i>';
   YT_LOOK_MOCKS['yt-tags'] = '<i class="lm-v"></i><i class="lm-a" style="top:70%;left:12%;right:12%;padding:3px 0;border-radius:99px;background:#1E88FF;color:#fff;font-size:5.5px;font-weight:800">이 기술 보세요</i>';
-  YT_LOOK_MOCKS['yt-replay'] = '<i class="lm-v"></i><i class="lm-a" style="top:64%;left:0;right:0;font-size:5.5px;font-weight:900;color:#FFD400;text-shadow:-1px 0 #000,1px 0 #000,0 1px #000,0 -1px #000">준비됐어?</i><i class="lm-a" style="top:76%;left:0;right:0;font-size:3.5px;font-weight:800;opacity:.6">MAT STORY</i>';
-  YT_LOOK_MOCKS['yt-breakdown'] = '<i class="lm-v"></i><i class="lm-a" style="top:5%;right:4%;padding:1px 2px;background:#FFD600;color:#000;font-size:3.5px;font-weight:800">SLOW</i><i class="lm-a lm-sub" style="top:80%;left:0;right:0">① 낮추기</i>';
-  YT_LOOK_MOCKS['yt-top5'] = '<i class="lm-a" style="inset:0;background:#3a3f4a"></i><i class="lm-a" style="top:4%;left:0;right:0;font-size:8px;font-weight:900">TOP 3</i><i class="lm-a" style="top:12%;left:0;right:0;font-size:6px;font-weight:900;color:#FF3B30">"들어 던지기"</i><i class="lm-v" style="top:22%;bottom:46%"></i><i class="lm-a" style="top:58%;left:12%;font-size:5px;font-weight:800;text-align:left;line-height:1.5">1.<br>2. 허리 감기<br>3. 낮추기</i>';
-  YT_LOOK_MOCKS['yt-wordpop'] = '<i class="lm-v"></i><i class="lm-a" style="top:58%;left:0;right:0;font-size:9px;font-weight:900;color:#fff;text-shadow:-1px 0 #1E6BFF,1px 0 #1E6BFF,0 1px #1E6BFF,0 -1px #1E6BFF">펀치</i>';
-  YT_LOOK_MOCKS['yt-post'] = '<i class="lm-a" style="inset:0;background:#fff"></i><i class="lm-a" style="top:5%;left:6%;width:9px;height:9px;border-radius:50%;background:#FF7A1A"></i><i class="lm-a" style="top:5.5%;left:22%;font-size:3.5px;font-weight:800;color:#000;text-align:left">MAT STORY</i><i class="lm-a" style="top:15%;left:0;right:0;font-size:5.5px;font-weight:900;color:#000;line-height:1.3">충격받는<br>레전드 기술</i><i class="lm-v" style="top:26%;bottom:29%"></i><i class="lm-a" style="top:62%;left:0;right:0;font-size:4.5px;font-weight:800;color:#FFD400;text-shadow:-1px 0 #000,1px 0 #000">(순식간에)</i><i class="lm-a" style="top:76%;left:8%;right:8%;font-size:4px;color:#222;text-align:left">● 이 속도가 말이 안 됨</i>';
+  // MAT STORY 브랜드 틀 미니 화면 (84x150, 시안 스타일시안_v2 와 같은 배치). 영어 큰 글씨 = Impact 계열
+  const IMP = "font-family:Impact,'Anton','Arial Narrow',sans-serif;font-weight:400;letter-spacing:.1px";
+  YT_LOOK_MOCKS['yt-mat'] = `<i class="lm-a" style="inset:0;background:#0B0B0C"></i><i class="lm-a" style="top:5%;left:7%;padding:0 2px;background:#D3242E;color:#fff;font-size:4px;${IMP}">BREAKDOWN #2</i><i class="lm-a" style="top:10.5%;left:7%;font-size:8px;color:#fff;${IMP}">WATCH THE <span style="color:#D3242E">HIPS</span></i><i class="lm-a" style="top:18.5%;left:7%;font-size:3.6px;color:#c4c4c4;font-weight:700">다리 말고 허리를 봐</i><i class="lm-v" style="top:24.5%;bottom:25%;filter:grayscale(1)"></i><i class="lm-a" style="top:24.5%;left:0;padding:0 2px;background:#D3242E;color:#fff;font-size:6px;${IMP}">01</i><i class="lm-a" style="top:65%;left:20%;right:20%;padding:1px 0;background:rgba(11,11,12,.85);border-left:1.5px solid #D3242E;font-size:4px;font-weight:800">허리부터 잡아요</i>`;
+  YT_LOOK_MOCKS['yt-replay'] = `<i class="lm-v" style="filter:saturate(1.4)"></i><i class="lm-a" style="top:5%;left:6%;padding:0 3px;background:#FFD600;color:#000;font-size:6.5px;transform:rotate(-5deg);${IMP}">NO WAY #3</i><i class="lm-a" style="top:58%;left:0;right:0;font-size:10px;line-height:1;color:#fff;text-shadow:-.6px 0 #000,.6px 0 #000,0 .6px #000,0 -.6px #000;${IMP}">HE JUST<br><span style="color:#FFD600">LIFTS HIM</span></i><i class="lm-a" style="bottom:3%;right:3%;width:14px;height:14px;border-radius:50%;background:#EE1F21"></i>`;
+  YT_LOOK_MOCKS['yt-post'] = `<i class="lm-a" style="inset:0;background:#F3EAD6 repeating-linear-gradient(transparent 0 4.6px,#C9D6E6 4.6px 5px)"></i><i class="lm-a" style="top:4%;left:6%;width:8px;height:8px;border-radius:50%;background:#EE1F21"></i><i class="lm-a" style="top:4.6%;left:18%;font-size:4px;color:#0B0B0C;${IMP}">MAT STORY</i><i class="lm-a" style="top:4.6%;left:45%;padding:0 1.5px;background:#2F6BFF;color:#fff;font-size:3px;${IMP}">9-TO-5 REACTS</i><i class="lm-a" style="top:13%;left:7%;font-size:5px;font-weight:900;color:#0B0B0C;text-align:left;line-height:1.3">레슬링 3개월 차가<br>이걸 <span style="color:#2F6BFF">따라 하면</span></i><i class="lm-v" style="top:28%;bottom:30%;left:6%;right:6%;border:1px solid #0B0B0C;box-shadow:2px 2px 0 #2F6BFF"></i><i class="lm-a" style="top:75%;left:6%;width:52%;padding:2px 0;background:#fff;border:1px solid #2F6BFF;border-radius:3px;color:#0B0B0C;font-size:3.8px;font-weight:800">월요일 아침의 나</i><i class="lm-a" style="top:73%;right:6%;width:13px;height:13px;border-radius:50%;background:#EE1F21"></i>`;
+  YT_LOOK_MOCKS['yt-top5'] = `<i class="lm-a" style="inset:0;background:#26201f"></i><i class="lm-a" style="top:3%;left:7%;font-size:10px;color:#fff;${IMP}">TOP <span style="color:#EE1F21">3</span></i><i class="lm-a" style="top:12.5%;left:7%;font-size:4px;color:#F3EAD6;font-weight:800">들어 던지기</i><i class="lm-v" style="top:22%;bottom:46%"></i><i class="lm-a" style="top:57%;left:6%;right:6%;height:36%;background:#F3EAD6;transform:rotate(-.8deg)"></i><i class="lm-a" style="top:59%;left:10%;font-size:2.8px;color:#0B0B0C;font-weight:800">MAT STORY 출근부</i><i class="lm-a" style="top:65%;left:10%;font-size:4.2px;color:#0B0B0C;font-weight:800;text-align:left;line-height:1.75"><span style="color:#EE1F21">1</span> 허리 감아 들기<br>2 ? ? ?<br>3 ? ? ?</i><i class="lm-a" style="top:65%;right:11%;padding:0 1.5px;border:.8px solid #EE1F21;color:#EE1F21;font-size:4px;transform:rotate(-12deg);${IMP}">MVP</i>`;
   const ytLookMock = id => (YT_LOOK_MOCKS[id] ? `<span class="lm" aria-hidden="true">${YT_LOOK_MOCKS[id]}</span>` : '');
   // 기술 동그라미 (레슬링 AI 편집의 모든 스타일 공통, 실행기 ai.mjs markDraw 와 같은 모양): 손그림 타원이 쓱 그려지고 ← 화살표 + 이름표
   // 미니 화면(84x150) 좌표. 동그라미 자리 = 그 스타일의 영상 칸 가운데쯤. 리플레이·분석 룩은 흰 빛, 나머지는 노랑.
-  const YT_MARK_AT = { 'yt-mat': [66, 80], 'yt-top5': [50, 56], 'yt-post': [50, 70], ref: [46, 78] };
-  const YT_MARK_GLOW = new Set(['yt-replay', 'yt-breakdown']);
+  const YT_MARK_AT = { 'yt-mat': [60, 72], 'yt-top5': [50, 56], 'yt-post': [52, 63], ref: [46, 78] };
+  const YT_MARK_GLOW = new Set(['yt-replay', 'yt-wordpop']);
+  const YT_MARK_COL = { 'yt-mat': '#D3242E', 'yt-breakdown': '#D3242E', 'yt-replay': '#FFD600', 'yt-wordpop': '#FFD600', 'yt-post': '#2F6BFF', 'yt-top5': '#EE1F21' };
   function ytMarkSvg(id, label = '미끼') {
     const [cx, cy] = YT_MARK_AT[id] || [50, 74], rx = 12, ry = 9.5, n = 36, a0 = -2.2, pts = [];
     for (let k = 0; k <= n; k++) { const t = a0 + (2 * Math.PI + 0.45) * k / n, w = 1 + 0.035 * Math.sin(3 * t + 0.6) + 0.02 * k / n; pts.push(`${(cx + rx * w * Math.cos(t)).toFixed(1)} ${(cy + ry * w * Math.sin(t)).toFixed(1)}`); }
-    const glow = YT_MARK_GLOW.has(id), col = glow ? '#fff' : '#FFD600', ay = (cy - ry * 0.35).toFixed(1), tip = cx - rx - 2;
+    const glow = YT_MARK_GLOW.has(id), col = YT_MARK_COL[id] || '#FFD600', ay = (cy - ry * 0.35).toFixed(1), tip = cx - rx - 2;
     return `<svg class="lm-mk${glow ? ' glow' : ''}" viewBox="0 0 84 150" preserveAspectRatio="none" aria-hidden="true"><path class="mk-o" pathLength="1" d="M${pts.join('L')}" stroke="${col}"/><g class="mk-l" fill="${col}"><path d="M${tip} ${ay}l-4 -2.3v1.6h-7v1.4h7v1.6z" stroke="#000" stroke-width=".4"/><text x="${tip - 12.5}" y="${(+ay + 2.2).toFixed(1)}" text-anchor="end">${esc(label)}</text></g></svg>`;
   }
   const ytLookMockMk = id => (YT_LOOK_MOCKS[id] ? `<span class="lm" aria-hidden="true">${YT_LOOK_MOCKS[id]}${ytMarkSvg(id)}</span>` : '');
@@ -510,7 +512,7 @@
   function ytMarkPv(pick, refLooks) {
     const r = isRef(pick) ? refLooks.find(x => x.id === pick) : null;
     const scr = r ? `<span class="lm" aria-hidden="true"><img src="https://i.ytimg.com/vi/${esc(r.vid)}/oar2.jpg" alt="" loading="lazy" style="width:100%;height:100%;object-fit:cover">${ytMarkSvg('ref')}</span>` : ytLookMockMk(pick);
-    const col = r ? '레퍼런스 강조색 (분석한 색)' : YT_MARK_GLOW.has(pick) ? '흰 선 + 빛 번짐' : '노란 선';
+    const col = r ? '가장 가까운 MAT STORY 틀의 색' : { 'yt-mat': '빨간 선', 'yt-replay': '노란 선 + 빛 번짐', 'yt-post': '파란 선', 'yt-top5': '빨간 선' }[pick] || '노란 선';
     return `<div class="ya-mkpv"><div class="ya-mkpv-s">${scr}</div><div class="ya-mkpv-t"><b>이렇게 보여요 · 기술 동그라미</b><span class="small">기술이 들어가는 순간(미끼·손목 잡기·발 넣기·허리 감기·엘보 핀치)마다 그 부위에 동그라미가 쓱 그려지고, 화살표와 이름표가 붙어요. 모든 스타일에 똑같이 들어가요.</span><span class="small">슬로우 컷마다 1개 · 영상 전체 2~5개 · 하나에 1~2.5초 · 선 색: ${col}</span><span class="small">자리와 이름은 스타일 입히기 때 Claude 가 프레임을 보고 정해요. 움직임이 적은 순간에 얹어요.</span></div></div>`;
   }
   const ytLooks = () => (runnerData && runnerData.looks && runnerData.looks.length ? runnerData.looks : YT_LOOKS);
@@ -957,13 +959,15 @@
   // 인트로·아웃트로는 모든 단계에서 후크: 1차 컷(첫 컷 intro·마지막 컷 outro) / 스타일(위 제목) / 자막(0초 후크·마지막 줄 후크)
   // AI 편집 작업판을 쓰는 채널 → 그 채널의 AI 편집 스타일(룩). 실행기 runner/ai.mjs 의 CH_STYLE 과 같아요.
   const AI_CH = { 'yt-wrestling': 'yt-mat', 'yt-wrestling-kr': 'yt-mat', 'yt-christian': 'yt-christian', 'yt-politics': 'yt-politics' };
-  // 레슬링 AI 편집에서 더 고를 수 있는 쇼츠 스타일 (레퍼런스 쇼츠를 본뜬 틀). 실행기 runner/ai.mjs 의 AI_STYLES 와 같아요.
+  // 레슬링 AI 편집의 MAT STORY 브랜드 틀 4개 (실행기 runner/ai.mjs 의 AI_STYLES skin 과 같아요). yt-mat 이 기본.
+  // yt-breakdown · yt-wordpop 은 예전 영상용 별칭 (hidden): 고르는 판에는 안 나오고, 그 영상은 BREAKDOWN · NO WAY 로 그려져요.
   const YT_AI_LOOKS = [
-    { id: 'yt-replay', name: '리플레이 룩', desc: '꽉 찬 경기 화면 + 짧은 노란 말자막 + 결정적 순간 링 + 제목 없음 · 참고: TAKEDOWN 쇼츠 1,310만 회', ref: 'https://www.youtube.com/shorts/OEZ-90bZ_cI' },
-    { id: 'yt-breakdown', name: '기술 분석 룩', desc: '꽉 찬 화면 + 핵심 부위에 빛나는 링·화살표 + ①②③ 해설 자막 + SLOW 표시 · 참고: Fight Lab 브레이크다운 150만 회', ref: 'https://www.youtube.com/shorts/J2pl5sWroxA' },
-    { id: 'yt-top5', name: '랭킹 룩', desc: '위 "TOP 3" + 빨간 키워드 + 흐린 배경 위 경기 화면 + 아래 순위 목록이 하나씩 채워짐 · 참고: MMA Hub Top 5 146만 회', ref: 'https://www.youtube.com/shorts/sShsZ2ZUUZM' },
-    { id: 'yt-wordpop', name: '한 단어 자막 룩', desc: '꽉 찬 화면 + 가운데 한 단어씩 튀어나오는 흰 자막(파란 테두리) + 빨간 화살표·노란 링 · 참고: USAFightv KO 쇼츠', ref: 'https://www.youtube.com/shorts/VpVzuEsavCQ' },
-    { id: 'yt-post', name: '게시물 룩', desc: '흰 바탕 + 로고·채널명 + 검은 굵은 제목 2줄 + 가운데 영상(노란 자막) + 아래 채널 한마디 카드 · 참고: 격랭커 심권호 쇼츠 38만 회', ref: 'https://www.youtube.com/shorts/09-OQisO3Hw' },
+    { id: 'yt-mat', name: '🔍 BREAKDOWN 필름룸', desc: '흑백 경기 화면 + 빨간 BREAKDOWN 꼬리표 + 왼쪽 정렬 굵은 제목 + 슬로우 단계 번호 01·02 + 먹색 띠 자막 · 기술 해설 (기본)', slow: true },
+    { id: 'yt-replay', name: '🔥 NO WAY 풀스크린', desc: '꽉 찬 컬러 화면 + 노란 NO WAY 도장 + 크고 굵은 자막(강조어 노랑) + 오른쪽 아래 캐릭터 · 말도 안 되는 한 방', slow: false },
+    { id: 'yt-post', name: '😂 REACTS 노트', desc: '크림 줄노트 + 프로필·파란 REACTS 꼬리표 + 테두리 영상 카드 + 캐릭터 말풍선 한마디 · 퇴근 후 리액션', slow: true },
+    { id: 'yt-top5', name: '📋 출근부 랭킹', desc: '위 TOP N + 아래 크림 출근부 카드에 순위가 한 칸씩 찍히고 1위에 빨간 MVP 도장', slow: false },
+    { id: 'yt-breakdown', name: '🔍 BREAKDOWN 필름룸', desc: '', hidden: true },
+    { id: 'yt-wordpop', name: '🔥 NO WAY 풀스크린', desc: '', hidden: true },
   ];
   const AI_LOOKS = [...Object.values(AI_CH), ...YT_AI_LOOKS.map(l => l.id)];
   const isRef = id => /^ref-[\w-]{11}$/.test(id || '');
@@ -1200,8 +1204,8 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
 
   // ===== 스타일 입히기 미리보기: 1차 컷 영상 위에 고른 스타일의 틀·위 제목 2줄(입력하는 대로)·예시 라벨·동그라미·SLOW·로고·출처 =====
   // 좌표는 실행기 ai.mjs 와 같아요 (1080x1920, mat: 경기 화면 y470~1440, 제목 y262·354 84px, 로고 1050,1424, 출처 y1466)
-  const ST_LAY = { mat: { vy: 470, vh: 970, bg: '#000' }, full: { vy: 0, vh: 1920, bg: '#000' }, rank: { vy: 430, vh: 608, bg: '#111' }, post: { vy: 500, vh: 866, bg: '#fff' } };
-  const lookLay = id => ({ 'yt-replay': 'full', 'yt-breakdown': 'full', 'yt-wordpop': 'full', 'yt-top5': 'rank', 'yt-post': 'post' })[id] || 'mat';
+  const ST_LAY = { mat: { vy: 470, vh: 970, bg: '#0B0B0C' }, full: { vy: 0, vh: 1920, bg: '#000' }, rank: { vy: 430, vh: 608, bg: '#111' }, post: { vy: 540, vh: 800, bg: '#F3EAD6' } };
+  const lookLay = id => ({ 'yt-replay': 'full', 'yt-wordpop': 'full', 'yt-top5': 'rank', 'yt-post': 'post' })[id] || 'mat';
   function ytStPrevMount() {
     const box = document.getElementById('plStPrev'); if (!box) return;
     const epId = box.dataset.ep, ep = (runnerData && runnerData.episodes || []).find(e => e.ep === epId); if (!ep) return;
@@ -1209,6 +1213,11 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
     const cut = has('aicut', '편집/AI1차컷.mp4'); if (!cut) { box.innerHTML = ''; return; }
     const lay = lookLay(ep.look), L = ST_LAY[lay], T = ytTitleDraft(ep), FR = ep.aiFrame || {};
     const BL = ep.brandLook || {}, Y = '#' + (BL.yellow || 'FFD600'), R = '#' + (BL.red || 'FF3B30');
+    // MAT STORY 틀 색 (실행기 skin 과 같아요): 위 두 줄 색·강조색·정렬, 동그라미 색, 경기 화면 흑백
+    const SK = { mat: { c1: '#fff', a1: '#D3242E', c2: '#c4c4c4', a2: '#D3242E', left: 60, imp: 1, s2: 50, ring: '#D3242E', lab: '#D3242E', gray: 1 },
+      full: { c1: '#fff', a1: Y, c2: Y, a2: '#fff', imp: 1, ring: '#FFD600', lab: R }, post: { c1: '#0B0B0C', a1: '#2F6BFF', c2: '#0B0B0C', a2: '#2F6BFF', left: 72, ring: '#2F6BFF', lab: '#2F6BFF' },
+      rank: { c1: '#fff', a1: '#EE1F21', c2: '#F3EAD6', a2: '#EE1F21', left: 60, imp: 1, s2: 62, ring: '#EE1F21', lab: '#EE1F21' } }[lay];
+    const IMPF = "font-family:Impact,'Anton','Arial Narrow',sans-serif;font-weight:400;letter-spacing:0;";
     const hi = (t, base, acc) => esc(t || '').replace(/\[\[(.+?)\]\]/g, `<span style="color:${acc}">$1</span>`);
     const l1 = T.l1 || FR.l1 || '', l2 = T.l2 || FR.l2 || '', auto = !T.l1 && !T.l2;
     const credit = (String(ep.note || '').split('·').pop() || '').trim() || '원본 채널';
@@ -1221,13 +1230,13 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
         <div style="width:270px;height:480px;border-radius:18px;overflow:hidden;position:relative;flex:none;box-shadow:0 0 0 1px var(--line)">
           <div style="width:1080px;height:1920px;transform:scale(.25);transform-origin:0 0;position:absolute;left:0;top:0;background:${L.bg};font-family:-apple-system,'Apple SD Gothic Neo','Pretendard',sans-serif">
             <div style="position:absolute;left:0;top:${L.vy}px;width:1080px;height:${L.vh}px;overflow:hidden">
-              <video src="${esc(ytSrc(ep, cut.path, cut.mtime))}" muted autoplay loop playsinline style="position:absolute;width:${vw}px;height:${vh}px;left:${(1080 - vw) / 2}px;top:${L.vh / 2 - 955 * k}px;object-fit:fill"></video></div>
-            <div data-sp="l1" style="position:absolute;left:0;width:1080px;top:${lay === 'full' ? 150 : lay === 'post' ? 250 : 262}px;transform:translateY(-50%);text-align:center;font-size:84px;font-weight:900;letter-spacing:-2px;color:${lay === 'post' ? '#111' : Y};${lay === 'full' ? 'text-shadow:0 4px 14px #000,0 0 6px #000;' : ''}white-space:nowrap"></div>
-            <div data-sp="l2" style="position:absolute;left:0;width:1080px;top:${lay === 'full' ? 245 : lay === 'post' ? 350 : 354}px;transform:translateY(-50%);text-align:center;font-size:84px;font-weight:900;letter-spacing:-2px;color:${lay === 'post' ? '#111' : R};${lay === 'full' ? 'text-shadow:0 4px 14px #000,0 0 6px #000;' : ''}white-space:nowrap"></div>
-            ${ex(`<div style="background:${R};color:#fff;font-size:50px;font-weight:800;padding:6px 18px">선수 이름 (팀)</div><div style="background:rgba(48,48,48,.8);color:#fff;font-size:36px;padding:4px 18px;display:inline-block">대회 · 체급</div>`, `left:44px;top:${L.vy + 35}px`)}
+              <video src="${esc(ytSrc(ep, cut.path, cut.mtime))}" muted autoplay loop playsinline style="${SK.gray ? 'filter:grayscale(1);' : ''}position:absolute;width:${vw}px;height:${vh}px;left:${(1080 - vw) / 2}px;top:${L.vh / 2 - 955 * k}px;object-fit:fill"></video></div>
+            <div data-sp="l1" style="position:absolute;left:${SK.left || 0}px;width:${1080 - 2 * (SK.left || 0)}px;top:${lay === 'full' ? 330 : lay === 'post' ? 330 : lay === 'rank' ? 130 : 262}px;transform:translateY(-50%);text-align:${SK.left ? 'left' : 'center'};font-size:84px;font-weight:900;letter-spacing:-2px;${SK.imp ? IMPF : ''}color:${SK.c1};${lay === 'full' ? 'text-shadow:0 4px 14px #000,0 0 6px #000;' : ''}white-space:nowrap"></div>
+            <div data-sp="l2" style="position:absolute;left:${SK.left || 0}px;width:${1080 - 2 * (SK.left || 0)}px;top:${lay === 'full' ? 460 : lay === 'post' ? 430 : lay === 'rank' ? 295 : 372}px;transform:translateY(-50%);text-align:${SK.left ? 'left' : 'center'};font-size:84px;font-weight:900;letter-spacing:-2px;${lay === 'full' ? IMPF : ''}color:${SK.c2};${lay === 'full' ? 'text-shadow:0 4px 14px #000,0 0 6px #000;' : ''}white-space:nowrap"></div>
+            ${ex(`<div style="background:${SK.lab};color:#fff;font-size:50px;font-weight:800;padding:6px 18px">선수 이름 (팀)</div><div style="background:rgba(48,48,48,.8);color:#fff;font-size:36px;padding:4px 18px;display:inline-block">대회 · 체급</div>`, `left:44px;top:${L.vy + 35}px`)}
             ${ex(`<div style="background:${Y};color:#000;font-size:44px;font-weight:900;padding:6px 16px;border-radius:6px">SLOW 0.5x</div>`, `right:30px;top:${L.vy + 35}px`)}
-            ${ex(`<div style="width:240px;height:240px;border:12px solid ${Y};border-radius:50%;box-shadow:0 0 18px rgba(0,0,0,.6)"></div><div style="position:absolute;left:250px;top:80px;color:#fff;font-size:60px;font-weight:900;white-space:nowrap;text-shadow:0 3px 10px #000">← 기술 이름</div>`, `left:330px;top:${L.vy + L.vh * 0.42}px`)}
-            ${lay === 'mat' ? ex(`<div style="text-align:right;font-size:46px;font-weight:900;line-height:1;color:#fff">MAT<br><span style="color:${Y}">STORY</span></div>`, 'right:30px;top:1330px') + ex(`<div style="width:1080px;text-align:center;color:#fff;font-size:34px">영상: ${esc(credit)}</div>`, 'left:0;top:1466px') : ''}
+            ${ex(`<div style="width:240px;height:240px;border:12px solid ${SK.ring};border-radius:50%;box-shadow:0 0 18px rgba(0,0,0,.6)"></div><div style="position:absolute;left:250px;top:80px;color:#fff;font-size:60px;font-weight:900;white-space:nowrap;text-shadow:0 3px 10px #000">← 기술 이름</div>`, `left:330px;top:${L.vy + L.vh * 0.42}px`)}
+            ${lay === 'mat' ? ex(`<div style="background:#D3242E;color:#fff;font-size:48px;padding:4px 14px;${IMPF}">BREAKDOWN</div>`, 'left:60px;top:80px') + ex(`<div style="width:1080px;text-align:center;color:#fff;font-size:34px">영상: ${esc(credit)}</div>`, 'left:0;top:1466px') : ''}
             ${ex(`<div style="width:900px;margin-left:90px;text-align:center;color:rgba(255,255,255,.55);font-size:44px;border:4px dashed rgba(255,255,255,.35);border-radius:16px;padding:14px 0">하단 자막 자리 (5단계)</div>`, `left:0;top:${lay === 'mat' ? 1560 : L.vy + L.vh - 260}px`)}
           </div></div>
         <div class="small" style="max-width:300px;display:grid;gap:6px">
@@ -1239,8 +1248,9 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
     }
     const a = box.querySelector('[data-sp="l1"]'), b = box.querySelector('[data-sp="l2"]'), au = box.querySelector('[data-sp="auto"]');
     const fit = t => { const n = [...String(t).replace(/\[\[|\]\]/g, '')].reduce((x, c) => x + (/[ -~]/.test(c) ? 0.55 : 1), 0); return Math.min(84, Math.floor(1000 / Math.max(1, n))); };
-    if (a) { a.innerHTML = hi(l1, Y, '#fff') || '<span style="opacity:.35">첫째 줄</span>'; a.style.fontSize = fit(l1) + 'px'; }
-    if (b) { b.innerHTML = hi(l2, R, Y) || '<span style="opacity:.35">둘째 줄</span>'; b.style.fontSize = fit(l2) + 'px'; }
+    const SK2 = { mat: ['#fff', '#D3242E', '#D3242E', 50], full: ['#fff', Y, '#fff', 0], post: ['#0B0B0C', '#2F6BFF', '#2F6BFF', 0], rank: ['#fff', '#EE1F21', '#EE1F21', 62] }[lookLay(ep.look)] || ['#fff', Y, Y, 0];
+    if (a) { a.innerHTML = hi(l1, '', SK2[1]) || '<span style="opacity:.35">첫째 줄</span>'; a.style.fontSize = fit(l1) + 'px'; }
+    if (b) { b.innerHTML = hi(l2, '', SK2[2]) || '<span style="opacity:.35">둘째 줄</span>'; b.style.fontSize = (SK2[3] || fit(l2)) + 'px'; }
     if (au) au.textContent = auto ? (FR.l1 ? '(비워 두면 전에 Claude 가 쓴 제목이 보여요)' : '(비워 두면 Claude 가 써요)') : '';
   }
 
@@ -1527,7 +1537,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
     // 스포트라이트 (실행기 api 76): 경기 화면은 검게, 동그라미 안은 노랗게 — 실행기 spotDraw 와 같은 크기(1.12배)·진하기
     const hx = Math.round(rx * 1.12), hy = Math.round(ry * 1.12), spot = m.look === 'spot';
     const hole = ar.length ? arD(ar) : `M${X + hx} ${cy}a${hx} ${hy} 0 1 0 ${-2 * hx} 0a${hx} ${hy} 0 1 0 ${2 * hx} 0Z`;
-    const sp = spot ? `<g clip-path="url(#mkVa)" style="filter:blur(9px)"><path d="M0 ${D.vy - 40}H1080V${D.vy + D.vh + 40}H0Z ${hole}" fill="#000" fill-opacity=".86" fill-rule="evenodd"/><path d="${hole}" fill="${col}" fill-opacity=".19"/></g>` : '';
+    const sp = spot ? `<g clip-path="url(#mkVa)" style="filter:blur(9px)"><path d="M0 ${D.vy - 40}H1080V${D.vy + D.vh + 40}H0Z ${hole}" fill="#000" fill-opacity=".86" fill-rule="evenodd"/><path d="${hole}" fill="#FFD600" fill-opacity=".19"/></g>` : '';
     const glow = spot ? ` style="filter:drop-shadow(0 0 12px ${col})"` : D.glow ? ' style="filter:drop-shadow(0 0 10px #fff)"' : '';
     if (ar.length) return `${sp}<g clip-path="url(#mkVa)"><path d="${hole}" fill="none" stroke="${col}" stroke-width="6" stroke-linejoin="round"${glow}/></g>${lab}`;
     return `${sp}<path d="${mkShape(X, cy, rx, ry)}" fill="none" stroke="#000" stroke-opacity=".45" stroke-width="16" stroke-linejoin="round"/><path d="${mkShape(X, cy, rx, ry)}" fill="none" stroke="${col}" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"${glow}/>${lab}`;
@@ -1563,7 +1573,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
     const D = M.d, t = v && Number.isFinite(v.currentTime) ? v.currentTime : (M.t || 0), sel = M.list[M.sel];
     const on = M.list.map((x, i) => ({ x, i })).filter(({ x }) => !x.del && t >= x.a && t < x.b);
     const ghost = sel && !sel.del && !(t >= sel.a && t < sel.b) ? `<g opacity=".35">${mkSvg(D, sel)}</g>` : '';
-    st.querySelector('svg').innerHTML = `<defs><clipPath id="mkVa"><rect x="0" y="${D.vy}" width="1080" height="${D.vh}"/></clipPath></defs><rect x="2" y="${D.vy}" width="1076" height="${D.vh}" fill="none" stroke="#fff" stroke-opacity=".35" stroke-width="4" stroke-dasharray="18 14"/>${ghost}${on.map(({ x, i }) => `<g opacity="${i === M.sel ? 1 : 0.6}">${mkSvg(D, x)}</g>`).join('')}${M.cur && sel && sel.look === 'spot' && /brush|erase/.test(M.tool || '') ? `<circle cx="${M.cur[0]}" cy="${M.cur[1]}" r="${(M.brush || 70) / 2}" fill="none" stroke="#fff" stroke-width="4" stroke-dasharray="${M.tool === 'erase' ? '10 8' : '0'}"/>` : ''}`;
+    st.querySelector('svg').innerHTML = `<defs><clipPath id="mkVa"><rect x="${D.vx || 0}" y="${D.vy}" width="${D.vw || 1080}" height="${D.vh}"/></clipPath></defs><rect x="${(D.vx || 0) + 2}" y="${D.vy}" width="${(D.vw || 1080) - 4}" height="${D.vh}" fill="none" stroke="#fff" stroke-opacity=".35" stroke-width="4" stroke-dasharray="18 14"/>${ghost}${on.map(({ x, i }) => `<g opacity="${i === M.sel ? 1 : 0.6}">${mkSvg(D, x)}</g>`).join('')}${M.cur && sel && sel.look === 'spot' && /brush|erase/.test(M.tool || '') ? `<circle cx="${M.cur[0]}" cy="${M.cur[1]}" r="${(M.brush || 70) / 2}" fill="none" stroke="#fff" stroke-width="4" stroke-dasharray="${M.tool === 'erase' ? '10 8' : '0'}"/>` : ''}`;
     const tl = el.querySelector('#plMkTl'); if (tl) {
       const pct = x => (Math.max(0, Math.min(D.dur, x)) / (D.dur || 1) * 100).toFixed(2) + '%';
       tl.querySelector('.mk-ph').style.left = pct(t);
@@ -1592,7 +1602,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
         <label>이름표 쪽<select class="pl-input" data-mk-f="side">${MK_SIDES.map(([v, l]) => `<option value="${v}"${m.side === v ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
         <p class="wide"><button type="button" class="btn" data-mk-act="del">${m.del ? '되살리기' : '이 동그라미 빼기'}</button></p></div>` : '<p class="small">동그라미가 없어요. "＋ 동그라미 추가"로 넣으세요.</p>';
     el.innerHTML = `<section class="mk-box"><div class="mk-h"><b>동그라미 고치기</b><span class="small">영상을 틀어 놓고 보면서 고쳐요. 화면을 누르거나 끌면 동그라미가 그 자리로 가고, "지금부터 나오기 / 지금까지 보이기"로 나오는 시간을 정해요. 다 고치고 "다시 그리기"를 누르면 Claude 없이 바로 그려요. 점선 = 영상 칸.</span></div>
-      <div class="mk-row"><div class="mk-col"><div class="mk-stage" id="plMkStage" tabindex="0" role="application" aria-label="동그라미 자리: 끌거나 화살표 키로 옮기기"><video muted playsinline preload="auto" src="${esc(mkFileUrl(epId, D.base || '편집/AI1차컷.mp4'))}"></video><span class="mk-ld small"></span><svg viewBox="0 0 1080 1920" aria-hidden="true"></svg></div>
+      <div class="mk-row"><div class="mk-col"><div class="mk-stage" id="plMkStage" tabindex="0" role="application" aria-label="동그라미 자리: 끌거나 화살표 키로 옮기기"><video muted playsinline preload="auto"${D.gray ? ' style="filter:grayscale(1)"' : ''} src="${esc(mkFileUrl(epId, D.base || '편집/AI1차컷.mp4'))}"></video><span class="mk-ld small"></span><svg viewBox="0 0 1080 1920" aria-hidden="true"></svg></div>
         <div class="mk-ctl"><button type="button" class="btn" data-mk-act="play">▶ 재생</button><select class="pl-input" data-mk-rate aria-label="재생 속도">${[[0.25, '0.25배'], [0.5, '0.5배'], [1, '1배']].map(([v, l]) => `<option value="${v}"${(M.rate || 0.5) === v ? ' selected' : ''}>${l}</option>`).join('')}</select><span class="small mk-tc"></span></div>
         <div class="mk-tl" id="plMkTl" title="누르면 그 시각으로 · 색 띠 = 동그라미가 보이는 동안">${M.list.map((x, i) => `<button type="button" class="mk-seg" data-mk-seg="${i}" aria-label="${esc(x.t || '동그라미 ' + (i + 1))}"></button>`).join('')}<i class="mk-ph"></i></div>
         <div class="mk-ctl"><button type="button" class="btn" data-mk-act="setA">⟵ 지금부터 나오기</button><button type="button" class="btn" data-mk-act="setB">지금까지 보이기 ⟶</button></div>
@@ -1885,16 +1895,16 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
       body: () => (off ? '<p class="pl-error" role="alert"><b>실행기가 꺼져 있어요.</b></p>' : old ? oldMsg : '') + (it.idea ? briefBox() + vtChips() + lenChips() : ''),
     });
     const refWait = id => runnerApi >= 17 && (RA.st[id.slice(4)] || {}).status !== 'done';
-    const refLooks = ytRefLooks(chId), choices = [myLook, ...(sport ? YT_AI_LOOKS.map(l => l.id) : []), ...refLooks.map(r => r.id)];
+    const refLooks = ytRefLooks(chId), choices = [myLook, ...(sport ? YT_AI_LOOKS.filter(l => !l.hidden && l.id !== myLook).map(l => l.id) : []), ...refLooks.map(r => r.id)];
     const picked = it.idea && ytPipe.lookIdea === it.idea.id && choices.includes(ytPipe.look) ? ytPipe.look : '';
     const pick = picked || (lookOk && choices.includes(ep.look) ? ep.look : myLook), same = lookOk && ep.look === pick;
     // 스타일 카드 한 판 (기본 스타일 + 레퍼런스 쇼츠). 기본 스타일의 슬로우·조회수는 참고 쇼츠 기준, 레퍼런스는 실행기 분석(/ref/status slow·views, api 68)
-    const BASE_META = { 'yt-mat': { slow: true }, 'yt-replay': { slow: false, views: 13100000 }, 'yt-breakdown': { slow: true, views: 1500000 }, 'yt-top5': { slow: false, views: 1460000 }, 'yt-wordpop': { slow: false }, 'yt-post': { slow: true, views: 380000 } };
+    // 기본 틀 = MAT STORY 브랜드 틀 (남의 쇼츠 조회수·원본 링크는 붙이지 않아요). 레퍼런스는 실행기 분석(/ref/status slow·views, api 68)
     const fmtV = v => v >= 1e8 ? (v / 1e8).toFixed(1).replace(/\.0$/, '') + '억' : v >= 1e4 ? Math.round(v / 1e4).toLocaleString() + '만' : Number(v).toLocaleString();
-    const vidOf = u => (String(u || '').match(/shorts\/([\w-]{11})/) || [])[1] || '', baseVids = YT_AI_LOOKS.map(l => vidOf(l.ref)).filter(Boolean);
+    const baseVids = [];
     const lookItems = () => [
-      ...choices.filter(id => !isRef(id)).map(id => { const l = YT_AI_LOOKS.find(x => x.id === id) || ytLooks().find(x => x.id === id) || { name: id, desc: '' }, m = BASE_META[id] || {};
-        return { id, name: l.name, desc: String(l.desc || '').replace(/\s*·\s*참고:.*$/, ''), views: +((RA.st[vidOf(l.ref)] || {}).views) || m.views || 0, slow: sport ? !!m.slow : null, href: l.ref || '' }; }),
+      ...choices.filter(id => !isRef(id)).map(id => { const l = YT_AI_LOOKS.find(x => x.id === id) || ytLooks().find(x => x.id === id) || { name: id, desc: '' };
+        return { id, base: true, name: l.name, desc: String(l.desc || '').replace(/\s*·\s*참고:.*$/, ''), views: 0, slow: sport ? !!l.slow : null, href: '' }; }),
       ...refLooks.map(r => { const s = RA.st[r.vid] || {}, mine = ep && ep.look === r.id && ep.refStyle, done = s.status === 'done';
         return { id: r.id, ref: r, s, name: mine ? ep.refStyle.name : done && s.name ? s.name : r.title ? r.title.slice(0, 40) : '레퍼런스 쇼츠', views: +s.views || 0, slow: done && typeof s.slow === 'boolean' ? s.slow : null, base: s.base || '',
           desc: mine ? ep.refStyle.desc : done ? s.desc : s.status === 'running' ? '분석 중… ' + (s.stage || '') : s.status === 'queued' ? '분석 차례를 기다려요' : s.status === 'failed' ? '분석 실패: ' + s.error : r.from + ' · 아직 분석 전' }; })];
@@ -1920,14 +1930,17 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
         const tail = (RA.open && refLooks.some(r => r.vid === RA.open) ? refPanel(RA.open, chId, pick) : '') + (isRef(pick) && !same && refWait(pick) ? '<p class="pl-error" role="alert">이 레퍼런스는 아직 분석 전이에요. <b>분석하기</b>로 편집·강조·이펙트·이목 장치를 먼저 확인한 뒤 정하세요.</p>' : '');
         if (!sport) return `<div class="pl-looks" role="radiogroup" aria-label="편집 스타일">${all.map(lookCard).join('')}</div>${refLooks.length ? '' : '<p class="small">레퍼런스 탭에 쇼츠를 넣으면 여기서 같이 고를 수 있어요.</p>'}` + tail;
         // 한 판: 가장 인기 있는 포맷(조회수 순 3개) → 슬로우 있음 → 슬로우 없음 → 아직 모름. 한 스타일은 한 번만 나와요
-        const top = all.filter(x => x.views > 0).sort((a, b) => b.views - a.views).slice(0, 3), topIds = new Set(top.map(x => x.id)), rest = all.filter(x => !topIds.has(x.id)).sort((a, b) => (b.id === myLook) - (a.id === myLook) || b.views - a.views);   // 묶음 안은 기본 먼저, 그다음 조회수 순
+        // 한 판: MAT STORY 틀 4개 → 레퍼런스(조회수 순 인기 3개 → 슬로우 있음 → 없음 → 모름). 레퍼런스도 겉은 내 틀로 그려져요
+        const mine = all.filter(x => x.base), refs = all.filter(x => !x.base);
+        const top = refs.filter(x => x.views > 0).sort((a, b) => b.views - a.views).slice(0, 3), topIds = new Set(top.map(x => x.id)), rest = refs.filter(x => !topIds.has(x.id)).sort((a, b) => b.views - a.views);
         const grp = (title, sub, list) => list.length ? `<h4 class="pl-lk-g">${title} <span class="small">${sub}</span></h4><div class="pl-looks" role="radiogroup" aria-label="${esc(title)}">${list.map(lookCard).join('')}</div>` : '';
-        return grp('🔥 가장 인기 있는 포맷', '참고 쇼츠 조회수 순', top)
+        return grp('MAT STORY 틀', '채널 브랜드 그대로 · 시리즈 색 하나 + 빨강', mine)
+          + grp('🔥 인기 레퍼런스', '레퍼런스 쇼츠 조회수 순 · 구조만 따르고 겉은 내 틀', top)
           + grp('🐢 슬로우모션 있음', '원속도 → 슬로우로 기술을 다시 보여 줘요', rest.filter(x => x.slow === true))
           + grp('⚡ 슬로우모션 없음', '원속도 그대로 · 컷·자막으로 끌고 가요', rest.filter(x => x.slow === false))
           + grp('🔎 슬로우 여부 모름', runnerApi < 68 ? '맥 실행기를 업데이트하면 나눠져요' : '분석하면 나눠져요', rest.filter(x => x.slow == null))
           + ytMarkPv(pick, refLooks)
-          + `<p class="small" style="margin-top:10px">레퍼런스를 고르면 스타일 입히기 때 Claude 가 그 쇼츠를 받아 보고, 가장 가까운 틀에 색·제목·이펙트·자막 방식을 맞춰요. <a href="#ytRefs">레퍼런스 더 넣기</a></p>` + tail;
+          + `<p class="small" style="margin-top:10px">레퍼런스를 고르면 스타일 입히기 때 Claude 가 그 쇼츠를 받아 보고 컷 리듬·후크·자막 방식(구조)만 따라요. 색·글꼴·틀은 가장 가까운 MAT STORY 틀 그대로예요. <a href="#ytRefs">레퍼런스 더 넣기</a></p>` + tail;
       },
     });
     const ST = ['aistyle'], styDone = ok('aistyle');
@@ -1964,26 +1977,23 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
     // 자막: ① 기술 설명 자막 (Claude 가 기술·하이라이트를 하나하나) ② 영상 음성 자막 (영상 속 말 그대로) · 각각 한국어 / 영어 / 한+영
     const LANGS = [['ko', '한국어'], ['en', '영어'], ['both', '한국어 + 영어']];
     const radios = (lk, list, label) => `<div role="radiogroup" aria-label="${label}" style="display:flex;gap:6px;flex-wrap:wrap">${list.map(([v, l]) => `<label class="pl-chip ${SO[lk] === v ? 'on' : ''}" style="cursor:pointer"><input type="radio" name="plSub_${lk}" data-pl-sub="${lk}" value="${v}" ${SO[lk] === v ? 'checked' : ''} style="margin-right:5px">${l}</label>`).join('')}</div>`;
-    // 자막 모양: 레퍼런스 쇼츠 6개를 보고 만든 위 제목 + 아래 자막 조합 (실행기 ai.mjs CAP_STYLES 와 같은 값)
+    // 자막 모양: MAT STORY 브랜드 4개 (스타일 기본 + 시리즈 3색). 실행기 ai.mjs CAP_STYLES 와 같은 값
     const FR = (ep && ep.aiFrame) || {}, T1 = SO.top1 || FR.l1 || '위 제목 첫 줄', T2 = SO.top2 || FR.l2 || '둘째 줄';
     const capMock = (k, c) => { const bx = (o, txt) => `<span style="color:#${o.c};${o.box ? `background:#${o.box};padding:1px 5px;` : ''}">${esc(txt).replace(/\[\[(.+?)\]\]/g, `<span style="color:#${o.acc || 'FFD400'}">$1</span>`)}</span>`, q = c.cap.q || '';
       return `<div style="width:96px;height:170px;background:#000;border-radius:6px;overflow:hidden;display:flex;flex-direction:column;font-weight:800;font-size:9px;line-height:1.35;text-align:center">
         <div style="height:42px;background:${c.top === 'white' ? '#fff' : '#000'};display:flex;flex-direction:column;justify-content:center;gap:2px">${c.noTitle ? '' : `<div>${bx(c.l1, T1)}</div><div>${bx(c.l2, T2)}</div>`}</div>
         <div style="flex:1;background:linear-gradient(160deg,#4a5a6a,#2a3440);display:flex;align-items:flex-end;justify-content:center;padding:0 4px 8px"><span style="color:#${c.cap.c};${c.cap.box ? `background:#${c.cap.box};padding:1px 4px;` : `text-shadow:0 0 2px #${c.cap.outline || '000'},0 0 2px #${c.cap.outline || '000'};`}font-size:${Math.round(c.cap.size / 7)}px">${q}말 자막이 여기${q}</span></div>
         <div style="height:20px"></div></div>`; };
-    const CAPS = { mat: { name: 'MAT STORY (기본)', top: 'black', l1: { c: 'FFD23A' }, l2: { c: 'E8202A' }, cap: { c: 'FFFFFF', outline: '000000', size: 74 } },
-      z46wpridXII: { name: '흰 제목 + 초록 박스 / 노란 박스 자막', top: 'black', l1: { c: 'FFFFFF', box: '000000' }, l2: { c: '3DFF4F', box: '000000' }, cap: { c: 'FFE14A', box: '1E1E1E', size: 64 } },
-      '6JcQ_cJ7v_c': { name: '제목 없이 / 형광 초록 자막', top: 'black', noTitle: true, cap: { c: '5CFF3A', outline: '000000', size: 80 } },
-      EqHagvvlJjc: { name: '흰 제목 + 노란 강조 / 박스 속 *작은 자막*', top: 'black', l1: { c: 'FFFFFF' }, l2: { c: 'FFFFFF', acc: 'FFD400' }, cap: { c: 'FFFFFF', box: '000000', size: 54, q: '*' } },
-      '60BaSr0QNRU': { name: '흰 배경 + 빨간 띠 제목 / 흰 자막', top: 'white', l1: { c: '000000' }, l2: { c: 'FFFFFF', box: 'E8202A' }, cap: { c: 'FFFFFF', outline: '000000', size: 74 } },
-      '2J9edQXs-0E': { name: '노랑·빨강 제목 / "따옴표" 자막', top: 'black', l1: { c: 'FFD23A' }, l2: { c: 'FF3030' }, cap: { c: 'FFFFFF', outline: '000000', size: 70, q: '"' } },
-      f7uw6Z2gVRA: { name: '흰 제목 + 민트 박스 / 민트 자막', top: 'black', l1: { c: 'FFFFFF' }, l2: { c: '000000', box: '5CF0B0' }, cap: { c: '8CFFC0', outline: '1A1A1A', size: 72 } } };
+    const CAPS = { mat: { name: '스타일 기본 (고른 틀 그대로)', top: 'black', l1: { c: 'FFFFFF' }, l2: { c: 'D3242E' }, cap: { c: 'FFFFFF', outline: '000000', size: 70 } },
+      breakdown: { name: 'BREAKDOWN · 빨간 강조 / 먹색 띠', top: 'black', l1: { c: 'FFFFFF', acc: 'D3242E' }, l2: { c: 'C4C4C4' }, cap: { c: 'FFFFFF', box: '0B0B0C', size: 64 } },
+      noway: { name: 'NO WAY · 노란 강조 / 크고 굵게', top: 'black', l1: { c: 'FFFFFF', acc: 'FFD600' }, l2: { c: 'FFD600' }, cap: { c: 'FFFFFF', outline: '000000', size: 84 } },
+      reacts: { name: 'REACTS · 파란 띠 / 크림 상자', top: 'black', l1: { c: 'F3EAD6' }, l2: { c: 'FFFFFF', box: '2F6BFF' }, cap: { c: '0B0B0C', box: 'F3EAD6', size: 60 } } };
     const capPick = runnerApi >= 25 ? `<div style="border:1px solid var(--line);border-radius:10px;padding:10px 14px;margin:0 0 10px">
       <b>위 고정 제목</b> <span class="small">(영상 내내 위에 떠 있는 두 줄. 비우면 스타일 단계에서 AI 가 쓴 그대로 · [[단어]] 는 강조색)</span>
       <div class="pl-ya-form" style="margin-top:6px"><input class="pl-input" id="plSubTop1" data-pl-sub="top1" maxlength="30" placeholder="${esc(FR.l1 || '첫 줄')}" value="${esc(SO.top1)}"><input class="pl-input" id="plSubTop2" data-pl-sub="top2" maxlength="30" placeholder="${esc(FR.l2 || '둘째 줄')}" value="${esc(SO.top2)}"></div>
-      <p style="margin:12px 0 6px"><b>자막 모양</b> <span class="small">(레퍼런스 쇼츠 6개를 보고 만든 위 제목 + 아래 자막 조합. 아래 그림은 대략의 모양, 링크는 원본 쇼츠)</span></p>
+      <p style="margin:12px 0 6px"><b>자막 모양</b> <span class="small">(MAT STORY 시리즈 색으로 만든 위 제목 + 아래 자막 조합. 아래 그림은 대략의 모양)</span></p>
       <div role="radiogroup" aria-label="자막 모양" style="display:flex;gap:10px;flex-wrap:wrap">${Object.entries(CAPS).map(([k, c]) => `<label style="cursor:pointer;width:118px;border:2px solid ${SO.capStyle === k ? 'var(--accent,#3b82f6)' : 'var(--line)'};border-radius:10px;padding:8px;display:flex;flex-direction:column;align-items:center;gap:6px" data-cap-card>
-        <input type="radio" name="plSub_capStyle" data-pl-sub="capStyle" value="${k}" ${SO.capStyle === k ? 'checked' : ''} style="position:absolute;opacity:0">${capMock(k, c)}<span class="small" style="text-align:center;line-height:1.3">${esc(c.name)}</span>${k === 'mat' ? '' : `<a class="small" href="https://www.youtube.com/shorts/${k}" target="_blank" rel="noopener">원본 보기</a>`}</label>`).join('')}</div></div>` : '';
+        <input type="radio" name="plSub_capStyle" data-pl-sub="capStyle" value="${k}" ${SO.capStyle === k ? 'checked' : ''} style="position:absolute;opacity:0">${capMock(k, c)}<span class="small" style="text-align:center;line-height:1.3">${esc(c.name)}</span></label>`).join('')}</div></div>` : '';
     const opt = (k, title, hint, lk) => `<div style="border:1px solid var(--line);border-radius:10px;padding:10px 14px;margin:0 0 10px">
       <div style="display:flex;gap:10px;align-items:baseline"><input type="checkbox" id="plSub_${k}" data-pl-sub="${k}" ${SO[k] ? 'checked' : ''} style="width:18px;height:18px;flex:none;position:relative;top:3px"><label for="plSub_${k}" style="cursor:pointer"><b>${title}</b> <span class="small">${hint}</span></label></div>
       <div role="radiogroup" aria-label="${title} 언어" style="display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 0 28px">${LANGS.map(([v, l]) => `<label class="pl-chip ${SO[lk] === v ? 'on' : ''}" style="cursor:pointer"><input type="radio" name="plSub_${lk}" data-pl-sub="${lk}" value="${v}" ${SO[lk] === v ? 'checked' : ''} style="margin-right:5px">${l}</label>`).join('')}</div></div>`;
