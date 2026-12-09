@@ -1500,16 +1500,27 @@ ${lines.filter(Boolean).map(([a, sty, txt, layer = 1]) => `Dialogue: ${layer},${
   // 인트로: 본편 인트로 장면을 꽉 채워 살짝 줌인 + 흰 섬광 + 후크 2줄 + 로고
   const inAss = E.p('편집/AI인트로.ass');
   const tapeAt = (a, y, t, base) => { const d = TAPE && tapeDraw(t, y, fit(t, base), TAPE); return d ? [a + 0.14, 'Small', d, 0] : null; };
-  fs.writeFileSync(inAss, ass(IN_D, TAPE ? [[0, 'Mid', pop(540, 460, j.intro.l1, 100) + hiT(j.intro.l1, 9)], tapeAt(0, 460, j.intro.l1, 100), [0.12, 'Big', pop(540, 640, j.intro.l2, 156) + hiT(j.intro.l2, 11)], tapeAt(0.12, 640, j.intro.l2, 156),
+  // 경기(동작 위 인트로): 두 줄 다 0초부터, 핸들·채널 이름은 빼요 (오른쪽 아래 마스코트 띠에 @핸들이 있어요)
+  const inLines = TAPE ? [[0, 'Mid', pop(540, 460, j.intro.l1, 100) + hiT(j.intro.l1, 9)], tapeAt(0, 460, j.intro.l1, 100), [0.12, 'Big', pop(540, 640, j.intro.l2, 156) + hiT(j.intro.l2, 11)], tapeAt(0.12, 640, j.intro.l2, 156),
       ...(st.handle && !handleImg ? [[0.5, 'Small', `{\\an5\\pos(540,1500)}${esc(st.handle)}`]] : []), ...(!hasLogo && st.name ? [[0.45, 'Mid', `{\\an5\\pos(540,1290)}${esc(st.name)}`]] : [])]
-    : [[0, 'Mid', pop(540, 460, j.intro.l1, 100) + hi(j.intro.l1)], [0.12, 'Big', pop(540, 640, j.intro.l2, 156) + `{\\c${Y}}` + hi(j.intro.l2)], ...(st.handle ? [[0.5, 'Small', `{\\an5\\pos(540,1570)}${esc(st.handle)}`]] : []), ...(!hasLogo && st.name ? [[0.45, 'Mid', `{\\an5\\pos(540,1290)}${esc(st.name)}`]] : [])]));
+    : [[0, 'Mid', pop(540, 460, j.intro.l1, 100) + hi(j.intro.l1)], [0.12, 'Big', pop(540, 640, j.intro.l2, 156) + `{\\c${Y}}` + hi(j.intro.l2)], ...(st.handle ? [[0.5, 'Small', `{\\an5\\pos(540,1570)}${esc(st.handle)}`]] : []), ...(!hasLogo && st.name ? [[0.45, 'Mid', `{\\an5\\pos(540,1290)}${esc(st.name)}`]] : [])];
+  fs.writeFileSync(inAss, ass(IN_D, OVER ? inLines.filter(l => l && !/\\pos\(540,(1290|1500|1570)\)/.test(l[2])).map(l => [0, ...l.slice(1)]) : inLines));
   ctx.log('인트로 그리는 중…');
-  const inHd = TAPE && handleImg ? `[2:v]${fadeIn(0.5)}[hd];[lv][hd]overlay=x='(W-w)/2':y='1500-h/2'[lv2];[lv2]` : '[lv]';
+  const inHd = TAPE && handleImg && !OVER ? `[2:v]${fadeIn(0.5)}[hd];[lv][hd]overlay=x='(W-w)/2':y='1500-h/2'[lv2];[lv2]` : '[lv]';
   await ff(['-ss', '0', '-t', String(IN_D), '-i', E.p('편집/AI1차컷.mp4'), ...logoIn(IN_D), ...(TAPE && handleImg ? stillIn(handleImg, IN_D) : []), '-filter_complex',
     `[0:v]crop=${W}:${VH}:0:${VY},scale=w='${H}*16/9*(1+0.05*t)':h=-2:eval=frame,crop=${W}:${H},${OVER ? 'eq=brightness=-0.05:saturation=1.15' : 'eq=brightness=-0.13:saturation=1.25,fade=in:st=0:d=0.18:color=white'},fps=30,setsar=1[bg];` +
     (OVER ? '[bg]null[lv];' : `[1:v]${logoF(TAPE ? 330 : 470, 0.45)}[lg];[bg][lg]overlay=x='(W-w)/2':y='${TAPE ? 1300 : 1290}-h/2':eval=frame[lv];`) + `${inHd}subtitles=filename='${q(inAss)}':fontsdir='${fd}',format=yuv420p[v];` +
     `[0:a]aresample=48000,aformat=channel_layouts=stereo,afade=t=out:st=${IN_D - 0.3}:d=0.3[a]`,
     '-map', '[v]', '-map', '[a]', '-t', String(IN_D), '-c:v', 'libx264', '-crf', '19', '-preset', 'veryfast', '-c:a', 'aac', '-b:a', '160k', E.p('편집/AI인트로.mp4')], liveCtx(ctx, E, 'aibrand', '인트로 그리는 중', IN_D, prog));
+  }
+  // 경기 쇼츠(동작 위 인트로): 본편 첫 2.2초를 이 인트로가 대신하니, 본편과 같은 자리에 채널 마스코트를 얹어 처음부터 보이게 (아래에서 쑥 올라와요)
+  const cornerPath = OVER && layOf(st) === LAY.mat ? brandFile(root, B.corner, B.mascot) : null;
+  if (cornerPath) {
+    const tmpI = E.p('편집/AI인트로_마스코트.mp4');
+    await ff(['-i', E.p('편집/AI인트로.mp4'), '-loop', '1', '-t', String(IN_D), '-i', cornerPath, '-filter_complex',
+      `[1:v]scale=${MASCOT.w}:-1,format=rgba[mk];[0:v][mk]overlay=x=${MASCOT.x}:y='${MASCOT.y}+${MASCOT.rise}*pow(max(0,1-t/0.45),2)':eval=frame:shortest=1,format=yuv420p[v]`,
+      '-map', '[v]', '-map', '0:a', '-c:v', 'libx264', '-crf', '19', '-preset', 'veryfast', '-c:a', 'copy', tmpI], ctx);
+    fs.renameSync(tmpI, E.p('편집/AI인트로.mp4'));
   }
   // 아웃트로: 본편 마지막 장면을 흐리게 멈추고 후크 + 큰 로고 + 구독 유도
   if (brandStyle.outro !== 'legacy') {
