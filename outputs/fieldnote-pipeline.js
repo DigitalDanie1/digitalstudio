@@ -974,14 +974,25 @@
   // 자막·썸네일 입력 칸 초안 (화면이 다시 그려져도 남게): 에피소드별
   const YD = {};
   function ytSubDraft(ep) { const k = 's:' + (ep ? ep.ep : ''); if (!YD[k]) { const o = (ep && ep.subsOpt) || {}; const chLang = (ep && typeof ytChTarget === 'function' && ytChTarget(ep.channel).lang) || 'both'; YD[k] = { tech: o.tech != null ? !!o.tech : true, techLang: o.techLang || chLang, speech: o.speech != null ? !!o.speech : true, speechLang: o.speechLang || chLang, srcLang: o.srcLang || '', capStyle: o.capStyle || 'mat', top1: o.top1 || '', top2: o.top2 || '', nobottom: !!o.nobottom, mine: '' }; } return YD[k]; }
-  function ytThumbDraft(ep) { const k = 't:' + (ep ? ep.ep : ''); if (!YD[k]) { const o = (ep && ep.thumbText) || {}; YD[k] = { left: o.left || null, right: o.right || null, img: !!o.img, imgX: o.imgX, imgY: o.imgY, top: o.top || '', bot: o.bot || '', font: TF_KO[o.font] ? o.font : TF_KO[db.ytThumbFont] ? db.ytThumbFont : 'paperlogy', fontEn: TF_EN[o.fontEn] ? o.fontEn : TF_EN[db.ytThumbFontEn] ? db.ytThumbFontEn : 'anton' }; } return YD[k]; }
+  function ytThumbDraft(ep) { const k = 't:' + (ep ? ep.ep : ''); if (!YD[k]) { const o = (ep && ep.thumbText) || {}; YD[k] = { left: o.left || null, right: o.right || null, img: !!o.img, imgX: o.imgX, imgY: o.imgY, top: o.top || '', bot: o.bot || '', font: TF_KO[o.font] ? o.font : TF_KO[db.ytThumbFont] ? db.ytThumbFont : 'paperlogy', fontEn: TF_EN[o.fontEn] ? o.fontEn : TF_EN[db.ytThumbFontEn] ? db.ytThumbFontEn : 'anton', accent: thHex(o.accent) || thHex(db.ytThumbAccent) || 'FFA41B', mark: TH_MARK[o.mark] ? o.mark : TH_MARK[db.ytThumbMark] ? db.ytThumbMark : 'under' }; } return YD[k]; }
   // 포스터 썸네일 글꼴 (실행기 ai.mjs THUMB_FONTS / THUMB_LATIN 와 같은 값)
   const TF_KO = {
     paperlogy: { name: '페이퍼로지 9 Black', family: "'FN Paperlogy'", weight: 900, ls: -5, lh: 1.04, file: 'https://fastly.jsdelivr.net/gh/projectnoonnu/2408-3@1.0/Paperlogy-9Black.woff2' },
     jalnan: { name: '여기어때 잘난체', family: "'FN Jalnan'", weight: 900, ls: -5, lh: 1.04, file: 'https://fastly.jsdelivr.net/gh/projectnoonnu/noonfonts_four@1.2/JalnanOTF00.woff' },
     aggro: { name: 'SB 어그로체', family: "'FN SBAggro'", weight: 900, ls: -5, lh: 1.04, file: 'https://fastly.jsdelivr.net/gh/projectnoonnu/noonfonts_2108@1.1/SBAggroB.woff' },
     monsori: { name: '티몬 몬소리', family: "'FN Monsori'", weight: 900, ls: -5, lh: 1.04, file: 'https://fastly.jsdelivr.net/gh/projectnoonnu/noonfonts_two@1.0/TmonMonsori.woff' },
-    scoredream: { name: '에스코어 드림 9', family: "'FN SCoreDream'", weight: 900, ls: -5, lh: 1.04, file: 'https://fastly.jsdelivr.net/gh/projectnoonnu/noonfonts_six@1.2/S-CoreDream-9Black.woff' } };
+    scoredream: { name: '에스코어 드림 9', family: "'FN SCoreDream'", weight: 900, ls: -5, lh: 1.04, file: 'https://fastly.jsdelivr.net/gh/projectnoonnu/noonfonts_six@1.2/S-CoreDream-9Black.woff' },
+    gmarket: { name: 'G마켓 산스 Bold', family: "'FN Gmarket'", weight: 700, ls: -6, lh: 1.04, file: 'https://fastly.jsdelivr.net/gh/projectnoonnu/noonfonts_2001@1.1/GmarketSansBold.woff' },
+    blackhan: { name: '검은고딕 (Black Han Sans)', family: "'Black Han Sans'", weight: 400, ls: -3, lh: 1.04, css: 'https://fonts.googleapis.com/css2?family=Black+Han+Sans&display=swap' } };
+  // 포스터 제목 강조 색 · 모양 (실행기 THUMB_ACCENT·THUMB_MARKS 와 같아요)
+  const TH_ACC = { FFA41B: '주황', D3242E: '캐릭터 빨강', F1EBDD: '캐릭터 크림', FFD400: '노랑', FFFFFF: '흰색' };
+  const TH_MARK = { under: '굵은 밑줄', box: '테이프 박스', marker: '형광펜', stroke: '검은 외곽선', none: '색만' };
+  const thHex = v => /^#?[0-9a-f]{6}$/i.test(String(v || '')) ? String(v).replace('#', '').toUpperCase() : '';
+  const thEmCss = (A, M) => { const r = a => `rgba(${parseInt(A.slice(0, 2), 16)},${parseInt(A.slice(2, 4), 16)},${parseInt(A.slice(4, 6), 16)},${a})`;
+    return { none: `color:#${A}`, under: `color:#${A};background:linear-gradient(#${A},#${A}) no-repeat 0 96%/100% .11em;padding:0 .04em .03em`,
+      box: `display:inline-block;line-height:1.08;margin-top:.1em;color:#0B0A09;background:#${A};padding:.04em .14em .02em;text-shadow:none;box-shadow:0 .06em 0 rgba(0,0,0,.45);-webkit-box-decoration-break:clone`,
+      marker: `color:#fff;background:linear-gradient(180deg,transparent 52%,${r(.92)} 52%,${r(.92)} 92%,transparent 92%);padding:0 .06em`,
+      stroke: `color:#${A};-webkit-text-stroke:.08em #0B0A09;paint-order:stroke fill` }[TH_MARK[M] ? M : 'under']; };
   const TF_EN = {
     anton: { name: 'Anton', family: "'Anton'", css: 'https://fonts.googleapis.com/css2?family=Anton&display=swap' },
     bigshoulders: { name: 'Big Shoulders (경기장)', family: "'Big Shoulders Display'", css: 'https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@900&display=swap' },
@@ -1393,14 +1404,16 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
     if (lines.length === 1 && /\s/.test(raw) && raw.replace(/\[\[|\]\]/g, '').length > 4) { const sp = [...raw.matchAll(/\s+/g)].map(m => m.index), mid = raw.length / 2, k = sp.sort((a, b) => Math.abs(a - mid) - Math.abs(b - mid))[0]; lines = [raw.slice(0, k).trim(), raw.slice(k).trim()]; }
     const pv = box.querySelector('[data-pv]'), W = pv ? pv.clientWidth * 990 / 1080 : 0;
     const fitEl = (el, px) => { el.style.fontSize = (px / 10.8) + 'cqw'; el.style.display = 'inline-block'; let f = px; while (W && el.scrollWidth > W + 1 && f > 40) { f -= 4; el.style.fontSize = (f / 10.8) + 'cqw'; } };
-    const t1 = box.querySelector('[data-th="t1"]'), t2 = box.querySelector('[data-th="t2"]'), wrap = box.querySelector('[data-th="wrap"]'), org = t => escH(t).replace(/\[\[(.+?)\]\]/g, '<span style="color:#FFA41B">$1</span>');
-    if (t1 && t2) { const two = lines.length > 1; t1.style.display = two ? 'inline-block' : 'none'; t1.innerHTML = two ? org(lines[0]) : '';
-      const l2 = two ? lines[1] : lines[0]; t2.innerHTML = two && !l2.includes('[[') ? escH(l2) : l2.includes('[[') ? org(l2) : `<span style="color:#FFA41B">${escH(l2)}</span>`; t2.style.color = two ? '#FFA41B' : '#fff';
+    const A = thHex(T.accent) || 'FFA41B', EM = thEmCss(A, T.mark), anyEm = /\[\[.+?\]\]/.test(raw);
+    const t1 = box.querySelector('[data-th="t1"]'), t2 = box.querySelector('[data-th="t2"]'), wrap = box.querySelector('[data-th="wrap"]');
+    const hi = t => escH(t).replace(/\[\[(.+?)\]\]/g, `<span style="${EM}">$1</span>`), emL = t => anyEm ? hi(t) : `<span style="${EM}">${escH(t)}</span>`;
+    if (t1 && t2) { const two = lines.length > 1; t1.style.display = two ? 'inline-block' : 'none'; t1.innerHTML = two ? hi(lines[0]) : '';
+      t2.innerHTML = emL(two ? lines[1] : lines[0]); t2.style.color = '#fff'; t2.style.marginTop = T.mark === 'marker' ? '.1em' : '0';
       if (wrap) wrap.style.bottom = (two ? 170 : 210) / 10.8 + 'cqw'; wrap.style.opacity = real ? 1 : .45;
       if (two) fitEl(t1, Math.round(150 * (FK.sz || 1))); fitEl(t2, Math.round(250 * (FK.sz || 1))); }
     const fk = T.font + T.fontEn; if (document.fonts && box.dataset.fw !== fk) { box.dataset.fw = fk; setTimeout(() => document.fonts.ready.then(() => ytThPrevMount()), 300); }
     const note = box.querySelector('[data-th-note]');
-    if (note) note.innerHTML = ['제목은 아래쪽 두 줄: 앞줄 흰 수식어, 뒷줄 주황 큰 핵심 단어. 직접 나누려면 <b>/</b> (예: 멈출 줄 모르는 / 폭주).', '<b>[[단어]]</b> 는 주황. 아래 한 줄은 썸네일에 안 들어가요.', step('aithumb').status === 'done' && J.layout !== 'poster' ? '지금 썸네일은 예전 모양이에요. "다시 만들기"를 누르면 이 모양으로 다시 그려요.' : ''].filter(Boolean).join('<br>');
+    if (note) note.innerHTML = ['제목은 아래쪽 두 줄: 앞줄 흰 수식어, 뒷줄 주황 큰 핵심 단어. 직접 나누려면 <b>/</b> (예: 멈출 줄 모르는 / 폭주).', '<b>[[단어]]</b> 를 쓰면 그 단어만 강조 (안 쓰면 둘째 줄 전체). 아래 한 줄은 썸네일에 안 들어가요.', step('aithumb').status === 'done' && J.layout !== 'poster' ? '지금 썸네일은 예전 모양이에요. "다시 만들기"를 누르면 이 모양으로 다시 그려요.' : ''].filter(Boolean).join('<br>');
   }
   function ytThPrevMount() {
     const box = document.getElementById('plThPrev'); if (!box) return;
@@ -1944,7 +1957,13 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
         <label>하단 카피 직접 쓰기 <span class="small">(비우면 Claude 가 써요 · 흰 글씨, 빨강/파랑 띠)</span><input class="pl-input" id="plThBot" data-pl-th="bot" maxlength="40" placeholder="예: 도발했다가 1초 만에 넘어갔다" value="${esc(TT.bot)}"></label>
         ${ep && (ep.brandLook || {}).thumb === 'poster' ? (() => { Object.values(TF_KO).forEach(f => tfLoad(f.file || f.css)); Object.values(TF_EN).forEach(f => tfLoad(f.css)); const ok = runnerApi >= 44, chips = (k, list, sample) => `<div role="radiogroup" style="display:flex;gap:6px;flex-wrap:wrap">${Object.entries(list).map(([v, f]) => `<label class="pl-chip ${TT[k] === v ? 'on' : ''}" style="cursor:pointer;display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:6px 10px"><input type="radio" name="plTh_${k}" data-pl-th="${k}" value="${v}" ${TT[k] === v ? 'checked' : ''} ${ok ? '' : 'disabled'} style="position:absolute;opacity:0"><span style="font-family:${esc(k === 'font' ? tfFamily(f, { family: '' }) : (f.family || "'Pretendard'") + ',sans-serif')};font-weight:${k === 'font' ? f.weight : 900};font-size:20px;line-height:1.1">${sample}</span><span class="small">${esc(f.name)}</span></label>`).join('')}</div>`;
           return `<div style="grid-column:1/-1"><b>제목 글꼴 · 한글</b> <span class="small">(고르면 바로 미리보기에. 다음 썸네일에도 기억해요)</span>${chips('font', TF_KO, '전설의 방어')}
-            <p style="margin:10px 0 4px"><b>제목 글꼴 · 영어</b> <span class="small">(영문·숫자만 이 글꼴, 한글은 위 글꼴로)</span></p>${chips('fontEn', TF_EN, 'THE WALL 20')}${ok ? '' : '<p class="small">실행기를 업데이트하면 고를 수 있어요.</p>'}</div>`; })() : ''}
+            <p style="margin:10px 0 4px"><b>제목 글꼴 · 영어</b> <span class="small">(영문·숫자만 이 글꼴, 한글은 위 글꼴로)</span></p>${chips('fontEn', TF_EN, 'THE WALL 20')}
+            ${(() => { const ok2 = runnerApi >= 75, A = thHex(TT.accent) || 'FFA41B', acc = { ...TH_ACC }; const tape = thHex((ep.brandLook || {}).tape); if (tape && !acc[tape]) acc[tape] = '캐릭터 색';
+              const sw = Object.entries(acc).map(([v, n]) => `<label class="pl-chip ${A === v ? 'on' : ''}" data-v="${v}" style="cursor:pointer;display:flex;align-items:center;gap:6px;padding:6px 10px"><input type="radio" name="plTh_accent" data-pl-th="accent" value="${v}" ${A === v ? 'checked' : ''} ${ok2 ? '' : 'disabled'} style="position:absolute;opacity:0"><span style="width:18px;height:18px;border-radius:50%;background:#${v};box-shadow:0 0 0 1px rgba(0,0,0,.35)"></span><span class="small">${esc(n)}</span></label>`).join('')
+                + `<label class="pl-chip ${acc[A] ? '' : 'on'}" data-v="custom" style="cursor:pointer;display:flex;align-items:center;gap:6px;padding:4px 10px"><input type="color" data-pl-th="accent" value="#${A.toLowerCase()}" ${ok2 ? '' : 'disabled'} style="width:24px;height:22px;border:0;padding:0;background:none"><span class="small">직접 고르기</span></label>`;
+              const mk = Object.entries(TH_MARK).map(([v, n]) => `<label class="pl-chip ${TT.mark === v ? 'on' : ''}" data-v="${v}" style="cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:4px;padding:6px 12px;background:#1a1714"><input type="radio" name="plTh_mark" data-pl-th="mark" value="${v}" ${TT.mark === v ? 'checked' : ''} ${ok2 ? '' : 'disabled'} style="position:absolute;opacity:0"><span style="font-family:'FN Paperlogy','Apple SD Gothic Neo',sans-serif;font-weight:900;font-size:22px;line-height:1.15;color:#fff"><span style="${thEmCss(A, v)}">철벽</span></span><span class="small" style="color:#ddd">${esc(n)}</span></label>`).join('');
+              return `<p style="margin:12px 0 4px"><b>강조 색</b> <span class="small">(둘째 줄 · [[단어]] 색. 캐릭터 색도 골라요)</span></p><div role="radiogroup" data-th-group="accent" style="display:flex;gap:6px;flex-wrap:wrap">${sw}</div>
+                <p style="margin:12px 0 4px"><b>강조 모양</b> <span class="small">(강조 글자에 밑줄·테이프·형광펜)</span></p><div role="radiogroup" data-th-group="mark" style="display:flex;gap:6px;flex-wrap:wrap">${mk}</div>${ok2 ? '' : '<p class="small">실행기를 업데이트하면 색·강조 모양이 썸네일에 들어가요.</p>'}`; })()}${ok ? '' : '<p class="small">실행기를 업데이트하면 고를 수 있어요.</p>'}</div>`; })() : ''}
         <p class="small">썸네일을 한 번 만든 뒤에 카피·글꼴만 바꾸면, 장면은 그대로 두고 바로 다시 그려요 (몇 초).</p></div>${ep ? `<div data-keep-id="thpv-${esc(ep.ep)}" id="plThPrev" data-ep="${esc(ep.ep)}"></div>` : ''}` : '',
       desc: !cutDone ? '1차 컷이 끝나면 열려요.' : '본편의 가장 강렬한 순간으로 만드는 세로 썸네일(1080x1920). 여러 장면을 비교하고 고른 뒤 카피·글꼴을 다듬으세요.',
       btn: () => runIn(TH) ? '실행 멈춤' : thDone ? '다시 만들기' : '썸네일 만들기',
@@ -2691,6 +2710,10 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
     else if (t.dataset.plSub) { const { it } = evalSteps('youtube'), d = ytSubDraft(it.ep); d[t.dataset.plSub] = t.type === 'checkbox' ? t.checked : t.value; if (t.dataset.plSub === 'nobottom') { persist(); repaint('youtube', true); return; } if (t.type === 'radio') t.closest('[role=radiogroup]')?.querySelectorAll('label').forEach(l => { l.classList.toggle('on', l.contains(t)); if (l.hasAttribute('data-cap-card')) l.style.borderColor = l.contains(t) ? 'var(--accent,#3b82f6)' : 'var(--line)'; }); }
     else if (t.hasAttribute('data-pl-thside')) { const ep = evalSteps('youtube').it.ep; if (ep) { TSC.side[ep.ep] = t.value; repaint('youtube', true); } }
     else if (t.id === 'plThNote') { const { it } = evalSteps('youtube'); if (it.ep) TCI.note[it.ep.ep] = t.value; }
+    else if (t.dataset.plTh === 'accent' || t.dataset.plTh === 'mark') { const { it } = evalSteps('youtube'), k = t.dataset.plTh, v = k === 'accent' ? thHex(t.value) : t.value; if (!v) return;
+      ytThumbDraft(it.ep)[k] = v; db[k === 'accent' ? 'ytThumbAccent' : 'ytThumbMark'] = v; persist();
+      const g = t.closest('[data-th-group]'); if (g) { g.querySelectorAll('.pl-chip').forEach(c => c.classList.toggle('on', k === 'accent' && t.type === 'color' ? c.dataset.v === 'custom' : c.dataset.v === v)); if (k === 'accent') { const m = document.querySelector('[data-th-group="mark"]'); if (m) m.querySelectorAll('.pl-chip').forEach(c => { const sp = c.querySelector('span > span'); if (sp) sp.style.cssText = thEmCss(v, c.dataset.v); }); } }
+      ytThPrevMount(); }
     else if (t.dataset.plTh) { const { it } = evalSteps('youtube'); ytThumbDraft(it.ep)[t.dataset.plTh] = t.value; if (t.dataset.plTh === 'font' || t.dataset.plTh === 'fontEn') { db[t.dataset.plTh === 'font' ? 'ytThumbFont' : 'ytThumbFontEn'] = t.value; persist(); t.closest('[role=radiogroup]').querySelectorAll('.pl-chip').forEach(c => c.classList.toggle('on', c.contains(t))); } ytThPrevMount(); }
     else if (t.dataset.plBrstyle) { const { it } = evalSteps('youtube'); ytBrandDraft(it.ep).styles[t.dataset.plBrstyle] = t.value; repaint('youtube', true); ytBrPrevMount(); }
     else if (t.dataset.plBr) { const { it } = evalSteps('youtube'); ytBrandDraft(it.ep)[t.dataset.plBr] = t.value; ytBrPrevMount(); }

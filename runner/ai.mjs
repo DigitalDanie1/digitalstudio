@@ -1565,7 +1565,7 @@ ${lines.filter(Boolean).map(([a, sty, txt, layer = 1]) => `Dialogue: ${layer},${
 // 목록 카드는 위아래를 조금 잘라서 (약 9:14) 글자는 y 160 아래에 둬요. 장면 띠는 본편 경기 화면과 같은 높이 (y 680~1440)
 const TW = 1080, TH = 1920, TY = 300, BB = [455, 175], VB = [680, 760];   // TY = 상단 카피 가운데 y, BB/VB = [시작 y, 높이]
 // 채널 포스터 썸네일 (2026-12 사용자 지정 레퍼런스 @magseek 쇼츠): 장면 하나 꽉(대비 세게·따뜻한 시네마 톤) + 아래 1/3 에 두 줄 제목
-// (1줄 흰 수식어, 2줄 [[핵심 단어]] 크게 주황) · 프로필·채널명·막대·작은 줄 없음. 예: "멈출 줄 모르는 / [[폭주]]", "심판의 목을 / [[조른 이유]]".
+// (1줄 흰 수식어, 2줄 핵심 단어 크게 강조색 + 강조 모양: 밑줄·테이프·형광펜·외곽선) · 프로필·채널명·막대·작은 줄 없음. [[단어]] 가 있으면 그 단어만 강조. 예: "멈출 줄 모르는 / [[폭주]]", "심판의 목을 / [[조른 이유]]".
 // 글꼴이 맥에 없어서 크롬으로 그려요 (웹 글꼴). 크롬이 없거나 실패하면 null → 기본 3단 배치로 그려요
 // 포스터 제목 한글 글꼴 (작업판에서 골라요). 사용자가 견본 12개 중 고른 5개 · 모두 무료·상업 이용 가능 (눈누 jsDelivr 웹폰트, file = 글꼴 파일 주소) css = 불러올 주소, ls = 190px 기준 자간, lh = 줄 간격
 export const THUMB_FONTS = {
@@ -1574,7 +1574,13 @@ export const THUMB_FONTS = {
   aggro: { name: 'SB 어그로체', family: "'FN SBAggro'", weight: 900, ls: -5, lh: 1.04, file: 'https://fastly.jsdelivr.net/gh/projectnoonnu/noonfonts_2108@1.1/SBAggroB.woff' },
   monsori: { name: '티몬 몬소리', family: "'FN Monsori'", weight: 900, ls: -5, lh: 1.04, file: 'https://fastly.jsdelivr.net/gh/projectnoonnu/noonfonts_two@1.0/TmonMonsori.woff' },
   scoredream: { name: '에스코어 드림 9', family: "'FN SCoreDream'", weight: 900, ls: -5, lh: 1.04, file: 'https://fastly.jsdelivr.net/gh/projectnoonnu/noonfonts_six@1.2/S-CoreDream-9Black.woff' },
+  gmarket: { name: 'G마켓 산스 Bold', family: "'FN Gmarket'", weight: 700, ls: -6, lh: 1.04, file: 'https://fastly.jsdelivr.net/gh/projectnoonnu/noonfonts_2001@1.1/GmarketSansBold.woff' },
+  blackhan: { name: '검은고딕 (Black Han Sans)', family: "'Black Han Sans'", weight: 400, ls: -3, lh: 1.04, css: 'https://fonts.googleapis.com/css2?family=Black+Han+Sans&display=block' },
 };
+// 포스터 제목 강조 색 (기본 = 주황) · 강조 모양 (2줄째 또는 [[단어]] 에 적용). 색은 작업판에서 칩 또는 직접 고른 hex
+export const THUMB_ACCENT_DEFAULT = 'FFA41B';
+export const THUMB_MARKS = { under: '굵은 밑줄', box: '테이프 박스', marker: '형광펜', stroke: '검은 외곽선', none: '색만' };
+export const THUMB_MARK_DEFAULT = 'under';
 export const THUMB_FONT_DEFAULT = 'paperlogy';
 // 영어 글꼴 (영문·숫자만 이 글꼴, 한글은 위 한글 글꼴로). 기억에 남는 스포츠·포스터 글꼴 위주 (모두 Google Fonts, 상업 이용 가능)
 export const THUMB_LATIN = {
@@ -1597,7 +1603,13 @@ export async function posterThumb(E, ctx, j, st, frame) {
   // 위 제목 두 줄: "/" 로 직접 나누거나, 아니면 가운데에 가까운 띄어쓰기에서 나눠요
   const raw = String(j.top || '').trim(); let lines = raw.includes('/') ? raw.split('/').map(x => x.trim()).filter(Boolean).slice(0, 2) : [raw];
   if (lines.length === 1 && /\s/.test(raw) && raw.replace(/\[\[|\]\]/g, '').length > 4) { const sp = [...raw.matchAll(/\s+/g)].map(m => m.index), mid = raw.length / 2, k = sp.sort((a, b) => Math.abs(a - mid) - Math.abs(b - mid))[0]; lines = [raw.slice(0, k).trim(), raw.slice(k).trim()]; }
-  const hi = t => h(t).replace(/\[\[(.+?)\]\]/g, '<span>$1</span>');
+  const A = /^[0-9A-F]{6}$/i.test(j.accent || '') ? j.accent.toUpperCase() : THUMB_ACCENT_DEFAULT, M = THUMB_MARKS[j.mark] ? j.mark : THUMB_MARK_DEFAULT;
+  const rgba = a => `rgba(${parseInt(A.slice(0, 2), 16)},${parseInt(A.slice(2, 4), 16)},${parseInt(A.slice(4, 6), 16)},${a})`, anyEm = /\[\[.+?\]\]/.test(raw);
+  const hi = t => h(t).replace(/\[\[(.+?)\]\]/g, '<span class="em">$1</span>'), emL = t => anyEm ? hi(t) : `<span class="em">${h(t)}</span>`;
+  const EM = { none: `color:#${A}`, under: `color:#${A};background:linear-gradient(#${A},#${A}) no-repeat 0 96%/100% .11em;padding:0 .04em .03em`,
+    box: `display:inline-block;line-height:1.08;margin-top:.1em;color:#0B0A09;background:#${A};padding:.04em .14em .02em;text-shadow:none;box-shadow:0 .06em 0 rgba(0,0,0,.45);-webkit-box-decoration-break:clone`,
+    marker: `color:#fff;background:linear-gradient(180deg,transparent 52%,${rgba(.92)} 52%,${rgba(.92)} 92%,transparent 92%);padding:0 .06em`,
+    stroke: `color:#${A};-webkit-text-stroke:.08em #0B0A09;paint-order:stroke fill` }[M];
   const url = f => 'file://' + encodeURI(f).replace(/#/g, '%23');
   const F = THUMB_FONTS[j.font] || THUMB_FONTS[THUMB_FONT_DEFAULT], LT = THUMB_LATIN[j.fontEn] || THUMB_LATIN[THUMB_LATIN_DEFAULT], k = n => (n / 190).toFixed(4) + 'em';
   const html = `<!doctype html><html><head><meta charset="utf-8"><link href="https://fonts.googleapis.com/css2?family=Anton&family=JetBrains+Mono:wght@500&display=block" rel="stylesheet">${F.css ? `<link href="${F.css}" rel="stylesheet">` : ''}${F.file ? `<style>@font-face{font-family:${F.family};src:url('${F.file}');font-weight:100 900;font-display:block}</style>` : ''}${LT.css ? `<link href="${LT.css}" rel="stylesheet">` : ''}
@@ -1607,10 +1619,10 @@ export async function posterThumb(E, ctx, j, st, frame) {
 #vg{position:absolute;inset:0;background:radial-gradient(ellipse 85% 70% at 50% 38%,rgba(0,0,0,0) 45%,rgba(0,0,0,.55) 100%)}
 #sh{position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.25) 0%,rgba(0,0,0,0) 18%,rgba(0,0,0,0) 48%,rgba(0,0,0,.6) 66%,rgba(0,0,0,.92) 100%)}
 #t1{color:#fff;font-size:${Math.round(150 * (F.sz || 1))}px;line-height:1.08;text-shadow:0 8px 0 rgba(0,0,0,.45),0 0 46px rgba(0,0,0,.85)}
-#t2{color:#FFA41B;font-size:${Math.round(250 * (F.sz || 1))}px;line-height:1.02;text-shadow:0 10px 0 rgba(0,0,0,.5),0 0 60px rgba(0,0,0,.9)}
-#t1 span,#t2 span{color:#FFA41B}</style></head><body>
+#t2{color:#fff;font-size:${Math.round(250 * (F.sz || 1))}px;line-height:1.02;text-shadow:0 10px 0 rgba(0,0,0,.5),0 0 60px rgba(0,0,0,.9)}
+.em{${EM}}${M === 'marker' ? '#t2{margin-top:.1em}' : ''}</style></head><body>
 <div id="bg"></div><div id="vg"></div><div id="sh"></div>
-<div style="position:absolute;left:40px;right:40px;bottom:${lines.length > 1 ? 170 : 210}px">${lines.length > 1 ? `<div id="t1" class="kr">${hi(lines[0])}</div><div id="t2" class="kr">${lines[1].includes('[[') ? hi(lines[1]) : h(lines[1])}</div>` : `<div id="t2" class="kr" style="color:#fff">${lines[0].includes('[[') ? hi(lines[0]) : '<span>' + h(lines[0]) + '</span>'}</div>`}</div>
+<div style="position:absolute;left:40px;right:40px;bottom:${lines.length > 1 ? 170 : 210}px">${lines.length > 1 ? `<div id="t1" class="kr">${hi(lines[0])}</div><div id="t2" class="kr">${emL(lines[1])}</div>` : `<div id="t2" class="kr">${emL(lines[0])}</div>`}</div>
 <script>document.fonts.ready.then(()=>{for(const id of ['t1','t2']){const el=document.getElementById(id);if(!el)continue;let fs=parseFloat(getComputedStyle(el).fontSize);while(el.scrollWidth>990&&fs>40){fs-=4;el.style.fontSize=fs+'px'}}})</script></body></html>`;
   const hf = E.p('편집/AI썸네일.html'), png = E.p('편집/AI썸네일.png');
   fs.writeFileSync(hf, html); try { fs.unlinkSync(png); } catch {}
@@ -1676,6 +1688,7 @@ async function aithumb(E, ctx) {
   const coarse = sheetsOf('coarse'), fine = sheetsOf('fine');
   const nos = t => String(t || '').replace(/\s/g, '').length;
   const st = styleOf(E), my = E.s.thumbText || {}, myTop = String(my.top || '').trim(), myBot = String(my.bot || '').trim(), myFont = THUMB_FONTS[my.font] ? my.font : '', myEn = THUMB_LATIN[my.fontEn] ? my.fontEn : '';
+  const myAcc = /^[0-9A-F]{6}$/i.test(my.accent || '') ? my.accent.toUpperCase() : '', myMark = THUMB_MARKS[my.mark] ? my.mark : '';
   let prev = null; try { prev = readJson(E.p('편집/AI썸네일.json')); } catch {}
   // 내가 올린 이미지 (편집/내썸네일.jpg): 켜 두면 그 사진이 장면이 돼요 (포스터 = 꽉, 2분할 = 왼쪽 액션 칸). x, y = 잘라낼 때 볼 자리
   const myImgF = E.p('편집/내썸네일.jpg'), useImg = !!my.img && exists(myImgF), ix = Number.isFinite(+my.imgX) ? +my.imgX : 0.5, iy = Number.isFinite(+my.imgY) ? +my.imgY : 0.5;
@@ -1685,7 +1698,7 @@ async function aithumb(E, ctx) {
   const selected = {};
   for (const side of ['left', 'right']) if (my[side] != null) selected[side] = thumbSceneValue(my[side], dur);
   let j;
-  if ((Object.keys(selected).length || myTop || myBot || (myFont && myFont !== prev?.font) || (myEn && myEn !== prev?.fontEn) || imgKey !== (prev?.imgKey || '')) && prev && prev.left && prev.right) {   // 내가 적은 카피·글꼴·내 이미지만 바꿀 때: Claude 없이 바로 다시 그려요
+  if ((Object.keys(selected).length || myTop || myBot || (myFont && myFont !== prev?.font) || (myEn && myEn !== prev?.fontEn) || (myAcc && myAcc !== prev?.accent) || (myMark && myMark !== prev?.mark) || imgKey !== (prev?.imgKey || '')) && prev && prev.left && prev.right) {   // 내가 적은 카피·글꼴·내 이미지만 바꿀 때: Claude 없이 바로 다시 그려요
     j = { ...prev, top: myTop || prev.top, bot: myBot || prev.bot, mine: { top: !!myTop, bot: !!myBot } };
     ctx.log(Object.keys(selected).length ? '직접 선택한 영상 장면으로 다시 그려요.' : imgKey !== (prev.imgKey || '') ? (useImg ? '내가 올린 이미지로 바로 다시 그려요 (카피는 전과 같아요).' : '내 이미지를 빼고 영상 장면으로 다시 그려요.') : '내가 적은 카피로 바로 다시 그려요 (장면은 전과 같아요).');
   } else {
@@ -1715,7 +1728,7 @@ ${(st.brand || {}).thumb === 'poster' ? '이 채널 썸네일은 왼쪽(left) �
   j.mine = { top: !!myTop, bot: !!myBot };
   }
   Object.assign(j, selected);
-  j.w = TW; j.h = TH; j.font = myFont || j.font || THUMB_FONT_DEFAULT; j.fontEn = myEn || j.fontEn || THUMB_LATIN_DEFAULT; j.imgKey = imgKey; j.myImg = useImg ? { x: ix, y: iy } : null;
+  j.w = TW; j.h = TH; j.font = myFont || j.font || THUMB_FONT_DEFAULT; j.fontEn = myEn || j.fontEn || THUMB_LATIN_DEFAULT; j.accent = myAcc || j.accent || THUMB_ACCENT_DEFAULT; j.mark = myMark || j.mark || THUMB_MARK_DEFAULT; j.imgKey = imgKey; j.myImg = useImg ? { x: ix, y: iy } : null;
   writeJson(E.p('편집/AI썸네일.json'), j);
   prog({ stage: 'render', info: [['상단', j.top], ['하단', j.bot], ['색', j.color === 'blue' ? '파랑' : '빨강'], ['왼쪽 장면', useImg ? '내가 올린 이미지' : `${r1(j.left.t)}초 ${j.left.why || ''}`], ['오른쪽 장면', `${r1(j.right.t)}초 ${j.right.why || ''}`]] });
   const fitT = (t, base, w) => { const n = [...String(t)].reduce((a, c) => a + (c === ' ' ? 0.35 : /[ -~]/.test(c) ? 0.6 : 1), 0); return Math.min(base, Math.floor(w / Math.max(1, n))); };
