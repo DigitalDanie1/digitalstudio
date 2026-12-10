@@ -579,7 +579,8 @@ ${fine}
 ${trTxt}
 
 할 일: 세로 쇼츠 1차 컷 편집안을 짠다. 인트로와 아웃트로가 제일 중요하다. 둘 다 후크여야 한다. 스크롤을 멈추게 하는 장면으로 시작한다.
-${brainCut(st, T)}${E.s.resub ? '\n' + RESUB_CUT : ''}
+${brainCut(st, T)}
+${BURN_WATCH}${E.s.resub ? '\n' + RESUB_CUT : ''}
 ${briefBlock(E, '이번에는 1차 컷 편집안을 기획대로 짠다. 아래 장르 규칙은 기획이 말하지 않은 부분에만 쓴다')}${story ? (dr.length ? `사용자가 고른 가안 (이 장면들과 흐름을 그대로 따른다. 장면을 바꾸거나 빼지 않는다): ${JSON.stringify(story)}\n` : `앞에서 정한 서사 (따르되, 프레임을 보고 더 맞는 게 있으면 바꿔도 된다${BR ? ' — 단 기획에서 벗어나지 않게' : ''}): ${JSON.stringify(story)}\n`) : ''}장르 규칙 (MONEY 를 보여 주는 방법):
 ${st.cut}
 ${T ? `목표 출력 길이: ${T}초 (${T - tol}~${T + tol}초). 위 설명에 적힌 전체 길이보다 이 목표를 따른다. 원속도 컷을 늘리거나 줄여서 맞춘다.\n` : ''}각 컷의 출력 길이는 (b-a)/speed. 첫 컷은 반드시 intro, 마지막 컷은 반드시 outro.
@@ -590,7 +591,7 @@ JSON 하나만 답해라:
  "moments":[{"t":원본초,"what":"그 순간 화면에 보이는 것","tag":"TAUNT 등 태그"}],
  "cuts":[{"a":원본초,"b":원본초,"speed":1,"role":"${st.roles}","beat":"hook|기|승|전|결","tag":"MONEY 등 태그","step":"슬로우 단계 이름(slow 일 때만)"}],
  "who":"${st.who}",
- "crop_bottom": 화면 아래쪽 중계 띠(뉴스 티커·광고 띠 등)가 차지하는 높이 비율 0~0.25 (없으면 0. 장면이 잘리지 않게)${E.s.resub ? RESUB_JSON : ''}${BR ? BRIEF_JSON : ''}}`,
+ "crop_bottom": 화면 아래쪽 중계 띠(뉴스 티커·광고 띠 등)가 차지하는 높이 비율 0~0.25 (없으면 0. 장면이 잘리지 않게)${BURN_JSON}${E.s.resub ? RESUB_JSON : ''}${BR ? BRIEF_JSON : ''}}`,
     j => {
       const c = j.cuts;
       if (!Array.isArray(c) || c.length < 3) return 'cuts 가 3개 이상 있어야 해요.';
@@ -614,6 +615,7 @@ JSON 하나만 답해라:
         if (!(+x.speed >= 0.1 && +x.speed <= 1)) return `${i + 1}번째 컷 speed 는 0.1~1 이어야 해요.`;
       }
       if (j.crop_bottom != null && !(+j.crop_bottom >= 0 && +j.crop_bottom <= 0.25)) return 'crop_bottom 은 0~0.25 여야 해요.';
+      { const bad = burnedCheck(j); if (bad) return bad; }
       if (E.s.resub) { const bad = resubCheck(j); if (bad) return bad; }
       const total = c.reduce((t, x) => t + (x.b - x.a) / x.speed, 0);
       if (T) return total > T + tol ? `출력 길이가 ${r1(total)}초예요. ${T + tol}초 이하로 줄여라.` : total < T - tol ? `출력 길이가 ${r1(total)}초예요. ${T - tol}초 이상으로 늘려라.` : '';
@@ -623,6 +625,7 @@ JSON 하나만 답해라:
   if (BR) { E.s.briefGap = String(plan.brief_gap || '').trim().slice(0, 400);
     for (const x of plan.brief_fit || []) ctx.log(`  기획 반영: ${String(x).slice(0, 160)}`);
     ctx.log(E.s.briefGap ? `  기획에서 못 한 것: ${E.s.briefGap}` : '  기획을 전부 반영했어요.'); } else delete E.s.briefGap;
+  if (Array.isArray(plan.burned) && plan.burned.length) ctx.log(`  원본에 박힌 자막 ${plan.burned.length}개를 찾아 그 자리를 흐리게 가려요: ${plan.burned.map(b => `${Math.round(b[0] * 100)}~${Math.round(b[1] * 100)}%`).join(', ')}`);
   writeJson(E.p('편집/AI컷.json'), { window: win, target: T || null, vtype: E.s.vtype || 'highlight', brief: BR || null, sheets: fine, ...plan });
   prog({ stage: 'render', story: plan.story, why: `[${plan.story.engineName}] ${plan.story.question}`, cuts: plan.cuts.map(c => ({ a: r1(+c.a), b: r1(+c.b), role: c.role || '', beat: c.beat || '', tag: c.tag || '', speed: +c.speed || 1, note: String(c.step || c.note || c.why || '').slice(0, 60) })) });
   for (const f of ['편집/AI완성.json', '편집/AI스타일본.mp4', '편집/AI완성.mp4']) fs.rmSync(E.p(f), { force: true });
@@ -636,15 +639,16 @@ JSON 하나만 답해라:
 const RESUB_CUT = `[재가공] 이 원본은 남이 이미 편집한 쇼츠다. 화면에 박힌 자막과 사람 목소리가 있다.
 - 말이 문장 중간에서 끊기지 않게 문장 단위로 자른다. 말하는 구간에는 슬로우(speed<1)를 쓰지 않는다 (목소리가 늘어진다).
 - 프레임을 보고 아래 area 와 burned 를 꼭 적는다. 위치는 프레임 높이 비율(0=맨 위, 1=맨 아래).`;
+// [박힌 자막 감지] 재가공 여부와 상관없이 늘 켜 둬요: 경기 원본이라도 올린 사람·중계가 이미 박아 넣은 자막·번역·댓글 캡처가 있을 수 있어요(내가 나중에 넣을 자막과 겹치면 글자가 뭉개져요)
+const BURN_WATCH = `[박힌 자막] 프레임을 보다가 이미 박힌 자막·번역·댓글 캡처 같은 글자가 보이면(원본 업로더·중계·리포스터가 입힌 것이지 내가 나중에 넣을 자막이 아니다) 아래 burned 에 그 가로 띠를 적어라. 그 자리는 흐리게 가려지고 내 자막이 그 위에 새로 올라간다. 그런 글자가 전혀 없으면 빈 배열.`;
+const ok01 = (x, y) => +x >= 0 && +y <= 1 && +y > +x;
+const burnedCheck = j => !Array.isArray(j.burned) || j.burned.length > 3 || j.burned.some(b => !Array.isArray(b) || !ok01(b[0], b[1]) || +b[1] - +b[0] > 0.3)
+  ? 'burned 는 [[위, 아래], ...] 비율 0~3개 (띠 높이 0.3 이하) 여야 해요.' : '';
+const BURN_JSON = `,
+ "burned": [[위, 아래], ...] 화면에 이미 박힌 자막·글자(원본에 있던 것, 내가 넣을 자막이 아님)가 나오는 가로 띠 비율 (0~3개, 없으면 [])`;
 const RESUB_JSON = `,
- "area": [위, 아래] 진짜 영상이 나오는 칸의 위·아래 끝 비율. 올린 사람이 씌운 틀(위 제목 띠, 아래 종이 무늬·출처 칸, 검은 여백)은 뺀다. 틀이 없으면 [0, 1],
- "burned": [[위, 아래], ...] 화면에 박힌 자막·글자가 나오는 가로 띠 (영상 칸 안, 0~3개, 없으면 []). 자막 글자 전체가 들어가게 넉넉히. 영상 칸 밖의 제목은 area 로 잘리니 넣지 않는다`;
-const resubCheck = j => {
-  const a = j.area, ok = (x, y) => +x >= 0 && +y <= 1 && +y > +x;
-  if (!Array.isArray(a) || !ok(a[0], a[1]) || +a[1] - +a[0] < 0.3) return 'area 는 [위, 아래] 비율 (0~1, 높이 0.3 이상) 이어야 해요.';
-  if (!Array.isArray(j.burned) || j.burned.length > 3 || j.burned.some(b => !Array.isArray(b) || !ok(b[0], b[1]) || +b[1] - +b[0] > 0.3)) return 'burned 는 [[위, 아래], ...] 비율 0~3개 (띠 높이 0.3 이하) 여야 해요.';
-  return '';
-};
+ "area": [위, 아래] 진짜 영상이 나오는 칸의 위·아래 끝 비율. 올린 사람이 씌운 틀(위 제목 띠, 아래 종이 무늬·출처 칸, 검은 여백)은 뺀다. 틀이 없으면 [0, 1]`;
+const resubCheck = j => { const a = j.area; return !Array.isArray(a) || !ok01(a[0], a[1]) || +a[1] - +a[0] < 0.3 ? 'area 는 [위, 아래] 비율 (0~1, 높이 0.3 이상) 이어야 해요.' : ''; };
 // 틀 가장자리(찢긴 종이 테두리 등)가 비치지 않게 위·아래를 1.2%씩 더 안쪽으로 잘라요
 const srcArea = plan => { const a = plan.area; return Array.isArray(a) && (+a[0] > 0.01 || +a[1] < 0.99) ? [+a[0] > 0.01 ? +a[0] + 0.012 : 0, +a[1] < 0.99 ? +a[1] - 0.012 : 1] : null; };
 // 원본 한 장면 입력(inL)에 붙일 앞부분: 박힌 자막 띠 흐리게 → 영상 칸만 자르기. 끝은 라벨이나 'filter,' 라서 뒤에 필터를 바로 이어 써요
