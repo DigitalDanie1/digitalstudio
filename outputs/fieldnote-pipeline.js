@@ -2023,7 +2023,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
     const BR = ['aibrand'], brDone = ok('aibrand'), BT = ytBrandDraft(ep), brOk = runnerApi >= 41;
     const brIn = (k, lab, ph) => `<label>${lab}<input class="pl-input" data-pl-br="${k}" maxlength="30" placeholder="${esc(ph)}" value="${esc(BT[k])}" ${brOk ? '' : 'disabled'}></label>`;
     const c5 = card(6, {
-      body: () => styDone ? `${ytBrandStyles(ep, off || busyElse(BR) || runIn(BR))}<div class="pl-ya-form">${brIn('i1', '인트로 첫 줄 <span class="small">(짧은 도발 · 10자 안팎)</span>', '예: 이 아저씨 누군데')}${brIn('i2', '인트로 둘째 줄 <span class="small">(크게 · [[단어]] 는 강조)</span>', '예: 아무도 [[못 버텨]]')}
+      body: () => styDone ? `${styDone && sport && runnerApi >= 48 ? `<div class="mk-here"><b>기술 동그라미·스포트라이트 고치기</b> <span class="small">자막까지 끝난 뒤에도 여기서 바로 칠하고 고칠 수 있어요 (Claude 없이 다시 그려요).</span><div class="mk" id="plMk" data-keep-id="mk"></div></div>` : ''}${ytBrandStyles(ep, off || busyElse(BR) || runIn(BR))}<div class="pl-ya-form">${brIn('i1', '인트로 첫 줄 <span class="small">(짧은 도발 · 10자 안팎)</span>', '예: 이 아저씨 누군데')}${brIn('i2', '인트로 둘째 줄 <span class="small">(크게 · [[단어]] 는 강조)</span>', '예: 아무도 [[못 버텨]]')}
         ${brIn('o1', '아웃트로 첫 줄 <span class="small">(여운·반전·질문)</span>', '예: 다음은 누가 버틸까?')}${brIn('o2', '아웃트로 둘째 줄 <span class="small">(다음 편 떡밥)</span>', '예: 2탄 바로 간다')}${brIn('cta', '구독 유도 한 줄 <span class="small">(14자 안팎)</span>', '예: 구독하고 다음 기술 보기')}</div>
         <p class="small">${brOk ? '비운 칸은 전에 만든 글 그대로, 처음이면 Claude 가 써요. 이미 만든 뒤 글만 바꾸면 Claude 없이 바로 다시 그려요.' : '실행기를 업데이트하면 직접 쓸 수 있어요.'}</p>
         ${ep ? `<div data-keep-id="brpv-${esc(ep.ep)}" id="plBrPrev" data-ep="${esc(ep.ep)}"></div>` : ''}` : '',
@@ -2972,6 +2972,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
 .dr-sc figcaption{font-size:13px;line-height:1.4}.dr-x{justify-self:start;padding:4px 10px}
 .dr-vid{width:100%;max-width:520px;max-height:520px;border-radius:10px;background:#000;margin:12px 0 4px;display:block}
 .mk-box{border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0;background:var(--panel2)}
+.mk-here{border:1px solid var(--line);border-radius:12px;padding:14px;margin:0 0 16px;background:var(--panel2)}.mk-here>b{display:block;font-size:16px;margin-bottom:2px}.mk-here .mk-box{margin:12px 0 0;border:0;padding:0;background:none}
 .mk-h{display:flex;flex-direction:column;gap:4px;margin-bottom:12px}.mk-h b{font-size:16px}
 .mk-row{display:flex;gap:16px;align-items:flex-start}
 .mk-stage{position:relative;flex:none;width:270px;aspect-ratio:9/16;border-radius:10px;overflow:hidden;background:#000;cursor:crosshair;touch-action:none;user-select:none}
