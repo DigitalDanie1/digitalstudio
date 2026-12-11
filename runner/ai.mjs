@@ -105,6 +105,18 @@ Object.assign(AI_STYLES, {
     fx: '라벨·팝업은 쓰지 않는다. 기술 동그라미만 넣는다.',
     caps: '- 자막은 영상 안 아래쪽에 짧게 (예: "(순식간에 뒤집힘)"). 괄호 감탄도 좋다. 강조 단어는 [[단어]] 로 감싸면 파랗게.' },
 });
+// 예전에 쓰던 틀 6개 (MAT STORY 브랜드 틀 전 모양 그대로 · skin 없음). 12/12 사용자가 다시 쓰고 싶어 해서 브랜드 틀과 같이 고를 수 있게 둬요 (id 끝 -c)
+Object.assign(AI_STYLES, {
+  'yt-mat-c': { ...MAT },
+  'yt-replay-c': { ...MAT, lay: 'full', ring: 'FFFFFF', glow: true, fx: AI_STYLES['yt-replay'].fx,
+    caps: '- 자막은 짧은 말풍선처럼: 선수·코치·중계가 할 법한 한마디 또는 짧은 상황 설명 (예: "준비됐어?", "끝났다"). 한 줄 10자 안팎.' },
+  'yt-breakdown-c': { ...AI_STYLES['yt-breakdown'] },
+  'yt-top5-c': { ...AI_STYLES['yt-top5'], skin: undefined, ring: undefined },
+  'yt-wordpop-c': { ...AI_STYLES['yt-wordpop'] },
+  'yt-post-c': { ...AI_STYLES['yt-post'], skin: undefined, ring: undefined, white: true,
+    caps: '- 자막은 영상 안 아래쪽에 노란 글씨로 짧게 (예: "(순식간에 뒤집힘)"). 괄호 감탄도 좋다.' },
+});
+for (const k of ['yt-top5-c', 'yt-post-c']) for (const f of ['skin', 'ring']) delete AI_STYLES[k][f];
 Object.assign(AI_STYLES['yt-mat'], { skin: 'breakdown', gray: true, ring: 'D3242E' });   // 기본 = BREAKDOWN 필름룸 (흑백 + 빨강)
 AI_STYLES['yt-breakdown'] = { ...AI_STYLES['yt-mat'] };
 AI_STYLES['yt-wordpop'] = { ...AI_STYLES['yt-replay'] };
@@ -583,7 +595,7 @@ ${brainCut(st, T)}
 ${BURN_WATCH}${E.s.resub ? '\n' + RESUB_CUT : ''}
 ${briefBlock(E, '이번에는 1차 컷 편집안을 기획대로 짠다. 아래 장르 규칙은 기획이 말하지 않은 부분에만 쓴다')}${story ? (dr.length ? `사용자가 고른 가안 (이 장면들과 흐름을 그대로 따른다. 장면을 바꾸거나 빼지 않는다): ${JSON.stringify(story)}\n` : `앞에서 정한 서사 (따르되, 프레임을 보고 더 맞는 게 있으면 바꿔도 된다${BR ? ' — 단 기획에서 벗어나지 않게' : ''}): ${JSON.stringify(story)}\n`) : ''}장르 규칙 (MONEY 를 보여 주는 방법):
 ${st.cut}
-${T ? `목표 출력 길이: ${T}초 (${T - tol}~${T + tol}초). 위 설명에 적힌 전체 길이보다 이 목표를 따른다. 원속도 컷을 늘리거나 줄여서 맞춘다.\n` : ''}각 컷의 출력 길이는 (b-a)/speed. 첫 컷은 반드시 intro, 마지막 컷은 반드시 outro.
+${E.s.slow === 'off' ? '[슬로우 빼기] 이번 쇼츠는 슬로우를 쓰지 않는다. 위 규칙에 slow·speed 가 있어도 모든 컷은 speed 1, 같은 장면 다시 보기 컷도 넣지 않는다.\n' : ''}${T ? `목표 출력 길이: ${T}초 (${T - tol}~${T + tol}초). 위 설명에 적힌 전체 길이보다 이 목표를 따른다. 원속도 컷을 늘리거나 줄여서 맞춘다.\n` : ''}각 컷의 출력 길이는 (b-a)/speed. 첫 컷은 반드시 intro, 마지막 컷은 반드시 outro.
 시각은 반드시 프레임에서 직접 확인한 원본 초(소수점 1자리)로 적어라.
 
 JSON 하나만 답해라:
@@ -626,6 +638,7 @@ JSON 하나만 답해라:
     for (const x of plan.brief_fit || []) ctx.log(`  기획 반영: ${String(x).slice(0, 160)}`);
     ctx.log(E.s.briefGap ? `  기획에서 못 한 것: ${E.s.briefGap}` : '  기획을 전부 반영했어요.'); } else delete E.s.briefGap;
   if (Array.isArray(plan.burned) && plan.burned.length) ctx.log(`  원본에 박힌 자막 ${plan.burned.length}개를 찾아 그 자리를 흐리게 가려요: ${plan.burned.map(b => `${Math.round(b[0] * 100)}~${Math.round(b[1] * 100)}%`).join(', ')}`);
+  if (E.s.slow === 'off' || E.s.slow === 'on') { const p0 = { cuts: plan.cuts }; applySlow(E, p0); plan.cuts0 = p0.cuts0; plan.cuts = p0.cuts; plan.slowMode = p0.slowMode; ctx.log(`  슬로우 ${E.s.slow === 'off' ? '빼기' : '넣기'}: 컷 ${p0.cuts0.length}개 → ${plan.cuts.length}개`); }
   writeJson(E.p('편집/AI컷.json'), { window: win, target: T || null, vtype: E.s.vtype || 'highlight', brief: BR || null, sheets: fine, ...plan });
   prog({ stage: 'render', story: plan.story, why: `[${plan.story.engineName}] ${plan.story.question}`, cuts: plan.cuts.map(c => ({ a: r1(+c.a), b: r1(+c.b), role: c.role || '', beat: c.beat || '', tag: c.tag || '', speed: +c.speed || 1, note: String(c.step || c.note || c.why || '').slice(0, 60) })) });
   for (const f of ['편집/AI완성.json', '편집/AI스타일본.mp4', '편집/AI완성.mp4']) fs.rmSync(E.p(f), { force: true });
@@ -673,6 +686,24 @@ const LAY = { mat: { vy: VY, vh: VH, bg: 'black' }, full: { vy: 0, vh: H, bg: 'b
 const layOf = st => st.skin === 'reacts' ? LAY.note : LAY[st.lay] || LAY.mat;
 // 다른 틀의 1차 컷 파일 (틀마다 따로 그려 둬요)
 const layBase = st => { const L = layOf(st); return L === LAY.mat ? '편집/AI1차컷.mp4' : `편집/AI1차컷_${L.key || st.lay}.mp4`; };
+// 슬로우 넣기/빼기 (스타일 선택 단계 스위치, E.s.slow = auto | on | off). Claude 가 짠 원래 컷(cuts0)은 남겨 두고 거기서 다시 만들어요
+//  off: 슬로우 컷 중 원속도 컷과 겹치는 다시 보기는 빼고, 나머지는 원속도로 / on: 슬로우가 하나도 없으면 가장 긴 본 장면 끝 2.5초를 0.4배로 한 번 더 / auto: 원래 컷 그대로
+export function applySlow(E, plan) {
+  const mode = E.s.slow === 'off' || E.s.slow === 'on' ? E.s.slow : 'auto', cl = x => JSON.parse(JSON.stringify(x));
+  if (!plan.cuts0 || !plan.slowMode) plan.cuts0 = cl(plan.cuts);
+  let cuts = cl(plan.cuts0);
+  const slow = c => (+c.speed || 1) < 1;
+  if (mode === 'off') {
+    const full = cuts.filter(c => !slow(c));
+    cuts = cuts.filter(c => !slow(c) || !full.some(f => +c.a >= +f.a - 0.3 && +c.b <= +f.b + 0.3)).map(c => slow(c) ? { ...c, speed: 1, role: c.role === 'slow' || c.role === 'setup' ? 'main' : c.role } : c);
+  } else if (mode === 'on' && !cuts.some(slow) && cuts.length) {
+    const body = cuts.length > 2 ? cuts.slice(1, -1) : cuts, m = body.reduce((x, c) => (c.b - c.a) > (x.b - x.a) ? c : x), i = cuts.indexOf(m);
+    cuts.splice(i + 1, 0, { ...m, a: r1(Math.max(+m.a, +m.b - 2.5)), b: +m.b, speed: 0.4, role: 'slow', step: m.step || '다시 보기' });
+  }
+  const changed = JSON.stringify(cuts) !== JSON.stringify(plan.cuts) || (!!plan.slowMode && plan.slowMode !== mode);
+  plan.cuts = cuts; plan.slowMode = mode;
+  return changed;
+}
 async function renderCut(E, ctx, info, lay = LAY.mat, outRel = '편집/AI1차컷.mp4') {
   const VY = lay.vy, VH = lay.vh, VX = lay.vx || 0, VW = lay.vw || W;
   const plan = readJson(E.p('편집/AI컷.json')), pr = await probe(info.file, ctx), hasA = pr.hasAudio, args = [], fc = [];
@@ -946,6 +977,8 @@ async function aistyle(E, ctx) {
   }
   const prog = progOf(E, 'aistyle', [['ref', '레퍼런스 스타일'], ['research', '조사 + 제목·라벨·팝업 정하기'], ['render', '스타일 입혀 그리기'], ['done', '끝']]);
   await refStyle(E, ctx);
+  { const p0 = readJson(E.p('편집/AI컷.json'));   // 스타일 선택에서 슬로우 넣기/빼기를 바꿨으면 컷을 다시 짜고 1차 컷도 다시 그려요
+    if (applySlow(E, p0)) { writeJson(E.p('편집/AI컷.json'), p0); ctx.log(`슬로우 ${({ off: '빼기', on: '넣기', auto: '원래대로' })[p0.slowMode]}: 컷 ${p0.cuts.length}개로 1차 컷을 다시 그려요…`); await renderCut(E, ctx, source(E)); } }
   const st = styleOf(E), info = source(E), plan = readJson(E.p('편집/AI컷.json'));
   prog({ stage: 'research', info: [['스타일', E.s.refStyle && E.s.refStyle.look === E.s.look ? E.s.refStyle.name + ' (레퍼런스)' : (st.name || E.s.look || '기본')]] });
   ctx.log('Claude 가 사실을 조사하고(source-check-research) 위 제목·선수 라벨·점수 팝업·기술 동그라미를 정해요…');
@@ -1456,7 +1489,23 @@ async function render(E, ctx, st, plan, fin, outRel) {
   else if (markPath) ovs.push({ f: markPath, pre: 'format=rgba,colorchannelmixer=aa=0.92', x: 908, y: 1326 });
   if (cutoutPath) ovs.push({ f: cutoutPath, pre: 'scale=250:-1,format=rgba', x: W - 250 - 40, y: `'1395+150*pow(max(0,1-t/0.45),2)':eval=frame` });
   // 순서: 흑백 → 글자·동그라미(ASS) → 덧그림 (스포트라이트의 검은 막이 캐릭터를 덮지 않게)
-  const vfs = [`[0:v]${st.gray ? 'hue=s=0,' : ''}${sub2}[${ovs.length ? 'vs' : 'vo'}]`];
+  // 흑백 장면 (최종 효과 단계, E.s.grays = [[시작, 끝], …] 완성 화면 초): 그동안 경기 화면만 흑백, 칠한 하이라이트 영역은 컬러 그대로 남겨요
+  const GR = st.gray ? [] : (E.s.grays || []).map(g => [Math.max(0, +g[0]), Math.min(d, +g[1])]).filter(g => g[1] - g[0] >= 0.1);
+  const pre = []; let g0 = `[0:v]${st.gray ? 'hue=s=0,' : ''}`;
+  if (GR.length) {
+    const vx = lay.vx || 0, vw = lay.vw || W, en = GR.map(g => `between(t,${r1(g[0])},${r1(g[1])})`).join('+');
+    const keep = (fin.fx || []).filter(x => x && x[2] && x[2].look === 'spot' && areaOf(x[2]).length);
+    pre.push(`[0:v]split=${keep.length ? 3 : 2}[gs0][gs1]${keep.length ? '[gc]' : ''}`, `[gs1]crop=${vw}:${lay.vh}:${vx}:${lay.vy},hue=s=0[gg]`, `[gs0][gg]overlay=${vx}:${lay.vy}:enable='${en}'[${keep.length ? 'gb' : 'g0'}]`);
+    if (keep.length) {   // 하이라이트 모양대로 흰 마스크 → 그 자리만 원래 컬러를 덮어요
+      const maskF = E.p('편집/AI흑백마스크.ass');
+      fs.writeFileSync(maskF, `[Script Info]\nScriptType: v4.00+\nPlayResX: ${W}\nPlayResY: ${H}\nScaledBorderAndShadow: yes\n\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\nStyle: M,${FONT},10,&H00FFFFFF&,&H00FFFFFF&,&H00000000&,&H00000000&,0,0,0,0,100,100,0,0,1,0,0,7,0,0,0,1\n\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n`
+        + keep.map(([a, b, f]) => `Dialogue: 0,${ts(+a)},${ts(+b)},M,,0,0,0,,{\\an7\\pos(0,0)\\bord0\\shad0\\blur10\\p1}${areaOf(f).map(p => polyPath(p, 1)).join(' ')}`).join('\n') + '\n');
+      pre.push(`color=c=black:s=${W}x${H}:r=30:d=${r1(d + 0.5)},subtitles=filename='${q(maskF)}',format=gray[gm]`, `[gc][gm]alphamerge[gk]`, `[gb][gk]overlay=0:0:shortest=1[g0]`);
+    }
+    g0 = '[g0]';
+    ctx.log(`흑백 장면 ${GR.map(g => `${r1(g[0])}~${r1(g[1])}초`).join(', ')}${keep.length ? ` · 하이라이트 ${keep.length}곳은 컬러로` : ''}`);
+  }
+  const vfs = [...pre, `${g0}${sub2}[${ovs.length ? 'vs' : 'vo'}]`];
   ovs.forEach((o, k) => vfs.push(`[${li + k}:v]${o.pre}[o${k}]`, `[${k ? 'c' + (k - 1) : 'vs'}][o${k}]overlay=x=${o.x}:y=${o.y}[${k === ovs.length - 1 ? 'vo' : 'c' + k}]`));
   const vf = vfs.join(';');
   // BGM 도 슬로우 구간에서는 꺼요

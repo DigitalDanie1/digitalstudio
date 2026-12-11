@@ -495,12 +495,19 @@
   YT_LOOK_MOCKS['yt-replay'] = `<i class="lm-v" style="filter:saturate(1.4)"></i><i class="lm-a" style="top:5%;left:6%;padding:0 3px;background:#FFD600;color:#000;font-size:6.5px;transform:rotate(-5deg);${IMP}">NO WAY #3</i><i class="lm-a" style="top:58%;left:0;right:0;font-size:10px;line-height:1;color:#fff;text-shadow:-.6px 0 #000,.6px 0 #000,0 .6px #000,0 -.6px #000;${IMP}">HE JUST<br><span style="color:#FFD600">LIFTS HIM</span></i><i class="lm-a" style="bottom:3%;right:3%;width:14px;height:14px;border-radius:50%;background:#EE1F21"></i>`;
   YT_LOOK_MOCKS['yt-post'] = `<i class="lm-a" style="inset:0;background:#F3EAD6 repeating-linear-gradient(transparent 0 4.6px,#C9D6E6 4.6px 5px)"></i><i class="lm-a" style="top:4%;left:6%;width:8px;height:8px;border-radius:50%;background:#EE1F21"></i><i class="lm-a" style="top:4.6%;left:18%;font-size:4px;color:#0B0B0C;${IMP}">MAT STORY</i><i class="lm-a" style="top:4.6%;left:45%;padding:0 1.5px;background:#2F6BFF;color:#fff;font-size:3px;${IMP}">9-TO-5 REACTS</i><i class="lm-a" style="top:13%;left:7%;font-size:5px;font-weight:900;color:#0B0B0C;text-align:left;line-height:1.3">레슬링 3개월 차가<br>이걸 <span style="color:#2F6BFF">따라 하면</span></i><i class="lm-v" style="top:28%;bottom:30%;left:6%;right:6%;border:1px solid #0B0B0C;box-shadow:2px 2px 0 #2F6BFF"></i><i class="lm-a" style="top:75%;left:6%;width:52%;padding:2px 0;background:#fff;border:1px solid #2F6BFF;border-radius:3px;color:#0B0B0C;font-size:3.8px;font-weight:800">월요일 아침의 나</i><i class="lm-a" style="top:73%;right:6%;width:13px;height:13px;border-radius:50%;background:#EE1F21"></i>`;
   YT_LOOK_MOCKS['yt-top5'] = `<i class="lm-a" style="inset:0;background:#26201f"></i><i class="lm-a" style="top:3%;left:7%;font-size:10px;color:#fff;${IMP}">TOP <span style="color:#EE1F21">3</span></i><i class="lm-a" style="top:12.5%;left:7%;font-size:4px;color:#F3EAD6;font-weight:800">들어 던지기</i><i class="lm-v" style="top:22%;bottom:46%"></i><i class="lm-a" style="top:57%;left:6%;right:6%;height:36%;background:#F3EAD6;transform:rotate(-.8deg)"></i><i class="lm-a" style="top:59%;left:10%;font-size:2.8px;color:#0B0B0C;font-weight:800">MAT STORY 출근부</i><i class="lm-a" style="top:65%;left:10%;font-size:4.2px;color:#0B0B0C;font-weight:800;text-align:left;line-height:1.75"><span style="color:#EE1F21">1</span> 허리 감아 들기<br>2 ? ? ?<br>3 ? ? ?</i><i class="lm-a" style="top:65%;right:11%;padding:0 1.5px;border:.8px solid #EE1F21;color:#EE1F21;font-size:4px;transform:rotate(-12deg);${IMP}">MVP</i>`;
+  // 예전에 쓰던 틀 6개 미니 화면 (브랜드 틀 전 모양 그대로, 실행기 AI_STYLES 의 *-c)
+  YT_LOOK_MOCKS['yt-mat-c'] = '<i class="lm-a lm-t1" style="top:11.5%;left:0;right:0;font-size:7px;color:#FFE100">레슬링 명승부</i><i class="lm-a lm-t1" style="top:17%;left:0;right:0;font-size:7px;color:#FF2B2B">역전의 순간</i><i class="lm-v" style="top:24%;bottom:25%"></i><i class="lm-a" style="top:25.5%;left:3%;padding:1px 3px;border-radius:6px;background:#F23A3A;color:#fff;font-size:4px;font-weight:800">선수 A</i><i class="lm-a" style="top:25.8%;right:3%;font-size:3.5px;font-weight:800;color:#fff;opacity:.85">SLOW</i><i class="lm-a lm-stamp" style="top:40%;left:50%">+2</i><i class="lm-a lm-sub" style="top:61%;left:0;right:0">이 순간 보세요</i><i class="lm-a" style="top:70%;right:3%;font-size:3px;font-weight:800;color:#fff;opacity:.55">MAT STORY</i>';
+  YT_LOOK_MOCKS['yt-replay-c'] = '<i class="lm-v"></i><i class="lm-a" style="top:64%;left:0;right:0;font-size:5.5px;font-weight:900;color:#FFD400;text-shadow:-1px 0 #000,1px 0 #000,0 1px #000,0 -1px #000">준비됐어?</i><i class="lm-a" style="top:76%;left:0;right:0;font-size:3.5px;font-weight:800;opacity:.6">MAT STORY</i>';
+  YT_LOOK_MOCKS['yt-breakdown-c'] = '<i class="lm-v"></i><i class="lm-a" style="top:5%;right:4%;padding:1px 2px;background:#FFD600;color:#000;font-size:3.5px;font-weight:800">SLOW</i><i class="lm-a lm-sub" style="top:80%;left:0;right:0">① 낮추기</i>';
+  YT_LOOK_MOCKS['yt-top5-c'] = '<i class="lm-a" style="inset:0;background:#3a3f4a"></i><i class="lm-a" style="top:4%;left:0;right:0;font-size:8px;font-weight:900">TOP 3</i><i class="lm-a" style="top:12%;left:0;right:0;font-size:6px;font-weight:900;color:#FF3B30">"들어 던지기"</i><i class="lm-v" style="top:22%;bottom:46%"></i><i class="lm-a" style="top:58%;left:12%;font-size:5px;font-weight:800;text-align:left;line-height:1.5">1.<br>2. 허리 감기<br>3. 낮추기</i>';
+  YT_LOOK_MOCKS['yt-wordpop-c'] = '<i class="lm-v"></i><i class="lm-a" style="top:58%;left:0;right:0;font-size:9px;font-weight:900;color:#fff;text-shadow:-1px 0 #1E6BFF,1px 0 #1E6BFF,0 1px #1E6BFF,0 -1px #1E6BFF">펀치</i>';
+  YT_LOOK_MOCKS['yt-post-c'] = '<i class="lm-a" style="inset:0;background:#fff"></i><i class="lm-a" style="top:5%;left:6%;width:9px;height:9px;border-radius:50%;background:#FF7A1A"></i><i class="lm-a" style="top:5.5%;left:22%;font-size:3.5px;font-weight:800;color:#000;text-align:left">MAT STORY</i><i class="lm-a" style="top:15%;left:0;right:0;font-size:5.5px;font-weight:900;color:#000;line-height:1.3">충격받는<br>레전드 기술</i><i class="lm-v" style="top:26%;bottom:29%"></i><i class="lm-a" style="top:62%;left:0;right:0;font-size:4.5px;font-weight:800;color:#FFD400;text-shadow:-1px 0 #000,1px 0 #000">(순식간에)</i><i class="lm-a" style="top:76%;left:8%;right:8%;font-size:4px;color:#222;text-align:left">● 이 속도가 말이 안 됨</i>';
   const ytLookMock = id => (YT_LOOK_MOCKS[id] ? `<span class="lm" aria-hidden="true">${YT_LOOK_MOCKS[id]}</span>` : '');
   // 기술 동그라미 (레슬링 AI 편집의 모든 스타일 공통, 실행기 ai.mjs markDraw 와 같은 모양): 손그림 타원이 쓱 그려지고 ← 화살표 + 이름표
   // 미니 화면(84x150) 좌표. 동그라미 자리 = 그 스타일의 영상 칸 가운데쯤. 리플레이·분석 룩은 흰 빛, 나머지는 노랑.
-  const YT_MARK_AT = { 'yt-mat': [60, 72], 'yt-top5': [50, 56], 'yt-post': [52, 63], ref: [46, 78] };
-  const YT_MARK_GLOW = new Set(['yt-replay', 'yt-wordpop']);
-  const YT_MARK_COL = { 'yt-mat': '#D3242E', 'yt-breakdown': '#D3242E', 'yt-replay': '#FFD600', 'yt-wordpop': '#FFD600', 'yt-post': '#2F6BFF', 'yt-top5': '#EE1F21' };
+  const YT_MARK_AT = { 'yt-mat-c': [66, 80], 'yt-top5-c': [50, 56], 'yt-post-c': [50, 70], 'yt-mat': [60, 72], 'yt-top5': [50, 56], 'yt-post': [52, 63], ref: [46, 78] };
+  const YT_MARK_GLOW = new Set(['yt-replay', 'yt-wordpop', 'yt-replay-c', 'yt-breakdown-c']);
+  const YT_MARK_COL = { 'yt-replay-c': '#fff', 'yt-breakdown-c': '#fff', 'yt-mat': '#D3242E', 'yt-breakdown': '#D3242E', 'yt-replay': '#FFD600', 'yt-wordpop': '#FFD600', 'yt-post': '#2F6BFF', 'yt-top5': '#EE1F21' };
   function ytMarkSvg(id, label = '미끼') {
     const [cx, cy] = YT_MARK_AT[id] || [50, 74], rx = 12, ry = 9.5, n = 36, a0 = -2.2, pts = [];
     for (let k = 0; k <= n; k++) { const t = a0 + (2 * Math.PI + 0.45) * k / n, w = 1 + 0.035 * Math.sin(3 * t + 0.6) + 0.02 * k / n; pts.push(`${(cx + rx * w * Math.cos(t)).toFixed(1)} ${(cy + ry * w * Math.sin(t)).toFixed(1)}`); }
@@ -967,6 +974,13 @@
     { id: 'yt-post', name: '😂 REACTS 노트', desc: '크림 줄노트 + 프로필·파란 REACTS 꼬리표 + 테두리 영상 카드 + 캐릭터 말풍선 한마디 · 퇴근 후 리액션', slow: true },
     { id: 'yt-top5', name: '📋 출근부 랭킹', desc: '위 TOP N + 아래 크림 출근부 카드에 순위가 한 칸씩 찍히고 1위에 빨간 MVP 도장', slow: false },
     { id: 'yt-breakdown', name: '🔍 BREAKDOWN 필름룸', desc: '', hidden: true },
+    // 예전에 쓰던 틀 6개 (브랜드 틀 전 모양 그대로). 12/12 다시 넣음
+    { id: 'yt-mat-c', old: true, name: '매트 스토리 룩 (예전)', desc: '검은 바탕 + 위 2줄 제목(노랑·빨강) + 굵은 자막 + 선수 태그·점수 도장·SLOW 표시', slow: true },
+    { id: 'yt-replay-c', old: true, name: '리플레이 룩', desc: '꽉 찬 경기 화면 + 짧은 노란 말자막 + 결정적 순간 링 + 제목 없음', slow: false },
+    { id: 'yt-breakdown-c', old: true, name: '기술 분석 룩', desc: '꽉 찬 화면 + 핵심 부위에 빛나는 링·화살표 + ①②③ 해설 자막 + SLOW 표시', slow: true },
+    { id: 'yt-top5-c', old: true, name: '랭킹 룩', desc: '위 "TOP 3" + 빨간 키워드 + 흐린 배경 위 경기 화면 + 아래 순위 목록이 하나씩 채워짐', slow: false },
+    { id: 'yt-wordpop-c', old: true, name: '한 단어 자막 룩', desc: '꽉 찬 화면 + 가운데 한 단어씩 튀어나오는 흰 자막(파란 테두리) + 빨간 화살표·노란 링', slow: false },
+    { id: 'yt-post-c', old: true, name: '게시물 룩', desc: '흰 바탕 + 로고·채널명 + 검은 굵은 제목 2줄 + 가운데 영상(노란 자막) + 아래 채널 한마디 카드', slow: true },
     { id: 'yt-wordpop', name: '🔥 NO WAY 풀스크린', desc: '', hidden: true },
   ];
   const AI_LOOKS = [...Object.values(AI_CH), ...YT_AI_LOOKS.map(l => l.id)];
@@ -1205,23 +1219,24 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
   // ===== 스타일 입히기 미리보기: 1차 컷 영상 위에 고른 스타일의 틀·위 제목 2줄(입력하는 대로)·예시 라벨·동그라미·SLOW·로고·출처 =====
   // 좌표는 실행기 ai.mjs 와 같아요 (1080x1920, mat: 경기 화면 y470~1440, 제목 y262·354 84px, 로고 1050,1424, 출처 y1466)
   const ST_LAY = { mat: { vy: 470, vh: 970, bg: '#0B0B0C' }, full: { vy: 0, vh: 1920, bg: '#000' }, rank: { vy: 430, vh: 608, bg: '#111' }, post: { vy: 540, vh: 800, bg: '#F3EAD6' } };
-  const lookLay = id => ({ 'yt-replay': 'full', 'yt-wordpop': 'full', 'yt-top5': 'rank', 'yt-post': 'post' })[id] || 'mat';
+  const lookLay = id => ({ 'yt-replay': 'full', 'yt-wordpop': 'full', 'yt-top5': 'rank', 'yt-post': 'post', 'yt-replay-c': 'full', 'yt-breakdown-c': 'full', 'yt-wordpop-c': 'full', 'yt-top5-c': 'rank', 'yt-post-c': 'post' })[id] || 'mat';
   function ytStPrevMount() {
     const box = document.getElementById('plStPrev'); if (!box) return;
     const epId = box.dataset.ep, ep = (runnerData && runnerData.episodes || []).find(e => e.ep === epId); if (!ep) return;
     const step = id => (ep.steps || []).find(x => x.id === id) || {}, has = (id, r) => (step(id).outputs || []).find(o => o.path === r && o.exists);
     const cut = has('aicut', '편집/AI1차컷.mp4'); if (!cut) { box.innerHTML = ''; return; }
-    const lay = lookLay(ep.look), L = ST_LAY[lay], T = ytTitleDraft(ep), FR = ep.aiFrame || {};
+    const OLD = /-c$/.test(ep.look || ''), lay = lookLay(ep.look), L = OLD ? { mat: { vy: 470, vh: 970, bg: '#000' }, full: ST_LAY.full, rank: ST_LAY.rank, post: { vy: 500, vh: 866, bg: '#fff' } }[lay] : ST_LAY[lay], T = ytTitleDraft(ep), FR = ep.aiFrame || {};
     const BL = ep.brandLook || {}, Y = '#' + (BL.yellow || 'FFD600'), R = '#' + (BL.red || 'FF3B30');
     // MAT STORY 틀 색 (실행기 skin 과 같아요): 위 두 줄 색·강조색·정렬, 동그라미 색, 경기 화면 흑백
     const SK = { mat: { c1: '#fff', a1: '#D3242E', c2: '#c4c4c4', a2: '#D3242E', left: 60, imp: 1, s2: 50, ring: '#D3242E', lab: '#D3242E', gray: 1 },
       full: { c1: '#fff', a1: Y, c2: Y, a2: '#fff', imp: 1, ring: '#FFD600', lab: R }, post: { c1: '#0B0B0C', a1: '#2F6BFF', c2: '#0B0B0C', a2: '#2F6BFF', left: 72, ring: '#2F6BFF', lab: '#2F6BFF' },
       rank: { c1: '#fff', a1: '#EE1F21', c2: '#F3EAD6', a2: '#EE1F21', left: 60, imp: 1, s2: 62, ring: '#EE1F21', lab: '#EE1F21' } }[lay];
+    if (OLD) Object.assign(SK, { c1: lay === 'post' ? '#111' : Y, a1: '#fff', c2: lay === 'post' ? '#111' : R, a2: Y, left: 0, imp: 0, s2: 0, ring: lay === 'full' ? '#fff' : Y, lab: R, gray: 0 });
     const IMPF = "font-family:Impact,'Anton','Arial Narrow',sans-serif;font-weight:400;letter-spacing:0;";
     const hi = (t, base, acc) => esc(t || '').replace(/\[\[(.+?)\]\]/g, `<span style="color:${acc}">$1</span>`);
     const l1 = T.l1 || FR.l1 || '', l2 = T.l2 || FR.l2 || '', auto = !T.l1 && !T.l2;
     const credit = (String(ep.note || '').split('·').pop() || '').trim() || '원본 채널';
-    const key = cut.mtime + '|' + lay;
+    const key = cut.mtime + '|' + lay + '|' + (OLD ? 'c' : '');
     if (box.dataset.k !== key) {   // 영상·틀이 바뀔 때만 다시 그려요 (제목은 아래에서 글자만 바꿔요)
       box.dataset.k = key;
       const k = Math.max(1, L.vh / 970), vw = 1080 * k, vh = 1920 * k;
@@ -1236,7 +1251,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
             ${ex(`<div style="background:${SK.lab};color:#fff;font-size:50px;font-weight:800;padding:6px 18px">선수 이름 (팀)</div><div style="background:rgba(48,48,48,.8);color:#fff;font-size:36px;padding:4px 18px;display:inline-block">대회 · 체급</div>`, `left:44px;top:${L.vy + 35}px`)}
             ${ex(`<div style="background:${Y};color:#000;font-size:44px;font-weight:900;padding:6px 16px;border-radius:6px">SLOW 0.5x</div>`, `right:30px;top:${L.vy + 35}px`)}
             ${ex(`<div style="width:240px;height:240px;border:12px solid ${SK.ring};border-radius:50%;box-shadow:0 0 18px rgba(0,0,0,.6)"></div><div style="position:absolute;left:250px;top:80px;color:#fff;font-size:60px;font-weight:900;white-space:nowrap;text-shadow:0 3px 10px #000">← 기술 이름</div>`, `left:330px;top:${L.vy + L.vh * 0.42}px`)}
-            ${lay === 'mat' ? ex(`<div style="background:#D3242E;color:#fff;font-size:48px;padding:4px 14px;${IMPF}">BREAKDOWN</div>`, 'left:60px;top:80px') + ex(`<div style="width:1080px;text-align:center;color:#fff;font-size:34px">영상: ${esc(credit)}</div>`, 'left:0;top:1466px') : ''}
+            ${lay === 'mat' && !OLD ? ex(`<div style="background:#D3242E;color:#fff;font-size:48px;padding:4px 14px;${IMPF}">BREAKDOWN</div>`, 'left:60px;top:80px') + ex(`<div style="width:1080px;text-align:center;color:#fff;font-size:34px">영상: ${esc(credit)}</div>`, 'left:0;top:1466px') : ''}
             ${ex(`<div style="width:900px;margin-left:90px;text-align:center;color:rgba(255,255,255,.55);font-size:44px;border:4px dashed rgba(255,255,255,.35);border-radius:16px;padding:14px 0">하단 자막 자리 (5단계)</div>`, `left:0;top:${lay === 'mat' ? 1560 : L.vy + L.vh - 260}px`)}
           </div></div>
         <div class="small" style="max-width:300px;display:grid;gap:6px">
@@ -1248,7 +1263,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
     }
     const a = box.querySelector('[data-sp="l1"]'), b = box.querySelector('[data-sp="l2"]'), au = box.querySelector('[data-sp="auto"]');
     const fit = t => { const n = [...String(t).replace(/\[\[|\]\]/g, '')].reduce((x, c) => x + (/[ -~]/.test(c) ? 0.55 : 1), 0); return Math.min(84, Math.floor(1000 / Math.max(1, n))); };
-    const SK2 = { mat: ['#fff', '#D3242E', '#D3242E', 50], full: ['#fff', Y, '#fff', 0], post: ['#0B0B0C', '#2F6BFF', '#2F6BFF', 0], rank: ['#fff', '#EE1F21', '#EE1F21', 62] }[lookLay(ep.look)] || ['#fff', Y, Y, 0];
+    const SK2 = /-c$/.test(ep.look || '') ? [Y, lookLay(ep.look) === 'post' ? '#2F6BFF' : '#fff', Y, 0] : { mat: ['#fff', '#D3242E', '#D3242E', 50], full: ['#fff', Y, '#fff', 0], post: ['#0B0B0C', '#2F6BFF', '#2F6BFF', 0], rank: ['#fff', '#EE1F21', '#EE1F21', 62] }[lookLay(ep.look)] || ['#fff', Y, Y, 0];
     if (a) { a.innerHTML = hi(l1, '', SK2[1]) || '<span style="opacity:.35">첫째 줄</span>'; a.style.fontSize = fit(l1) + 'px'; }
     if (b) { b.innerHTML = hi(l2, '', SK2[2]) || '<span style="opacity:.35">둘째 줄</span>'; b.style.fontSize = (SK2[3] || fit(l2)) + 'px'; }
     if (au) au.textContent = auto ? (FR.l1 ? '(비워 두면 전에 Claude 가 쓴 제목이 보여요)' : '(비워 두면 Claude 가 써요)') : '';
@@ -1552,7 +1567,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
     runnerFetch(`/markframe?ep=${encodeURIComponent(epId)}&t=${t}`).then(r => { M.frames[k] = r.path; mkStage(epId); }).catch(() => { M.frames[k] = ''; mkStage(epId); });
     return 0;
   }
-  const mkDirty = M => !!M.list && JSON.stringify(M.list) !== M.orig;
+  const mkDirty = M => !!M.list && (JSON.stringify(M.list) !== M.orig || JSON.stringify(M.grays || []) !== (M.gOrig || '[]'));
   // 동그라미 고치기 칸은 동그라미만, 최종 효과 칸(data-mode="hl")은 하이라이트(스포트라이트)만 보여 줘요. 저장은 둘 다 같이
   const mkHl = el => !!el && el.dataset.mode === 'hl';
   const mkVis = (M, hl) => (M.list || []).map((x, i) => i).filter(i => (M.list[i].look === 'spot') === hl);
@@ -1588,6 +1603,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
       tl.querySelector('.mk-ph').style.left = pct(t);
       tl.querySelectorAll('[data-mk-seg]').forEach(b => { const x = M.list[+b.dataset.mkSeg]; if (!x) return; b.style.left = pct(x.a); b.style.width = `calc(${pct(x.b)} - ${pct(x.a)})`; b.classList.toggle('on', +b.dataset.mkSeg === M.sel); b.classList.toggle('del', !!x.del); });
     }
+    if (v && hl) { const g = (M.grays || []).some(x => t >= x[0] && t < x[1]); v.style.filter = D.gray || g ? 'grayscale(1)' : ''; }
     const tc = el.querySelector('.mk-tc'); if (tc) tc.textContent = `${t.toFixed(1)} / ${(+D.dur || 0).toFixed(1)}초`;
     const pb = el.querySelector('[data-mk-act="play"]'); if (pb && v) pb.textContent = v.paused ? '▶ 재생' : '⏸ 멈춤';
   }
@@ -1633,7 +1649,10 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
         <p class="small" style="margin:0">재생하면서 화면을 누르거나 끌어 옮기세요. 단축키: <b>스페이스</b> 재생·멈춤 · <b>[</b> 지금부터 · <b>]</b> 지금까지</p></div>`}
       <div class="mk-side"><div class="mk-list">${vis.map(i => `<button type="button" class="mk-chip${i === M.sel ? ' on' : ''}" data-mk-sel="${i}" aria-pressed="${i === M.sel}"></button>`).join('')}<button type="button" class="mk-chip add" data-mk-act="${hl ? 'addNow' : 'add'}">＋ ${W} 추가</button></div>
       ${fields}
-      <div class="mk-go"><button type="button" class="btn primary" data-mk-act="save">${hl ? '하이라이트 넣어 다시 그리기' : '고친 동그라미로 다시 그리기'}</button><button type="button" class="btn" data-mk-act="reset">되돌리기</button><span class="small mk-msg" role="status"></span></div>
+      ${hl ? `<div class="mk-gray" style="border-top:1px solid var(--line);padding-top:10px;margin-top:10px"><b>⚫ 흑백 장면</b> <span class="small">이 시간 동안 경기 화면만 흑백이 돼요. 위에서 칠한 하이라이트는 컬러로 남아서 더 튀어요.</span>
+        <div style="display:grid;gap:6px;margin-top:6px">${(M.grays || []).map((g, i) => `<div style="display:flex;gap:4px;align-items:center;flex-wrap:wrap"><input class="pl-input" type="number" step="0.1" min="0" data-mk-g="${i}:0" value="${(+g[0]).toFixed(1)}" style="width:72px;padding:4px 6px" aria-label="흑백 시작 초">~<input class="pl-input" type="number" step="0.1" min="0" data-mk-g="${i}:1" value="${(+g[1]).toFixed(1)}" style="width:72px;padding:4px 6px" aria-label="흑백 끝 초">초<button type="button" class="btn ghost" data-mk-act="gB" data-i="${i}" style="padding:3px 8px">⏱ 지금까지</button><button type="button" class="btn ghost" data-mk-act="gDel" data-i="${i}" style="padding:3px 8px">빼기</button></div>`).join('') || '<span class="small">아직 없어요.</span>'}</div>
+        <button type="button" class="btn" data-mk-act="gAdd" style="margin-top:8px">＋ 지금부터 흑백</button></div>` : ''}
+      <div class="mk-go"><button type="button" class="btn primary" data-mk-act="save">${hl ? '하이라이트·흑백 넣어 다시 그리기' : '고친 동그라미로 다시 그리기'}</button><button type="button" class="btn" data-mk-act="reset">되돌리기</button><span class="small mk-msg" role="status"></span></div>
       <p class="small">자막·인트로까지 만들었으면 그것도 같이 다시 붙여요 (글은 그대로).</p></div></div></section>`;
     const v = el.querySelector('#plMkStage video');
     if (v) { v.playbackRate = M.rate || 0.5; const go = () => { try { v.currentTime = Math.min(M.t || 0, Math.max(0, (v.duration || 9e9) - 0.05)); } catch {} mkLive(el, M); };
@@ -1648,6 +1667,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
     runnerFetch(`/marks?ep=${encodeURIComponent(epId)}`).then(d => {
       if (M.key !== key) return;
       M.d = d; M.list = d.marks.map(x => ({ k: x.k, a: +x.a, b: +x.b, t: x.t || '', r: +x.r || 0.11, side: x.side || 'auto', look: x.look === 'spot' ? 'spot' : 'ring', area: Array.isArray(x.area) ? x.area : [], px: +x.px, py: +x.py, del: false }));
+      M.grays = (d.grays || []).map(g => [+g[0], +g[1]]); M.gOrig = JSON.stringify(M.grays);
       M.orig = JSON.stringify(M.list); M.sel = Math.min(M.sel || 0, Math.max(0, M.list.length - 1)); mkPaint(epId);
     }).catch(e => { if (M.key !== key) return; M.err = '동그라미를 못 불러왔어요: ' + (e.message || e); mkPaint(epId); });
   }
@@ -1708,6 +1728,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
     const setAB = (c, f) => { if (!c.m) return; const t = Math.round((vid() ? vid().currentTime : c.M.t || 0) * 10) / 10, D = c.M.d;
       if (f === 'a') { c.m.a = t; if (c.m.b < t + 0.3) c.m.b = Math.min(D.dur, t + 1.5); } else { c.m.b = Math.max(0.3, t); if (c.m.a > c.m.b - 0.3) c.m.a = Math.max(0, c.m.b - 1.5); }
       c.m.del = false; mkPaint(c.id); };
+    el.addEventListener('input', e => { const g = e.target.dataset && e.target.dataset.mkG, c = cur(); if (!g || !c) return; const [i, j] = g.split(':').map(Number); if (c.M.grays && c.M.grays[i]) { c.M.grays[i][j] = Math.max(0, Math.round((+e.target.value || 0) * 10) / 10); mkStage(c.id); mkLive(el, c.M); } });
     el.addEventListener('change', e => { const r = e.target.closest && e.target.closest('[data-mk-rate]'); if (!r) return; const c = cur(); if (!c) return; c.M.rate = +r.value; const v = vid(); if (v) v.playbackRate = c.M.rate; });
     el.addEventListener('keydown', e => { if (e.target.closest('input,select,textarea,button')) return; const c = cur(); if (!c) return;
       if (e.key === ' ') { e.preventDefault(); const v = vid(); if (v) v.paused ? v.play() : v.pause(); return; }
@@ -1732,10 +1753,13 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
       if (act === 'add') { const D = c.M.d, base = c.m || { a: Math.max(0, D.dur / 2 - 1), b: D.dur / 2 + 1 }, a = Math.round(Math.min(D.dur - 2.1, base.b + 0.5) * 10) / 10;
         c.M.list.push({ k: -1, a: Math.max(0, a), b: Math.min(D.dur, Math.max(0, a) + 2), t: '', r: 0.11, side: 'auto', px: 540, py: D.vy + Math.round(D.vh / 2), del: false }); c.M.sel = c.M.list.length - 1; mkPaint(c.id); return; }
       if (act === 'del' && c.m) { if (c.m.k < 0 && !c.m.del) { c.M.list.splice(c.M.sel, 1); c.M.sel = Math.max(0, c.M.sel - 1); } else c.m.del = !c.m.del; mkPaint(c.id); return; }
-      if (act === 'reset') { c.M.list = JSON.parse(c.M.orig); c.M.sel = Math.min(c.M.sel, Math.max(0, c.M.list.length - 1)); mkPaint(c.id); return; }
+      if (act === 'gAdd' || act === 'gB' || act === 'gDel') { const v = vid(), t = Math.round((v ? v.currentTime : c.M.t || 0) * 10) / 10, D = c.M.d, G = c.M.grays = c.M.grays || [], i = +e.target.closest('[data-mk-act]').dataset.i;
+        if (act === 'gAdd') G.push([t, Math.round(Math.min(+D.dur || t + 2, t + 2) * 10) / 10]); else if (act === 'gB' && G[i]) G[i][1] = Math.max(G[i][0] + 0.1, t); else if (act === 'gDel') G.splice(i, 1);
+        mkPaint(c.id); return; }
+      if (act === 'reset') { c.M.grays = JSON.parse(c.M.gOrig || '[]'); c.M.list = JSON.parse(c.M.orig); c.M.sel = Math.min(c.M.sel, Math.max(0, c.M.list.length - 1)); mkPaint(c.id); return; }
       if (act === 'save') { const edits = c.M.list.map(x => ({ k: x.k, px: x.px, py: x.py, r: x.r, t: x.t, side: x.side, look: x.look || 'ring', area: x.area || [], a: x.a, b: x.b, del: x.del }));
         c.M.busy = true; mkStage(c.id);
-        runnerFetch('/run', { ep: c.id, steps: ['aistyle'], marks: { edits } }).then(() => { toast(mkHl(el) ? '하이라이트 넣어 다시 그려요 (Claude 없이, 1분 안팎).' : '고친 동그라미로 다시 그려요 (Claude 없이, 1분 안팎).'); runnerRefresh(); })
+        runnerFetch('/run', { ep: c.id, steps: ['aistyle'], marks: { edits, ...(runnerApi >= 80 ? { grays: c.M.grays || [] } : {}) } }).then(() => { toast(mkHl(el) ? '하이라이트 넣어 다시 그려요 (Claude 없이, 1분 안팎).' : '고친 동그라미로 다시 그려요 (Claude 없이, 1분 안팎).'); runnerRefresh(); })
           .catch(err => { c.M.busy = false; mkStage(c.id); toast(err.message); }); }
     });
   }
@@ -1970,10 +1994,14 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
         if (!sport) return `<div class="pl-looks" role="radiogroup" aria-label="편집 스타일">${all.map(lookCard).join('')}</div>${refLooks.length ? '' : '<p class="small">레퍼런스 탭에 쇼츠를 넣으면 여기서 같이 고를 수 있어요.</p>'}` + tail;
         // 한 판: 가장 인기 있는 포맷(조회수 순 3개) → 슬로우 있음 → 슬로우 없음 → 아직 모름. 한 스타일은 한 번만 나와요
         // 한 판: MAT STORY 틀 4개 → 레퍼런스(조회수 순 인기 3개 → 슬로우 있음 → 없음 → 모름). 레퍼런스도 겉은 내 틀로 그려져요
-        const mine = all.filter(x => x.base), refs = all.filter(x => !x.base);
+        const olds = all.filter(x => x.base === true && /-c$/.test(x.id)), mine = all.filter(x => x.base === true && !/-c$/.test(x.id)), refs = all.filter(x => x.base !== true);
         const top = refs.filter(x => x.views > 0).sort((a, b) => b.views - a.views).slice(0, 3), topIds = new Set(top.map(x => x.id)), rest = refs.filter(x => !topIds.has(x.id)).sort((a, b) => b.views - a.views);
+        const slowBox = () => { if (!ep || runnerApi < 80) return ''; const v = ep.slow || 'auto', dis = ep.running ? ' disabled' : '';
+          const ch = (k, l) => `<button type="button" class="pl-chip ${v === k ? 'on' : ''}" data-ya-slow="${k}" aria-pressed="${v === k}"${dis}>${l}</button>`;
+          return `<div style="border:1px solid var(--line);border-radius:10px;padding:10px 14px;margin:0 0 12px"><b>슬로우모션</b> <span class="small">어느 스타일이든 따로 정해요. 바꾸면 스타일 입히기 때 1차 컷을 다시 짜요 (Claude 없이).</span><div role="group" aria-label="슬로우모션" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">${ch('auto', '1차 컷 그대로')}${ch('on', '🐢 슬로우 넣기')}${ch('off', '⚡ 슬로우 빼기')}</div></div>`; };
         const grp = (title, sub, list) => list.length ? `<h4 class="pl-lk-g">${title} <span class="small">${sub}</span></h4><div class="pl-looks" role="radiogroup" aria-label="${esc(title)}">${list.map(lookCard).join('')}</div>` : '';
-        return grp('MAT STORY 틀', '채널 브랜드 그대로 · 시리즈 색 하나 + 빨강', mine)
+        return slowBox() + grp('MAT STORY 틀', '채널 브랜드 그대로 · 시리즈 색 하나 + 빨강', mine)
+          + grp('📼 내가 쓰던 스타일', '브랜드 틀 전에 쓰던 모양 그대로', olds)
           + grp('🔥 인기 레퍼런스', '레퍼런스 쇼츠 조회수 순 · 구조만 따르고 겉은 내 틀', top)
           + grp('🐢 슬로우모션 있음', '원속도 → 슬로우로 기술을 다시 보여 줘요', rest.filter(x => x.slow === true))
           + grp('⚡ 슬로우모션 없음', '원속도 그대로 · 컷·자막으로 끌고 가요', rest.filter(x => x.slow === false))
@@ -2792,6 +2820,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
     if (t.dataset.yaVtype) { const { it } = ctx(); ytPipe.vtype = t.dataset.yaVtype; ytPipe.vtypeIdea = it.idea ? it.idea.id : ''; repaint('youtube', true); return; }
     if (t.dataset.yaTarget != null) { const { it } = ctx(); ytPipe.target = +t.dataset.yaTarget || 0; ytPipe.targetIdea = it.idea ? it.idea.id : ''; repaint('youtube', true); return; }
     if (t.dataset.plHlurl != null) { if (typeof window.ytHighlightSetUrl === 'function') window.ytHighlightSetUrl(t.dataset.plHlurl); return; }
+    if (t.dataset.yaSlow) { const ep = ctx().it.ep; if (!ep) return; t.disabled = true; runnerFetch('/slow', { ep: ep.ep, slow: t.dataset.yaSlow }).then(r => { toast(!r.reset ? '그대로예요.' : r.slow === 'off' ? '슬로우를 빼요. 스타일 입히기를 다시 하면 반영돼요.' : r.slow === 'on' ? '슬로우를 넣어요. 스타일 입히기를 다시 하면 반영돼요.' : '1차 컷 그대로 돌려요. 스타일 입히기를 다시 하면 반영돼요.'); return runnerRefresh(); }).catch(err => { t.disabled = false; toast(err.message); }); return; }
     if (t.dataset.yaLookpick) { const { it } = ctx(); ytPipe.look = t.dataset.yaLookpick; ytPipe.lookIdea = it.idea ? it.idea.id : ''; if (isRef(ytPipe.look) && (RA.st[ytPipe.look.slice(4)] || {}).status === 'done') RA.open = ytPipe.look.slice(4); repaint('youtube', true); return; }
     if (t.dataset.yaRefopen) { RA.open = RA.open === t.dataset.yaRefopen ? '' : t.dataset.yaRefopen; repaint('youtube', true); return; }
     if (t.dataset.yaRefan) { if (t.dataset.yaConfirm && !confirm(t.dataset.yaConfirm)) return; const { it } = ctx(), id = t.dataset.yaRefan; t.disabled = true;
