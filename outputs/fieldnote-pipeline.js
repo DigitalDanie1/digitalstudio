@@ -1246,7 +1246,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
     const hi = (t, base, acc) => esc(t || '').replace(/\[\[(.+?)\]\]/g, `<span style="color:${acc}">$1</span>`);
     const l1 = T.l1 || FR.l1 || '', l2 = T.l2 || FR.l2 || '', auto = !T.l1 && !T.l2;
     const credit = (String(ep.note || '').split('·').pop() || '').trim() || '원본 채널';
-    const key = cut.mtime + '|' + lay + '|' + (OLD ? 'c' : '');
+    const key = cut.mtime + '|' + ep.slow + '|' + lay + '|' + (OLD ? 'c' : '');
     if (box.dataset.k !== key) {   // 영상·틀이 바뀔 때만 다시 그려요 (제목은 아래에서 글자만 바꿔요)
       box.dataset.k = key;
       const k = Math.max(1, L.vh / 970), vw = 1080 * k, vh = 1920 * k;
@@ -1259,7 +1259,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
             <div data-sp="l1" style="position:absolute;left:${SK.left || 0}px;width:${1080 - 2 * (SK.left || 0)}px;top:${lay === 'full' ? 330 : lay === 'post' ? 330 : lay === 'rank' ? 130 : 262}px;transform:translateY(-50%);text-align:${SK.left ? 'left' : 'center'};font-size:84px;font-weight:900;letter-spacing:-2px;${SK.imp ? IMPF : ''}color:${SK.c1};${lay === 'full' ? 'text-shadow:0 4px 14px #000,0 0 6px #000;' : ''}white-space:nowrap"></div>
             <div data-sp="l2" style="position:absolute;left:${SK.left || 0}px;width:${1080 - 2 * (SK.left || 0)}px;top:${lay === 'full' ? 460 : lay === 'post' ? 430 : lay === 'rank' ? 295 : 372}px;transform:translateY(-50%);text-align:${SK.left ? 'left' : 'center'};font-size:84px;font-weight:900;letter-spacing:-2px;${lay === 'full' ? IMPF : ''}color:${SK.c2};${lay === 'full' ? 'text-shadow:0 4px 14px #000,0 0 6px #000;' : ''}white-space:nowrap"></div>
             ${ex(`<div style="background:${SK.lab};color:#fff;font-size:50px;font-weight:800;padding:6px 18px">선수 이름 (팀)</div><div style="background:rgba(48,48,48,.8);color:#fff;font-size:36px;padding:4px 18px;display:inline-block">대회 · 체급</div>`, `left:44px;top:${L.vy + 35}px`)}
-            ${ex(`<div style="background:${Y};color:#000;font-size:44px;font-weight:900;padding:6px 16px;border-radius:6px">SLOW 0.5x</div>`, `right:30px;top:${L.vy + 35}px`)}
+            ${ep.slow === 'off' ? '' : ex(`<div style="background:${Y};color:#000;font-size:44px;font-weight:900;padding:6px 16px;border-radius:6px">SLOW 0.5x</div>`, `right:30px;top:${L.vy + 35}px`)}
             ${ex(`<div style="width:240px;height:240px;border:12px solid ${SK.ring};border-radius:50%;box-shadow:0 0 18px rgba(0,0,0,.6)"></div><div style="position:absolute;left:250px;top:80px;color:#fff;font-size:60px;font-weight:900;white-space:nowrap;text-shadow:0 3px 10px #000">← 기술 이름</div>`, `left:330px;top:${L.vy + L.vh * 0.42}px`)}
             ${lay === 'mat' && !OLD ? ex(`<div style="background:#D3242E;color:#fff;font-size:48px;padding:4px 14px;${IMPF}">BREAKDOWN</div>`, 'left:60px;top:80px') + ex(`<div style="width:1080px;text-align:center;color:#fff;font-size:34px">영상: ${esc(credit)}</div>`, 'left:0;top:1466px') : ''}
             ${ex(`<div style="width:900px;margin-left:90px;text-align:center;color:rgba(255,255,255,.55);font-size:44px;border:4px dashed rgba(255,255,255,.35);border-radius:16px;padding:14px 0">하단 자막 자리 (5단계)</div>`, `left:0;top:${lay === 'mat' ? 1560 : L.vy + L.vh - 260}px`)}
@@ -1268,7 +1268,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
           <b style="font-size:14px">스타일 입힌 모습 미리보기</b>
           <span>스타일: <b>${esc(aiLookName(ep.look))}</b>${lay === 'mat' ? '' : ' · 대략적인 모습'}</span>
           <span>위 두 줄은 <b>입력하는 대로 바로</b> 바뀌어요. <span data-sp="auto"></span></span>
-          <span>선수 라벨·동그라미·SLOW 는 <b>예시 자리</b>예요. 실제 선수 이름·기술 이름·점수 도장은 AI가 조사하고 장면을 보고 정해요.</span>
+          <span>선수 라벨·동그라미${ep.slow === 'off' ? '' : '·SLOW'}는 <b>예시 자리</b>예요. 실제 선수 이름·기술 이름·점수 도장은 AI가 조사하고 장면을 보고 정해요.</span>
           <span>아래 빈칸은 다음 단계(자막)에서 채워요.</span></div></div>`;
     }
     const a = box.querySelector('[data-sp="l1"]'), b = box.querySelector('[data-sp="l2"]'), au = box.querySelector('[data-sp="auto"]');
@@ -1790,7 +1790,13 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
     // 자막을 새로 만들면(AI자막.json 이 바뀌면) 편집기가 그 자막으로 바로 채워져요 → 만들고 나서 여기서 바로 고치기
     const ajOf = e => ((e.steps || []).find(x => x.id === 'aisubs') || {}).outputs?.find(o => o.path === '편집/AI자막.json' && o.exists);
     const amOf = e => { const o = ajOf(e); return o ? String(o.mtime || '') : ''; };
-    if (box.childElementCount) { const s0 = SED[epId]; if (s0 && s0.sync && amOf(ep) && amOf(ep) !== s0.srcM) s0.sync(); return; }
+    const baseM = ep.steps?.find(x => x.id === 'aistyle')?.outputs?.find(o => o.path === '편집/AI스타일본.mp4' && o.exists)?.mtime;
+    if (box.childElementCount && box.dataset.baseM === String(baseM)) { const s0 = SED[epId]; if (s0 && s0.sync && amOf(ep) && amOf(ep) !== s0.srcM) s0.sync(); return; }
+    if (box.childElementCount) {
+      // Replace the old media element and its delegated listeners together.
+      const fresh = box.cloneNode(false); box.replaceWith(fresh); return ytSubEdMount();
+    }
+    box.dataset.baseM = String(baseM);
     const st = SED[epId] || (SED[epId] = { rows: null });
     const fileUrl = r => `${RUNNER}/file?ep=${encodeURIComponent(epId)}&path=${encodeURIComponent(r)}`;
     const step = id => (ep.steps || []).find(x => x.id === id) || {}, has = (id, r) => (step(id).outputs || []).find(o => o.path === r && o.exists);
@@ -1810,10 +1816,23 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
         <div style="display:flex;gap:6px;align-items:center;margin-top:8px;flex-wrap:wrap"><button type="button" class="btn primary" data-se="play">▶ 재생</button><span id="plSeT" class="small">0.0초</span></div>
         <div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap"><button type="button" class="btn" data-se="add-ai">＋ 지금 위치에 자막</button><button type="button" class="btn" data-se="add-my">＋ 지금 위치에 내 자막 (노랑)</button></div>
         <p class="small" style="margin-top:6px">미리보기는 자막 위치·크기를 비슷하게 보여 줘요. 정확한 건 "이 자막으로 그리기" 뒤 완성본에서 봐요.</p></div>
-        <div><div id="plSeList" style="max-height:620px;overflow:auto;display:grid;gap:6px"></div>
+        <div><div data-se-overflow role="alert" hidden style="color:#ff9393;margin-bottom:10px"><span></span> <button type="button" class="btn ghost" data-se="fit">영상 길이에 맞추기</button></div><div id="plSeList"  style="max-height:620px;overflow:auto;display:grid;gap:6px"></div>
           <div style="display:flex;gap:8px;margin-top:10px;align-items:center;flex-wrap:wrap"><button type="button" class="btn primary" data-se="save">이 자막으로 그리기</button></div><p id="plSeMsg" class="small" aria-live="polite" style="margin:6px 0 0"></p></div>
       </div></section>`;
     const vid = box.querySelector('#plSeVid'), list = box.querySelector('#plSeList'), cap = box.querySelector('#plSeCap'), mineEl = box.querySelector('#plSeMine'), tEl = box.querySelector('#plSeT'), msg = box.querySelector('#plSeMsg');
+    const duration = () => Number.isFinite(vid.duration) ? Math.floor(vid.duration * 10 + 0.01) / 10 : 0;
+    const endTime = () => Math.max(0, ...(st.rows || []).map(r => r.e));
+    const overflow = box.querySelector('[data-se-overflow]');
+    const checkLength = () => {
+      const d = duration(), end = endTime();
+      overflow.hidden = !d || end <= d;
+      if (!overflow.hidden) overflow.querySelector('span').textContent = `영상은 ${t1(d)}초에 끝나지만 자막은 ${t1(end)}초까지 있어요. 글은 유지하고 전체 시각을 비례 조정할 수 있어요.`;
+      for (const b of list.querySelectorAll('[data-se="seek"]')) {
+        const r = st.rows[+b.dataset.i]; b.disabled = !!d && r.s >= d;
+        b.title = b.disabled ? '영상이 끝난 뒤예요. 자막 시각을 조정하세요.' : '여기부터 재생';
+      }
+    };
+    vid.addEventListener('loadedmetadata', () => { checkLength(); draw(); });
     const KIND = { sp: '원문·번역', ai: '자막', my: '내 자막' };
     const escH = t => String(t || '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
     const fmt = t => escH(t).replace(/\\n|\n/g, '<br>').replace(/\[\[(.+?)\]\]/g, '<span style="color:#ffd600">$1</span>');
@@ -1822,7 +1841,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
       const c = on.find(r => r.kind !== 'my'), m = on.find(r => r.kind === 'my');
       cap.innerHTML = c ? (c.ko ? fmt(c.ko) : '') + (c.en ? `<div style="font-size:calc(40/1080*100cqw);font-weight:500;color:#dcdcdc;-webkit-text-stroke:calc(4/1080*100cqw) #000;margin-top:.2em">${escH(c.en)}</div>` : '') : '';
       mineEl.innerHTML = m ? fmt(m.ko || m.en) : '';
-      tEl.textContent = t1(t) + '초';
+      tEl.textContent = t1(t) + '초' + (duration() ? ' / ' + t1(duration()) + '초' : '');
       list.querySelectorAll('[data-row]').forEach(el => { const r = st.rows[+el.dataset.row]; el.style.borderColor = r && t >= r.s && t < r.e ? '#ff5a5a' : 'var(--line)'; });
     };
     // 작업 저장: 고칠 때마다 0.8초 뒤 자동으로 (db 에 넣어서 새로고침·로그인한 다른 브라우저에서도 이어서). 💾 버튼은 바로 저장
@@ -1841,7 +1860,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
         <span style="display:grid;gap:3px;grid-column:1/-1;order:9"><input class="pl-input" data-sef="ko" data-i="${i}" value="${escH(String(r.ko || '').replace(/\\n|\n/g, ' / '))}" placeholder="${r.kind === 'sp' ? '한국어 번역' : '자막 글'} ( / 로 줄바꿈, [[단어]] 강조)" style="padding:6px 8px;font-size:15px">${r.kind === 'sp' ? `<input class="pl-input" data-sef="en" data-i="${i}" value="${escH(r.en)}" placeholder="영어 원문" style="padding:3px 6px;font-size:12px;opacity:.85">` : ''}</span>
         <span style="display:grid;gap:3px;justify-items:end"><select class="pl-input" data-sef="kind" data-i="${i}" style="padding:2px 4px;font-size:11px">${Object.entries(KIND).map(([k, v]) => `<option value="${k}" ${r.kind === k ? 'selected' : ''}>${v}</option>`).join('')}</select><button type="button" class="btn ghost" data-se="del" data-i="${i}" aria-label="이 자막 지우기" style="padding:2px 6px;font-size:11px">지우기</button></span></div>`).join('')
         : '<p class="small">자막이 없어요. 위에서 불러오거나, 영상을 멈추고 "＋ 지금 위치에 자막"을 누르세요.</p>';
-      draw();
+      draw(); checkLength();
       keep();
     };
     const sort = () => st.rows.sort((a, b) => a.s - b.s);
@@ -1856,7 +1875,13 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
       const b = e.target.closest('[data-se]'); if (!b) return; const i = +b.dataset.i, r = st.rows && st.rows[i], now = clamp(vid.currentTime);
       const a = b.dataset.se;
       if (a === 'play') { if (vid.paused) vid.play(); else vid.pause(); }
-      else if (a === 'seek' && r) { vid.currentTime = r.s + 0.05; draw(); }
+      else if (a === 'seek' && r) { vid.currentTime = r.s; draw(); vid.play().catch(() => { msg.textContent = '재생 버튼을 눌러 주세요.'; }); }
+      else if (a === 'fit' && duration() && endTime() > duration()) {
+        const ratio = duration() / endTime();
+        const fitted = st.rows.map(row => ({ ...row, s: clamp(row.s * ratio), e: clamp(row.e * ratio) }));
+        if (fitted.some(row => row.e <= row.s)) { msg.textContent = '너무 짧은 자막이 있어요. 시각을 직접 조정해 주세요.'; return; }
+        st.rows = fitted; paint(); keep(true); msg.textContent = '전체 자막 시각을 맞췄어요. 확인 후 이 자막으로 그리기를 누르세요.';
+      }
       else if (a === 'now-s' && r) { r.s = now; if (r.e <= r.s) r.e = clamp(r.s + 1.5); sort(); paint(); }
       else if (a === 'now-e' && r) { r.e = Math.max(now, clamp(r.s + 0.3)); paint(); }
       else if (a === 'del' && r) { st.rows.splice(i, 1); paint(); }
@@ -1867,6 +1892,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
       else if (a === 'clear') { if (confirm('자막을 모두 지울까요?')) { st.rows = []; paint(); } }
       else if (a === 'save') {
         if (!st.rows || !st.rows.length) { msg.textContent = '그릴 자막이 없어요.'; return; }
+        if (!duration() || endTime() > duration()) { checkLength(); msg.textContent = duration() ? '영상 끝을 넘는 자막 시각을 먼저 맞춰 주세요.' : '영상 길이를 확인하고 있어요.'; return; }
         const bad = st.rows.findIndex(x => !(x.e > x.s)); if (bad >= 0) { msg.textContent = `${bad + 1}번째 줄: 끝 시각이 시작보다 뒤여야 해요.`; return; }
         b.disabled = true; msg.textContent = '보내는 중…';
         runnerFetch('/run', { ep: epId, steps: ['aisubs'], subs: { ...ytSubDraft(ep), edit: st.rows } }).then(() => { msg.textContent = '그리는 중이에요. 끝나면 위 결과에 완성본이 나와요 (Claude 없이 바로).'; runnerRefresh(); }).catch(err => { msg.textContent = err.message; }).finally(() => { b.disabled = false; });
@@ -1874,7 +1900,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
     });
     // 글·시각 고치기: 입력할 때마다 미리보기에 바로 (한글 조합 중에도 끊기지 않게 다시 그리지 않아요)
     box.addEventListener('input', e => { const f = e.target.closest('[data-sef]'); if (!f) return; const r = st.rows[+f.dataset.i]; if (!r) return;
-      const k = f.dataset.sef; if (k === 's' || k === 'e') r[k] = clamp(f.value); else if (k === 'ko') r.ko = f.value.replace(/\s*\/\s*/g, '\n'); else r[k] = f.value; draw(); keep(); });
+      const k = f.dataset.sef; if (k === 's' || k === 'e') r[k] = clamp(f.value); else if (k === 'ko') r.ko = f.value.replace(/\s*\/\s*/g, '\n'); else r[k] = f.value; draw(); if (k === "s" || k === "e") checkLength(); keep(); });
     box.addEventListener('change', e => { const f = e.target.closest('[data-sef]'); if (!f) return; if (f.dataset.sef === 's' || f.dataset.sef === 'kind') { sort(); paint(); } });
     vid.addEventListener('timeupdate', draw); vid.addEventListener('seeked', draw);
     vid.addEventListener('play', () => { const tick = () => { draw(); if (!vid.paused) requestAnimationFrame(tick); }; tick(); box.querySelector('[data-se="play"]').textContent = '❚❚ 멈춤'; });

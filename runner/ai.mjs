@@ -1102,7 +1102,8 @@ async function aisubs(E, ctx) {
   }
   if (Array.isArray(o.edit)) {   // 작업판 자막 편집기에서 내가 고친 그대로: Claude 없이 바로 그려요
     const prog = progOf(E, 'aisubs', [['render', '내가 고친 자막 입혀 그리기'], ['done', '끝']]), d = plan.duration;
-    const rows = o.edit.filter(r => r.e > r.s && r.s < d + 0.5 && (r.ko || r.en)).sort((a, b) => a.s - b.s);
+    if (o.edit.some(r => (r.ko || r.en) && (r.s >= d || r.e > d + 0.001))) throw new StepError(`영상 길이(${d}초)를 넘는 자막이 있어요. 자막 편집기에서 영상 길이에 맞춘 뒤 다시 그려 주세요.`);
+    const rows = o.edit.filter(r => r.e > r.s && (r.ko || r.en)).sort((a, b) => a.s - b.s);
     const speech = rows.filter(r => r.kind === 'sp').map(r => ({ s: r.s, e: r.e, en: r.en || '', ko: r.ko || '' }));
     const ai = rows.filter(r => r.kind === 'ai').map(r => [r.s, r.e, r.ko || r.en]);
     const mine = rows.filter(r => r.kind === 'my').map(r => [r.s, r.e, r.ko || r.en]);
