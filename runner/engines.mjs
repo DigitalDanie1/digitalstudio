@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawn, execFile } from 'node:child_process';
 import { promisify } from 'node:util';
-import { fileURLToPath } from 'node:url';
+import { readGeminiQuota } from './engine-quota.mjs';
 import { HOME, exists, run, StepError, StopError } from './util.mjs';
 
 export const ENGINE_NAMES = { claude: 'Claude', codex: 'Codex', gemini: 'Gemini' };
@@ -20,7 +20,7 @@ export function engineBin(id) {
   const candidates = id === 'claude' ? [process.env.FIELDNOTE_CLAUDE, path.join(HOME, '.local/bin/claude'), path.join(HOME, '.claude/local/claude')]
     : id === 'codex' ? [process.env.FIELDNOTE_CODEX_BIN, '/Applications/ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex', '/Applications/ChatGPT.app/Contents/Resources/codex-cli/bin/codex']
     : [process.env.FIELDNOTE_GEMINI_BIN];
-  candidates.push(...[path.join(HOME, '.local/bin'), '/opt/homebrew/bin', '/usr/local/bin', ...(process.env.PATH || '').split(':')].map(p => path.join(p, id)));
+  candidates.push(...[path.join(HOME, '.local/bin'), '/opt/homebrew/bin', '/usr/local/bin', ...(process.env.PATH || '').split(':')].map(p => path.join(p, id === 'gemini' ? 'agy' : id)));
   return candidates.find(p => p && exists(p)) || null;
 }
 const clamp = n => Math.max(0, Math.min(100, n));
@@ -38,8 +38,13 @@ export function codexWindows(result) {
   }).filter(Boolean));
 }
 export function geminiWindows(result) {
-  return (result?.buckets || []).map(b => typeof b.remainingFraction === 'number'
-    ? quotaWindow(`${b.modelId || 'Gemini'}${b.tokenType ? ' · ' + b.tokenType : ''}`, (1 - b.remainingFraction) * 100, b.resetTime, { remainingAmount: b.remainingAmount ?? null }) : null).filter(Boolean);
+  const groups = result?.command?.data?.groups || [];
+  const windows = groups.filter(g => /gemini/i.test(g.name)).flatMap(g =>
+    (g.buckets || []).map(b => typeof b.remaining_fraction === 'number'
+      ? quotaWindow('Antigravity · ' + ({ weekly: '주간', '5h': '5시간' }[b.window] || b.name),
+        (1 - b.remaining_fraction) * 100, b.reset_time) : null).filter(Boolean));
+  if (!windows.length) throw new Error('Gemini 한도를 확인할 수 없어요. agy usage를 확인해 주세요.');
+  return windows;
 }
 export function claudeWindows(data) {
   const r = data?.rate_limits || data || {};
@@ -70,7 +75,7 @@ function failure(id, text) {
     remember(id, { status: 'limited', limitedAt: Date.now(), limitDetail: detail });
     return new StepError(`${name} 사용 한도에 걸렸어요.${detail ? ' ' + detail : ''} AI 엔진에서 다른 AI를 고른 뒤 이 단계를 다시 실행하세요. 완료된 단계는 유지돼요.`);
   }
-  if (AUTH_RE.test(text)) { remember(id, { status: 'login' }); return new StepError(`${name} 로그인이 필요해요. 맥 터미널에서 ${id}${id === 'codex' ? ' login' : ''} 을 실행해 로그인해 주세요.`); }
+  if (AUTH_RE.test(text)) { remember(id, { status: 'login' }); return new StepError(`${name} 로그인이 필요해요. 맥 터미널에서 ${id === 'gemini' ? 'agy login' : id}${id === 'codex' ? ' login' : ''} 을 실행해 로그인해 주세요.`); }
   return null;
 }
 export function observeEngineEvent(id, ev) {
@@ -86,7 +91,7 @@ export function observeEngineEvent(id, ev) {
 }
 // Collect only final assistant answers. Tool transcripts must never be parsed as the answer.
 export function engineAnswer(id, out) {
-  if (id === 'gemini') { try { const j = JSON.parse(out); if (j.error) throw new StepError(j.error.message || 'Gemini 실행 오류'); return String(j.response ?? ''); } catch (e) { if (e instanceof StepError) throw e; return out; } }
+  if (id === 'gemini') { try { const j = JSON.parse(out); if (j.error || (j.status && j.status !== 'SUCCESS')) throw new StepError(j.error?.message || j.error || j.response || 'Gemini 실행 오류'); return String(j.response ?? ''); } catch (e) { if (e instanceof StepError) throw e; return out; } }
   const events = String(out).trim().split('\n').flatMap(l => { try { return [JSON.parse(l)]; } catch { return []; } });
   if (id === 'codex') { const error = events.findLast(e => e.type === 'turn.failed' || e.type === 'error'); if (error) throw new StepError(error.error?.message || error.message || 'Codex 실행 오류'); }
   if (id === 'codex') return events.filter(e => e.type === 'item.completed' && e.item?.type === 'agent_message').map(e => e.item.text).join('\n');
@@ -96,13 +101,15 @@ export function engineAnswer(id, out) {
 }
 export async function askEngine(prompt, ctx = {}, opts = {}) {
   const id = engineOf(ctx), bin = engineBin(id), name = ENGINE_NAMES[id];
-  if (!bin) throw new StepError(`${name} 실행 프로그램이 없어요. ${id} CLI를 설치하고 로그인해 주세요.`);
+  if (!bin) throw new StepError(`${name} 실행 프로그램이 없어요. ${id === "gemini" ? "Antigravity" : id} CLI를 설치하고 로그인해 주세요.`);
   const cwd = opts.cwd || path.join(HOME, '.fieldnote', 'plan'); fs.mkdirSync(cwd, { recursive: true });
   const dirs = (opts.dirs || []).filter(exists);
   let args;
   if (id === 'claude') args = ['-p', prompt, '--output-format', 'stream-json', '--verbose', ...(opts.noTools ? ['--tools', ''] : ['--allowedTools', 'Read,Write,WebSearch,WebFetch', ...dirs.flatMap(d => ['--add-dir', d])])];
   if (id === 'codex') args = ['exec', '--json', '--ephemeral', '--skip-git-repo-check', '--sandbox', opts.noTools ? 'read-only' : 'workspace-write', '--cd', cwd, prompt];
-  if (id === 'gemini') args = ['-p', prompt, '--output-format', 'json', '--approval-mode', 'default', '--allowed-tools', 'read_file,list_directory,glob,grep_search,google_web_search,web_fetch' + (opts.noTools ? '' : ',write_file,replace'), ...(dirs.length ? ['--include-directories', dirs.join(',')] : [])];
+  if (id === 'gemini') args = ['-p', prompt, '--output-format', 'json', '--disable-slash-commands',
+    '--model', 'gemini-4-neon-medium', '--sandbox', '--mode', opts.noTools ? 'plan' : 'accept-edits',
+    ...(opts.noTools ? [] : dirs.flatMap(d => ['--add-dir', d]))];
   ctx.log?.(`${name} 엔진으로 실행해요…`);
   let buffer = '';
   const onOut = d => {
@@ -143,26 +150,6 @@ export function readCodexQuota(bin, timeout = 12000) {
     send({ id: 1, method: 'initialize', params: { clientInfo: { name: 'fieldnote', title: 'FIELDNOTE', version: '1.0.0' }, capabilities: { experimentalApi: true } } });
   });
 }
-function geminiCore(bin) {
-  try {
-    let p = fs.realpathSync(bin);
-    for (let n = 0; n < 9; n++, p = path.dirname(p)) {
-      for (const rel of ['node_modules/@google/gemini-cli-core/dist/src', 'lib/node_modules/@google/gemini-cli/node_modules/@google/gemini-cli-core/dist/src']) {
-        const d = path.join(p, rel); if (exists(path.join(d, 'code_assist/server.js'))) return d;
-      }
-    }
-  } catch {} return null;
-}
-async function readGeminiQuota(bin) {
-  const core = geminiCore(bin); if (!core) throw new Error('이 Gemini CLI 버전은 자동 한도 조회를 지원하지 않아요.');
-  return new Promise((resolve, reject) => {
-    const child = spawn(process.execPath, [fileURLToPath(new URL('./engine-quota.mjs', import.meta.url)), core], { stdio: ['ignore', 'pipe', 'pipe'] }); let out = '';
-    const timer = setTimeout(() => { child.kill(); reject(new Error('Gemini 한도 조회 시간 초과')); }, 12000);
-    child.stdout.on('data', d => { out += d; }); child.stderr.resume();
-    child.on('error', e => { clearTimeout(timer); reject(e); });
-    child.on('close', code => { clearTimeout(timer); try { const j = JSON.parse(out.trim().split('\n').at(-1)); if (code || j.error) throw new Error(j.error || 'Gemini 한도 조회 실패'); resolve(j); } catch (e) { reject(e); } });
-  });
-}
 let inFlight = null, lastRefresh = 0;
 export async function engineStatus(refresh = false) {
   if (refresh && Date.now() - lastRefresh > 30000) {
@@ -171,7 +158,7 @@ export async function engineStatus(refresh = false) {
       try {
         const result = await (id === 'codex' ? readCodexQuota(bin) : id === 'claude' ? readClaudeQuota() : readGeminiQuota(bin));
         const windows = id === 'codex' ? codexWindows(result) : id === 'claude' ? claudeWindows(result) : geminiWindows(result);
-        remember(id, { windows, checkedAt: Date.now(), source: id === 'codex' ? 'Codex app-server' : id === 'claude' ? 'Claude 구독 사용량' : 'Gemini CLI 계정 한도', status: windows.some(w => w.remainingPercent === 0 && (!w.resetsAt || w.resetsAt > Date.now())) ? 'limited' : 'ready', quotaError: '' });
+        remember(id, { windows, checkedAt: Date.now(), source: id === 'codex' ? 'Codex app-server' : id === 'claude' ? 'Claude 구독 사용량' : 'Antigravity Gemini', status: windows.some(w => w.remainingPercent === 0 && (!w.resetsAt || w.resetsAt > Date.now())) ? 'limited' : 'ready', quotaError: '' });
       } catch (e) { remember(id, { quotaError: String(e.message).slice(0, 160), queryAt: Date.now(), ...(/로그인/.test(e.message) ? { status: 'login' } : {}) }); }
     })).finally(() => { lastRefresh = Date.now(); inFlight = null; });
     await inFlight;
@@ -181,6 +168,6 @@ export async function engineStatus(refresh = false) {
     const e = s.engines?.[id] || {}, installed = !!engineBin(id);
     return { id, name, installed, status: installed ? e.status || 'unverified' : 'missing', windows: e.windows || [], checkedAt: e.checkedAt || null, lastRunAt: e.lastRunAt || null, limitDetail: e.limitDetail || '', quotaError: e.quotaError || '', source: e.source || '',
       usageUrl: id === 'claude' ? 'https://claude.ai/settings/usage' : id === 'codex' ? 'https://chatgpt.com/codex/settings/usage' : null,
-      hint: id === 'claude' ? 'Claude 구독의 5시간·주간 한도예요. 조회가 실패하면 이전 수치와 확인 시각을 표시해요.' : id === 'gemini' ? 'Gemini CLI 구독 한도예요. Gemini 앱·Antigravity 한도와 다를 수 있어요. 직접 확인: gemini → /stats' : 'Codex 구독 한도예요. ChatGPT 채팅 한도와 다를 수 있어요.' };
+      hint: id === 'claude' ? 'Claude 구독의 5시간·주간 한도예요. 조회가 실패하면 이전 수치와 확인 시각을 표시해요.' : id === 'gemini' ? 'Antigravity 구독의 Gemini 모델 공용 한도예요. Gemini 앱 채팅 한도는 별도예요.' : 'Codex 구독 한도예요. ChatGPT 채팅 한도와 다를 수 있어요.' };
   }) };
 }

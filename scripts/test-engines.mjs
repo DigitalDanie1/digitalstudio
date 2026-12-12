@@ -39,7 +39,15 @@ try {
   delete process.env.ANTHROPIC_API_KEY; delete process.env.OPENAI_API_KEY; delete process.env.GEMINI_API_KEY;
   assert.equal(codexWindows(await readCodexQuota(fake))[0].remainingPercent, 71);
   assert.equal(codexWindows({ rateLimitsByLimitId: { codex: { primary: { usedPercent: 8, resetsAt: 1900000000 } } } })[0].resetsAt, 1900000000000);
-  assert.equal(geminiWindows({ buckets: [{ modelId: 'pro', remainingFraction: 0.7, resetTime: '2030-01-01T00:00:00Z', remainingAmount: '70' }] })[0].remainingPercent, 70);
+  const [ag] = geminiWindows({command:{data:{groups:[
+    {name:'Claude and GPT models', buckets:[{remaining_fraction:0}]},
+    {name:'Gemini Models', buckets:[{window:'5h',remaining_fraction:0.7,reset_time:'2030-01-01T00:00:00Z'}]}
+  ]}}});
+  assert.equal(ag.remainingPercent,70);
+  assert.equal(ag.resetsAt, Date.UTC(2030,0,1));
+  assert.throws(() => geminiWindows({}), /Gemini/);
+  assert.throws(() => engineAnswer('gemini','{"status":"ERROR","response":"quota exceeded"}'), /quota/);
+
   assert.equal(claudeWindows({ five_hour: { utilization: 1, resets_at: '2030-01-01T00:00:00Z' }, seven_day: null })[0].remainingPercent, 99);
   assert.equal(claudeWindows({ limits: [{ kind: 'weekly_scoped', percent: 80, scope: { model: { display_name: 'Sonnet' } }, resets_at: null }] })[0].remainingPercent, 20);
   assert.throws(() => engineAnswer('gemini', '{"error":{"message":"quota exceeded"}}'), /quota/);
