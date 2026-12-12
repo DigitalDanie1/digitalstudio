@@ -764,6 +764,18 @@ try {
     assert.ok(a && b && a.score > b.score && b.cuts >= 3, JSON.stringify(s));
     assert.equal(scoreSeries({ dt: DT, motion: [1, 1, 1, 1], loud: null, cuts: [] }).score.length, 4);   // 소리가 없는 영상도 계산돼요
   });
+  await check('롱폼 시리즈: 채널 목록 · 제안 검사 · 회차 정리 · 없는 채널/시리즈는 400', async () => {
+    const { planErrors, normSeries } = await import('./series.mjs');
+    assert.match(planErrors({ series: [] }), /비었/);
+    assert.match(planErrors({ series: [{ title: 'A', format: 'f', episodes: [{ title: '1' }] }] }), /4개/);
+    assert.equal(planErrors({ series: [{ title: 'A', format: 'f', episodes: [1, 2, 3, 4].map(n => ({ title: 'ep' + n })) }] }), '');
+    const s = normSeries({ title: 'T', minutes: 99, episodes: [{ title: 'a' }, { title: '' }, { title: 'b', lfId: 'x' }] }, 'yt-wrestling');
+    assert.equal(s.minutes, 6); assert.equal(s.episodes.length, 2); assert.deepEqual(s.episodes.map(e => e.n), [1, 2]); assert.equal(s.status, 'proposal');
+    const ch = (await J('/series/channels')).d; assert.equal(ch.items.length, 5); assert.ok(ch.items.find(c => c.id === 'yt-wrestling').brand === 'matstory');
+    const l = (await J('/series/list?ch=yt-christian')).d; assert.deepEqual(l.items, []); assert.equal(l.run, null);
+    assert.equal((await J('/series/list?ch=nope')).r.status, 400);
+    assert.equal((await J('/series/save', { id: 'nope' })).r.status, 400);
+  });
   await check('플레이리스트: 설명란 타임라인에서 곡 목록 · 재편집 조각은 같은 영상이 연달아 안 나와요 · 썸네일 카피 규칙', () => {
     const t = parseTracklist('🎧\n0:00 Never Give Up\n4:11 Haunt\n7:42 Artist X - Song Y\n광고 줄', null, 600);
     assert.deepEqual(t.map(x => [x.title, x.artist, x.dur]), [['Never Give Up', '', '4:11'], ['Haunt', '', '3:31'], ['Song Y', 'Artist X', '2:18']]);

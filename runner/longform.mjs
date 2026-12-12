@@ -122,23 +122,30 @@ export function createLongform({ root, homeRoot }) {
   const get = id => { const J = jobs.get(String(id || '')); if (!J) throw new StepError('없는 롱폼 작업이에요.'); return J; };
   const brand = rel => { const f = path.join(homeRoot, '브랜드', rel); return exists(f) ? f : ''; };
   const fileUrl = f => 'file://' + f.split(path.sep).map(encodeURIComponent).join('/') + '?v=' + Math.round(fs.statSync(f).mtimeMs); // 그림을 바꾸면 카드 캐시도 새로
-  const art = () => ({ mascot: brand('matstory_mascot.png') ? fileUrl(brand('matstory_mascot.png')) : '', avatar: brand('matstory_avatar.png') ? fileUrl(brand('matstory_avatar.png')) : '', logo: brand('matstory_mark.png') ? fileUrl(brand('matstory_mark.png')) : '' });
+  const noBrand = J => !!(J && J.s.ctx && J.s.ctx.brand !== 'matstory');   // 시리즈 사이트의 다른 채널: MAT STORY 마스코트·로고 안 씀
+  const art = J => noBrand(J) ? { mascot: '', avatar: '', logo: '' } : ({ mascot: brand('matstory_mascot.png') ? fileUrl(brand('matstory_mascot.png')) : '', avatar: brand('matstory_avatar.png') ? fileUrl(brand('matstory_avatar.png')) : '', logo: brand('matstory_mark.png') ? fileUrl(brand('matstory_mark.png')) : '' });
   const timeline = J => { let t = 0; return J.s.scenes.map(s => { const d = Math.max(1.4, (s.dur || clean(s.say).length / CPS) + 0.2), a = t; t += d; return { a, b: t, d }; }); };
   const detail = J => {
     const tl = timeline(J), total = tl.length ? tl[tl.length - 1].b : 0, rd = f => { try { return fs.readFileSync(p(J, f), 'utf8'); } catch { return ''; } };
     return { ok: true, id: J.id, ...J.s, total: Math.round(total), voiced: J.s.scenes.filter(s => s.dur && s.vt === clean(s.say)).length,
       clipsReady: J.s.scenes.filter(s => s.show === 'clip' && s.clipFile && exists(p(J, s.clipFile))).length,
       research: exists(p(J, '조사/research.md')), outFile: exists(p(J, '결과/롱폼.mp4')) ? '결과/롱폼.mp4' : '', previewFile: exists(p(J, '결과/미리보기.mp4')) ? '결과/미리보기.mp4' : '',
-      thumbFile: exists(p(J, '결과/썸네일.jpg')) ? '결과/썸네일.jpg' : '', upload: rd('결과/업로드.txt'), voices: LF_VOICES, mascot: !!brand('matstory_mascot.png'), chrome: !!CHROME, mascotPath: path.join(homeRoot, '브랜드', 'matstory_mascot.png') };
+      thumbFile: exists(p(J, '결과/썸네일.jpg')) ? '결과/썸네일.jpg' : '', upload: rd('결과/업로드.txt'), voices: LF_VOICES, mascot: noBrand(J) || !!brand('matstory_mascot.png'), chrome: !!CHROME, mascotPath: path.join(homeRoot, '브랜드', 'matstory_mascot.png') };
   };
 
+  // 시리즈 맥락 (롱폼 전용 사이트 /series/produce 가 넣어요): 채널·시리즈·회차
+  function normCtx(c) {
+    if (!c || typeof c !== 'object') return null;
+    const t = (v, n) => str(v, n).replace(/\s+/g, ' ').trim();
+    return { ch: t(c.ch, 40), chName: t(c.chName, 60), persona: t(c.persona, 900), brand: c.brand === 'matstory' ? 'matstory' : '', seriesId: t(c.seriesId, 16), series: t(c.series, 60), logline: t(c.logline, 300), format: t(c.format, 400), n: Math.max(0, Math.round(+c.n || 0)), total: Math.max(0, Math.round(+c.total || 0)), nextTitle: t(c.nextTitle, 80) };
+  }
   function start(b) {
     const topic = str(b.topic, 120).trim(); if (!topic) throw new StepError('주제를 적어 주세요.');
     const id = new Date().toISOString().slice(0, 16).replace(/[-:T]/g, '') + '_' + (sanitize(topic, 24) || 'longform');
     const J = { id, dir: path.join(root, id), s: {}, ctrl: {} };
     for (const d of ['조사', '목소리', '카드', '소스', '조각', '결과']) fs.mkdirSync(p(J, d), { recursive: true });
     J.s = { created: Date.now(), topic, angle: str(b.angle, 400), minutes: [3, 4, 5, 6, 7, 8].includes(+b.minutes) ? +b.minutes : 5, voice: LF_VOICES.includes(b.voice) ? b.voice : 'Eddy', rate: 205,
-      title: '', titles: [], thumb: { l1: '', l2: '' }, desc: '', tags: [], sources: [], scenes: [], done: {}, run: null };
+      title: '', titles: [], thumb: { l1: '', l2: '' }, desc: '', tags: [], sources: [], scenes: [], done: {}, run: null, ctx: normCtx(b.ctx) };
     jobs.set(id, J); save(J); return detail(J);
   }
   function update(J, b) {
@@ -158,31 +165,33 @@ export function createLongform({ root, homeRoot }) {
     const st = AI_STYLES['yt-mat'], min = J.s.minutes, chars = Math.round(min * 60 * CPS * 0.95), rs = p(J, '조사/research.md');
     const E = { dir: J.dir, p: (...a) => p(J, ...a) };
     ctx.log(`Claude 가 조사하고 대본을 써요 (${min}분, 내레이션 약 ${chars}자) · 3~8분`);
-    const j = await askClaude(E, ctx, `${skills(ctx, ['source-check-research', 'hook-first-script'])}너는 레슬링·그래플링 해설 유튜브 채널 "MAT STORY"(${st.handle})의 롱폼 작가다.
-화자: ${st.voice}
+    const C = J.s.ctx, mat = !C || C.brand === 'matstory';
+    const who = mat ? `너는 레슬링·그래플링 해설 유튜브 채널 "MAT STORY"(${st.handle})의 롱폼 작가다.\n화자: ${st.voice}${C && C.ch === 'yt-wrestling-kr' ? `\n이 영상은 "${C.chName}" 쪽이다. 해외 원어 발언과 내 해설을 구분한다.` : ''}` : `너는 유튜브 채널 "${C.chName}"의 롱폼 작가다.\n채널 성격: ${C.persona}`;
+    const ser = C && C.series ? `\n[시리즈] 이 영상은 시리즈 「${C.series}」 ${C.n}편${C.total ? `(전 ${C.total}편)` : ''}이다. 시리즈 소개: ${C.logline}\n회차 공통 구조: ${C.format} — 이 구조를 아래 대본 구조 안에 녹인다. 인사에서 "「${C.series}」 ${C.n}편"을 한 번 말한다.${C.nextTitle ? `\ncta 에서 다음 편 「${C.nextTitle}」을 한 문장으로 예고한다.` : ''}\n제목 후보 중 2개는 끝에 "| ${C.series} ${C.n}편" 처럼 시리즈 이름을 붙인다.` : '';
+    const j = await askClaude(E, ctx, `${skills(ctx, ['source-check-research', 'hook-first-script'])}${who}
 이번 할 일: "헬마드(헬스 건강 정보 채널)" 식 과학 해설 롱폼 대본. 길이 ${min}분, 내레이션 모두 약 ${chars}자 (한국어 초당 6.5자).
-주제: ${J.s.topic}${J.s.angle ? `\n내 각도·하고 싶은 말: ${J.s.angle}` : ''}
+주제: ${J.s.topic}${J.s.angle ? `\n내 각도·하고 싶은 말: ${J.s.angle}` : ''}${ser}
 
-먼저 할 일: 이 주제를 source-check-research 방식(한·영 WebSearch, A/B/C 등급, 교차 확인, 확인 못 한 것 표시)으로 조사해서 Write 도구로 ${rs} 에 저장한다. 연구 논문·메타분석·공식 통계(UWW, 올림픽, UFC Stats 등)를 찾는다. 대본의 숫자·연구·인용은 A·B 등급만 쓴다. 지어내지 않는다.
+먼저 할 일: 이 주제를 source-check-research 방식(한·영 WebSearch, A/B/C 등급, 교차 확인, 확인 못 한 것 표시)으로 조사해서 Write 도구로 ${rs} 에 저장한다. ${mat ? '연구 논문·메타분석·공식 통계(UWW, 올림픽, UFC Stats 등)를 찾는다.' : '원문·공식 자료·법령·통계·방송 원본 같은 1차 출처를 찾는다.'} 대본의 숫자·연구·인용은 A·B 등급만 쓴다. 지어내지 않는다.
 
 대본 구조 (헬마드 공식, 순서 그대로):
-1) hook (0~20초): 유명 선수·코치의 말 또는 흔한 통념 하나 + 질문 2~3개. 결론을 다 말하지 않는다. 예 "올림픽 레슬러를 만나 본 사람들은 다 똑같은 말을 합니다. '힘이 사람 힘이 아니다.' 근육이 더 큰 보디빌더보다 왜 셀까요?"
-2) intro: "안녕하세요, 퇴근 후 레슬링 분석 MAT STORY 입니다." + 오늘 무엇을 풀지 약속 한 문장.
-3) point 3~5개: 전환어 고정 ("자, 첫 번째는 ~입니다", "자, 다음은 ~", "그리고 하나 더", "마지막으로"). 포인트 시작마다 chapter 카드. 포인트마다 연구·숫자 하나 이상 + 직장인 생활체육 레슬러로서 체감·실천 한 줄.
+1) hook (0~20초): ${mat ? `유명 선수·코치의 말 또는 흔한 통념 하나 + 질문 2~3개. 결론을 다 말하지 않는다. 예 "올림픽 레슬러를 만나 본 사람들은 다 똑같은 말을 합니다. '힘이 사람 힘이 아니다.' 근육이 더 큰 보디빌더보다 왜 셀까요?"` : '흔한 통념이나 실제 발언·장면 하나 + 질문 2~3개. 결론을 다 말하지 않는다.'}
+2) intro: ${mat ? '"안녕하세요, 퇴근 후 레슬링 분석 MAT STORY 입니다."' : `"안녕하세요, ${C.chName} 입니다." 처럼 채널 이름으로 짧게 인사`} + 오늘 무엇을 풀지 약속 한 문장.
+3) point 3~5개: 전환어 고정 ("자, 첫 번째는 ~입니다", "자, 다음은 ~", "그리고 하나 더", "마지막으로"). 포인트 시작마다 chapter 카드. 포인트마다 근거(연구·숫자·원문) 하나 이상 + ${mat ? '직장인 생활체육 레슬러로서 체감·실천 한 줄' : '시청자 삶에 닿는 한 줄'}.
 4) twist 한 번: "그런데 이렇게 단순한데 왜 ~?" 같은 의외의 원인.
 5) summary: list 카드로 체크리스트 3~5줄 ("결국, ~는 이렇게 정리됩니다").
-6) cta: 구독·좋아요·알림 부탁 + 고정 인사 "오늘도 매트 위에서 다치지 마시고요, 퇴근 후에 또 뵙겠습니다."
+6) cta: 구독·좋아요·알림 부탁 + ${mat ? '고정 인사 "오늘도 매트 위에서 다치지 마시고요, 퇴근 후에 또 뵙겠습니다."' : '짧은 끝인사'}
 말투: 존댓말, 짧은 문장, "~거든요 / ~죠 / ~는 겁니다". 수치·연도를 자주 말한다. 영상에 없는 일화를 지어내지 않는다.
 
 장면(scenes): 한 장면 = 내레이션 1~2문장 (15~60자, 2~8초). 장면마다 화면을 정한다:
 - show "card" (전체의 35~45%): card.kind = chapter(title "첫 번째" 처럼 번호, sub 포인트 이름) / title(큰 제목 + sub 부제) / list(title + items 2~5개) / number(value 큰 숫자 예 "2.3배", title 설명, sub 출처 예 "2019 메타분석") / vs(title, left {name, items}, right {name, items}) / quote(title = 인용문, sub = 누가). 카드 글은 짧게 (title 14자 안팎, items 각 16자 안팎).
 - 도식·그래픽·비교·숫자가 필요한 설명은 반드시 card 로 (vs·list·number·title). clip 은 실제로 찍힌 경기·훈련 영상만.
-- show "clip": clip.query = 어떤 실제 영상이 필요한지 구체적으로 (예 "레슬러 그립 파이팅 클로즈업", "UWW 결승 들어 던지기 장면", "체육관 스파링"). 남의 경기 영상을 길게 쓰지 않도록 clip 장면은 8초 이하.
+- show "clip": clip.query = 어떤 실제 영상이 필요한지 구체적으로 (예 ${mat ? '"레슬러 그립 파이팅 클로즈업", "UWW 결승 들어 던지기 장면", "체육관 스파링"' : '"해당 방송 장면", "관련 뉴스 화면", "현장 자료 화면"'}). 남의 경기 영상을 길게 쓰지 않도록 clip 장면은 8초 이하.
 part: hook | intro | point | twist | summary | cta
 
 또 정할 것:
-- titles: 제목 후보 6개 (헬마드 공식: "안타깝게도, ~는 정말 이렇게 ~합니다..", "~하는 과학적인 이유", "~ (과학 근거 기반)", 따옴표 핵심어 '…'). 40자 이내.
-- thumb: l1 (흰 줄, 8자 이내), l2 (빨간 줄, 8자 이내). 예 l1 "레슬러는 왜", l2 "힘이 셀까?"
+- titles: 제목 후보 6개 (${mat ? '' : '채널 성격에 맞게 · '}헬마드 공식: "안타깝게도, ~는 정말 이렇게 ~합니다..", "~하는 과학적인 이유", "~ (과학 근거 기반)", 따옴표 핵심어 '…'). 40자 이내.
+- thumb: l1 (흰 줄, 8자 이내), l2 (빨간 줄, 8자 이내). 예 ${mat ? 'l1 "레슬러는 왜", l2 "힘이 셀까?"' : 'l1 "진짜 이유는", l2 "따로 있다"'}
 - desc: 설명란 첫 두 줄 (검색어 포함, 120자 이내)
 - tags: 10개
 - sources: 대본에 쓴 사실과 출처 [{"fact":"","url":"","grade":"A|B"}]
@@ -250,7 +259,7 @@ JSON 하나만 답해라:
   async function stepRender(J, ctx, opts = {}) {
     if (!CHROME) throw new StepError('크롬이 없어서 설명 카드를 못 그려요. Google Chrome 을 설치해 주세요.');
     await stepVoice(J, { ...ctx, pct: () => {} });
-    const A = art(), tl = timeline(J), upto = opts.preview ? 40 : Infinity;
+    const A = art(J), tl = timeline(J), upto = opts.preview ? 40 : Infinity;
     const scenes = J.s.scenes.map((s, i) => ({ s, ...tl[i] })).filter(x => x.a < upto);
     let ci = 0; const chap = J.s.scenes.map(s => (s.show === 'card' && s.card.kind === 'chapter' ? ++ci : ci));
     ctx.log(`장면 ${scenes.length}개를 그려 이어 붙여요${opts.preview ? ' (앞 40초 미리보기)' : ''}`);
@@ -283,7 +292,7 @@ JSON 하나만 답해라:
     const assF = p(J, '조각/자막.ass');
     fs.writeFileSync(assF, `[Script Info]\nScriptType: v4.00+\nPlayResX: 1920\nPlayResY: 1080\nWrapStyle: 2\nScaledBorderAndShadow: yes\n\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\nStyle: Sub,${FONT_NAME},50,&H00FFFFFF&,&H000000FF&,&H70000000&,&H70000000&,-1,0,0,0,100,100,0,0,3,16,0,2,0,0,58,1\n\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n${ev.join('\n')}\n`);
     const bgmDir = path.join(homeRoot, '소리/BGM'), bgm = exists(bgmDir) ? fs.readdirSync(bgmDir).filter(f => /\.(mp3|m4a|wav|aac)$/i.test(f)).sort()[0] : null;
-    const mark = brand('matstory_mark.png'), q = s => s.replace(/\\/g, '/').replace(/:/g, '\\:').replace(/'/g, "\\'");
+    const mark = noBrand(J) ? '' : brand('matstory_mark.png'), q = s => s.replace(/\\/g, '/').replace(/:/g, '\\:').replace(/'/g, "\\'");
     const total = scenes.length ? scenes[scenes.length - 1].b : 0, out = p(J, opts.preview ? '결과/미리보기.mp4' : '결과/롱폼.mp4');
     const ins = ['-i', body, ...(mark ? ['-i', mark] : []), ...(bgm ? ['-stream_loop', '-1', '-i', path.join(bgmDir, bgm)] : [])], bi = mark ? 2 : 1;
     const vf = `${mark ? '[1:v]scale=-1:60,format=rgba,colorchannelmixer=aa=0.85[lg];[0:v][lg]overlay=40:32[vl];[vl]' : '[0:v]'}subtitles=filename='${q(assF)}':fontsdir='${q(FONT_DIR)}'[v]`;
@@ -310,7 +319,7 @@ JSON 하나만 답해라:
     const t = { l1: clean(J.s.thumb.l1), l2: clean(J.s.thumb.l2) }; if (!t.l1 || !t.l2) throw new StepError('썸네일 두 줄을 적어 주세요.');
     const n = s => [...s].reduce((a, c) => a + (c === ' ' ? 0.3 : /[ -~]/.test(c) ? 0.55 : 1), 0), fit = (s, base) => Math.min(base, Math.floor(650 / Math.max(1, n(s))));
     const png = p(J, '결과/썸네일.png');
-    await shot(thumbHtml(t, { ...art(), s1: fit(t.l1, 150), s2: fit(t.l2, 170) }), png, 1280, 720, ctx);
+    await shot(thumbHtml(t, { ...art(J), s1: fit(t.l1, 150), s2: fit(t.l2, 170) }), png, 1280, 720, ctx);
     await ff(['-y', '-i', png, '-q:v', '2', p(J, '결과/썸네일.jpg')], ctx); fs.rmSync(png, { force: true });
     ctx.log('썸네일 완성');
   }
@@ -336,7 +345,7 @@ JSON 하나만 답해라:
   // /lf/list · /lf/start · /lf/<id> · /lf/<id>/save|run|stop|delete
   async function route(method, pathname, body) {
     try {
-      if (pathname === '/lf/list' && method === 'GET') return { json: { ok: true, items: [...jobs.values()].sort((a, b) => b.s.created - a.s.created).map(J => ({ id: J.id, topic: J.s.topic, title: J.s.title, created: J.s.created, running: J.s.run?.status === 'running', scenes: J.s.scenes.length, out: exists(p(J, '결과/롱폼.mp4')) })) } };
+      if (pathname === '/lf/list' && method === 'GET') return { json: { ok: true, items: [...jobs.values()].sort((a, b) => b.s.created - a.s.created).map(J => ({ id: J.id, topic: J.s.topic, title: J.s.title, created: J.s.created, ch: J.s.ctx?.ch || '', series: J.s.ctx?.series || '', n: J.s.ctx?.n || 0, running: J.s.run?.status === 'running', scenes: J.s.scenes.length, out: exists(p(J, '결과/롱폼.mp4')) })) } };
       if (pathname === '/lf/start' && method === 'POST') return { json: start(body || {}) };
       const m = /^\/lf\/([^/]+)(?:\/(save|run|stop))?$/.exec(pathname); if (!m) return null;
       const J = get(decodeURIComponent(m[1])), act = m[2] || '';
@@ -347,5 +356,7 @@ JSON 하나만 답해라:
       return null;
     } catch (e) { if (e instanceof StepError) { const x = new Error(e.message); x.code = 400; throw x; } throw e; }
   }
-  return { route, dirOf: id => get(id).dir, shutdown: () => { for (const J of jobs.values()) stop(J); }, anyRunning: () => [...jobs.values()].some(J => J.s.run && J.s.run.status === 'running') };
+  // 시리즈 사이트용: 회차 → 롱폼 작업 진행 상태 / 만들고 바로 대본 돌리기
+  const info = id => { const J = jobs.get(String(id || '')); if (!J) return null; const r = J.s.run; return { id: J.id, title: J.s.title, scenes: J.s.scenes.length, done: J.s.done, out: exists(p(J, '결과/롱폼.mp4')), thumb: exists(p(J, '결과/썸네일.jpg')), run: r ? { step: r.step, status: r.status, pct: r.pct || 0 } : null }; };
+  return { route, info, start: b => start(b || {}), run: (id, step) => runStep(get(id), step), dirOf: id => get(id).dir, shutdown: () => { for (const J of jobs.values()) stop(J); }, anyRunning: () => [...jobs.values()].some(J => J.s.run && J.s.run.status === 'running') };
 }
