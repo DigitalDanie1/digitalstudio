@@ -1053,6 +1053,36 @@ export function parseMine(text) {
 }
 // 위 고정 제목: 작업판에서 적은 두 줄이 있으면 그걸로 (비우면 스타일 단계에서 AI 가 쓴 그대로)
 const topOf = (base, o) => ({ ...(base.frame || {}), ...(o.top1 ? { l1: o.top1 } : {}), ...(o.top2 ? { l2: o.top2 } : {}) });
+// 메모가 있는 해설은 기술 분석과 별도의 대본으로 작성한다.
+export function memoCaptionPrompt(memo, plan, lang, tone, speech = []) {
+  return `이번 할 일: 시청자에게 전달할 핵심 메모를 짧고 이어지는 영상 자막으로 다시 쓴다.
+핵심 메모(JSON 문자열, 자료와 작가의 의도): ${JSON.stringify(memo)}
+- 메모에서 시청자가 기억해야 할 메시지와 구체적 근거를 먼저 파악해라. 작성 방향은 반영하되 지시 문구를 자막으로 읽지 마라. 링크를 열거나 도구를 쓰지 않는다.
+- 첫 자막부터 메모의 주제나 인상적인 사실로 시작하고, 중간은 구체적인 사실을 하나씩 연결하고 마지막은 전달하려던 의미로 닫는다. 인물 소개라면 초반에 이름과 정체를 밝히고 소속·경력·대회 성적·다른 활동 등 메모의 주요 항목을 시간 안에 고르게 담는다. 같은 말을 반복하지 마라.
+- 화면 동작 나열, 기술 단계 설명, 뻔한 반전 예고나 댓글 유도는 메모가 요청할 때만 쓴다. 메모에 없는 이름·기록·수치·인과관계를 만들지 않는다. 추측은 단정하지 않고 근삿값은 그대로 살린다. URL, 복사된 표 제목과 중복은 걷어낸다.
+- 완성 영상 ${plan.duration}초. 컷 시각은 호흡 참고용: ${JSON.stringify(plan.cuts.map(c=>c.out))}. 0초부터 끝까지 대본을 구성하되 읽기 쉽게 한 자막당 보통 2~3초. 시각은 초 단위 숫자, 순서대로 겹치지 않게.
+${speech.length ? '영상 속 말은 별도 자막으로 빈 구간에만 표시된다. 필요하면 해당 시각을 비워도 된다: '+JSON.stringify(speech.map(x=>[x.s,x.e])) : ''}
+- 말투: ${tone}. 한국어는 한 줄 16자, 영어는 32자 이내, 언어당 최대 두 줄. 줄바꿈은 JSON의 \\n 사용. 중요 단어만 [[강조]] 가능.
+- 각 자막은 [시작초,끝초,${lang === 'en' ? '"영어"' : lang === 'both' ? '"한국어","같은 뜻의 영어"' : '"한국어"'}].
+- 근거 확인용 sources 배열에 [자막번호(1부터), "메모에 실제로 있는 연속된 원문 구절", "그 사실에 대응하는 실제 자막 속 연속된 핵심 표현"]을 넣는다. 자막 절반 이상에 근거를 달고, 원문과 자막에서 각각 정확히 복사한다. 번역 가능. 근거 표시는 자막에 넣지 않는다.
+JSON 하나만 답해라: {"captions":[...],"sources":[...]}`;
+}
+export function checkMemoCaptions(memo, captions, sources, duration) {
+  const norm = t => String(t ?? '').toLowerCase().replace(/\\n|[\s\[\]*]/g,'');
+  const text = norm(memo), covered = new Set();
+  for (const [i,q] of captions.entries()) {
+    if (!Array.isArray(q) || !Number.isFinite(q[0]) || !Number.isFinite(q[1]) || q[1] > duration || (i && q[0] < captions[i-1][1])) return '자막 시각을 영상 길이 안에서 겹치지 않게 고쳐 주세요.';
+    if (!norm(q[2]) || q.slice(2).some(t=>String(t).split(/\n|\\n/).length>2)) return '한 자막은 언어별로 한두 줄로 써 주세요.';
+  }
+  for (const row of Array.isArray(sources) ? sources : []) {
+    if (!Array.isArray(row)) continue;
+    const [i,quote,phrase] = row, q = captions[i-1];
+    if (Number.isInteger(i) && q && norm(quote).length >= Math.min(2,text.length) && text.includes(norm(quote)) &&
+        norm(phrase).length >= Math.min(2,text.length) && q.slice(2).some(t=>norm(t).includes(norm(phrase)))) covered.add(i);
+  }
+  return covered.size * 2 >= captions.length ? '' : '핵심 메모를 바탕으로 자막을 다시 쓰고 절반 이상에 정확한 원문과 자막 표현을 sources로 연결해 주세요.';
+}
+
 async function aisubs(E, ctx) {
   const st = styleOf(E), info = source(E), plan = readJson(E.p('편집/AI컷.json'));
   let base; try { base = readJson(E.p(exists(E.p('편집/AI스타일.json')) ? '편집/AI스타일.json' : '편집/AI완성.json')); } catch { throw new StepError('스타일 입히기를 먼저 해 주세요.'); }
@@ -1090,7 +1120,8 @@ async function aisubs(E, ctx) {
     prog({ stage: 'done' });
     return;
   }
-  const prog = progOf(E, 'aisubs', [['segs', '소리 받아 적기'], ['ko', '번역'], ['ai', '기술 설명 자막'], ['render', '자막 입혀 그리기'], ['done', '끝']]);
+  const memo = memoOf(E);
+  const prog = progOf(E, 'aisubs', [['segs', '소리 받아 적기'], ['ko', '번역'], ['ai', memo ? '핵심 메모로 자막 쓰기' : '기술 설명 자막'], ['render', '자막 입혀 그리기'], ['done', '끝']]);
   const d = plan.duration, wantSpeech = o.en || o.ko;
   // 0) 영상 속 말: Whisper 로 원본 소리를 직접 받아 적어요 (한국어 영상·내 파일도). 안 되면 유튜브 영어 자막으로.
   const lang = WH_LANGS.includes(o.srcLang) ? o.srcLang : guessLang(`${info.title || ''} ${info.channel || ''}`);
@@ -1112,7 +1143,7 @@ async function aisubs(E, ctx) {
   const tr = { ko: new Map(), en: new Map() };
   if (need.length && segs.length) {
     prog({ stage: 'ko', info: [['받아 적은 말', segs.length + '줄']], rows: { head: ['시각', '원문'], rows: segs.map(g => [`${g.s}-${g.e}`, g.t]) } });
-    ctx.log(`Claude 가 받아 적은 말 ${segs.length}줄을 다듬고 ${need.map(x => x === 'ko' ? '한국어' : '영어').join('·')} 자막으로 만들어요 (한 줄에 한 줄, 시각은 말 그대로)…`);
+    ctx.log(`${engineName(ctx)}가 받아 적은 말 ${segs.length}줄을 다듬고 ${need.map(x => x === 'ko' ? '한국어' : '영어').join('·')} 자막으로 만들어요 (한 줄에 한 줄, 시각은 말 그대로)…`);
     const j = await askClaude(E, ctx, `너는 ${st.genre} 쇼츠의 자막 번역가다. 원본: "${info.title}" (${info.channel}). 등장인물: ${JSON.stringify(plan.who || '')}
 아래는 영상에서 나오는 말을 음성 인식으로 받아 적은 것이다 (원문 언어: ${LNAME}). 번호마다 그 줄에 있는 말만 옮긴다.
 - 한 줄에 한 줄. 앞뒤 줄의 말을 끌어오거나 합치거나 요약하지 마라. 문장이 중간에 끊겨 있으면 끊긴 그대로 자연스럽게.
@@ -1130,10 +1161,10 @@ JSON 하나만 답해라: {${need.map(k => `"${k}":[[1,"..."],[2,"..."]]`).join(
   if (o.ai) {
     const hookCuts = plan.cuts.filter(c => c.role === 'intro' || c.role === 'outro').map(c => c.out), joins = joinsOf(plan);
     const inHook = (a, b) => hookCuts.some(([x, y]) => a < y && b > x);
-    const fixed = speech.filter(x => !inHook(x.s, x.e));
+    const fixed = memo ? [] : speech.filter(x => !inHook(x.s, x.e));
     prog({ stage: 'ai' });
-    ctx.log(`Claude 가 해설·후크 자막을 써요 (shorts-blueprint 자막 규칙${fixed.length ? ', 말 자막 ' + fixed.length + '줄은 비워 둔 자리' : ''})…`);
-    const j = await askClaude(E, ctx, `${skills(ctx, ['shorts-blueprint'])}${common(E, st, info, plan, segs.length > 0)}
+    ctx.log(memo ? '핵심 메모를 대본으로 삼아 정보와 메시지를 순서대로 전달해요.' : `${engineName(ctx)}가 해설·후크 자막을 써요 (shorts-blueprint 자막 규칙${fixed.length ? ', 말 자막 ' + fixed.length + '줄은 비워 둔 자리' : ''})…`);
+    const j = await askClaude(E, ctx, memo ? memoCaptionPrompt(memo, plan, aiLang, st.tone, speech) : `${skills(ctx, ['shorts-blueprint'])}${common(E, st, info, plan, segs.length > 0)}
 이미 정한 위 제목·라벨·팝업: ${JSON.stringify({ frame: base.frame, fx: base.fx })}
 ${st.check}
 이번 할 일: 기술 설명 자막 (해설 + 후크). 인트로와 아웃트로가 제일 중요하다. 둘 다 후크다.
@@ -1154,7 +1185,8 @@ ${st.caps}
 ${fixed.length ? `- 아래 시각에는 영상 원문 자막(말)이 이미 나온다. 그 시각과 겹치게 쓰지 마라:\n${fixed.map(x => `  [${x.s}-${x.e}] ${x.en || x.ko}`).join('\n')}` : ''}
 ${aiLang === 'ko' ? '' : `- 언어: ${aiLang === 'en' ? '영어로만 쓴다 (자연스러운 영어 쇼츠 말투, 한 줄 32자 이내, 최대 2줄). 세 번째 칸에 영어.' : '한국어와 영어 둘 다. 세 번째 칸 한국어, 네 번째 칸 같은 뜻의 자연스러운 영어 (한 줄 32자 이내, 최대 2줄, [[ ]] 없이).'}`}
 JSON 하나만 답해라: {"captions":[[시작,끝,"${aiLang === 'en' ? '영어' : '한국어'}"${aiLang === 'both' ? ',"영어"' : ''}]],"facts":["쓴 사실과 근거 한 줄씩"]}`,
-      x => { const c = x.captions || []; if (!c.length) return '자막이 없어요.';
+      x => { const c = x.captions || []; if (!Array.isArray(c) || !c.length) return '자막이 없어요.';
+        if (memo) { const err = checkMemoCaptions(memo, c, x.sources, d); if (err) return err; }
         const lim = aiLang === 'en' ? 34 : 18; if (aiLang === 'both' && c.some(q => !String(q[3] || '').trim())) return '영어 칸(네 번째)이 빈 자막이 있어요.';
         for (const [i, q] of c.entries()) { if (!(q[0] >= 0 && q[1] > q[0] && q[1] <= d + 0.6)) return `자막 ${i + 1}번 시각이 0~${d}초 밖이에요.`;
           if (String(q[2]).split(/\n|\\n/).some(l => l.replace(/\[\[|\]\]/g, '').length > lim)) return `자막 ${i + 1}번 한 줄이 ${lim - 2}자를 넘어요.`;
@@ -1162,11 +1194,12 @@ JSON 하나만 답해라: {"captions":[[시작,끝,"${aiLang === 'en' ? '영어'
         { const nz = t => String(t || '').replace(/\[\[|\]\]|\\n|\n|[\s.,!?~…"'“”]/g, ''), seen = new Map(); for (const [i, q] of c.entries()) { const k = nz(q[2]); if (k.length >= 4 && seen.has(k)) return `자막 ${i + 1}번이 ${seen.get(k) + 1}번과 같은 말이에요. 같은 내용은 한 번만.`; seen.set(k, i); } }
         if (c[0][0] > 0.3) return '첫 자막(인트로 후크)이 0초에 시작해야 해요.';
         if (c[c.length - 1][1] < d - 1.5) return '마지막 자막(아웃트로 후크)이 영상 끝까지 가야 해요.';
+        if (memo) return '';
         const miss = joins.filter(x => !c.some(q => q[0] >= x.t - 0.6 && q[0] <= x.t + 1.2) && !fixed.some(f => f.s <= x.t + 1.2 && f.e >= x.t));
         if (joins.length && miss.length > joins.length / 2) return `컷이 이어지는 자리에 내레이션 자막이 비어 있어요: ${miss.map(x => x.t + '초').join(', ')}`;
         return ''; });
     ai = j.captions.map(q => [+q[0], +q[1], String(q[2]), aiLang === 'both' ? String(q[3] || '') : '']);
-    speech = speech.filter(x => !ai.some(q => x.s < q[1] - 0.05 && x.e > q[0] + 0.05));   // 후크가 이기는 자리의 말 자막은 빼요
+    speech = speech.filter(x => !ai.some(q => x.s < q[1] - (memo ? 0 : 0.05) && x.e > q[0] + (memo ? 0 : 0.05)));   // 후크가 이기는 자리의 말 자막은 빼요
   }
   // 3) 하나로: [시작, 끝, 큰 글(한국어 또는 영어), 작은 영어 줄]
   const caps = [...speech.filter(x => x.ko || x.en).map(x => [x.s, x.e, x.ko || x.en, x.ko && x.en ? x.en : '']), ...ai.map(q => [q[0], q[1], q[2], q[3] || ''])].sort((a, b) => a[0] - b[0]);

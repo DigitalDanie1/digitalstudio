@@ -98,7 +98,9 @@ document.addEventListener('click', async ev => {
   runnerEngineBusy = true; runnerEngineError = ''; runnerEnginePaint();
   try {
     if (b.dataset.aiSelect) { runnerEngines = await runnerFetch('/ai/engine', { engine: b.dataset.aiSelect }); toast('AI 엔진을 ' + ({ claude: 'Claude', codex: 'Codex', gemini: 'Gemini' }[b.dataset.aiSelect]) + '로 바꿨어요.'); }
-    else { const ep = runnerEp(); if (!ep) throw Error('작업할 영상을 먼저 선택하세요.'); await runnerFetch('/run', { ep: ep.ep, step: b.dataset.aiRetry }); await runnerRefresh(); }
+    else { const ep = runnerEp(); if (!ep) throw Error('작업할 영상을 먼저 선택하세요.'); const memo = document.getElementById('plKeyMemo_aisubs');
+      const extra = b.dataset.aiRetry === 'aisubs' && memo && memo.dataset.ep === ep.ep ? { keyMemo: memo.value } : {};
+      await runnerFetch('/run', { ep: ep.ep, step: b.dataset.aiRetry, ...extra }); await runnerRefresh(); }
   } catch (e) { runnerEngineError = e.message; }
   finally { runnerEngineBusy = false; runnerEnginePaint(); }
 });

@@ -55,3 +55,17 @@ try {
   assert.equal(engineAnswer('codex', '{"type":"item.completed","item":{"type":"command_execution","text":"secret"}}'), '');
   console.log('AI engines: three transports, zero-exit quota errors, manual switching, auth failures, quota normalization, Codex RPC passed.');
 } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
+
+const { memoCaptionPrompt, checkMemoCaptions } = await import('../runner/ai.mjs');
+const memo = '알비나 드라지의 국가대표 경력과 코치 활동을 소개해 줘.';
+const prompt = memoCaptionPrompt(memo, {duration:5,cuts:[{out:[0,5]}]}, 'both', '구어체', [{s:1,e:3}]);
+assert.ok(prompt.includes(memo) && prompt.includes('같은 뜻의 영어') && prompt.includes('[1,3]'));
+assert.ok(!prompt.includes('중간 떡밥'));
+const rows = [[0,2,'국가대표 [[알비나]]','Albina'],[2,5,'코치로도 활동해','Also a coach']];
+const citations = [[1,'알비나 드라지','알비나'],[2,'코치 활동','코치']];
+assert.equal(checkMemoCaptions(memo,rows,citations,5),'');
+assert.ok(checkMemoCaptions(memo,rows,[],5));
+assert.ok(checkMemoCaptions(memo,rows,[[1,'넘기기','알비나']],5));
+assert.ok(checkMemoCaptions(memo,rows,[[1,'국가대표','기술']],5));
+assert.ok(checkMemoCaptions(memo,[[0,3,'알비나'],rows[1]],citations,5));
+console.log('Memo caption prompt, source excerpts and timing passed.');
