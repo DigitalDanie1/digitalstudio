@@ -1545,7 +1545,8 @@ const YT_AUDIO = [
     ['Epidemic Sound', '곡이 많고 운동·격투 분위기 곡이 풍부. 채널을 등록하면 저작권 클레임이 해제됩니다.', '유료 구독', 'https://www.epidemicsound.com/'],
     ['Artlist', 'Epidemic 대안. 둘 중 하나만.', '유료 구독', 'https://artlist.io/'],
     ['캡컷 음악', "'상업용' 표시된 곡만. 표시 없는 인기곡은 유튜브에서 클레임이 걸릴 수 있습니다.", '부분 유료', 'https://www.capcut.com/'],
-    ['Pixabay 음악', '무료 대안. 가끔 클레임이 오니 이의 제기용으로 다운로드 페이지를 저장해 둡니다.', '무료', 'https://pixabay.com/music/'],
+    ['Pixabay 음악', '무료 대안. 가끔 클레임이 오니 이의 제기용으로 다운로드 페이지를 저장해 둡니다.', '무료', 'https://pixabay.com/ko/music/'],
+    ['Audio Library', '무료 저작권 프리 음악 모음. 곡마다 크레딧(출처 표기) 조건을 확인하고 설명란에 적습니다.', '무료', 'https://www.audiolibrary.com.co/'],
   ]},
   { key:'sfx', icon:'💥', title:'효과음', lead:'기술이 들어가는 순간에만. 이유 없는 효과음은 빼기.', items:[
     ['캡컷 효과음', '임팩트(쿵)·휙(whoosh)·슬로우모션 효과음을 바로 끌어다 씁니다.', '부분 유료', 'https://www.capcut.com/'],

@@ -217,7 +217,7 @@ function ytSubsPanel(ep) {
       <label class="pl-scr-l">고칠 점<textarea class="pl-input" rows="3" data-ya-fb placeholder="예: 첫 자막 더 세게 / 0:12~0:15 는 슬로우로 / 마지막에 점수 도장 넣어 줘">${esc(st.fb)}</textarea></label>
       <label class="pl-scr-l">쓸 구간 (슬로우: 0:30-0:34x0.5 · 영상 전체: 전체)<input class="pl-input" data-ya-draft="ranges" value="${esc(st.ranges)}"></label>
       <p class="small"><code>&gt; 배너: 위 줄 / 아랫줄 ㄷㄷ</code> 위 2줄 제목 · <code>&gt; 출처: 채널 이름</code> · <code>[태그] 선수 (나라) / 대회 · 체급</code> 빨간 이름표 · <code>[점수] 4 : 0 / 설명</code> 큰 도장 · <code>*단어*</code> 노란 강조. 태그·점수 줄은 바로 다음 자막 줄에 붙어요.</p>
-      <div class="ya-mixset"><label>배경음악 <select data-ya-fbbgm>${opt(st.bgm, st.mix.bgm)}</select></label><span class="small">원본 경기 소리 위에 작게 깔려요. <code>~/Desktop/유투브/소리/BGM</code> 에 넣으면 목록에 떠요.</span></div>
+      <div class="ya-mixset"><label>배경음악 <select data-ya-fbbgm>${opt(st.bgm, st.mix.bgm)}</select></label><span class="small">원본 경기 소리 위에 작게 깔려요. <a href="https://www.audiolibrary.com.co/" target="_blank" rel="noopener noreferrer">Audio Library ↗</a> · <a href="https://pixabay.com/ko/music/" target="_blank" rel="noopener noreferrer">Pixabay 음악 ↗</a>에서 받아 <code>~/Desktop/유투브/소리/BGM</code> 에 넣으면 목록에 떠요.</span></div>
       <p class="small"><button type="button" class="pl-link" data-ya-recopen>🎙 내 목소리도 녹음하기 (선택)</button></p>
       <div id="yaRec">${recState.open ? recPanel() : ''}</div>
     </details>
@@ -510,7 +510,7 @@ function recPanel() {
     <div class="ya-mixset"><label>배경음악 <select data-ya-mix="bgm">${opt(recState.assets.bgm, recState.mix.bgm)}</select></label>
       <label>시그니처 소리 (설명 시작 순간) <select data-ya-mix="sting">${opt(recState.assets.sting, recState.mix.sting)}</select></label>
       <button class="btn" data-ya-mixsave>저장</button><button class="btn primary" data-ya-run="mix" ${done ? '' : 'disabled'}>▶ 목소리·음악 넣기</button></div>
-    <p class="small">음악·시그니처 소리는 <a href="https://studio.youtube.com/channel/UC/music" target="_blank" rel="noopener noreferrer">유튜브 스튜디오 → 오디오 보관함</a>에서 받아 <code>~/Desktop/유투브/소리/BGM</code>, <code>~/Desktop/유투브/소리/시그니처</code> 에 넣으면 여기 목록에 떠요. 저작자 표시가 필요 없는 곡만.</p></div>`;
+    <p class="small">음악·시그니처 소리는 <a href="https://studio.youtube.com/channel/UC/music" target="_blank" rel="noopener noreferrer">유튜브 스튜디오 → 오디오 보관함</a>, <a href="https://www.audiolibrary.com.co/" target="_blank" rel="noopener noreferrer">Audio Library ↗</a>, <a href="https://pixabay.com/ko/music/" target="_blank" rel="noopener noreferrer">Pixabay 음악 ↗</a>에서 받아 <code>~/Desktop/유투브/소리/BGM</code>, <code>~/Desktop/유투브/소리/시그니처</code> 에 넣으면 여기 목록에 떠요. 저작자 표시 조건을 꼭 확인하세요.</p></div>`;
 }
 async function recStart(i) {
   if (recState.rec) return recStop();
