@@ -498,6 +498,8 @@
   // 여자 레슬러 틀 미니 화면: 👑 패왕(금·검정 띠·왕관) / 🎀 소녀(핑크 스티커·흰 둥근 자막·반짝이)
   YT_LOOK_MOCKS['yt-queen'] = `<i class="lm-v" style="filter:contrast(1.15) saturate(.8) brightness(.9)"></i><i class="lm-a" style="top:0;left:0;right:0;height:13%;background:linear-gradient(#000c,#0000)"></i><i class="lm-a" style="bottom:0;left:0;right:0;height:16%;background:linear-gradient(#0000,#000c)"></i><i class="lm-a" style="top:12%;left:6%;right:6%;height:1px;background:#E8B53A"></i><i class="lm-a" style="top:3%;left:6%;color:#E8B53A;font-size:6px">♛</i><i class="lm-a" style="top:6.5%;left:6%;padding:0 3px;background:#E8B53A;color:#000;font-size:6.5px;${IMP}">QUEEN</i><i class="lm-a" style="top:58%;left:0;right:0;font-size:10px;line-height:1;color:#fff;text-shadow:-.6px 0 #000,.6px 0 #000,0 .6px #000,0 -.6px #000;${IMP}">NOBODY<br><span style="color:#E8B53A">SURVIVES</span></i>`;
   YT_LOOK_MOCKS['yt-girl'] = `<i class="lm-v" style="filter:saturate(1.15) brightness(1.05)"></i><i class="lm-a" style="top:5%;left:6%;padding:1px 4px;border-radius:6px;background:#FF5FA2;border:1px solid #fff;color:#fff;font-size:4.5px;font-weight:800;transform:rotate(-4deg)">PRETTY &amp; STRONG</i><i class="lm-a" style="top:4%;left:62%;color:#fff;font-size:7px;text-shadow:0 0 2px #FF5FA2">✦</i><i class="lm-a" style="top:30%;right:8%;color:#fff;font-size:8px;text-shadow:0 0 2px #FF5FA2">✦</i><i class="lm-a" style="top:66%;left:14%;right:14%;padding:2px 0;border-radius:4px;background:#fff;color:#0B0B0C;font-size:6px;font-weight:800">근데 <span style="color:#FF5FA2">실력</span>이 미침</i>`;
+  // 선수 소개 미니 화면: 크림 인사카드 + 민트 꼬리표 + MOVE 01 이름표
+  YT_LOOK_MOCKS['yt-player'] = `<i class="lm-v"></i><i class="lm-a" style="top:6%;left:0;right:0;font-size:6.5px;line-height:1.1;color:#fff;text-shadow:-.5px 0 #000,.5px 0 #000,0 .5px #000,0 -.5px #000;${IMP}">17살에 세계 1위<br><span style="color:#19D3A2">왜 못 이길까</span></i><i class="lm-a" style="top:23%;left:7%;right:7%;height:30%;background:#F3EAD6;transform:rotate(-1.5deg);box-shadow:1.5px 1.5px 0 #0006;border-left:2px solid #19D3A2"></i><i class="lm-a" style="top:23%;left:7%;right:7%;height:4.5%;background:#0B0B0C;transform:rotate(-1.5deg);color:#fff;font-size:3px;text-align:left;padding-left:4px;line-height:6px;${IMP}">PLAYER FILE</i><i class="lm-a" style="top:30%;left:13%;font-size:7px;font-weight:900;color:#0B0B0C">아미르 자레</i><i class="lm-a" style="top:37%;left:13%;font-size:3.5px;color:#D3242E;${IMP}">AMIR ZARE</i><i class="lm-a" style="top:42%;left:13%;font-size:3.2px;color:#0B0B0C;font-weight:700;text-align:left;line-height:1.5">주특기 싱글렉<br>2023 세계 금</i><i class="lm-a" style="top:76%;left:6%;padding:0 2px;background:#19D3A2;color:#0B0B0C;font-size:3.6px;${IMP}">MOVE 01</i><i class="lm-a" style="top:76%;left:28%;padding:0 2px;background:#000a;color:#fff;font-size:3.8px;font-weight:800">싱글렉</i>`;
   // 예전에 쓰던 틀 6개 미니 화면 (브랜드 틀 전 모양 그대로, 실행기 AI_STYLES 의 *-c)
   YT_LOOK_MOCKS['yt-mat-c'] = '<i class="lm-a lm-t1" style="top:11.5%;left:0;right:0;font-size:7px;color:#FFE100">레슬링 명승부</i><i class="lm-a lm-t1" style="top:17%;left:0;right:0;font-size:7px;color:#FF2B2B">역전의 순간</i><i class="lm-v" style="top:24%;bottom:25%"></i><i class="lm-a" style="top:25.5%;left:3%;padding:1px 3px;border-radius:6px;background:#F23A3A;color:#fff;font-size:4px;font-weight:800">선수 A</i><i class="lm-a" style="top:25.8%;right:3%;font-size:3.5px;font-weight:800;color:#fff;opacity:.85">SLOW</i><i class="lm-a lm-stamp" style="top:40%;left:50%">+2</i><i class="lm-a lm-sub" style="top:61%;left:0;right:0">이 순간 보세요</i><i class="lm-a" style="top:70%;right:3%;font-size:3px;font-weight:800;color:#fff;opacity:.55">MAT STORY</i>';
   YT_LOOK_MOCKS['yt-replay-c'] = '<i class="lm-v"></i><i class="lm-a" style="top:64%;left:0;right:0;font-size:5.5px;font-weight:900;color:#FFD400;text-shadow:-1px 0 #000,1px 0 #000,0 1px #000,0 -1px #000">준비됐어?</i><i class="lm-a" style="top:76%;left:0;right:0;font-size:3.5px;font-weight:800;opacity:.6">MAT STORY</i>';
@@ -509,8 +511,8 @@
   // 기술 동그라미 (레슬링 AI 편집의 모든 스타일 공통, 실행기 ai.mjs markDraw 와 같은 모양): 손그림 타원이 쓱 그려지고 ← 화살표 + 이름표
   // 미니 화면(84x150) 좌표. 동그라미 자리 = 그 스타일의 영상 칸 가운데쯤. 리플레이·분석 룩은 흰 빛, 나머지는 노랑.
   const YT_MARK_AT = { 'yt-mat-c': [66, 80], 'yt-top5-c': [50, 56], 'yt-post-c': [50, 70], 'yt-mat': [60, 72], 'yt-top5': [50, 56], 'yt-post': [52, 63], ref: [46, 78] };
-  const YT_MARK_GLOW = new Set(['yt-queen', 'yt-girl', 'yt-replay', 'yt-wordpop', 'yt-replay-c', 'yt-breakdown-c']);
-  const YT_MARK_COL = { 'yt-queen': '#E8B53A', 'yt-girl': '#FF5FA2', 'yt-replay-c': '#fff', 'yt-breakdown-c': '#fff', 'yt-mat': '#D3242E', 'yt-breakdown': '#D3242E', 'yt-replay': '#FFD600', 'yt-wordpop': '#FFD600', 'yt-post': '#2F6BFF', 'yt-top5': '#EE1F21' };
+  const YT_MARK_GLOW = new Set(['yt-player', 'yt-queen', 'yt-girl', 'yt-replay', 'yt-wordpop', 'yt-replay-c', 'yt-breakdown-c']);
+  const YT_MARK_COL = { 'yt-player': '#19D3A2', 'yt-queen': '#E8B53A', 'yt-girl': '#FF5FA2', 'yt-replay-c': '#fff', 'yt-breakdown-c': '#fff', 'yt-mat': '#D3242E', 'yt-breakdown': '#D3242E', 'yt-replay': '#FFD600', 'yt-wordpop': '#FFD600', 'yt-post': '#2F6BFF', 'yt-top5': '#EE1F21' };
   function ytMarkSvg(id, label = '미끼') {
     const [cx, cy] = YT_MARK_AT[id] || [50, 74], rx = 12, ry = 9.5, n = 36, a0 = -2.2, pts = [];
     for (let k = 0; k <= n; k++) { const t = a0 + (2 * Math.PI + 0.45) * k / n, w = 1 + 0.035 * Math.sin(3 * t + 0.6) + 0.02 * k / n; pts.push(`${(cx + rx * w * Math.cos(t)).toFixed(1)} ${(cy + ry * w * Math.sin(t)).toFixed(1)}`); }
@@ -980,6 +982,8 @@
     // 여자 레슬러 틀 2개 (12/12)
     { id: 'yt-queen', fem: true, name: '👑 QUEEN 패왕', desc: '대비 강한 컬러 화면 + 위아래 검은 띠·금색 선 + 왕관 QUEEN 도장 + 굵은 흰 자막(강조어 금색) · 압도적인 여자 레슬러', slow: false },
     { id: 'yt-girl', fem: true, name: '🎀 PRETTY & STRONG 소녀', desc: '밝은 컬러 화면 + 핑크 둥근 스티커 도장 + 반짝이 + 흰 둥근 상자 자막(강조어 핑크) · 해맑은데 실력은 반전', slow: false },
+    // 선수 소개 틀 (12/12)
+    { id: 'yt-player', name: '🪪 PLAYER FILE 선수 소개', desc: '처음에 크림 인사기록카드(이름·국가·체급·주특기·대표 성적·한 줄 평) → 장면마다 MOVE 01·02 기술 이름표 → 끝에 빨간 SCOUTED 도장 · 특정 선수 한 명 소개', slow: true },
     // 예전에 쓰던 틀 6개 (브랜드 틀 전 모양 그대로). 12/12 다시 넣음
     { id: 'yt-mat-c', old: true, name: '매트 스토리 룩 (예전)', desc: '검은 바탕 + 위 2줄 제목(노랑·빨강) + 굵은 자막 + 선수 태그·점수 도장·SLOW 표시', slow: true },
     { id: 'yt-replay-c', old: true, name: '리플레이 룩', desc: '꽉 찬 경기 화면 + 짧은 노란 말자막 + 결정적 순간 링 + 제목 없음', slow: false },
@@ -1225,14 +1229,14 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
   // ===== 스타일 입히기 미리보기: 1차 컷 영상 위에 고른 스타일의 틀·위 제목 2줄(입력하는 대로)·예시 라벨·동그라미·SLOW·로고·출처 =====
   // 좌표는 실행기 ai.mjs 와 같아요 (1080x1920, mat: 경기 화면 y470~1440, 제목 y262·354 84px, 로고 1050,1424, 출처 y1466)
   const ST_LAY = { mat: { vy: 470, vh: 970, bg: '#0B0B0C' }, full: { vy: 0, vh: 1920, bg: '#000' }, rank: { vy: 430, vh: 608, bg: '#111' }, post: { vy: 540, vh: 800, bg: '#F3EAD6' } };
-  const lookLay = id => ({ 'yt-queen': 'full', 'yt-girl': 'full', 'yt-replay': 'full', 'yt-wordpop': 'full', 'yt-top5': 'rank', 'yt-post': 'post', 'yt-replay-c': 'full', 'yt-breakdown-c': 'full', 'yt-wordpop-c': 'full', 'yt-top5-c': 'rank', 'yt-post-c': 'post' })[id] || 'mat';
+  const lookLay = id => ({ 'yt-player': 'full', 'yt-queen': 'full', 'yt-girl': 'full', 'yt-replay': 'full', 'yt-wordpop': 'full', 'yt-top5': 'rank', 'yt-post': 'post', 'yt-replay-c': 'full', 'yt-breakdown-c': 'full', 'yt-wordpop-c': 'full', 'yt-top5-c': 'rank', 'yt-post-c': 'post' })[id] || 'mat';
   function ytStPrevMount() {
     const box = document.getElementById('plStPrev'); if (!box) return;
     const epId = box.dataset.ep, ep = (runnerData && runnerData.episodes || []).find(e => e.ep === epId); if (!ep) return;
     const step = id => (ep.steps || []).find(x => x.id === id) || {}, has = (id, r) => (step(id).outputs || []).find(o => o.path === r && o.exists);
     const cut = has('aicut', '편집/AI1차컷.mp4'); if (!cut) { box.innerHTML = ''; return; }
     const OLD = /-c$/.test(ep.look || ''), lay = lookLay(ep.look), L = OLD ? { mat: { vy: 470, vh: 970, bg: '#000' }, full: ST_LAY.full, rank: ST_LAY.rank, post: { vy: 500, vh: 866, bg: '#fff' } }[lay] : ST_LAY[lay], T = ytTitleDraft(ep), FR = ep.aiFrame || {};
-    const BL = ep.brandLook || {}, Y = '#' + ({ 'yt-queen': 'E8B53A', 'yt-girl': 'FF5FA2' }[ep.look] || BL.yellow || 'FFD600'), R = '#' + (BL.red || 'FF3B30');
+    const BL = ep.brandLook || {}, Y = '#' + ({ 'yt-player': '19D3A2', 'yt-queen': 'E8B53A', 'yt-girl': 'FF5FA2' }[ep.look] || BL.yellow || 'FFD600'), R = '#' + (BL.red || 'FF3B30');
     // MAT STORY 틀 색 (실행기 skin 과 같아요): 위 두 줄 색·강조색·정렬, 동그라미 색, 경기 화면 흑백
     const SK = { mat: { c1: '#fff', a1: '#D3242E', c2: '#c4c4c4', a2: '#D3242E', left: 60, imp: 1, s2: 50, ring: '#D3242E', lab: '#D3242E', gray: 1 },
       full: { c1: '#fff', a1: Y, c2: Y, a2: '#fff', imp: 1, ring: '#FFD600', lab: R }, post: { c1: '#0B0B0C', a1: '#2F6BFF', c2: '#0B0B0C', a2: '#2F6BFF', left: 72, ring: '#2F6BFF', lab: '#2F6BFF' },
@@ -2000,13 +2004,14 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
         if (!sport) return `<div class="pl-looks" role="radiogroup" aria-label="편집 스타일">${all.map(lookCard).join('')}</div>${refLooks.length ? '' : '<p class="small">레퍼런스 탭에 쇼츠를 넣으면 여기서 같이 고를 수 있어요.</p>'}` + tail;
         // 한 판: 가장 인기 있는 포맷(조회수 순 3개) → 슬로우 있음 → 슬로우 없음 → 아직 모름. 한 스타일은 한 번만 나와요
         // 한 판: MAT STORY 틀 4개 → 레퍼런스(조회수 순 인기 3개 → 슬로우 있음 → 없음 → 모름). 레퍼런스도 겉은 내 틀로 그려져요
-        const FEM = new Set(['yt-queen', 'yt-girl']), fems = all.filter(x => FEM.has(x.id)), olds = all.filter(x => x.base === true && /-c$/.test(x.id)), mine = all.filter(x => x.base === true && !/-c$/.test(x.id) && !FEM.has(x.id)), refs = all.filter(x => x.base !== true);
+        const FEM = new Set(['yt-queen', 'yt-girl', 'yt-player']), fems = all.filter(x => FEM.has(x.id) && x.id !== 'yt-player'), players = all.filter(x => x.id === 'yt-player'), olds = all.filter(x => x.base === true && /-c$/.test(x.id)), mine = all.filter(x => x.base === true && !/-c$/.test(x.id) && !FEM.has(x.id)), refs = all.filter(x => x.base !== true);
         const top = refs.filter(x => x.views > 0).sort((a, b) => b.views - a.views).slice(0, 3), topIds = new Set(top.map(x => x.id)), rest = refs.filter(x => !topIds.has(x.id)).sort((a, b) => b.views - a.views);
         const slowBox = () => { if (!ep || runnerApi < 80) return ''; const v = ep.slow || 'auto', dis = ep.running ? ' disabled' : '';
           const ch = (k, l) => `<button type="button" class="pl-chip ${v === k ? 'on' : ''}" data-ya-slow="${k}" aria-pressed="${v === k}"${dis}>${l}</button>`;
           return `<div style="border:1px solid var(--line);border-radius:10px;padding:10px 14px;margin:0 0 12px"><b>슬로우모션</b> <span class="small">어느 스타일이든 따로 정해요. 누르면 바로 1차 컷을 다시 그려요 (Claude 없이, 1~2분). 그다음 스타일 입히기를 다시 해 주세요.</span><div role="group" aria-label="슬로우모션" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">${ch('auto', '1차 컷 그대로')}${ch('on', '🐢 슬로우 넣기')}${ch('off', '⚡ 슬로우 빼기')}</div></div>`; };
         const grp = (title, sub, list) => list.length ? `<h4 class="pl-lk-g">${title} <span class="small">${sub}</span></h4><div class="pl-looks" role="radiogroup" aria-label="${esc(title)}">${list.map(lookCard).join('')}</div>` : '';
         return slowBox() + grp('MAT STORY 틀', '채널 브랜드 그대로 · 시리즈 색 하나 + 빨강', mine)
+          + grp('🪪 선수 소개', runnerApi < 83 ? '맥 실행기를 업데이트해야 그려져요 (api 83)' : '특정 선수 한 명 소개 · 인사기록카드 → 기술 이름표 → SCOUTED', players)
           + grp('💪 여자 레슬러', '패왕처럼 압도하거나, 해맑은데 실력은 반전이거나', fems)
           + grp('📼 내가 쓰던 스타일', '브랜드 틀 전에 쓰던 모양 그대로', olds)
           + grp('🔥 인기 레퍼런스', '레퍼런스 쇼츠 조회수 순 · 구조만 따르고 겉은 내 틀', top)
