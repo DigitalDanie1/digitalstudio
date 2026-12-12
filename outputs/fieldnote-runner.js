@@ -50,23 +50,38 @@ function aiResetText(at) {
   const d = Math.floor(mins / 1440), h = Math.floor(mins % 1440 / 60), m = mins % 60;
   return [d ? d + '일' : '', h ? h + '시간' : '', m ? m + '분' : ''].filter(Boolean).join(' ') + ' 남음';
 }
+function aiExhausted(w) {
+  return w.remainingPercent === 0 && (!w.resetsAt || w.resetsAt > Date.now());
+}
+function aiBlockedReason(e) {
+  if (!e) return '';
+  if (e.installed === false || e.status === 'missing') return '설치 필요';
+  if (e.status === 'login') return '로그인 필요';
+  if (e.windows.some(aiExhausted) || (e.status === 'limited' && !e.windows.some(w => w.remainingPercent === 0))) return '한도 소진';
+  return '';
+}
 window.runnerEnginePanel = function () {
   const d = runnerEngines;
-  const labels = { ready: '연결됨', limited: '한도 도달', login: '로그인 필요', missing: '설치 필요', unverified: '아직 확인 안 됨' };
   const engines = d?.engines || ['claude', 'codex', 'gemini'].map(id => ({ id, name: { claude: 'Claude', codex: 'Codex', gemini: 'Gemini' }[id], windows: [] }));
   const ep = runnerEp(), failed = ep?.steps?.find(s => s.status === 'failed' && /^ai/.test(s.id));
+  const current = engines.find(e => e.id === d?.selected);
+  const blocked = aiBlockedReason(current);
   const busy = runnerEngineBusy || !!ep?.running;
   return `<section class="fn-engines" aria-label="AI 엔진 선택"><div class="fn-engine-head"><div><b>AI 엔진</b><p class="small">고른 AI로 다음 작업을 실행해요. 한도에 걸리면 다른 AI를 직접 선택해 이어가세요.</p></div><button type="button" class="btn ghost" data-ai-refresh ${runnerEngineBusy ? 'disabled' : ''}>${runnerEngineBusy ? '조회 중…' : '사용량 새로고침'}</button></div>
     ${runnerApi !== null && runnerApi < 84 ? '<p class="pl-error">엔진 선택을 쓰려면 위의 실행기 업데이트를 눌러 주세요.</p>' : ''}
-    <div class="fn-engine-grid" role="group" aria-label="사용할 AI">${engines.map(e => `<article class="fn-engine-card ${d?.selected === e.id ? 'selected' : ''}"><div class="fn-engine-head"><b>${esc(e.name)}</b><span class="small">${esc(labels[e.status] || '확인 중')}</span></div>
-      <button type="button" class="btn ${d?.selected === e.id ? 'primary' : 'ghost'}" data-ai-select="${e.id}" aria-pressed="${d?.selected === e.id}" ${busy || e.installed === false || !d ? 'disabled' : ''}>${d?.selected === e.id ? '✓ 선택됨' : e.name + ' 선택'}</button>
-      ${e.windows.length ? e.windows.map(w => `<div class="fn-engine-window"><strong>${esc(w.label)}</strong><div class="fn-engine-numbers"><span>사용 <b>${aiPctText(w.usedPercent)}</b></span><span>잔여 <b>${aiPctText(w.remainingPercent)}</b></span></div><meter min="0" max="100" value="${Number(w.usedPercent) || 0}" aria-label="${esc(e.name + ' ' + w.label)} 사용량"></meter>${w.remainingAmount != null ? `<p class="small">잔여 수량: ${esc(String(w.remainingAmount))}</p>` : ''}<p class="small">리셋: <b>${esc(aiDate(w.resetsAt))}</b><br>${esc(aiResetText(w.resetsAt))}</p></div>`).join('') : '<p class="small">사용량: 조회 불가<br>잔여량: 조회 불가<br>리셋 날짜·시간: 조회 불가</p>'}
-      ${e.quotaError ? `<p class="small fn-engine-warning">${esc(e.quotaError)}${e.windows.length ? ' · 아래 수치는 이전 조회 결과예요.' : ''}</p>` : ''}
-      ${e.limitDetail ? `<p class="small fn-engine-warning">${esc(e.limitDetail)}</p>` : ''}
+    ${blocked ? `<p role="status" class="fn-engine-alert">선택한 ${esc(current.name)} 실행 불가 · ${blocked}. 다른 AI를 선택해 주세요.</p>` : ''}
+    <div class="fn-engine-grid" role="group" aria-label="사용할 AI">${engines.map(e => {
+      const reason = aiBlockedReason(e), selected = d?.selected === e.id;
+      const status = reason || (e.quotaError || runnerEngineError || e.status === 'limited' ? '확인 필요' : e.status === 'ready' ? '연결됨' : '확인 중');
+      return `<article class="fn-engine-card${selected ? ' selected' : ''}${reason ? ' blocked' : ''}"><div class="fn-engine-head"><b>${esc(e.name)}</b><span class="small fn-engine-status">${status}</span></div>
+      <button type="button" class="btn ${selected && !reason ? 'primary' : 'ghost'}" data-ai-select="${e.id}" aria-pressed="${selected}" ${busy || reason || !d ? 'disabled' : ''}>${reason ? '⛔ ' + esc(e.name) + ' 실행 불가' : selected ? '✓ 선택됨' : esc(e.name) + ' 선택'}</button>
+      ${e.windows.length ? e.windows.map(w => `<div class="fn-engine-window${aiExhausted(w) ? ' exhausted' : ''}"><strong>${esc(w.label)}</strong><div class="fn-engine-numbers"><span>사용 <b>${aiPctText(w.usedPercent)}</b></span><span>잔여 <b>${aiPctText(w.remainingPercent)}</b></span></div><meter min="0" max="100" value="${Number(w.usedPercent) || 0}" aria-label="${esc(e.name + ' ' + w.label)} 사용량"></meter>${w.remainingAmount != null ? `<p class="small">잔여 수량: ${esc(String(w.remainingAmount))}</p>` : ''}<p class="small">리셋: <b>${esc(aiDate(w.resetsAt))}</b><br>${esc(aiResetText(w.resetsAt))}</p></div>`).join('') : '<p class="small">사용량: 조회 불가<br>잔여량: 조회 불가<br>리셋 날짜·시간: 조회 불가</p>'}
+      ${e.quotaError ? `<p class="small fn-engine-warning">${esc(e.quotaError)}${e.windows.length ? ' · 위 수치는 이전 조회 결과예요.' : ''}</p>` : ''}
+      ${reason === '한도 소진' && e.limitDetail ? `<p class="small fn-engine-warning">${esc(e.limitDetail)}</p>` : ''}
       <p class="small">${esc(e.hint || '실행기에 연결하면 사용량을 조회해요.')}</p>${e.usageUrl ? `<a class="small" href="${esc(e.usageUrl)}" target="_blank" rel="noopener noreferrer">사용량 페이지 ↗</a>` : ''}
-      <p class="small">마지막 확인: ${esc(e.checkedAt ? aiDate(e.checkedAt) : '아직 없음')}${e.checkedAt && Date.now() - e.checkedAt > 300000 ? ' · 이전 수치' : ''}</p></article>`).join('')}</div>
+      <p class="small">마지막 확인: ${esc(e.checkedAt ? aiDate(e.checkedAt) : '아직 없음')}${e.checkedAt && Date.now() - e.checkedAt > 300000 ? ' · 이전 수치' : ''}</p></article>`; }).join('')}</div>
       <p class="small">모든 날짜·시간: 싱가포르 (SGT, UTC+8). 사용량은 계정 전체의 해당 한도 기준이며 조회 시점의 수치예요.</p>
-      ${failed ? `<p class="small">멈춘 단계: ${esc(failed.name || failed.id)} · 완료된 영상과 설정을 그대로 사용해요.</p><button type="button" class="btn primary" data-ai-retry="${esc(failed.id)}" ${busy || !d ? 'disabled' : ''}>선택한 AI로 멈춘 단계 다시 실행</button>` : ''}
+      ${failed ? `<p class="small">멈춘 단계: ${esc(failed.name || failed.id)} · 완료된 영상과 설정을 그대로 사용해요.</p><button type="button" class="btn primary" data-ai-retry="${esc(failed.id)}" ${busy || blocked || !d ? 'disabled' : ''}>선택한 AI로 멈춘 단계 다시 실행</button>` : ''}
       ${runnerEngineError ? `<p class="pl-error" role="alert">${esc(runnerEngineError)}</p>` : ''}</section>`;
 };
 function runnerEnginePaint() { if (typeof ytRepaint === 'function') ytRepaint(); }
