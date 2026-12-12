@@ -3,6 +3,7 @@
 // 인트로·아웃트로는 모든 단계에서 후크로 다뤄요: 컷(첫 컷 intro, 마지막 컷 outro) / 스타일(위 제목) / 자막(0초 후크, 마지막 줄 후크).
 // 경기(레슬링) 쇼츠 규칙 (조회 데이터 2026-12): 25~35초 · 0초 = 가장 센 장면(넘기기·들기) 콜드오픈 → 되감기 · 0~1초 동작 위에 큰 제목 훅 글자 · 페르소나는 코멘트 한 줄 + 아웃트로 한 줄.
 import fs from 'node:fs';
+import { askEngine, engineName } from './engines.mjs';
 import os from 'node:os';
 import { spawn } from 'node:child_process';
 import path from 'node:path';
@@ -10,8 +11,6 @@ import { fileURLToPath } from 'node:url';
 import crypto from 'node:crypto';
 import { HOME, FFMPEG, YTDLP, FONT_DIR, FONT_NAME, StepError, StopError, run, ff, probe, lastLines, exists, parseVtt, rangeSecs } from './util.mjs';
 
-// 자동실행(launchd)은 PATH 가 짧아서 Claude Code 가 깔리는 곳을 직접 찾아요
-const CLAUDE = process.env.FIELDNOTE_CLAUDE || [path.join(HOME, '.local/bin/claude'), path.join(HOME, '.claude/local/claude'), '/opt/homebrew/bin/claude', '/usr/local/bin/claude'].find(exists) || 'claude';
 const FONT = process.env.FIELDNOTE_AI_FONT || FONT_NAME;
 const W = 1080, H = 1920, VY = 470, VH = 970;   // 화면 틀: 경기 화면은 y=470 부터 1080x970
 // 채널마다: 무엇을 하이라이트로 보는지(kind), 말투, 브랜드. 로고·핸들이 없으면 인트로·아웃트로는 글자만 넣어요.
@@ -295,12 +294,14 @@ function source(E) {
 // Claude Code 에게 묻고 JSON 하나를 받아요. check 가 오류 문장을 돌려주면 그걸 알려 주고 한 번 더 물어요.
 // Claude 가 지금 하는 일 (어떤 장면 시트를 보는지, 무엇을 검색하는지, 뭐라고 쓰는지) 을 편집/진행_claude.json 에 실시간으로
 function thinkLog(E, ctx, ask) {
-  const F = E.p ? E.p('편집/진행_claude.json') : path.join(E.dir, '진행_claude.json'), P = { step: ctx.stepId || '', ask, started: Date.now(), events: [] };
+  const F = E.p ? E.p('편집/진행_claude.json') : path.join(E.dir, '진행_claude.json'), P = { engine: engineName(ctx), step: ctx.stepId || '', ask, started: Date.now(), events: [] };
   let buf = '', last = 0;
   const save = (force) => { const now = Date.now(); if (!force && now - last < 500) return; last = now; try { writeJson(F, { ...P, t: now }); } catch {} };
   const rel = f => { const a = String(f || ''); return a.startsWith(E.dir) ? a.slice(E.dir.length + 1) : a; };
   const push = (kind, text, extra = {}) => { P.events.push({ at: Date.now(), kind, text: String(text || '').slice(0, 600), ...extra }); if (P.events.length > 60) P.events.splice(0, P.events.length - 60); save(); };
   const onEv = ev => {
+    if (ev.type === 'item.completed' && ev.item?.type === 'agent_message') push('text', ev.item.text);
+    if (ev.type === 'item.started' && ev.item?.type === 'command_execution') push('read', '자료 확인 중');
     if (ev.type === 'assistant' && ev.message && Array.isArray(ev.message.content)) for (const c of ev.message.content) {
       if (c.type === 'thinking' && c.thinking) push('think', c.thinking.trim());
       else if (c.type === 'text' && c.text && c.text.trim()) push('text', c.text.trim());
@@ -335,21 +336,13 @@ async function askClaude(E, ctx, prompt, check) {
   const ls = String(prompt).split('\n').map(l => l.trim()).filter(l => l && !l.startsWith('#') && !/^[-=]{3,}/.test(l));
   const what = ls.find(l => /이번 할 일/.test(l)) || ls.find(l => /^너는/.test(l)) || ls[0] || '';
   for (let i = 0; i < 2; i++) {
-    ctx.log(i ? '  답을 고쳐 달라고 한 번 더 물어요…' : '  Claude 가 영상을 보는 중… (2~5분)');
+    ctx.log(i ? '  답을 고쳐 달라고 한 번 더 물어요…' : `  ${engineName(ctx)} 가 영상을 보는 중… (2~5분)`);
     const tl = thinkLog(E, ctx, what.slice(0, 200));
     if (i) tl.note('retry', '답을 고쳐 달라고 한 번 더 물어요');
     let out;
-    try { ({ out } = await run(CLAUDE, ['-p', p, '--output-format', 'stream-json', '--verbose', '--allowedTools', 'Read,Write,WebSearch,WebFetch', '--add-dir', alias, '--add-dir', E.dir, '--add-dir', SKILL_DIR], ctx, { onOut: tl.onOut })); }
-    catch (e) {
-      const lim = /hit your limit[^"]*/i.exec(String(e.out || '') + String(e.err || ''));
-      if (lim) throw new StepError('Claude 구독 사용 한도에 걸렸어요 (' + lim[0] + '). 풀린 뒤 다시 실행하세요.');
-      if (/authentication_error|Failed to authenticate|Re-authenticate/i.test(String(e.out || '') + String(e.err || ''))) throw new StepError('맥의 Claude Code 로그인이 만료됐어요. 맥 터미널에서 claude 를 실행해 /login 으로 다시 로그인한 뒤 다시 누르세요.');
-      if (e instanceof StopError || e instanceof StepError) throw e.message.includes('ENOENT') ? new StepError('Claude Code(claude)를 못 찾았어요. 맥에 Claude Code 를 설치하고 로그인해 주세요.') : e;
-      throw new StepError('Claude Code 실행 실패: ' + (lastLines(e.err) || lastLines(e.out) || e.message));
-    }
-    let text = out;
-    const resLine = String(out).trim().split('\n').reverse().find(l => /"type"\s*:\s*"result"/.test(l));
-    try { text = resLine ? (JSON.parse(resLine).result ?? out) : (JSON.parse(out).result ?? out); } catch {}
+    try { ({ out } = await askEngine(p, ctx, { cwd: E.dir, dirs: [alias, E.dir, SKILL_DIR], onOut: tl.onOut })); }
+    finally { tl.done(); }
+    const text = out;
     const s = text.indexOf('{'), e = text.lastIndexOf('}');
     let j = null, err = '';
     if (s < 0 || e < s) err = 'JSON 이 없어요.'; else { try { j = JSON.parse(text.slice(s, e + 1)); } catch (x) { err = 'JSON 모양이 깨졌어요: ' + x.message; } }
@@ -361,7 +354,7 @@ async function askClaude(E, ctx, prompt, check) {
     const prev = s >= 0 && e > s ? text.slice(s, e + 1) : '';
     p = al(prompt) + `\n\n${prev ? `방금 네 답 (이것을 바탕으로 문제만 고쳐라, 프레임을 처음부터 다시 볼 필요 없다):\n${prev.slice(0, 12000)}\n\n` : ''}방금 네 답의 문제: ${err}\n고쳐서 JSON 하나만 다시 답해라.`;
   }
-  throw new StepError('Claude 답을 쓸 수 없었어요. 로그를 보고 다시 실행해 주세요.');
+  throw new StepError(engineName(ctx) + ' 답을 쓸 수 없었어요. 로그를 보고 다시 실행해 주세요.');
 }
 
 function transcript(E, info) {

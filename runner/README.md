@@ -80,3 +80,19 @@ FIELDNOTE 작업판의 "⚡ 이 주제 제작" 버튼이 이 맥에서 실제 �
 - 결과 그림: `~/Documents/Codex/instagram-toon/fieldnote/<계정>/<작업>/NN-시각.png` (옛 버전도 남아요).
 - 주소: `GET /img/styles`, `POST /img/styles`, `POST /img/generate`, `GET /img/jobs?projectId=`, `POST /img/cancel`, `GET /file?path=…[&thumb=1]` (읽기 전용 폴더만).
 - 쇼츠 재가공 · 자막·음성 있음 (작업판 칩, 에피소드 `resub`): 남이 이미 편집한 쇼츠용. 1차 컷에서 Claude 가 진짜 영상 칸(`area`)과 박힌 자막 띠(`burned`)를 적고, 그리기에서 틀은 잘라내고 자막 띠는 흐리게 덮어요(썸네일도). 말이 끊기지 않게 자르고, BGM 은 0.1 로 낮춰요.
+
+
+## AI 엔진 선택 (api 84)
+
+YouTube 작업판의 **AI 엔진**에서 Claude / Codex / Gemini를 선택합니다. 이후 영상 분석·컷·스타일·자막·인트로·썸네일 카피·업로드 글과 실행기의 기획은 선택한 CLI를 사용합니다. 렌더링과 음성 인식은 기존 ffmpeg·Whisper를 사용합니다. 그림 생성 전용 Codex 연결은 이 선택과 별개입니다.
+
+- 세 CLI는 각자 설치·로그인해야 합니다: `claude`, `codex login`, `gemini`. Gemini 앱·Antigravity 로그인은 Gemini CLI 로그인과 별개입니다.
+- 선택은 이 맥의 `~/.fieldnote/engines.json`에 저장됩니다. 진행 중에는 엔진을 바꿀 수 없습니다.
+- 한도에 걸리면 그 단계에서 멈춥니다. 엔진 선택 후 **선택한 AI로 멈춘 단계 다시 실행**을 누르면 저장된 영상·자막 옵션·메모로 그 단계만 다시 실행합니다. 자동으로 다른 계정을 쓰지 않습니다.
+- **사용량 새로고침**은 모델 호출 없이 계정 한도를 조회합니다. 계정 전체의 사용·잔여 비율, 제공되는 잔여 수량, 한도별 리셋 날짜·요일·시각과 남은 일·시간을 보여줍니다. 날짜 표시는 싱가포르(SGT) 기준입니다. 조회 시각을 함께 표시하며 조회에 실패하면 마지막 수치를 유지합니다. 제공되지 않은 값은 0으로 만들지 않습니다.
+- Claude: CLI의 기존 구독 로그인을 이용해 `/usage`와 같은 읽기 전용 사용량 경로를 조회합니다. macOS 표준 Claude Code 키체인 항목 또는 표준 자격 파일만 사용합니다. 이 경로는 공개 안정 API가 아니므로 변경 시 직접 사용량 페이지를 확인할 수 있습니다. 자격 증명은 브라우저·로그·상태 파일에 보내거나 저장하지 않습니다.
+- Codex: 공식 app-server `account/rateLimits/read`로 5시간·주간 등 계정이 제공하는 한도를 조회합니다. API 키 로그인은 구독 한도를 제공하지 않을 수 있습니다.
+- Gemini: 설치된 Gemini CLI의 인증 클라이언트와 계정 한도 조회를 사용합니다. CLI 내부 구조가 바뀌거나 로그인하지 않았다면 조회 오류를 표시합니다. 새 로그인·계정 온보딩은 자동으로 실행하지 않습니다. 모델별 한도는 Gemini CLI 기준이며 Gemini 채팅·Antigravity 한도와 다를 수 있습니다.
+- 실행 파일 위치: `FIELDNOTE_CLAUDE`, `FIELDNOTE_CODEX_BIN`, `FIELDNOTE_GEMINI_BIN`. 선택 엔진은 기존 CLI의 기본 모델을 사용합니다.
+
+검사: `npm run test:engines` (가짜 CLI로 세 엔진·한도 오류·로그인 오류·수치 변환·수동 교체·한도 RPC 검사), `npm test` (기존 실행기 검사 포함).

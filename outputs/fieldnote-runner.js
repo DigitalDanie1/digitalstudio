@@ -39,6 +39,55 @@ async function runnerSyncIdeas() {
     persist(); render();
   } catch (_) {} finally { runnerSyncing = false; }
 }
+// AI engine selection is owned by the local runner, shared by all tabs on this Mac.
+let runnerEngines = null, runnerEngineBusy = false, runnerEngineError = '', runnerEngineAt = 0;
+const aiDate = n => n ? new Date(n).toLocaleString('ko-KR', { timeZone: 'Asia/Singapore', year: 'numeric', month: '2-digit', day: '2-digit', weekday: 'short', hour: '2-digit', minute: '2-digit', hour12: false }) : '제공되지 않음';
+const aiPctText = n => Number.isFinite(n) ? Number(n.toFixed(1)) + '%' : '조회 불가';
+function aiResetText(at) {
+  if (!at) return '제공되지 않음';
+  const mins = Math.ceil((at - Date.now()) / 60000);
+  if (mins <= 0) return '리셋 시각 지남 · 새로고침 필요';
+  const d = Math.floor(mins / 1440), h = Math.floor(mins % 1440 / 60), m = mins % 60;
+  return [d ? d + '일' : '', h ? h + '시간' : '', m ? m + '분' : ''].filter(Boolean).join(' ') + ' 남음';
+}
+window.runnerEnginePanel = function () {
+  const d = runnerEngines;
+  const labels = { ready: '연결됨', limited: '한도 도달', login: '로그인 필요', missing: '설치 필요', unverified: '아직 확인 안 됨' };
+  const engines = d?.engines || ['claude', 'codex', 'gemini'].map(id => ({ id, name: { claude: 'Claude', codex: 'Codex', gemini: 'Gemini' }[id], windows: [] }));
+  const ep = runnerEp(), failed = ep?.steps?.find(s => s.status === 'failed' && /^ai/.test(s.id));
+  const busy = runnerEngineBusy || !!ep?.running;
+  return `<section class="fn-engines" aria-label="AI 엔진 선택"><div class="fn-engine-head"><div><b>AI 엔진</b><p class="small">고른 AI로 다음 작업을 실행해요. 한도에 걸리면 다른 AI를 직접 선택해 이어가세요.</p></div><button type="button" class="btn ghost" data-ai-refresh ${runnerEngineBusy ? 'disabled' : ''}>${runnerEngineBusy ? '조회 중…' : '사용량 새로고침'}</button></div>
+    ${runnerApi !== null && runnerApi < 84 ? '<p class="pl-error">엔진 선택을 쓰려면 위의 실행기 업데이트를 눌러 주세요.</p>' : ''}
+    <div class="fn-engine-grid" role="group" aria-label="사용할 AI">${engines.map(e => `<article class="fn-engine-card ${d?.selected === e.id ? 'selected' : ''}"><div class="fn-engine-head"><b>${esc(e.name)}</b><span class="small">${esc(labels[e.status] || '확인 중')}</span></div>
+      <button type="button" class="btn ${d?.selected === e.id ? 'primary' : 'ghost'}" data-ai-select="${e.id}" aria-pressed="${d?.selected === e.id}" ${busy || e.installed === false || !d ? 'disabled' : ''}>${d?.selected === e.id ? '✓ 선택됨' : e.name + ' 선택'}</button>
+      ${e.windows.length ? e.windows.map(w => `<div class="fn-engine-window"><strong>${esc(w.label)}</strong><div class="fn-engine-numbers"><span>사용 <b>${aiPctText(w.usedPercent)}</b></span><span>잔여 <b>${aiPctText(w.remainingPercent)}</b></span></div><meter min="0" max="100" value="${Number(w.usedPercent) || 0}" aria-label="${esc(e.name + ' ' + w.label)} 사용량"></meter>${w.remainingAmount != null ? `<p class="small">잔여 수량: ${esc(String(w.remainingAmount))}</p>` : ''}<p class="small">리셋: <b>${esc(aiDate(w.resetsAt))}</b><br>${esc(aiResetText(w.resetsAt))}</p></div>`).join('') : '<p class="small">사용량: 조회 불가<br>잔여량: 조회 불가<br>리셋 날짜·시간: 조회 불가</p>'}
+      ${e.quotaError ? `<p class="small fn-engine-warning">${esc(e.quotaError)}${e.windows.length ? ' · 아래 수치는 이전 조회 결과예요.' : ''}</p>` : ''}
+      ${e.limitDetail ? `<p class="small fn-engine-warning">${esc(e.limitDetail)}</p>` : ''}
+      <p class="small">${esc(e.hint || '실행기에 연결하면 사용량을 조회해요.')}</p>${e.usageUrl ? `<a class="small" href="${esc(e.usageUrl)}" target="_blank" rel="noopener noreferrer">사용량 페이지 ↗</a>` : ''}
+      <p class="small">마지막 확인: ${esc(e.checkedAt ? aiDate(e.checkedAt) : '아직 없음')}${e.checkedAt && Date.now() - e.checkedAt > 300000 ? ' · 이전 수치' : ''}</p></article>`).join('')}</div>
+      <p class="small">모든 날짜·시간: 싱가포르 (SGT, UTC+8). 사용량은 계정 전체의 해당 한도 기준이며 조회 시점의 수치예요.</p>
+      ${failed ? `<p class="small">멈춘 단계: ${esc(failed.name || failed.id)} · 완료된 영상과 설정을 그대로 사용해요.</p><button type="button" class="btn primary" data-ai-retry="${esc(failed.id)}" ${busy || !d ? 'disabled' : ''}>선택한 AI로 멈춘 단계 다시 실행</button>` : ''}
+      ${runnerEngineError ? `<p class="pl-error" role="alert">${esc(runnerEngineError)}</p>` : ''}</section>`;
+};
+function runnerEnginePaint() { if (typeof ytRepaint === 'function') ytRepaint(); }
+async function runnerEngineLoad(refresh = false) {
+  if (runnerEngineBusy) return;
+  runnerEngineBusy = true; runnerEngineError = ''; runnerEnginePaint();
+  try { runnerEngines = await runnerFetch('/ai/engines' + (refresh ? '?refresh=1' : '')); runnerEngineAt = Date.now(); }
+  catch (e) { runnerEngineError = runnerApi < 84 ? '실행기를 업데이트하면 AI 엔진을 선택할 수 있어요.' : e.message; }
+  finally { runnerEngineBusy = false; runnerEnginePaint(); }
+}
+document.addEventListener('click', async ev => {
+  const b = ev.target.closest('[data-ai-select], [data-ai-refresh], [data-ai-retry]'); if (!b || b.disabled || runnerEngineBusy) return;
+  if (b.hasAttribute('data-ai-refresh')) return runnerEngineLoad(true);
+  runnerEngineBusy = true; runnerEngineError = ''; runnerEnginePaint();
+  try {
+    if (b.dataset.aiSelect) { runnerEngines = await runnerFetch('/ai/engine', { engine: b.dataset.aiSelect }); toast('AI 엔진을 ' + ({ claude: 'Claude', codex: 'Codex', gemini: 'Gemini' }[b.dataset.aiSelect]) + '로 바꿨어요.'); }
+    else { const ep = runnerEp(); if (!ep) throw Error('작업할 영상을 먼저 선택하세요.'); await runnerFetch('/run', { ep: ep.ep, step: b.dataset.aiRetry }); await runnerRefresh(); }
+  } catch (e) { runnerEngineError = e.message; }
+  finally { runnerEngineBusy = false; runnerEnginePaint(); }
+});
+
 async function runnerFetch(p, body) {
   const r = await fetch(RUNNER + p, body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {});
   const ct = r.headers.get('content-type') || '';
@@ -52,6 +101,7 @@ async function runnerRefresh() {
   catch (_) { runnerOld = false; runnerStale = null; }
   try { runnerData = await runnerFetch('/status'); runnerOnline = true; runnerSyncIdeas(); }
   catch (_) { runnerOnline = false; }
+  if (runnerOnline && runnerApi >= 84 && Date.now() - runnerEngineAt > 60000 && !runnerEngineBusy) { runnerEngineAt = Date.now(); void runnerEngineLoad(true); }
   const live = document.getElementById('ytAutoLive');
   if (live) runnerPaint(live);
   if (runnerOpenLog) runnerShowLog(runnerOpenLog, true);

@@ -15,7 +15,8 @@
   "scripts": {
     "check": "node scripts/check.mjs",
     "vercel-build": "node scripts/check.mjs",
-    "test": "node scripts/check.mjs && cd runner && node test.mjs",
+    "test": "node scripts/check.mjs && node scripts/test-engines.mjs && cd runner && node test.mjs",
+    "test:engines": "node scripts/test-engines.mjs",
     "test:thumb-scenes": "node scripts/test-thumb-scenes.mjs",
     "test:brand-styles": "node scripts/test-brand-styles.mjs",
     "test:longform": "node scripts/test-longform.mjs"
