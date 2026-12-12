@@ -2195,8 +2195,9 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
         ${U.pinned ? `<div><b>고정 댓글</b>${cp('plUpPin', U.pinned)}</div>` : ''}
         ${(U.tags || []).length ? `<div><b>태그</b> <span class="small">(YouTube Studio → 자세히 보기 → 태그)</span>${cp('plUpTags', U.tags.join(', '))}</div>` : ''}
         <p class="small">Studio 에서: 제목 칸 → 설명 칸 → 썸네일 업로드 → 공개 후 고정 댓글. 출처·사용 구간은 실행기가 자동으로 넣어요.</p></div>`;
+    const bgmLinks = `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:0 0 12px"><b style="font-size:13px">🎵 배경음악 사이트</b><a class="btn ghost" href="https://www.audiolibrary.com.co/" target="_blank" rel="noopener noreferrer">Audio Library ↗</a><a class="btn ghost" href="https://pixabay.com/ko/music/" target="_blank" rel="noopener noreferrer">Pixabay 음악 ↗</a></div>`;
     const c7 = card(9, {
-      body: () => fin ? (upOk ? memoBox('aiupload', '설명란') : '') + upBody() : '',
+      body: () => bgmLinks + (fin ? (upOk ? memoBox('aiupload', '설명란') : '') + upBody() : ''),
       desc: !fin ? '인트로·아웃트로까지 끝나면 열려요.' : !upOk ? '실행기를 업데이트하면 AI가 제목·설명란을 써 줘요. 지금은 최종본과 썸네일만 내려받을 수 있어요.' : upDone ? '복사해서 YouTube Studio 에 붙여 넣으세요. 영상·썸네일도 아래에서 받을 수 있어요.' : 'AI가 이 영상의 장면·자막·썸네일을 보고 제목 3안(한국어 + 영어판), 설명란, 해시태그, 고정 댓글을 써요 (1~2분). 출처와 사용 구간은 자동으로 들어가요.',
       btn: () => runIn(UP) ? '실행 멈춤' : upDone ? '다시 쓰기' : '제목·설명란 만들기',
       attrs: stopOr(UP, 'data-ya-steps="aiupload"'), cls: runIn(UP) ? 'danger' : '',
