@@ -983,7 +983,7 @@
     { id: 'yt-queen', fem: true, name: '👑 QUEEN 패왕', desc: '대비 강한 컬러 화면 + 위아래 검은 띠·금색 선 + 왕관 QUEEN 도장 + 굵은 흰 자막(강조어 금색) · 압도적인 여자 레슬러', slow: false },
     { id: 'yt-girl', fem: true, name: '🎀 PRETTY & STRONG 소녀', desc: '밝은 컬러 화면 + 핑크 둥근 스티커 도장 + 반짝이 + 흰 둥근 상자 자막(강조어 핑크) · 해맑은데 실력은 반전', slow: false },
     // 선수 소개 틀 (12/12)
-    { id: 'yt-player', name: '🪪 PLAYER FILE 선수 소개', desc: '처음에 크림 인사기록카드(이름·국가·체급·주특기·대표 성적·한 줄 평) → 장면마다 MOVE 01·02 기술 이름표 → 끝에 빨간 SCOUTED 도장 · 특정 선수 한 명 소개', slow: true },
+    { id: 'yt-player', name: '🪪 선수 소개 스타일', desc: '처음에 크림 인사기록카드(이름·국가·체급·주특기·대표 성적·한 줄 평) → 장면마다 MOVE 01·02 기술 이름표 → 끝에 빨간 SCOUTED 도장 · 특정 선수 한 명 소개', slow: true },
     // 예전에 쓰던 틀 6개 (브랜드 틀 전 모양 그대로). 12/12 다시 넣음
     { id: 'yt-mat-c', old: true, name: '매트 스토리 룩 (예전)', desc: '검은 바탕 + 위 2줄 제목(노랑·빨강) + 굵은 자막 + 선수 태그·점수 도장·SLOW 표시', slow: true },
     { id: 'yt-replay-c', old: true, name: '리플레이 룩', desc: '꽉 찬 경기 화면 + 짧은 노란 말자막 + 결정적 순간 링 + 제목 없음', slow: false },
@@ -2037,7 +2037,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
           return `<div style="border:1px solid var(--line);border-radius:10px;padding:10px 14px;margin:0 0 12px"><b>슬로우모션</b> <span class="small">어느 스타일이든 따로 정해요. 누르면 바로 1차 컷을 다시 그려요 (Claude 없이, 1~2분). 그다음 스타일 입히기를 다시 해 주세요.</span><div role="group" aria-label="슬로우모션" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">${ch('auto', '1차 컷 그대로')}${ch('on', '🐢 슬로우 넣기')}${ch('off', '⚡ 슬로우 빼기')}</div></div>`; };
         const grp = (title, sub, list) => list.length ? `<h4 class="pl-lk-g">${title} <span class="small">${sub}</span></h4><div class="pl-looks" role="radiogroup" aria-label="${esc(title)}">${list.map(lookCard).join('')}</div>` : '';
         return slowBox() + grp('MAT STORY 틀', '채널 브랜드 그대로 · 시리즈 색 하나 + 빨강', mine)
-          + grp('🪪 선수 소개', runnerApi < 83 ? '맥 실행기를 업데이트해야 그려져요 (api 83)' : '특정 선수 한 명 소개 · 인사기록카드 → 기술 이름표 → SCOUTED', players)
+          + grp('🪪 선수 소개 스타일', runnerApi < 83 ? '맥 실행기를 업데이트해야 그려져요 (api 83)' : '특정 선수 한 명 소개 · 인사기록카드 → 기술 이름표 → SCOUTED', players)
           + grp('💪 여자 레슬러', '패왕처럼 압도하거나, 해맑은데 실력은 반전이거나', fems)
           + grp('📼 내가 쓰던 스타일', '브랜드 틀 전에 쓰던 모양 그대로', olds)
           + grp('🔥 인기 레퍼런스', '레퍼런스 쇼츠 조회수 순 · 구조만 따르고 겉은 내 틀', top)
