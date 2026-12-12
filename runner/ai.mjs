@@ -105,6 +105,18 @@ Object.assign(AI_STYLES, {
     fx: '라벨·팝업은 쓰지 않는다. 기술 동그라미만 넣는다.',
     caps: '- 자막은 영상 안 아래쪽에 짧게 (예: "(순식간에 뒤집힘)"). 괄호 감탄도 좋다. 강조 단어는 [[단어]] 로 감싸면 파랗게.' },
 });
+// 여자 레슬러 틀 2개 (12/12): NO WAY 풀스크린 뼈대에 색·도장·자막 모양·말투만 달라요. 외모·몸매 평가는 어느 쪽이든 금지 (실력과 분위기만)
+const FEM = '- 주인공은 여자 레슬러다. 외모·몸매·옷차림 평가, "여자치고" 같은 비교는 절대 쓰지 않는다. 실력·기술·표정·분위기만 말한다.';
+Object.assign(AI_STYLES, {
+  'yt-queen': { ...MAT, lay: 'full', skin: 'queen', ring: 'E8B53A', glow: true, yellow: 'E8B53A', grade: 'eq=contrast=1.12:saturation=0.82:brightness=-0.03',
+    title: '위 제목 2줄 (l1, l2 각 10자 이내, 영어면 대문자): 압도적인 한 사람을 소개하는 말. 예: "매트의 여왕" / "[[아무도]] 못 버틴다". 가장 센 단어 하나는 [[단어]] 로 감싸면 금색.',
+    fx: `인트로 직후 선수 라벨 하나 (type label, k=이름 (국가), s=대표 성적 한 줄 · 확인된 것만). 가장 압도적인 순간에 링 하나 (type ring, x, y) ${PT}.`,
+    caps: `- 패왕 톤: 짧고 낮고 단단하게. 상대를 압도하는 장면을 담담하게 선언하듯 (예: "그냥 지배함", "[[3초]]면 끝", "이게 여왕의 레슬링"). 한 줄 10자 안팎. 가장 센 단어 하나는 [[단어]] 로 감싸면 금색.\n${FEM}` },
+  'yt-girl': { ...MAT, lay: 'full', skin: 'girl', ring: 'FF5FA2', glow: true, yellow: 'FF5FA2', grade: 'eq=saturation=1.12:brightness=0.03:gamma=1.04',
+    title: '위 제목 2줄 (l1, l2 각 10자 이내): 귀엽고 밝은 첫인상 + 실력 반전. 예: "웃으면서 들어옴" / "근데 [[실력]]이 미침". 반전 단어 하나는 [[단어]] 로 감싸면 핑크.',
+    fx: `인트로 직후 선수 라벨 하나 (type label, k=이름 (국가), s=대회 · 체급). 반전이 터지는 순간에 링 하나 (type ring, x, y) ${PT}.`,
+    caps: `- 소녀 톤: 밝고 다정하게, 끝에 반전 (예: "표정은 해맑은데", "기술은 [[무자비]]", "웃으면서 넘김 ㅋㅋ"). 한 줄 12자 안팎. 반전 단어 하나는 [[단어]] 로 감싸면 핑크.\n${FEM}` },
+});
 // 예전에 쓰던 틀 6개 (MAT STORY 브랜드 틀 전 모양 그대로 · skin 없음). 12/12 사용자가 다시 쓰고 싶어 해서 브랜드 틀과 같이 고를 수 있게 둬요 (id 끝 -c)
 Object.assign(AI_STYLES, {
   'yt-mat-c': { ...MAT },
@@ -121,6 +133,8 @@ Object.assign(AI_STYLES['yt-mat'], { skin: 'breakdown', gray: true, ring: 'D3242
 AI_STYLES['yt-breakdown'] = { ...AI_STYLES['yt-mat'] };
 AI_STYLES['yt-wordpop'] = { ...AI_STYLES['yt-replay'] };
 // 브랜드 색 (영상 아이덴티티 v1): 시리즈 3색 + 브랜드 레드 · 먹 · 크림 종이 · 줄노트 파랑
+// NO WAY 뼈대를 같이 쓰는 틀: 왼쪽 위 도장 글자
+const NW = { noway: 'NO WAY', queen: 'QUEEN', girl: 'PRETTY & STRONG' };
 export const BRAND_C = { breakdown: 'D3242E', noway: 'FFD600', reacts: '2F6BFF', rank: 'EE1F21', ink: '0B0B0C', paper: 'F3EAD6', rule: 'C9D6E6' };
 // 기술 동그라미: 모든 레슬링(sport) 스타일 공통. 스타일·레퍼런스의 fx 규칙 뒤에 늘 붙여요 (레퍼런스가 fx 없음이어도 동그라미는 넣어요).
 export const MARK_RULE = `[기술 동그라미 · 모든 스타일 공통, 위 fx 규칙보다 우선] 기술이 들어가는 순간(미끼, 손목·팔 잡기, 발 넣기, 레벨 체인지, 허리 감기, 엘보 핀치, 마무리)마다 그 부위에 동그라미 하나 (type ring, x, y = 원본 프레임에서 그 부위 중심 0~1 (0=왼쪽/위), r = 동그라미 반지름 0.07~0.16 (화면 폭 비율, 팔·어깨 하나면 0.1 안팎, 두 사람 몸통이면 0.15), t = 그 순간 이름 2~6자 예 "미끼", "손목 컨트롤", "엘보 핀치"). slow 컷마다 1개가 기본, 전체 2~5개, 한 번에 1개만, 하나에 1.2~2.5초. 부위가 거의 안 움직이는 순간을 골라 프레임 시트에서 위치를 정확히 본다. 인트로·아웃트로에는 두지 않는다.`;
@@ -516,6 +530,13 @@ const BRIEF_JSON = ',"brief_fit":["기획 요구 하나마다: 무엇을 → 어
 const briefCheck = j => !Array.isArray(j.brief_fit) || !j.brief_fit.length ? 'brief_fit 에 기획 요구를 하나씩 어디에 반영했는지 적어라.' : typeof j.brief_gap !== 'string' ? 'brief_gap 은 문자열이어야 해요 (없으면 "").' : '';
 
 async function aicut(E, ctx) {
+  if (E.s.slowOnly) {   // 스타일 선택에서 슬로우 넣기/빼기를 누른 순간: Claude 없이 컷만 다시 짜서 1차 컷을 바로 다시 그려요
+    delete E.s.slowOnly;
+    const p0 = readJson(E.p('편집/AI컷.json'));
+    if (applySlow(E, p0)) { writeJson(E.p('편집/AI컷.json'), p0); ctx.log(`슬로우 ${({ off: '빼기', on: '넣기', auto: '원래대로' })[p0.slowMode]}: 컷 ${p0.cuts.length}개로 1차 컷을 다시 그려요…`); await renderCut(E, ctx, source(E)); }
+    else ctx.log('슬로우: 바뀐 컷이 없어요.');
+    return;
+  }
   if (isRefLook(E.s.look) && readRefAnalysis(E.s.look.slice(4), refKind(E.s.channel))) await refStyle(E, ctx);   // 분석한 레퍼런스를 골랐으면 컷 리듬도 따라요
   const st = styleOf(E);
   const info = source(E), dur = (await probe(info.file, ctx)).duration;
@@ -1346,7 +1367,7 @@ function buildAssLay(fin, plan, st, src) {
     if (!f) continue;
     if (f.type === 'ring') ring(a, b, f, st.ring ? bgr(st.ring) : Y, !!st.glow);
     else if (f.type === 'arrow') arrow(a, b, f, st.words ? '&H2B2BFF&' : '&HFFFFFF&');
-    else if (f.type === 'label') { const ly = L.vy + (st.skin === 'noway' ? 230 : 60); add(a, b, 6, 'Label', `{\\an7\\pos(44,${ly})}${esc(f.k)}`); if (f.s) add(a, b, 6, 'Sub', `{\\an7\\pos(44,${ly + 92})}${esc(f.s)}`); }
+    else if (f.type === 'label') { const ly = L.vy + (NW[st.skin] ? 230 : 60), lc = st.skin === 'queen' || st.skin === 'girl' ? `\\3c${Y}\\4c${Y}${st.skin === 'queen' ? '\\c&H000000&' : ''}` : ''; add(a, b, 6, 'Label', `{\\an7\\pos(44,${ly})${lc}}${esc(String(f.k || '').replace(/[\u{1F000}-\u{1FAFF}\u{1F1E6}-\u{1F1FF}\u{2600}-\u{27BF}\uFE0F]/gu, '').replace(/\s+/g, ' ').trim())}`); if (f.s) add(a, b, 6, 'Sub', `{\\an7\\pos(44,${ly + 92})}${esc(f.s)}`); }
     else if (f.type === 'pop') { const y = L.vy + Math.round(L.vh * 0.3); add(a, b, 7, 'Pop', `{\\an8\\pos(540,${y})\\frz6\\fscx130\\fscy130\\t(0,160,\\fscx100\\fscy100)\\c${Y}}${esc(f.text)}`); if (f.sub) add(a, b, 7, 'PopSub', `{\\an8\\pos(540,${y + 215})\\frz6}${esc(f.sub)}`); }
   }
   // 자막 모양을 따로 골랐으면(fin.capOver) 브랜드 틀의 자막 칸도 그 모양 색으로 (Cap 스타일 줄은 buildAss 가 바꿔요)
@@ -1355,7 +1376,20 @@ function buildAssLay(fin, plan, st, src) {
   if (st.lay === 'full') for (const c of plan.cuts) if ((+c.speed || 1) < 1) add(c.out[0], c.out[1], 6, 'Badge', `{\\an9\\pos(1040,${st.words ? 150 : 120})${sk ? '\\fnImpact' : ''}}SLOW ${+(+c.speed).toFixed(2)}x`);
   const caps = fin.captions || [];
   // NO WAY 풀스크린: 왼쪽 위 노란 도장 (처음에 쾅 찍히고 영상 내내)
-  if (sk === 'noway') add(0, end, 6, 'Stamp', `{\\an7\\pos(56,96)\\org(200,140)\\frz5\\fnImpact\\fscx150\\fscy150\\alpha&H60&\\t(0,180,\\fscx100\\fscy100\\alpha&H00&)}NO WAY${st.serNo ? ' #' + st.serNo : ''}`);
+  if (sk === 'noway' || sk === 'queen') add(0, end, 6, 'Stamp', `{\\an7\\pos(56,${sk === 'queen' ? 120 : 96})\\org(200,140)\\frz${sk === 'queen' ? 0 : 5}\\fnImpact\\fscx150\\fscy150\\alpha&H60&\\t(0,180,\\fscx100\\fscy100\\alpha&H00&)}${NW[sk]}${st.serNo ? ' #' + st.serNo : ''}`);
+  if (sk === 'queen') {   // 패왕: 위아래 검은 띠 + 금색 가는 선 + 도장 위 왕관
+    add(0, end, 1, 'Draw', `{\\an7\\pos(0,0)\\1c&H000000&\\1a&H50&\\bord0\\shad0\\blur30\\p1}m 0 0 l ${W} 0 ${W} 250 0 250 m 0 ${H - 300} l ${W} ${H - 300} ${W} ${H} 0 ${H}{\\p0}`);
+    add(0, end, 2, 'Draw', `{\\an7\\pos(0,0)\\1c${Y}\\bord0\\shad0\\p1}m 56 212 l ${W - 56} 212 ${W - 56} 215 56 215 m 56 ${H - 250} l ${W - 56} ${H - 250} ${W - 56} ${H - 247} 56 ${H - 247}{\\p0}`);
+    add(0, end, 7, 'Draw', `{\\an7\\pos(62,46)\\1c${Y}\\3c&H000000&\\bord3\\shad0\\fscx60\\fscy60\\alpha&HFF&\\t(120,300,\\alpha&H00&)\\p1}m 0 90 l 0 20 l 35 55 l 60 0 l 85 55 l 120 20 l 120 90{\\p0}`);
+  }
+  if (sk === 'girl') {   // 소녀: 핑크 둥근 스티커 도장 + 반짝이 별
+    const tw = Math.round(textW(NW.girl) * 48) + 70, pill = (x0, y0, w, h, r) => `m ${x0 + r} ${y0} l ${x0 + w - r} ${y0} b ${x0 + w} ${y0} ${x0 + w} ${y0 + h} ${x0 + w - r} ${y0 + h} l ${x0 + r} ${y0 + h} b ${x0} ${y0 + h} ${x0} ${y0} ${x0 + r} ${y0}`;
+    const pop = '\\fscx140\\fscy140\\alpha&H60&\\t(0,200,\\fscx100\\fscy100\\alpha&H00&)';
+    add(0, end, 6, 'Draw', `{\\an7\\pos(0,0)\\org(${56 + tw / 2},130)\\frz-4${pop}\\1c${Y}\\3c&HFFFFFF&\\bord6\\shad0\\p1}${pill(56, 96, tw, 76, 38)}{\\p0}`);
+    add(0, end, 7, 'StampG', `{\\an5\\pos(${56 + tw / 2},134)\\org(${56 + tw / 2},130)\\frz-4${pop}}${NW.girl}${st.serNo ? ' #' + st.serNo : ''}`);
+    const star = 'm 0 -30 b 4 -6 6 -4 30 0 b 6 4 4 6 0 30 b -4 6 -6 4 -30 0 b -6 -4 -4 -6 0 -30';
+    for (const [x, y, k, d] of [[96 + tw, 104, 70, 0], [140 + tw, 160, 45, 300], [990, 560, 80, 150], [110, 720, 55, 450]]) add(0, end, 7, 'Draw', `{\\an7\\pos(${x},${y})\\1c&HFFFFFF&\\3c${Y}\\bord3\\blur1\\shad0\\fscx${k}\\fscy${k}\\alpha&HFF&\\t(${d},${d + 250},\\alpha&H00&)\\t(${d + 250},${d + 1400},\\frz90)\\p1}${star}{\\p0}`);
+  }
   if (st.lay === 'rank' && sk === 'rank') {   // 출근부 랭킹: 위 TOP N(숫자 빨강) + 키워드, 아래 크림 출근부 카드에 순위가 찍혀요, 1위에 빨간 MVP 도장
     add(0, end, 5, 'Title', `{\\an7\\pos(60,60)\\fnImpact\\fs150}${esc(fin.frame?.l1).replace(/(\d+)/, `{\\c${RK}}$1{\\c${Wh0}}`)}`);
     add(0, end, 5, 'Title', `{\\an7\\pos(64,262)\\fs62\\bord0\\c&H00D6EAF3&}${esc(fin.frame?.l2)}`);
@@ -1417,7 +1451,7 @@ function buildAssLay(fin, plan, st, src) {
     for (const [a, b, t] of fin.credits || []) add(a, b, 4, 'Credit', `{\\an2\\pos(540,1880)}영상: ${esc(t)}`);
   } else {   // full
     const lines = fin.frame && (fin.frame.l1 || fin.frame.l2);
-    if (lines && sk === 'noway') { add(intro[0], intro[1], 5, 'Title', `{\\an5\\pos(540,330)\\fnImpact\\fs118\\fad(0,200)}${hi(fin.frame.l1, Y, Wh0)}`); add(intro[0], intro[1], 5, 'Title', `{\\an5\\pos(540,460)\\fnImpact\\fs118\\c${Y}\\fad(0,200)}${hi(fin.frame.l2, Wh0, Y)}`); }
+    if (lines && NW[sk]) { add(intro[0], intro[1], 5, 'Title', `{\\an5\\pos(540,330)\\fnImpact\\fs118\\fad(0,200)}${hi(fin.frame.l1, Y, Wh0)}`); add(intro[0], intro[1], 5, 'Title', `{\\an5\\pos(540,460)\\fnImpact\\fs118\\c${Y}\\fad(0,200)}${hi(fin.frame.l2, Wh0, Y)}`); }
     else if (lines) { add(intro[0], intro[1], 5, 'Title', `{\\an5\\pos(540,300)\\fad(0,200)}${esc(fin.frame.l1)}`); add(intro[0], intro[1], 5, 'Title', `{\\an5\\pos(540,400)\\c${Y}\\fad(0,200)}${esc(fin.frame.l2)}`); }
     if (st.words) {   // 한 단어씩: 자막 시간을 단어 길이대로 나눠요
       for (const [a, b, t] of caps) {
@@ -1425,10 +1459,11 @@ function buildAssLay(fin, plan, st, src) {
         let s0 = a; for (const w of words) { const d = (b - a) * (w.replace(/\[\[|\]\]/g, '').length + 1) / tot, hot = /\[\[/.test(w);
           add(s0, s0 + d, 3, 'Word', `{\\an5\\pos(540,1150)\\fscx125\\fscy125\\t(0,90,\\fscx100\\fscy100)${hot ? `\\c${Y}` : ''}}${esc(w.replace(/\[\[|\]\]/g, ''))}`); s0 += d; }
       }
-    } else if (sk === 'noway' && !co) for (const [a, b, t, en] of caps) add(a, b, 3, 'CapN', `{\\an2\\pos(540,1320)\\fnImpact${/[가-힣]/.test(t) ? '' : '\\fs92'}\\fscx112\\fscy112\\t(0,110,\\fscx100\\fscy100)}${hi(wrapMain(t), Y, Wh0)}${enTail(en)}`);
+    } else if (sk === 'girl' && !co) for (const [a, b, t, en] of caps) add(a, b, 3, 'CapG', `{\\an2\\pos(540,1330)\\fscx108\\fscy108\\t(0,120,\\fscx100\\fscy100)}${hi(wrapMain(t), Y, bgr(BRAND_C.ink))}${en ? `\\N{\\fs40\\b0\\c&H00605858&}${wrapEn(en)}` : ''}`);   // 흰 상자 + 먹색 글자 + 핑크 강조
+    else if (NW[sk] && !co) for (const [a, b, t, en] of caps) add(a, b, 3, 'CapN', `{\\an2\\pos(540,1320)\\fnImpact${/[가-힣]/.test(t) ? '' : '\\fs92'}\\fscx112\\fscy112\\t(0,110,\\fscx100\\fscy100)}${hi(wrapMain(t), Y, Wh0)}${enTail(en)}`);
     else for (const [a, b, t, en] of caps) add(a, b, 3, 'Cap', `{\\an2\\pos(540,${st.explain ? 1560 : 1250})}${latin(t)}${hi(t, st.explain ? Y : R)}${enTail(en)}`);
-    if (st.name && sk !== 'noway') add(0, end, 4, 'Mark', `{\\an5\\pos(540,1470)}${esc(st.name)}`);
-    for (const [a, b, t] of fin.credits || []) add(a, b, 4, 'Credit', sk === 'noway' ? `{\\an1\\pos(30,1890)}영상: ${esc(t)}` : `{\\an7\\pos(30,30)}영상: ${esc(t)}`);
+    if (st.name && !NW[sk]) add(0, end, 4, 'Mark', `{\\an5\\pos(540,1470)}${esc(st.name)}`);
+    for (const [a, b, t] of fin.credits || []) add(a, b, 4, 'Credit', NW[sk] ? `{\\an1\\pos(30,1890)}영상: ${esc(t)}` : `{\\an7\\pos(30,30)}영상: ${esc(t)}`);
   }
   const S = (n, size, col, outline, oc = '&H00000000&', border = 1, back = '&H00000000&', bold = -1) => `Style: ${n},${FONT},${size},${col},&H000000FF&,${oc},${back},${bold},0,0,0,100,100,0,0,${border},${outline},0,5,0,0,0,1`;
   const K = '&H00000000&', Wh = '&H00FFFFFF&';
@@ -1445,7 +1480,7 @@ function buildAssLay(fin, plan, st, src) {
       : [S('Title', 84, Wh, 7), S('Cap', st.explain ? 70 : 60, st.explain ? Wh : Y, 6), S('Word', 104, Wh, 9, '&H00FF6B1E&'),
         S('Label', 50, Wh, 14, R, 3, R), S('Sub', 36, Wh, 12, '&H80303030&', 3, '&H80303030&'), S('Pop', 230, Wh, 12), S('PopSub', 62, Wh, 7),
         S('Badge', 44, K, 10, Y, 3, Y), S('Mark', 34, '&H40FFFFFF&', 2, '&H80000000&'), S('Credit', 28, '&H40FFFFFF&', 2), S('Draw', 10, Wh, 0), markStyle(S),
-        S('Stamp', 70, K, 14, Y, 3, Y), S('CapN', 104, Wh, 9, K)];
+        S('Stamp', 70, K, 14, Y, 3, Y), S('CapN', 104, Wh, 9, K), S('StampG', 48, Wh, 0, K, 1, K), S('CapG', 76, bgr(BRAND_C.ink), 18, Wh, 3, Wh)];
   return `[Script Info]\nScriptType: v4.00+\nPlayResX: ${W}\nPlayResY: ${H}\nWrapStyle: 2\nScaledBorderAndShadow: yes\n\n[V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
 ${styles.join('\n')}
@@ -1469,7 +1504,7 @@ async function render(E, ctx, st, plan, fin, outRel) {
   // 워터마크: 채널 애셋 PNG(배너 MAT/STORY + 빨간 막대)가 있으면 그림으로, 없으면 예전처럼 글자로
   // 채널 마스코트(빨간 원 캐릭터)가 있으면 그걸 오른쪽 아래 고정으로, 없으면 MAT/STORY 마크
   // NO WAY 풀스크린도 mat 틀처럼 오른쪽 아래 마스코트(+@핸들 띠), REACTS 노트는 말풍선 옆에 캐릭터만
-  const mascotPath = (lay === LAY.mat || st.skin === 'noway') && !logo ? brandFile(root, st.brand?.corner, st.brand?.mascot) : null;
+  const mascotPath = (lay === LAY.mat || NW[st.skin]) && !logo ? brandFile(root, st.brand?.corner, st.brand?.mascot) : null;
   const markPath = lay === LAY.mat && !logo ? (mascotPath || brandFile(root, st.brand?.mark)) : mascotPath;
   const cutoutPath = st.skin === 'reacts' ? brandFile(root, '브랜드/matstory_mascot_cutout.png', st.brand?.mascot) : null;
   // 시리즈 번호: 인트로를 이 틀의 시리즈로 골랐을 때만 꼬리표에 #N
@@ -1491,11 +1526,11 @@ async function render(E, ctx, st, plan, fin, outRel) {
   // 순서: 흑백 → 글자·동그라미(ASS) → 덧그림 (스포트라이트의 검은 막이 캐릭터를 덮지 않게)
   // 흑백 장면 (최종 효과 단계, E.s.grays = [[시작, 끝], …] 완성 화면 초): 그동안 경기 화면만 흑백, 칠한 하이라이트 영역은 컬러 그대로 남겨요
   const GR = st.gray ? [] : (E.s.grays || []).map(g => [Math.max(0, +g[0]), Math.min(d, +g[1])]).filter(g => g[1] - g[0] >= 0.1);
-  const pre = []; let g0 = `[0:v]${st.gray ? 'hue=s=0,' : ''}`;
+  const grade = st.grade ? st.grade + ',' : '', pre = []; let g0 = `[0:v]${st.gray ? 'hue=s=0,' : ''}${grade}`;
   if (GR.length) {
     const vx = lay.vx || 0, vw = lay.vw || W, en = GR.map(g => `between(t,${r1(g[0])},${r1(g[1])})`).join('+');
     const keep = (fin.fx || []).filter(x => x && x[2] && x[2].look === 'spot' && areaOf(x[2]).length);
-    pre.push(`[0:v]split=${keep.length ? 3 : 2}[gs0][gs1]${keep.length ? '[gc]' : ''}`, `[gs1]crop=${vw}:${lay.vh}:${vx}:${lay.vy},hue=s=0[gg]`, `[gs0][gg]overlay=${vx}:${lay.vy}:enable='${en}'[${keep.length ? 'gb' : 'g0'}]`);
+    pre.push(`[0:v]${grade}split=${keep.length ? 3 : 2}[gs0][gs1]${keep.length ? '[gc]' : ''}`, `[gs1]crop=${vw}:${lay.vh}:${vx}:${lay.vy},hue=s=0[gg]`, `[gs0][gg]overlay=${vx}:${lay.vy}:enable='${en}'[${keep.length ? 'gb' : 'g0'}]`);
     if (keep.length) {   // 하이라이트 모양대로 흰 마스크 → 그 자리만 원래 컬러를 덮어요
       const maskF = E.p('편집/AI흑백마스크.ass');
       fs.writeFileSync(maskF, `[Script Info]\nScriptType: v4.00+\nPlayResX: ${W}\nPlayResY: ${H}\nScaledBorderAndShadow: yes\n\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\nStyle: M,${FONT},10,&H00FFFFFF&,&H00FFFFFF&,&H00000000&,&H00000000&,0,0,0,0,100,100,0,0,1,0,0,7,0,0,0,1\n\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n`
