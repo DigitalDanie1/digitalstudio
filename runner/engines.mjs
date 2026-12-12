@@ -66,7 +66,7 @@ const AUTH_RE = /authentication_error|Failed to authenticate|Re-authenticate|not
 function failure(id, text) {
   const name = ENGINE_NAMES[id];
   if (LIMIT_RE.test(text)) {
-    const detail = (/hit your limit[^\n"]*|resets[^\n"]*|retry after[^\n"]*/i.exec(text)?.[0] || '').slice(0, 250);
+    const detail = (/hit your limit[^\n"]*|resets\s+[^\n"]*|retry after[^\n"]*/i.exec(text)?.[0] || '').slice(0, 250);
     remember(id, { status: 'limited', limitedAt: Date.now(), limitDetail: detail });
     return new StepError(`${name} 사용 한도에 걸렸어요.${detail ? ' ' + detail : ''} AI 엔진에서 다른 AI를 고른 뒤 이 단계를 다시 실행하세요. 완료된 단계는 유지돼요.`);
   }

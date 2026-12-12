@@ -92,7 +92,7 @@
   }
   function readAnswer(text) {
     const clean = String(text || '').trim().replace(/^\x60{3}[a-z]*\s*/i, '').replace(/\s*\x60{3}$/, '').trim();
-    if (!clean) throw Error('Claude가 쓴 답을 먼저 붙여 넣어 주세요.');
+    if (!clean) throw Error('AI가 쓴 답을 먼저 붙여 넣어 주세요.');
     try {
       const j = JSON.parse(clean);
       if (j && typeof j.title === 'string' && typeof j.body === 'string' && j.title.trim() && j.body.trim()) return { title: j.title.trim(), body: j.body.trim(), sources: typeof j.sources === 'string' ? j.sources : '' };
@@ -525,7 +525,7 @@
     const r = isRef(pick) ? refLooks.find(x => x.id === pick) : null;
     const scr = r ? `<span class="lm" aria-hidden="true"><img src="https://i.ytimg.com/vi/${esc(r.vid)}/oar2.jpg" alt="" loading="lazy" style="width:100%;height:100%;object-fit:cover">${ytMarkSvg('ref')}</span>` : ytLookMockMk(pick);
     const col = r ? '가장 가까운 MAT STORY 틀의 색' : { 'yt-mat': '빨간 선', 'yt-replay': '노란 선 + 빛 번짐', 'yt-post': '파란 선', 'yt-top5': '빨간 선' }[pick] || '노란 선';
-    return `<div class="ya-mkpv"><div class="ya-mkpv-s">${scr}</div><div class="ya-mkpv-t"><b>이렇게 보여요 · 기술 동그라미</b><span class="small">기술이 들어가는 순간(미끼·손목 잡기·발 넣기·허리 감기·엘보 핀치)마다 그 부위에 동그라미가 쓱 그려지고, 화살표와 이름표가 붙어요. 모든 스타일에 똑같이 들어가요.</span><span class="small">슬로우 컷마다 1개 · 영상 전체 2~5개 · 하나에 1~2.5초 · 선 색: ${col}</span><span class="small">자리와 이름은 스타일 입히기 때 Claude 가 프레임을 보고 정해요. 움직임이 적은 순간에 얹어요.</span></div></div>`;
+    return `<div class="ya-mkpv"><div class="ya-mkpv-s">${scr}</div><div class="ya-mkpv-t"><b>이렇게 보여요 · 기술 동그라미</b><span class="small">기술이 들어가는 순간(미끼·손목 잡기·발 넣기·허리 감기·엘보 핀치)마다 그 부위에 동그라미가 쓱 그려지고, 화살표와 이름표가 붙어요. 모든 스타일에 똑같이 들어가요.</span><span class="small">슬로우 컷마다 1개 · 영상 전체 2~5개 · 하나에 1~2.5초 · 선 색: ${col}</span><span class="small">자리와 이름은 스타일 입히기 때 AI가 프레임을 보고 정해요. 움직임이 적은 순간에 얹어요.</span></div></div>`;
   }
   const ytLooks = () => (runnerData && runnerData.looks && runnerData.looks.length ? runnerData.looks : YT_LOOKS);
   const ytLookDefault = ch => (ch === 'yt-wrestling' || !ch ? 'yt-mat' : YT_LOOKS.some(l => l.id === ch) ? ch : 'yt-mat');
@@ -816,7 +816,7 @@
     const ep = it.ep, off = runnerOnline === false;
     const offMsg = '<p class="pl-error" role="alert"><b>실행기가 꺼져 있어요.</b> 맥에서 <code>~/Desktop/유투브/실행기/실행기 켜기.command</code> 를 더블클릭하세요. 켜진 창은 닫지 마세요.<br><span class="small">이 맥의 크롬에서만 돼요. "로컬 네트워크 접근"을 물으면 허용을 누르세요.</span></p>';
     const topic = {
-      id: 'topic', name: '원본 링크', title: '원본 링크', desc: () => ytPipe.longform ? '헬마드식 과학 해설 롱폼(4~7분)을 만들어요. 주제만 넣으면 Claude 가 조사·대본을 쓰고, 설명 카드·목소리·자막·썸네일까지 맥 실행기가 만들어요.' : ytPipe.playlist ? '곡 여러 개를 이어 붙이고 경기·훈련 영상을 깐 긴 영상을 만들어요. 사람 모으는 용도예요. 아래에서 곡 목록, 영상 클립, 점검표를 채우세요.' : ytPipe.format === 'long' ? '긴 롱폼 영상을 넣으면 하이라이트 장면 여러 개를 먼저 뽑아요. 체크한 장면마다 쇼츠 작업이 생기고, 하나씩 골라 아래 단계로 재가공해요.' : ytPipe.resub ? '남이 만든 쇼츠(자막·목소리가 이미 있는 영상) 링크를 넣으세요. 올린 사람이 씌운 틀(위 제목 띠·종이 무늬)은 잘라내고, 화면에 박힌 자막 띠는 흐리게 덮은 뒤 내 포맷으로 다시 만들어요. 원본 목소리는 그대로 두고 말이 끊기지 않게 잘라요.' : '쇼츠 영상 링크를 넣거나, 내가 받아 둔 영상 파일을 올리세요. 그 영상을 재가공해서 내 쇼츠 하나를 만들어요.',
+      id: 'topic', name: '원본 링크', title: '원본 링크', desc: () => ytPipe.longform ? '헬마드식 과학 해설 롱폼(4~7분)을 만들어요. 주제만 넣으면 AI가 조사·대본을 쓰고, 설명 카드·목소리·자막·썸네일까지 맥 실행기가 만들어요.' : ytPipe.playlist ? '곡 여러 개를 이어 붙이고 경기·훈련 영상을 깐 긴 영상을 만들어요. 사람 모으는 용도예요. 아래에서 곡 목록, 영상 클립, 점검표를 채우세요.' : ytPipe.format === 'long' ? '긴 롱폼 영상을 넣으면 하이라이트 장면 여러 개를 먼저 뽑아요. 체크한 장면마다 쇼츠 작업이 생기고, 하나씩 골라 아래 단계로 재가공해요.' : ytPipe.resub ? '남이 만든 쇼츠(자막·목소리가 이미 있는 영상) 링크를 넣으세요. 올린 사람이 씌운 틀(위 제목 띠·종이 무늬)은 잘라내고, 화면에 박힌 자막 띠는 흐리게 덮은 뒤 내 포맷으로 다시 만들어요. 원본 목소리는 그대로 두고 말이 끊기지 않게 잘라요.' : '쇼츠 영상 링크를 넣거나, 내가 받아 둔 영상 파일을 올리세요. 그 영상을 재가공해서 내 쇼츠 하나를 만들어요.',
       btn: '이 링크로 시작',
       hideBtn: it => !!it.idea,
       get noBtn() { return ytPipe.format === 'long' || !!ytPipe.playlist || !!ytPipe.longform; },   // 롱폼 → 하이라이트: 시작은 아래 '하이라이트 찾기'로
@@ -1034,7 +1034,7 @@
     none: { name: '한글 글꼴 그대로', family: '' }, };
   const tfLoad = css => { if (!css || document.querySelector(`[data-tf="${css}"]`)) return; let l; if (/\.woff2?$/.test(css)) { const f = Object.values(TF_KO).find(x => x.file === css); l = document.createElement('style'); l.textContent = `@font-face{font-family:${f.family};src:url('${css}');font-weight:100 900;font-display:swap}`; } else { l = document.createElement('link'); l.rel = 'stylesheet'; l.href = css; } l.dataset.tf = css; document.head.appendChild(l); };
   const tfFamily = (ko, en) => `${en.family ? en.family + ',' : ''}${ko.family},'Apple SD Gothic Neo',sans-serif`;
-  // 위 고정 제목 두 줄 (스타일 단계에서 내가 직접 · 비우면 Claude 가 써요)
+  // 위 고정 제목 두 줄 (스타일 단계에서 내가 직접 · 비우면 AI가 써요)
   function ytTitleDraft(ep) { const k = 'h:' + (ep ? ep.ep : ''); if (!YD[k]) { const o = (ep && ep.titleText) || {}; YD[k] = { l1: o.l1 || '', l2: o.l2 || '' }; } return YD[k]; }
   // 인트로·아웃트로 글 (내가 직접 · 비우면 전에 만든 글, 없으면 Claude)
   function ytBrandDraft(ep) { const k = 'b:' + (ep ? ep.ep : ''); if (!YD[k]) { const o = (ep && ep.brandText) || {}, i = o.intro || {}, u = o.outro || {}; YD[k] = { i1: i.l1 || '', i2: i.l2 || '', o1: u.l1 || '', o2: u.l2 || '', cta: u.cta || '', sno: ep?.seriesNo ? String(ep.seriesNo) : '', styles: { intro: ep?.brandStyle?.intro || 'legacy', outro: ep?.brandStyle?.outro || 'legacy' } }; } return YD[k]; }
@@ -1116,7 +1116,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
       ${(d.cuts || []).map((k, i) => `<div title="${i + 1}. ${esc(k.role)} ${fmt(k.a)}-${fmt(k.b)}${k.speed < 1 ? ' 슬로우 x' + k.speed : ''}" style="position:absolute;top:5px;bottom:5px;left:${pct(k.a)}%;width:${Math.max(0.5, pct(k.b) - pct(k.a))}%;background:${col[k.role] || (k.speed < 1 ? col.slow : '#5ad19a')};border-radius:2px"></div>`).join('')}
     </div><div class="small" style="display:flex;justify-content:space-between"><span>0:00</span><span>원본 ${fmt(D)}</span></div>`;
     const sh = (d.stage === 'pick' || !d.fine.length ? d.sheets : d.fine) || [];
-    const shots = sh.length ? `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:8px;margin-top:8px">${sh.slice(0, 24).map(r => `<a href="${img(r)}" target="_blank" rel="noopener"><img src="${img(r)}" alt="" loading="lazy" style="width:100%;border-radius:4px;display:block"></a>`).join('')}</div><p class="small">${d.stage === 'pick' ? 'Claude 가 지금 보고 있는 전체 영상 장면 (2초 간격)' : 'Claude 가 자세히 보는 고른 장면 (0.2초 간격)'} · 누르면 크게</p>` : '';
+    const shots = sh.length ? `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:8px;margin-top:8px">${sh.slice(0, 24).map(r => `<a href="${img(r)}" target="_blank" rel="noopener"><img src="${img(r)}" alt="" loading="lazy" style="width:100%;border-radius:4px;display:block"></a>`).join('')}</div><p class="small">${d.stage === 'pick' ? 'AI가 지금 보고 있는 전체 영상 장면 (2초 간격)' : 'AI가 자세히 보는 고른 장면 (0.2초 간격)'} · 누르면 크게</p>` : '';
     const cuts = d.cuts ? `<table style="width:100%;font-size:13px;border-collapse:collapse;margin-top:8px"><thead><tr><th style="text-align:left">#</th><th style="text-align:left">역할</th><th style="text-align:left">서사</th><th style="text-align:left">원본 구간</th><th style="text-align:left">속도</th><th style="text-align:left">메모</th></tr></thead><tbody>${d.cuts.map((k, i) => `<tr style="border-top:1px solid var(--line)"><td>${i + 1}</td><td><span style="display:inline-block;width:9px;height:9px;border-radius:2px;background:${col[k.role] || (k.speed < 1 ? col.slow : '#5ad19a')};margin-right:6px"></span>${esc(k.role)}</td><td>${esc([k.beat, k.tag].filter(Boolean).join(' · '))}</td><td>${fmt(k.a)}-${fmt(k.b)} (${(k.b - k.a).toFixed(1)}초)</td><td>${k.speed < 1 ? 'x' + k.speed : '보통'}</td><td>${esc(k.note || '')}</td></tr>`).join('')}</tbody></table>` : '';
     return `<details class="pl-peek" ${live ? 'open' : ''}><summary><b>컷 실시간 보기</b> · ${esc((ST[cur] || ST[0])[1])}${live ? ' 중' : ''}</summary>${ytLiveFrame(ep, d, live)}${ytThinkFeed(ep, 'aicut', live)}
       <ol style="display:flex;flex-wrap:wrap;gap:6px;list-style:none;padding:0;margin:8px 0">${ST.map((x, i) => `<li class="pl-chip ${i === cur ? 'on' : ''}" style="opacity:${i <= cur ? 1 : .45}">${i < cur ? '✓ ' : ''}${x[1]}</li>`).join('')}</ol>
@@ -1142,22 +1142,22 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
       <div style="flex:1;min-width:180px"><p style="margin:0 0 6px"><b>지금 만들어지는 화면</b> · ${esc(d.live.label || '')}</p><div style="height:10px;background:var(--line);border-radius:5px;overflow:hidden"><div style="height:100%;width:${+d.live.pct || 0}%;background:#ff5a5a"></div></div>
       <p class="small" style="margin-top:6px">${+d.live.pct || 0}% · 영상의 앞에서부터 한 장면씩 그려지는 걸 1초마다 보여 줘요.</p></div></div>`;
   }
-  // Claude 가 지금 하는 일: 어떤 장면 시트를 보는지, 무엇을 검색하는지, 뭐라고 생각·쓰는지 (편집/진행_claude.json)
+  // AI가 지금 하는 일: 어떤 장면 시트를 보는지, 무엇을 검색하는지, 뭐라고 생각·쓰는지 (편집/진행_claude.json)
   function ytThinkFeed(ep, id, live) {
     if (!live || runnerApi < 23) return '';
     const d = ytLiveGet(ep, '편집/진행_claude.json', live); if (!d || d.step !== id || (d.ended && Date.now() - d.ended > 15000 && ep.running !== id)) return '';
     const img = r => `${RUNNER}/file?ep=${encodeURIComponent(ep.ep)}&path=${encodeURIComponent(r)}`;
-    const IC = { read: '📖 보는 중', search: '🔎 검색', fetch: '🌐 읽는 중', write: '✍️ 파일 쓰기', skill: '📘 스킬 읽기', think: '🤔 생각', text: '💬 Claude', tool: '🛠', retry: '↩️', bad: '⚠️', ok: '✅' };
+    const IC = { read: '📖 보는 중', search: '🔎 검색', fetch: '🌐 읽는 중', write: '✍️ 파일 쓰기', skill: '📘 스킬 읽기', think: '🤔 생각', text: '💬 ' + (d.engine || 'AI'), tool: '🛠', retry: '↩️', bad: '⚠️', ok: '✅' };
     const ago = t => { const x = Math.max(0, Math.round((Date.now() - t) / 1000)); return x < 60 ? x + '초 전' : Math.floor(x / 60) + '분 전'; };
     const ev = (d.events || []).slice(-14);
     const el = Math.round(((d.ended || Date.now()) - d.started) / 1000);
     return `<section style="border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:8px 0">
-      <p style="margin:0 0 6px"><b>Claude 가 지금 하는 일</b> <span class="small">· ${d.ended ? '끝남' : '진행 중'} · ${Math.floor(el / 60)}분 ${el % 60}초째</span></p>
+      <p style="margin:0 0 6px"><b>${esc(d.engine || 'AI')}가 지금 하는 일</b> <span class="small">· ${d.ended ? '끝남' : '진행 중'} · ${Math.floor(el / 60)}분 ${el % 60}초째</span></p>
       ${d.ask ? `<p class="small" style="margin:0 0 8px">시킨 일: ${esc(d.ask)}</p>` : ''}
       ${ev.length ? `<ol style="list-style:none;padding:0;margin:0;display:grid;gap:6px">${ev.map((e, k) => `<li style="display:flex;gap:10px;align-items:flex-start;${k === ev.length - 1 && !d.ended ? 'background:rgba(255,90,90,.08);border-radius:6px;padding:4px' : ''}">
         <span class="small" style="white-space:nowrap;min-width:76px">${IC[e.kind] || e.kind}</span>
         <span style="flex:1;min-width:0;font-size:13px;white-space:pre-wrap;word-break:break-word">${esc(e.kind === 'read' ? e.text.split('/').pop() : e.text)}${e.kind === 'read' && /\.(jpg|png)$/i.test(e.file || '') ? `<br><a href="${img(e.file)}" target="_blank" rel="noopener"><img src="${img(e.file)}" alt="" loading="lazy" style="max-width:100%;width:420px;border-radius:6px;margin-top:4px"></a>` : ''}</span>
-        <span class="small" style="white-space:nowrap">${ago(e.at)}</span></li>`).join('')}</ol>` : '<p class="small">Claude 를 켜는 중…</p>'}
+        <span class="small" style="white-space:nowrap">${ago(e.at)}</span></li>`).join('')}</ol>` : '<p class="small">AI를 켜는 중…</p>'}
     </section>`;
   }
   function ytStepLive(ep, id, live) {
@@ -1268,7 +1268,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
           <b style="font-size:14px">스타일 입힌 모습 미리보기</b>
           <span>스타일: <b>${esc(aiLookName(ep.look))}</b>${lay === 'mat' ? '' : ' · 대략적인 모습'}</span>
           <span>위 두 줄은 <b>입력하는 대로 바로</b> 바뀌어요. <span data-sp="auto"></span></span>
-          <span>선수 라벨·동그라미·SLOW 는 <b>예시 자리</b>예요. 실제 선수 이름·기술 이름·점수 도장은 Claude 가 조사하고 장면을 보고 정해요.</span>
+          <span>선수 라벨·동그라미·SLOW 는 <b>예시 자리</b>예요. 실제 선수 이름·기술 이름·점수 도장은 AI가 조사하고 장면을 보고 정해요.</span>
           <span>아래 빈칸은 다음 단계(자막)에서 채워요.</span></div></div>`;
     }
     const a = box.querySelector('[data-sp="l1"]'), b = box.querySelector('[data-sp="l2"]'), au = box.querySelector('[data-sp="auto"]');
@@ -1276,7 +1276,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
     const SK2 = /-c$/.test(ep.look || '') ? [Y, lookLay(ep.look) === 'post' ? '#2F6BFF' : '#fff', Y, 0] : { mat: ['#fff', '#D3242E', '#D3242E', 50], full: ['#fff', Y, '#fff', 0], post: ['#0B0B0C', '#2F6BFF', '#2F6BFF', 0], rank: ['#fff', '#EE1F21', '#EE1F21', 62] }[lookLay(ep.look)] || ['#fff', Y, Y, 0];
     if (a) { a.innerHTML = hi(l1, '', SK2[1]) || '<span style="opacity:.35">첫째 줄</span>'; a.style.fontSize = fit(l1) + 'px'; }
     if (b) { b.innerHTML = hi(l2, '', SK2[2]) || '<span style="opacity:.35">둘째 줄</span>'; b.style.fontSize = (SK2[3] || fit(l2)) + 'px'; }
-    if (au) au.textContent = auto ? (FR.l1 ? '(비워 두면 전에 Claude 가 쓴 제목이 보여요)' : '(비워 두면 Claude 가 써요)') : '';
+    if (au) au.textContent = auto ? (FR.l1 ? '(비워 두면 전에 AI가 쓴 제목이 보여요)' : '(비워 두면 AI가 써요)') : '';
   }
 
 
@@ -1301,7 +1301,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
             <figcaption><b>${esc(({ hook: '후크' })[c.role] || c.role)}</b>${multi ? ` · 원본${c.src + 1}` : ''} · ${drT(c.la)}~${drT(c.lb)} <span class="small">(${(c.b - c.a).toFixed(1)}초)</span><br><span class="small">${esc(c.why || '')}</span></figcaption>
             <button type="button" class="btn ghost dr-x" data-dr-drop="${i}:${k}">${dr[k] ? '다시 넣기' : '빼기'}</button></figure>`).join('')}</div></section>`; }).join('')}</div>
       <video id="plDrVid" class="dr-vid" controls muted playsinline preload="metadata" src="${esc(fileUrl(J.file))}"></video>
-      <p style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><button type="button" class="btn primary" data-dr-go ${run ? 'disabled' : ''}>이 가안으로 1차 컷 만들기 (가안 ${S.sel + 1})</button><span class="small">${run ? '다른 단계가 도는 중이에요.' : '고른 장면 그대로 잘라요. 순서·후크는 Claude 가 다시 짜요.'}</span></p>`;
+      <p style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><button type="button" class="btn primary" data-dr-go ${run ? 'disabled' : ''}>이 가안으로 1차 컷 만들기 (가안 ${S.sel + 1})</button><span class="small">${run ? '다른 단계가 도는 중이에요.' : '고른 장면 그대로 잘라요. 순서·후크는 AI가 다시 짜요.'}</span></p>`;
   }
   document.addEventListener('click', e => {
     const box = e.target.closest && e.target.closest('#plDraft'); if (!box) return;
@@ -1422,7 +1422,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
       const bg = chosen?.path ? `<img src="${esc(fileUrl(chosen))}" alt="선택한 장면" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:contrast(1.28) saturate(1.18) brightness(.96) sepia(.14)">` : scene ? `<img src="${esc(fileUrl(scene))}" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:contrast(1.28) saturate(1.18) brightness(.96) sepia(.14)">`
         : src ? `<video muted playsinline preload="auto" data-th-f="0.35" src="${esc(fileUrl(src))}" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:contrast(1.28) saturate(1.18) brightness(.96) sepia(.14)"></video>` : '';
       const cq = px => (px / 10.8).toFixed(3) + 'cqw', crop = y => `<div style="position:absolute;left:0;right:0;top:${(y / 19.2).toFixed(3)}%;border-top:1px dashed rgba(255,255,255,.5)"></div>`;
-      box.innerHTML = `<p class="small" style="margin:14px 0 6px"><b style="color:var(--text)">미리보기</b> — MAT STORY 채널 포스터 (세로 1080x1920). 쓰는 대로 바로 바뀌어요. 점선 밖은 쇼츠 목록에서 잘려요. ${chosen ? '장면은 방금 선택한 순간.' : scene ? '장면은 지금 썸네일 장면.' : '장면은 예시 (실제 장면은 Claude 가 골라요).'}</p>
+      box.innerHTML = `<p class="small" style="margin:14px 0 6px"><b style="color:var(--text)">미리보기</b> — MAT STORY 채널 포스터 (세로 1080x1920). 쓰는 대로 바로 바뀌어요. 점선 밖은 쇼츠 목록에서 잘려요. ${chosen ? '장면은 방금 선택한 순간.' : scene ? '장면은 지금 썸네일 장면.' : '장면은 예시 (실제 장면은 AI가 골라요).'}</p>
         <div style="display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap"><div data-pv style="position:relative;width:min(270px,60%);aspect-ratio:9/16;background:#100E0C;container-type:inline-size;overflow:hidden;border-radius:10px;border:1px solid var(--line)">${bg}
           <div style="position:absolute;inset:0;background:radial-gradient(ellipse 85% 70% at 50% 38%,rgba(0,0,0,0) 45%,rgba(0,0,0,.55) 100%)"></div>
           <div style="position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.25) 0%,rgba(0,0,0,0) 18%,rgba(0,0,0,0) 48%,rgba(0,0,0,.6) 66%,rgba(0,0,0,.92) 100%)"></div>
@@ -1470,7 +1470,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
         : cut ? cell(0.35, '0') + cell(0.75, '50%') + `<div style="position:absolute;top:${pc(680)};height:${pc(760)};left:calc(50% - .37cqw);width:.74cqw;background:#FFE600"></div>`
         : `<div style="position:absolute;top:${pc(680)};height:${pc(760)};inset-inline:0;display:grid;place-items:center;color:#777;font-size:5cqw">장면 (1차 컷 뒤에)</div>`;
       const cropLine = y => `<div style="position:absolute;left:0;right:0;top:${pc(y)};border-top:1px dashed rgba(255,255,255,.5)"></div>`;
-      box.innerHTML = `<p class="small" style="margin:14px 0 6px"><b style="color:var(--text)">미리보기</b> — 쇼츠 크기(세로 1080x1920)로, 쓰는 대로 바로 바뀌어요. 점선 밖은 쇼츠 목록에서 잘려요. ${picks.left || picks.right ? '선택한 장면을 반영했어요.' : img ? '장면은 지금 썸네일 그대로.' : '장면은 예시 (실제 액션·리액션은 Claude 가 골라요).'}</p>
+      box.innerHTML = `<p class="small" style="margin:14px 0 6px"><b style="color:var(--text)">미리보기</b> — 쇼츠 크기(세로 1080x1920)로, 쓰는 대로 바로 바뀌어요. 점선 밖은 쇼츠 목록에서 잘려요. ${picks.left || picks.right ? '선택한 장면을 반영했어요.' : img ? '장면은 지금 썸네일 그대로.' : '장면은 예시 (실제 액션·리액션은 AI가 골라요).'}</p>
         <div style="display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap"><div style="position:relative;width:min(270px,60%);aspect-ratio:9/16;background:#000;container-type:inline-size;overflow:hidden;border-radius:10px;border:1px solid var(--line)">${mid}${['left', 'right'].map((side, i) => picks[side]?.path ? `<img src="${esc(fileUrl(picks[side]))}" alt="선택한 ${i ? '리액션' : '액션'}" style="position:absolute;top:${pc(680)};height:${pc(760)};left:${i * 50}%;width:50%;object-fit:cover">` : '').join('')}
           <div data-th="top" style="position:absolute;inset-inline:0;top:${pc(300)};transform:translateY(-50%);text-align:center;white-space:nowrap;color:#FFE600"></div>
           <div data-th="bot" style="position:absolute;inset-inline:0;top:${pc(455)};height:${pc(175)};display:flex;align-items:center;justify-content:center;white-space:nowrap;color:#fff"></div>${cropLine(120)}${cropLine(1800)}</div>
@@ -1488,7 +1488,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
     put('bot', T.bot, J.bot, '하단 카피 (비우면 Claude)', t => Math.min(130, Math.floor(960 / Math.max(1, textW(t)))), 0.93);
     const bot = box.querySelector('[data-th="bot"]'); if (bot) bot.style.background = J.color === 'blue' ? '#0047FF' : '#E60012';
     const note = box.querySelector('[data-th-note]'), tn = nos(T.top), bn = nos(T.bot);
-    if (note) note.innerHTML = ['상단 카피에 <b>[[단어]]</b> 를 쓰면 그 단어만 빨강이에요.', tn > 12 ? `상단 ${tn}자 — 12자 이하가 크게 잘 읽혀요.` : '', bn > 16 ? `하단 ${bn}자 — 16자 이하가 잘 읽혀요.` : '', J.color ? '' : '띠 색(빨강/파랑)은 Claude 가 골라요.', step('aithumb').status === 'done' && J.w !== 1080 ? '지금 썸네일은 예전 가로 크기예요. "다시 만들기"를 누르면 쇼츠 크기로 다시 그려요.' : ''].filter(Boolean).join('<br>');
+    if (note) note.innerHTML = ['상단 카피에 <b>[[단어]]</b> 를 쓰면 그 단어만 빨강이에요.', tn > 12 ? `상단 ${tn}자 — 12자 이하가 크게 잘 읽혀요.` : '', bn > 16 ? `하단 ${bn}자 — 16자 이하가 잘 읽혀요.` : '', J.color ? '' : '띠 색(빨강/파랑)은 AI가 골라요.', step('aithumb').status === 'done' && J.w !== 1080 ? '지금 썸네일은 예전 가로 크기예요. "다시 만들기"를 누르면 쇼츠 크기로 다시 그려요.' : ''].filter(Boolean).join('<br>');
   }
   // ===== 자막 편집기 (CapCut 처럼): 영상 위에 자막이 바로 보이고, 줄마다 시각·글을 고쳐요 =====
   const SED = {};
@@ -1922,7 +1922,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
         <figure class="pl-vid" style="margin:0"><video id="plBAa_${aId}" data-ba-role="a" controls playsinline preload="metadata" src="${esc(ytSrc(ep, oa.path, oa.mtime))}" style="width:100%;background:#000;border-radius:8px"></video><figcaption class="small"><b>후</b> · ${esc(labA)} · <a class="pl-link" href="${esc(ytSrc(ep, oa.path, oa.mtime))}" target="_blank" rel="noopener noreferrer">새 창 ↗</a></figcaption></figure>
         <p class="small" style="grid-column:1/-1;margin:0">오른쪽(후)을 재생·이동하면 왼쪽(전)이 같은 순간을 따라가요. 무엇이 바뀌었는지 나란히 보세요.</p></div>`; };
     const runLine = ids => () => { if (!runIn(ids)) return ''; const pct = Number.isFinite(ep.progress) ? ep.progress : null;
-      return `<b>${pct != null ? pct + '%' : '실행 중…'}</b> · ${esc(st(ep.running).name || ep.running)} 하는 중. Claude 가 영상을 보는 단계는 몇 분 걸려요 (%는 지난번 걸린 시간으로 어림). 끝나면 자동으로 바뀌어요.${pct != null ? `<div style="height:8px;border-radius:99px;background:var(--line);margin-top:6px;overflow:hidden"><div style="height:100%;width:${pct}%;background:var(--accent,#ff5b5b);transition:width .6s"></div></div>` : ''}`; };
+      return `<b>${pct != null ? pct + '%' : '실행 중…'}</b> · ${esc(st(ep.running).name || ep.running)} 하는 중. AI가 영상을 보는 단계는 몇 분 걸려요 (%는 지난번 걸린 시간으로 어림). 끝나면 자동으로 바뀌어요.${pct != null ? `<div style="height:8px;border-radius:99px;background:var(--line);margin-top:6px;overflow:hidden"><div style="height:100%;width:${pct}%;background:var(--accent,#ff5b5b);transition:width .6s"></div></div>` : ''}`; };
     const stopOr = (ids, attrs) => () => runIn(ids) ? 'data-ya-act="stop"' : attrs;
     const card = (i, o) => ({ id: 'ai' + i, name: names[i], title: names[i], run: () => {}, ...o });
     const CUT = ['research', 'download', 'aicut'], cutDone = ok('aicut'), lookOk = !!ep && aiLookOk(ep.look);
@@ -1934,18 +1934,18 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
       { id: 'info', name: '간단한 정보', desc: '팁·실수·규칙 하나만 · 질문 → 이유 → 답 · 15~30초', ref: 'https://www.youtube.com/shorts/WHy8SK2vi3s' },
     ];
     const vpick = (it.idea && ytPipe.vtypeIdea === it.idea.id && ytPipe.vtype) || (ep && ep.vtype) || 'highlight';
-    // 내가 원하는 영상 (기획 메모): 적으면 가안·1차 컷에서 Claude 가 장르 규칙보다 먼저 따라요. 주제(idea)마다 저장
+    // 내가 원하는 영상 (기획 메모): 적으면 가안·1차 컷에서 AI가 장르 규칙보다 먼저 따라요. 주제(idea)마다 저장
     const briefOk = runnerApi >= 66, BR_PH = '예) 첫 장면은 2:10 싱글렉 성공. 같은 기술을 원속도→슬로우 2단계→원속도로 3번. 중간에 코치 리액션 넣고, 마지막은 관중 환호로 끝. 30초 안쪽. 개그 말고 진지하게.';
-    const briefBox = () => it.idea ? `<div class="pl-brief"><label for="plBrief"><b>내가 원하는 영상</b> <span class="small">— 적으면 Claude 가 이걸 제일 먼저 따라요 (장면·순서·길이·분위기). 비우면 아래 종류대로 알아서 짜요.</span></label>
+    const briefBox = () => it.idea ? `<div class="pl-brief"><label for="plBrief"><b>내가 원하는 영상</b> <span class="small">— 적으면 AI가 이걸 제일 먼저 따라요 (장면·순서·길이·분위기). 비우면 아래 종류대로 알아서 짜요.</span></label>
       <textarea id="plBrief" class="pl-input" data-ya-brief rows="4" maxlength="1500" placeholder="${esc(BR_PH)}" ${briefOk ? '' : 'disabled'}>${esc(it.idea.ytBrief || '')}</textarea>${briefOk ? (ep && ep.brief && ep.brief !== (it.idea.ytBrief || '').trim() ? '<p class="small">기획을 바꿨어요. 다시 자르면 새 기획으로 짜요.</p>' : '') : '<p class="small">맥 실행기를 업데이트하면 쓸 수 있어요.</p>'}</div>` : '';
     const vtChips = () => sport ? `<p class="small"><b>어떤 영상을 원하세요?</b> 고른 종류로 1차 컷을 짜요. 바꾸면 "AI 가 다시 자르기"로 다시 짜요.</p><div class="pl-looks" role="radiogroup" aria-label="영상 종류">${VT.map(v => `<button type="button" role="radio" aria-checked="${vpick === v.id}" class="pl-topic ${vpick === v.id ? 'on' : ''}" data-ya-vtype="${v.id}"><span class="pl-lk-txt"><b>${esc(v.name)}</b><span class="small">${esc(v.desc)}</span></span></button>`).join('')}</div><p class="small">레퍼런스: ${VT.filter(v => v.ref).map(v => `<a href="${esc(v.ref)}" target="_blank" rel="noopener">${esc(v.name)}</a>`).join(' · ')}</p>` : '';
     // 쇼츠 길이: 1차 컷의 출력 길이 목표 (0 = 영상 종류에 맞게 알아서)
     const tpick = it.idea && ytPipe.targetIdea === it.idea.id && ytPipe.target != null ? ytPipe.target : (ep && ep.target) || 0;
     const lenChips = () => runnerApi >= 29 ? `<p class="small" style="margin-top:12px"><b>쇼츠 길이</b> · 1차 컷을 이 길이에 맞춰 잘라요. 바꾸면 "AI 가 다시 자르기"로 다시 잘라요.</p><div class="pl-chips" role="radiogroup" aria-label="쇼츠 길이">${[[0, '알아서'], [15, '15초'], [30, '30초'], [45, '45초'], [60, '1분'], [70, '1분 10초'], [90, '1분 30초'], [120, '2분']].map(([v, l]) => `<button type="button" role="radio" aria-checked="${tpick === v}" class="pl-chip ${tpick === v ? 'on' : ''}" data-ya-target="${v}">${l}</button>`).join('')}</div>` : '';
-    // ⓪ 가안: 1차 컷을 그리기 전에 Claude 가 원본(여러 개면 합본)을 보고 가안 2~3개를 짜요 → 하나 골라 장면을 빼고 → 그 가안으로 1차 컷 (건너뛰어도 돼요)
+    // ⓪ 가안: 1차 컷을 그리기 전에 AI가 원본(여러 개면 합본)을 보고 가안 2~3개를 짜요 → 하나 골라 장면을 빼고 → 그 가안으로 1차 컷 (건너뛰어도 돼요)
     const DR = ['research', 'download', 'aidraft'], drDone = ok('aidraft'), drOk = runnerApi >= 65;
     const cDr = card(0, {
-      desc: !it.idea ? '앞 단계를 끝내면 열려요.' : !drOk ? '실행기를 업데이트하면 가안을 먼저 볼 수 있어요. 지금은 바로 1차 컷 단계로 가세요.' : drDone ? '가안 하나를 고르고, 빼고 싶은 장면은 "빼기"를 누른 뒤 "이 가안으로 1차 컷 만들기"를 누르세요. 장면을 누르면 그 구간이 재생돼요.' : `1차 컷을 그리기 전에 Claude 가 원본${(it.idea.sources || '').split(/\n/).filter(Boolean).length > 1 ? ' 여러 개를 한 영상으로 이어 붙여' : '을'} 보고 서로 다른 가안 2~3개를 짜요 (몇 분). 고른 가안으로 1차 컷을 만들어요. 건너뛰려면 다음 단계에서 바로 "1차 컷 만들기".`,
+      desc: !it.idea ? '앞 단계를 끝내면 열려요.' : !drOk ? '실행기를 업데이트하면 가안을 먼저 볼 수 있어요. 지금은 바로 1차 컷 단계로 가세요.' : drDone ? '가안 하나를 고르고, 빼고 싶은 장면은 "빼기"를 누른 뒤 "이 가안으로 1차 컷 만들기"를 누르세요. 장면을 누르면 그 구간이 재생돼요.' : `1차 컷을 그리기 전에 AI가 원본${(it.idea.sources || '').split(/\n/).filter(Boolean).length > 1 ? ' 여러 개를 한 영상으로 이어 붙여' : '을'} 보고 서로 다른 가안 2~3개를 짜요 (몇 분). 고른 가안으로 1차 컷을 만들어요. 건너뛰려면 다음 단계에서 바로 "1차 컷 만들기".`,
       btn: () => runIn(DR) ? '실행 멈춤' : drDone ? '가안 다시 짜기' : '가안 만들기',
       attrs: stopOr(DR, `data-ya-act="aidraft"${drDone ? ' data-ya-confirm="가안을 새로 짜요. 지금 가안은 사라져요. 계속할까요?"' : ''}`),
       cls: runIn(DR) ? 'danger' : '',
@@ -1957,7 +1957,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
       body: () => (drOk && !drDone && !cutDone ? briefBox() : '') + (ep && drDone ? `<div data-keep-id="dr-${esc(ep.ep)}" id="plDraft" data-ep="${esc(ep.ep)}"></div>` : ''),
     });
     const c1 = card(1, {
-      desc: !it.idea ? '앞 단계를 끝내면 열려요.' : (sport ? `먼저 어떤 영상을 원하는지 고르세요. Claude 가 영상을 처음부터 끝까지 보고 그 종류(지금: ${(VT.find(v => v.id === vpick) || VT[0]).name})로 1차 컷을 만들어요. 인트로는 제일 충격적인 순간부터, 아웃트로는 다시 보고 싶게 잘라요.` : 'Claude 가 영상과 영어 자막을 처음부터 끝까지 보고 가장 센 발언을 골라 1차 컷을 만들어요. 인트로는 가장 센 한 마디부터, 문장 중간에서 끊지 않고, 아웃트로는 결론 한 마디나 반박 직전에서 끊어요.'),
+      desc: !it.idea ? '앞 단계를 끝내면 열려요.' : (sport ? `먼저 어떤 영상을 원하는지 고르세요. AI가 영상을 처음부터 끝까지 보고 그 종류(지금: ${(VT.find(v => v.id === vpick) || VT[0]).name})로 1차 컷을 만들어요. 인트로는 제일 충격적인 순간부터, 아웃트로는 다시 보고 싶게 잘라요.` : 'AI가 영상과 영어 자막을 처음부터 끝까지 보고 가장 센 발언을 골라 1차 컷을 만들어요. 인트로는 가장 센 한 마디부터, 문장 중간에서 끊지 않고, 아웃트로는 결론 한 마디나 반박 직전에서 끊어요.'),
       btn: () => runIn(CUT) ? '실행 멈춤' : cutDone ? 'AI 가 다시 자르기' : '1차 컷 만들기',
       attrs: stopOr(CUT, `data-ya-act="aicut"${cutDone ? ' data-ya-confirm="1차 컷을 다시 만들어요. 스타일·자막도 다시 해야 해요. 계속할까요?"' : ''}`),
       cls: runIn(CUT) ? 'danger' : '',
@@ -2019,17 +2019,17 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
           + grp('⚡ 슬로우모션 없음', '원속도 그대로 · 컷·자막으로 끌고 가요', rest.filter(x => x.slow === false))
           + grp('🔎 슬로우 여부 모름', runnerApi < 68 ? '맥 실행기를 업데이트하면 나눠져요' : '분석하면 나눠져요', rest.filter(x => x.slow == null))
           + ytMarkPv(pick, refLooks)
-          + `<p class="small" style="margin-top:10px">레퍼런스를 고르면 스타일 입히기 때 Claude 가 그 쇼츠를 받아 보고 컷 리듬·후크·자막 방식(구조)만 따라요. 색·글꼴·틀은 가장 가까운 MAT STORY 틀 그대로예요. <a href="#ytRefs">레퍼런스 더 넣기</a></p>` + tail;
+          + `<p class="small" style="margin-top:10px">레퍼런스를 고르면 스타일 입히기 때 AI가 그 쇼츠를 받아 보고 컷 리듬·후크·자막 방식(구조)만 따라요. 색·글꼴·틀은 가장 가까운 MAT STORY 틀 그대로예요. <a href="#ytRefs">레퍼런스 더 넣기</a></p>` + tail;
       },
     });
     const ST = ['aistyle'], styDone = ok('aistyle');
     const TI = ytTitleDraft(ep), FR0 = (ep && ep.aiFrame) || {}, tiOk = runnerApi >= 40;
     const c3 = card(3, {
-      body: () => lookOk && cutDone ? `<div class="pl-ya-form"><b>위 고정 제목 직접 쓰기</b> <span class="small">${tiOk ? '(영상 내내 위에 떠 있는 두 줄 · 비우면 Claude 가 써요 · [[단어]] 는 강조색)' : '(맥 실행기를 업데이트하면 쓸 수 있어요)'}</span>
+      body: () => lookOk && cutDone ? `<div class="pl-ya-form"><b>위 고정 제목 직접 쓰기</b> <span class="small">${tiOk ? '(영상 내내 위에 떠 있는 두 줄 · 비우면 AI가 써요 · [[단어]] 는 강조색)' : '(맥 실행기를 업데이트하면 쓸 수 있어요)'}</span>
         <label>첫째 줄 <span class="small">(노랑)</span><input class="pl-input" id="plTiL1" data-pl-ti="l1" maxlength="30" ${tiOk ? '' : 'disabled'} placeholder="${esc(FR0.l1 || '예: 키르기스 거한 슈플렉스')}" value="${esc(TI.l1)}"></label>
         <label>둘째 줄 <span class="small">(빨강)</span><input class="pl-input" id="plTiL2" data-pl-ti="l2" maxlength="30" ${tiOk ? '' : 'disabled'} placeholder="${esc(FR0.l2 || '예: 누구 붙어도 이기나 ㄷㄷ')}" value="${esc(TI.l2)}"></label>
         ${tiOk && styDone ? '<p style="margin:2px 0 0"><button type="button" class="btn" data-pl-retitle ' + (runIn(ST) || busyElse(ST) ? 'disabled' : '') + '>제목만 바꿔 다시 그리기</button> <span class="small">조사·라벨은 그대로, Claude 없이 바로 (자막·인트로는 다시 만들어야 해요)</span></p>' : ''}</div>${ep ? `<div data-keep-id="stpv-${esc(ep.ep)}" id="plStPrev" data-ep="${esc(ep.ep)}"></div>` : ''}` : '',
-      desc: !lookOk ? '스타일을 고르면 열려요.' : (sport ? 'Claude 가 경기·선수·기록을 조사하고(A·B 등급 사실만), 위 2줄 제목(인트로 후크)·선수 라벨·점수 팝업·기술 동그라미를 정해서 고른 스타일로 입혀요.' : 'Claude 가 화자·발언·배경을 조사하고(A·B 등급 사실만), 위 2줄 제목(인트로 후크)·화자 라벨을 정해서 고른 스타일로 입혀요.'),
+      desc: !lookOk ? '스타일을 고르면 열려요.' : (sport ? 'AI가 경기·선수·기록을 조사하고(A·B 등급 사실만), 위 2줄 제목(인트로 후크)·선수 라벨·점수 팝업·기술 동그라미를 정해서 고른 스타일로 입혀요.' : 'AI가 화자·발언·배경을 조사하고(A·B 등급 사실만), 위 2줄 제목(인트로 후크)·화자 라벨을 정해서 고른 스타일로 입혀요.'),
       btn: () => runIn(ST) ? '실행 멈춤' : styDone ? '다시 입히기' : '스타일 입히기',
       attrs: stopOr(ST, 'data-ya-steps="aistyle"'), cls: runIn(ST) ? 'danger' : '',
       disabled: () => off || !lookOk || !cutDone || busyElse(ST),
@@ -2039,7 +2039,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
     // ⑤ 동그라미 고치기: 스타일을 입힌 뒤 기술 동그라미 자리·크기·이름표·시간을 직접 고치고 Claude 없이 다시 그리기 (안 고쳐도 다음 단계로)
     const cMk = card(4, {
       body: () => styDone && sport ? (true ? (runnerApi >= 48 ? '<div class="mk" id="plMk" data-keep-id="mk"></div>' : '<p class="small">맥 실행기를 업데이트하면 동그라미를 직접 옮기고 이름표 글을 고칠 수 있어요.</p>') : '') : '',
-      desc: !styDone ? '스타일을 입히면 열려요.' : !sport ? '이 스타일에는 기술 동그라미가 없어요. 다음 단계로 넘어가세요.' : '스타일을 입힐 때 Claude 가 넣은 기술 동그라미를 직접 옮기고, 크기·이름표·나오는 시간을 고쳐요. 고칠 게 없으면 다음 단계로 넘어가세요.',
+      desc: !styDone ? '스타일을 입히면 열려요.' : !sport ? '이 스타일에는 기술 동그라미가 없어요. 다음 단계로 넘어가세요.' : '스타일을 입힐 때 AI가 넣은 기술 동그라미를 직접 옮기고, 크기·이름표·나오는 시간을 고쳐요. 고칠 게 없으면 다음 단계로 넘어가세요.',
       hideBtn: () => true,
       disabled: () => off || !styDone,
       isDone: () => styDone,
@@ -2053,7 +2053,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
       const rows = [...d.speech.map(x => [x.s, x.e, 'sp', x.en, x.ko]), ...d.ai.map(q => [q[0], q[1], 'ai', '', q[2]]), ...d.mine.map(q => [q[0], q[1], 'my', '', q[2]])].sort((a, b) => a[0] - b[0]);
       const tag = { sp: '원문', ai: 'AI 해설·후크', my: '내 자막' };
       return `<details class="pl-peek" open><summary>자막 목록 ${rows.length}줄 (완성 영상 시각)</summary><table class="pl-subt" style="width:100%;font-size:13px;border-collapse:collapse"><thead><tr><th style="text-align:left">시각</th><th style="text-align:left">종류</th><th style="text-align:left">영어 원문</th><th style="text-align:left">한국어 / 자막</th></tr></thead><tbody>${rows.map(r => `<tr style="border-top:1px solid var(--line)"><td style="white-space:nowrap;padding:4px 6px 4px 0">${fmtT(r[0])}-${fmtT(r[1])}</td><td style="white-space:nowrap;padding-right:6px">${tag[r[2]]}</td><td style="color:var(--muted)">${esc(r[3] || '')}</td><td>${esc(String(r[4] || '').replace(/\\n|\n/g, ' / '))}</td></tr>`).join('')}</tbody></table></details>`; };
-    // 자막: ① 기술 설명 자막 (Claude 가 기술·하이라이트를 하나하나) ② 영상 음성 자막 (영상 속 말 그대로) · 각각 한국어 / 영어 / 한+영
+    // 자막: ① 기술 설명 자막 (AI가 기술·하이라이트를 하나하나) ② 영상 음성 자막 (영상 속 말 그대로) · 각각 한국어 / 영어 / 한+영
     const LANGS = [['ko', '한국어'], ['en', '영어'], ['both', '한국어 + 영어']];
     const radios = (lk, list, label) => `<div role="radiogroup" aria-label="${label}" style="display:flex;gap:6px;flex-wrap:wrap">${list.map(([v, l]) => `<label class="pl-chip ${SO[lk] === v ? 'on' : ''}" style="cursor:pointer"><input type="radio" name="plSub_${lk}" data-pl-sub="${lk}" value="${v}" ${SO[lk] === v ? 'checked' : ''} style="margin-right:5px">${l}</label>`).join('')}</div>`;
     // 자막 모양: MAT STORY 브랜드 4개 (스타일 기본 + 시리즈 3색). 실행기 ai.mjs CAP_STYLES 와 같은 값
@@ -2114,7 +2114,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
     const c5 = card(7, {
       body: () => styDone ? `${ytBrandStyles(ep, off || busyElse(BR) || runIn(BR))}<div class="pl-ya-form">${brIn('i1', '인트로 첫 줄 <span class="small">(짧은 도발 · 10자 안팎)</span>', '예: 이 아저씨 누군데')}${brIn('i2', '인트로 둘째 줄 <span class="small">(크게 · [[단어]] 는 강조)</span>', '예: 아무도 [[못 버텨]]')}
         ${brIn('o1', '아웃트로 첫 줄 <span class="small">(여운·반전·질문)</span>', '예: 다음은 누가 버틸까?')}${brIn('o2', '아웃트로 둘째 줄 <span class="small">(다음 편 떡밥)</span>', '예: 2탄 바로 간다')}${brIn('cta', '구독 유도 한 줄 <span class="small">(14자 안팎)</span>', '예: 구독하고 다음 기술 보기')}</div>
-        <p class="small">${brOk ? '비운 칸은 전에 만든 글 그대로, 처음이면 Claude 가 써요. 이미 만든 뒤 글만 바꾸면 Claude 없이 바로 다시 그려요.' : '실행기를 업데이트하면 직접 쓸 수 있어요.'}</p>
+        <p class="small">${brOk ? '비운 칸은 전에 만든 글 그대로, 처음이면 AI가 써요. 이미 만든 뒤 글만 바꾸면 Claude 없이 바로 다시 그려요.' : '실행기를 업데이트하면 직접 쓸 수 있어요.'}</p>
         ${ep ? `<div data-keep-id="brpv-${esc(ep.ep)}" id="plBrPrev" data-ep="${esc(ep.ep)}"></div>` : ''}` : '',
       desc: !styDone ? '스타일을 입히면 열려요.' : `채널 로고가 들어간 인트로·아웃트로를 따로 만들어 본편 앞뒤에 붙여요 (로고 파일이 없으면 글자만). 인트로는 스크롤을 멈추게 하는 한 방, 아웃트로는 다시 보게·구독하게 만드는 한 방.`,
       btn: () => runIn(BR) ? '실행 멈춤' : brDone ? '다시 만들기' : '인트로·아웃트로 만들기',
@@ -2125,7 +2125,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
     });
     const TH = ['aithumb'], thDone = ok('aithumb'), thImg = out('aithumb', '편집/AI썸네일.jpg');
     const TT = ytThumbDraft(ep);
-    // 썸네일 카피 추천 (Claude 가 이 영상을 보고 위/아래 카피 후보 여러 개 · 눌러서 칸에 넣기)
+    // 썸네일 카피 추천 (AI가 이 영상을 보고 위/아래 카피 후보 여러 개 · 눌러서 칸에 넣기)
     const thIdeas = () => { if (!ep || runnerApi < 45) return ''; const I = ep.thumbIdeas, busy = TCI.busy[ep.ep], err = TCI.err[ep.ep], lang = (typeof ytChTarget === 'function' && ytChTarget(ep.channel).lang) || 'both';
       const red = t => esc(t).replace(/\s*\/\s*/g, ' / ').replace(/\[\[(.+?)\]\]/g, '<span style="color:#ff5a5a">$1</span>');
       const card = (x, i) => `<div style="border:1px solid var(--line);border-radius:10px;padding:10px 12px;display:grid;gap:4px">
@@ -2133,12 +2133,12 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
           ${x.en_top ? `<div class="small" style="margin-top:2px">EN · <b>${red(x.en_top)}</b> — ${esc(x.en_bot)}</div>` : ''}${x.why ? `<div class="small" style="opacity:.7">${esc(x.why)}</div>` : ''}
           <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px"><button type="button" class="btn" data-pl-thuse="${i}" data-l="ko">이거 쓰기</button>${x.en_top ? `<button type="button" class="btn ghost" data-pl-thuse="${i}" data-l="en">영어판 쓰기</button>` : ''}</div></div>`;
       return `<div style="border:1px solid var(--line);border-radius:12px;padding:12px;margin:0 0 12px">
-        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b>✨ 카피 추천</b><span class="small">이 영상의 장면·자막·조사를 보고 Claude 가 각도가 다른 후보를 뽑아요 (1~3분). 누르면 아래 칸에 들어가요.</span></div>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b>✨ 카피 추천</b><span class="small">이 영상의 장면·자막·조사를 보고 AI가 각도가 다른 후보를 뽑아요 (1~3분). 누르면 아래 칸에 들어가요.</span></div>
         <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap"><input class="pl-input" id="plThNote" style="flex:1;min-width:200px" maxlength="300" placeholder="원하는 방향 (선택) · 예: 직장인 시점으로, 더 도발적으로" value="${esc(TCI.note[ep.ep] || '')}"><button type="button" class="btn primary" data-pl-thidea ${busy || runIn(TH) || busyElse(TH) ? 'disabled' : ''}>${busy ? '뽑는 중… (1~3분)' : I ? '다시 추천 받기' : '추천 받기'}</button></div>
         ${err ? `<p class="pl-error">${esc(err)}</p>` : ''}${I && I.ideas ? `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px;margin-top:10px">${I.ideas.map(card).join('')}</div><p class="small" style="margin:6px 0 0">언어: ${lang === 'ko' ? '한국어' : lang === 'en' ? '영어' : '한국어 + 영어판'} (채널 머리글의 자막 언어)</p>` : ''}</div>`; };
     const c6 = card(8, {
-      body: () => cutDone ? `${ytThumbScenes(ep, off || runIn(TH) || busyElse(TH))}${thIdeas()}<div class="pl-ya-form"><label>상단 카피 직접 쓰기 <span class="small">(비우면 Claude 가 써요 · 큰 노랑 글씨, [[단어]] 는 빨강)</span><input class="pl-input" id="plThTop" data-pl-th="top" maxlength="30" placeholder="예: 금메달이 잡았다" value="${esc(TT.top)}"></label>
-        <label>하단 카피 직접 쓰기 <span class="small">(비우면 Claude 가 써요 · 흰 글씨, 빨강/파랑 띠)</span><input class="pl-input" id="plThBot" data-pl-th="bot" maxlength="40" placeholder="예: 도발했다가 1초 만에 넘어갔다" value="${esc(TT.bot)}"></label>
+      body: () => cutDone ? `${ytThumbScenes(ep, off || runIn(TH) || busyElse(TH))}${thIdeas()}<div class="pl-ya-form"><label>상단 카피 직접 쓰기 <span class="small">(비우면 AI가 써요 · 큰 노랑 글씨, [[단어]] 는 빨강)</span><input class="pl-input" id="plThTop" data-pl-th="top" maxlength="30" placeholder="예: 금메달이 잡았다" value="${esc(TT.top)}"></label>
+        <label>하단 카피 직접 쓰기 <span class="small">(비우면 AI가 써요 · 흰 글씨, 빨강/파랑 띠)</span><input class="pl-input" id="plThBot" data-pl-th="bot" maxlength="40" placeholder="예: 도발했다가 1초 만에 넘어갔다" value="${esc(TT.bot)}"></label>
         ${ep && (ep.brandLook || {}).thumb === 'poster' ? (() => { Object.values(TF_KO).forEach(f => tfLoad(f.file || f.css)); Object.values(TF_EN).forEach(f => tfLoad(f.css)); const ok = runnerApi >= 44, chips = (k, list, sample) => `<div role="radiogroup" style="display:flex;gap:6px;flex-wrap:wrap">${Object.entries(list).map(([v, f]) => `<label class="pl-chip ${TT[k] === v ? 'on' : ''}" style="cursor:pointer;display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:6px 10px"><input type="radio" name="plTh_${k}" data-pl-th="${k}" value="${v}" ${TT[k] === v ? 'checked' : ''} ${ok ? '' : 'disabled'} style="position:absolute;opacity:0"><span style="font-family:${esc(k === 'font' ? tfFamily(f, { family: '' }) : (f.family || "'Pretendard'") + ',sans-serif')};font-weight:${k === 'font' ? f.weight : 900};font-size:20px;line-height:1.1">${sample}</span><span class="small">${esc(f.name)}</span></label>`).join('')}</div>`;
           return `<div style="grid-column:1/-1"><b>제목 글꼴 · 한글</b> <span class="small">(고르면 바로 미리보기에. 다음 썸네일에도 기억해요)</span>${chips('font', TF_KO, '전설의 방어')}
             <p style="margin:10px 0 4px"><b>제목 글꼴 · 영어</b> <span class="small">(영문·숫자만 이 글꼴, 한글은 위 글꼴로)</span></p>${chips('fontEn', TF_EN, 'THE WALL 20')}
@@ -2158,7 +2158,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
     });
     const dl = p => { const o = out('aibrand', p) || out('aisubs', p) || out('aistyle', p) || out('aithumb', p); return o ? `<a class="btn ghost ya-file" href="${RUNNER}/file?ep=${encodeURIComponent(ep.ep)}&path=${encodeURIComponent(o.path)}&dl=1">${esc(p.replace('편집/AI', '').replace(/\.(mp4|jpg)$/, ''))} 내려받기 ⬇</a>` : ''; };
     const fin = out('aibrand', '편집/AI최종.mp4');
-    // ⑦ 업로드: Claude 가 쓴 제목 3안(한국어 + 영어판)·설명란·고정 댓글·태그를 칸마다 복사 → YouTube Studio 에 붙여 넣기
+    // ⑦ 업로드: AI가 쓴 제목 3안(한국어 + 영어판)·설명란·고정 댓글·태그를 칸마다 복사 → YouTube Studio 에 붙여 넣기
     const UP = ['aiupload'], upOk = runnerApi >= 59, U = ep && ep.upload, upDone = ok('aiupload') && !!U;
     const cp = (id, val, rows) => `<div style="display:flex;gap:6px;align-items:flex-start">${rows ? `<textarea class="pl-input" id="${id}" readonly rows="${rows}" style="flex:1;font-size:14px;line-height:1.5">${esc(val)}</textarea>` : `<input class="pl-input" id="${id}" readonly value="${esc(val)}" style="flex:1">`}<button type="button" class="btn" data-up-copy="${id}">복사</button></div>`;
     const upBody = () => !U ? '' : `<div class="pl-ya-form" style="display:grid;gap:12px">
@@ -2171,7 +2171,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
         <p class="small">Studio 에서: 제목 칸 → 설명 칸 → 썸네일 업로드 → 공개 후 고정 댓글. 출처·사용 구간은 실행기가 자동으로 넣어요.</p></div>`;
     const c7 = card(9, {
       body: () => fin ? (upOk ? memoBox('aiupload', '설명란') : '') + upBody() : '',
-      desc: !fin ? '인트로·아웃트로까지 끝나면 열려요.' : !upOk ? '실행기를 업데이트하면 Claude 가 제목·설명란을 써 줘요. 지금은 최종본과 썸네일만 내려받을 수 있어요.' : upDone ? '복사해서 YouTube Studio 에 붙여 넣으세요. 영상·썸네일도 아래에서 받을 수 있어요.' : 'Claude 가 이 영상의 장면·자막·썸네일을 보고 제목 3안(한국어 + 영어판), 설명란, 해시태그, 고정 댓글을 써요 (1~2분). 출처와 사용 구간은 자동으로 들어가요.',
+      desc: !fin ? '인트로·아웃트로까지 끝나면 열려요.' : !upOk ? '실행기를 업데이트하면 AI가 제목·설명란을 써 줘요. 지금은 최종본과 썸네일만 내려받을 수 있어요.' : upDone ? '복사해서 YouTube Studio 에 붙여 넣으세요. 영상·썸네일도 아래에서 받을 수 있어요.' : 'AI가 이 영상의 장면·자막·썸네일을 보고 제목 3안(한국어 + 영어판), 설명란, 해시태그, 고정 댓글을 써요 (1~2분). 출처와 사용 구간은 자동으로 들어가요.',
       btn: () => runIn(UP) ? '실행 멈춤' : upDone ? '다시 쓰기' : '제목·설명란 만들기',
       attrs: stopOr(UP, 'data-ya-steps="aiupload"'), cls: runIn(UP) ? 'danger' : '',
       hideBtn: () => !fin || !upOk,
