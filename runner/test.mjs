@@ -955,6 +955,47 @@ try {
     const up = await fetch(`${B}/fxpic?ep=${encodeURIComponent(ep)}&name=me.png`, { method: 'POST', body: PNG }), u = await up.json();
     assert.equal(up.status, 200, JSON.stringify(u)); assert.match(u.f, /^편집\/사진\/p_\w+\.png$/);
   });
+  await check('최종 효과 밈 넣기: 움직이는 밈(mp4)이 구간 동안 되풀이 · 밈 소리 섞임 · 스티커 · GIF 업로드 → mp4+표지 · 밈 서랍(/memesave·/memes·/memefile·/memeuse)', async () => {
+    const { picsClean, picFilter, picAudio } = await import('./ai.mjs');
+    const c = picsClean([{ f: '편집/사진/m.mp4', a: 0.5, b: 2.5, mode: 'sticker' }, { f: '편집/사진/n.mp4', a: 3, b: 4, snd: false }, { f: '편집/사진/x.gif', a: 1, b: 2 }], 4);
+    assert.equal(c.length, 2); assert.deepEqual([c[0].mode, c[0].snd, c[1].snd], ['sticker', true, false]);
+    const D = path.join(tmp, 'memes'); fs.mkdirSync(D, { recursive: true });
+    await run(FFMPEG, ['-hide_banner', '-loglevel', 'error', '-y', '-f', 'lavfi', '-i', 'color=c=0x204060:s=1080x1920:r=30:d=4', '-f', 'lavfi', '-i', 'anullsrc=r=48000:cl=stereo', '-t', '4', '-c:v', 'libx264', '-preset', 'ultrafast', '-pix_fmt', 'yuv420p', '-c:a', 'aac', path.join(D, 'base.mp4')]);
+    await run(FFMPEG, ['-hide_banner', '-loglevel', 'error', '-y', '-f', 'lavfi', '-i', 'color=c=0x00ff00:s=400x400:r=30:d=1', '-f', 'lavfi', '-i', 'sine=f=440:r=48000:d=1', '-c:v', 'libx264', '-preset', 'ultrafast', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-ac', '2', path.join(D, 'm.mp4')]);
+    const pics = [{ ...c[0], x: 540, y: 900, file: path.join(D, 'm.mp4') }], pf = picFilter(pics, { vy: 470, vh: 970 }, 1, 'pv0');
+    assert.equal(pf.auds.length, 1);
+    await run(FFMPEG, ['-hide_banner', '-loglevel', 'error', '-y', '-i', path.join(D, 'base.mp4'), ...pf.inputs, '-filter_complex', ['[0:v]null[pv0]', ...pf.chains, `[${pf.out}]null[vo]`].join(';') + picAudio(pf.auds, '0:a', 'ao'),
+      '-map', '[vo]', '-map', '[ao]', '-t', '4', '-c:v', 'libx264', '-preset', 'ultrafast', '-c:a', 'aac', path.join(D, 'out.mp4')]);
+    const px = async (t, x, y) => { const f = path.join(D, `p${t}.raw`); await run(FFMPEG, ['-hide_banner', '-loglevel', 'error', '-y', '-ss', String(t), '-i', path.join(D, 'out.mp4'), '-frames:v', '1', '-vf', `crop=4:4:${x}:${y},scale=1:1`, '-f', 'rawvideo', '-pix_fmt', 'rgb24', f]); return [...fs.readFileSync(f)]; };
+    const green = v => v[1] > 180 && v[0] < 80 && v[2] < 80, base = v => Math.abs(v[0] - 0x20) < 20 && Math.abs(v[2] - 0x60) < 20;
+    assert.ok(green(await px(1.0, 540, 900)), '스티커: 밈이 보여요'); assert.ok(green(await px(2.2, 540, 900)), '밈(1초)보다 구간이 길면 되풀이');
+    assert.ok(base(await px(1.0, 540, 600)), '스티커: 테두리 없음 (밈 바깥은 그대로)'); assert.ok(base(await px(2.8, 540, 900)), '구간이 끝나면 사라져요');
+    const pcm = path.join(D, 'a.raw'); await run(FFMPEG, ['-hide_banner', '-loglevel', 'error', '-y', '-i', path.join(D, 'out.mp4'), '-ac', '1', '-ar', '8000', '-f', 's16le', pcm]);
+    const S = new Int16Array(fs.readFileSync(pcm).buffer.slice(0)), rms = (a, b) => { let t = 0, n = 0; for (let i = Math.round(a * 8000); i < Math.round(b * 8000); i++) { t += S[i] * S[i]; n++; } return Math.sqrt(t / n); };
+    assert.ok(rms(0.7, 2.3) > 1000, '밈 소리가 들려요 ' + rms(0.7, 2.3)); assert.ok(rms(3, 3.8) < 100, '구간 밖은 조용 ' + rms(3, 3.8));
+    // 업로드: 움직이는 GIF → mp4 + 표지, 한 장짜리 GIF → png
+    await waitIdle();
+    const ep = (await J('/status')).d.episodes[0].ep, E = enc => `${B}${enc}`, epQ = encodeURIComponent(ep);
+    await run(FFMPEG, ['-hide_banner', '-loglevel', 'error', '-y', '-f', 'lavfi', '-i', 'testsrc=s=160x120:r=10:d=0.6', path.join(D, 'm.gif')]);
+    await run(FFMPEG, ['-hide_banner', '-loglevel', 'error', '-y', '-f', 'lavfi', '-i', 'color=c=red:s=64x64', '-frames:v', '1', path.join(D, 'one.gif')]);
+    const g = await (await fetch(E(`/fxpic?ep=${epQ}&name=m.gif`), { method: 'POST', body: fs.readFileSync(path.join(D, 'm.gif')) })).json();
+    assert.match(g.f || '', /^편집\/사진\/p_\w+\.mp4$/, JSON.stringify(g)); assert.equal(g.vid, true); assert.equal(g.snd, false); assert.ok(g.len >= 0.4 && g.len <= 0.8, 'len ' + g.len);
+    const epDir = path.join(tmp, 'data', ep); assert.ok(fs.existsSync(path.join(epDir, g.f.replace(/\.mp4$/, '.jpg'))), '표지 jpg');
+    assert.ok(/Audio:/.test((await probe(path.join(epDir, g.f))).raw), '소리 없는 밈도 무음 소리 길이 있어야 섞을 수 있어요');
+    const o = await (await fetch(E(`/fxpic?ep=${epQ}&name=one.gif`), { method: 'POST', body: fs.readFileSync(path.join(D, 'one.gif')) })).json();
+    assert.match(o.f || '', /^편집\/사진\/p_\w+\.png$/, JSON.stringify(o));
+    // 밈 서랍
+    const sv = await (await fetch(E(`/memesave?ep=${epQ}&f=${encodeURIComponent(g.f)}&name=${encodeURIComponent('웃긴 짤.gif')}`), { method: 'POST' })).json();
+    assert.equal(sv.name, '웃긴 짤.mp4', JSON.stringify(sv)); assert.ok(fs.existsSync(path.join(tmp, 'home', '밈', '웃긴 짤.mp4')));
+    const sv2 = await (await fetch(E(`/memesave?ep=${epQ}&f=${encodeURIComponent(g.f)}&name=${encodeURIComponent('웃긴 짤')}`), { method: 'POST' })).json(); assert.equal(sv2.name, '웃긴 짤 2.mp4');
+    assert.equal((await fetch(E(`/memesave?ep=${epQ}&f=${encodeURIComponent('../state.json')}`), { method: 'POST' })).status, 404);
+    const ml = (await J('/memes')).d; assert.ok(ml.list.some(x => x.name === '웃긴 짤.mp4' && x.kind === 'vid'), JSON.stringify(ml));
+    const mf = await fetch(E(`/memefile?name=${encodeURIComponent('웃긴 짤.mp4')}`)); assert.equal(mf.status, 200); assert.equal(mf.headers.get('content-type'), 'video/mp4');
+    assert.equal((await fetch(E(`/memefile?name=${encodeURIComponent('../../data')}`))).status, 400);
+    const mu = await (await fetch(E(`/memeuse?ep=${epQ}&name=${encodeURIComponent('웃긴 짤.mp4')}`), { method: 'POST' })).json();
+    assert.match(mu.f || '', /^편집\/사진\/p_\w+\.mp4$/, JSON.stringify(mu)); assert.notEqual(mu.f, g.f);
+    assert.equal((await fetch(E(`/memeuse?ep=${epQ}&name=nope.gif`), { method: 'POST' })).status, 404);
+  });
   await check('유튜브 초기화(/reset): 돌고 있으면 409로 아무것도 안 옮기고, 아니면 에피소드·하이라이트를 휴지통 한 폴더로 (+ 재시작해도 비어 있음)', async () => {
     await waitIdle();
     const trash = path.join(tmp, 'trash'), dataDir = path.join(tmp, 'data'), before = (await J('/status')).d.episodes.map(x => x.ep).sort();

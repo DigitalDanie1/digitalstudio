@@ -1584,39 +1584,56 @@ ${ev.join('\n')}
 // ---------- 사진 넣기 (최종 효과 단계, E.s.pics = [{f, a, b, mode, x, y, s}] 완성 화면 초·1080x1920 좌표) ----------
 // mode: card 카드(흰 폴라로이드 테두리·빨간 테이프·살짝 기울임, 아래에서 톡 올라옴, x·y = 가운데, s = 너비) · full 꽉 채우기(경기 화면 칸을 덮고 천천히 확대)
 //       fit 통째로(잘리지 않게 다 보이고 뒤는 같은 사진을 흐리게 — 기사·표 캡처용) · top 위 절반(경기 화면 위쪽 반을 덮고 아래는 경기 그대로)
+//       sticker 스티커(테두리 없이 그대로 — 배경 뺀 png·밈 짤용, 카드처럼 톡 올라옴)
+// 밈(움직이는 짤): 편집/사진/p_*.mp4 (GIF·짧은 영상을 올리면 mp4 로 바꿔 둠) — 구간이 더 길면 되풀이, snd 면 밈 소리도 섞고 그동안 원래 소리는 작게
 // 자막·제목·동그라미(ASS)보다 아래 층이라 사진이 글자를 가리지 않아요
-export const PIC_MODES = ['card', 'full', 'fit', 'top'];
+export const PIC_MODES = ['card', 'full', 'fit', 'top', 'sticker'];
+export const PIC_NAMES = { card: '카드', full: '꽉 채우기', fit: '통째로', top: '위 절반', sticker: '스티커' };
 export const PIC_DIR = '편집/사진';
 export function picsClean(list, d) {
   const n = (v, lo, hi, df) => Number.isFinite(+v) ? Math.min(hi, Math.max(lo, +v)) : df;
-  return (Array.isArray(list) ? list : []).filter(p => p && /^편집\/사진\/[\w.-]+\.(jpg|png)$/.test(String(p.f || ''))).slice(0, 12).map(p => {
-    const a = r1(n(p.a, 0, Math.max(0, d - 0.3), 0)), b = r1(n(p.b, a + 0.3, d, a + 2));
-    return { f: String(p.f), a, b, mode: PIC_MODES.includes(p.mode) ? p.mode : 'card', x: Math.round(n(p.x, 0, W, W / 2)), y: Math.round(n(p.y, 0, H, H / 2)), s: Math.round(n(p.s, 160, 1000, 560) / 2) * 2 };
+  return (Array.isArray(list) ? list : []).filter(p => p && /^편집\/사진\/[\w.-]+\.(jpg|png|mp4)$/.test(String(p.f || ''))).slice(0, 12).map(p => {
+    const a = r1(n(p.a, 0, Math.max(0, d - 0.3), 0)), b = r1(n(p.b, a + 0.3, d, a + 2)), vid = /\.mp4$/.test(p.f);
+    return { f: String(p.f), a, b, mode: PIC_MODES.includes(p.mode) ? p.mode : 'card', x: Math.round(n(p.x, 0, W, W / 2)), y: Math.round(n(p.y, 0, H, H / 2)), s: Math.round(n(p.s, 160, 1000, 560) / 2) * 2, ...(vid ? { snd: p.snd !== false } : {}) };
   }).filter(p => p.b - p.a >= 0.3).sort((p, q) => p.a - q.a);
 }
 // 사진마다 -loop 입력 하나 + 그 사진 구간에만 얹는 overlay. inLab = 지금까지의 화면 라벨, idx0 = 첫 사진 입력 번호
 export function picFilter(pics, lay, idx0, inLab) {
   const vx = lay.vx || 0, vw = lay.vw || W, vy = lay.vy, vh = lay.vh, ev = v => Math.round(v / 2) * 2;
-  const inputs = [], chains = []; let cur = inLab;
+  const inputs = [], chains = [], auds = []; let cur = inLab;
   pics.forEach((p, k) => {
-    const dur = r1(p.b - p.a), i = idx0 + k, q = `pq${k}`, nx = `pv${k + 1}`;
-    inputs.push('-loop', '1', '-framerate', '30', '-t', String(dur), '-i', p.file);
+    const dur = r1(p.b - p.a), i = idx0 + k, q = `pq${k}`, nx = `pv${k + 1}`, vid = /\.mp4$/i.test(p.file);
+    if (vid) { inputs.push('-stream_loop', '-1', '-t', String(dur), '-i', p.file); if (p.snd && p.aud !== false) auds.push({ i, a: p.a, dur }); }
+    else inputs.push('-loop', '1', '-framerate', '30', '-t', String(dur), '-i', p.file);
+    const src = vid ? `[${i}:v]fps=30,setpts=PTS-STARTPTS,` : `[${i}:v]`;
     const tail = `format=rgba,fade=t=in:st=0:d=0.18:alpha=1,fade=t=out:st=${r1(Math.max(0, dur - 0.15))}:d=0.15:alpha=1,setpts=PTS+${p.a}/TB`;
     let x = vx, y = vy, extra = '';
-    if (p.mode === 'full') chains.push(`[${i}:v]scale=${vw * 2}:${vh * 2}:force_original_aspect_ratio=increase,crop=${vw * 2}:${vh * 2},setsar=1,zoompan=z='1+0.08*on/${Math.max(1, Math.round(dur * 30))}':x='iw/2-iw/zoom/2':y='ih/2-ih/zoom/2':d=1:s=${vw}x${vh}:fps=30,${tail}[${q}]`);
-    else if (p.mode === 'fit') chains.push(`[${i}:v]setsar=1,split[${q}a][${q}b]`, `[${q}a]scale=${vw}:${vh}:force_original_aspect_ratio=increase,crop=${vw}:${vh},boxblur=24:2,eq=brightness=-0.18[${q}c]`, `[${q}b]scale=${vw - 60}:${vh - 60}:force_original_aspect_ratio=decrease,scale=trunc(iw/2)*2:trunc(ih/2)*2[${q}d]`, `[${q}c][${q}d]overlay=(W-w)/2:(H-h)/2,${tail}[${q}]`);
-    else if (p.mode === 'top') { const hh = ev(vh / 2); chains.push(`[${i}:v]scale=${vw}:${hh}:force_original_aspect_ratio=increase,crop=${vw}:${hh},setsar=1,drawbox=x=0:y=ih-8:w=iw:h=8:color=0xD3242E:t=fill,${tail}[${q}]`); }
-    else {   // 카드
+    if (p.mode === 'full') chains.push(vid ? `${src}scale=${vw}:${vh}:force_original_aspect_ratio=increase,crop=${vw}:${vh},setsar=1,${tail}[${q}]` : `${src}scale=${vw * 2}:${vh * 2}:force_original_aspect_ratio=increase,crop=${vw * 2}:${vh * 2},setsar=1,zoompan=z='1+0.08*on/${Math.max(1, Math.round(dur * 30))}':x='iw/2-iw/zoom/2':y='ih/2-ih/zoom/2':d=1:s=${vw}x${vh}:fps=30,${tail}[${q}]`);
+    else if (p.mode === 'fit') chains.push(`${src}setsar=1,split[${q}a][${q}b]`, `[${q}a]scale=${vw}:${vh}:force_original_aspect_ratio=increase,crop=${vw}:${vh},boxblur=24:2,eq=brightness=-0.18[${q}c]`, `[${q}b]scale=${vw - 60}:${vh - 60}:force_original_aspect_ratio=decrease,scale=trunc(iw/2)*2:trunc(ih/2)*2[${q}d]`, `[${q}c][${q}d]overlay=(W-w)/2:(H-h)/2,${tail}[${q}]`);
+    else if (p.mode === 'top') { const hh = ev(vh / 2); chains.push(`${src}scale=${vw}:${hh}:force_original_aspect_ratio=increase,crop=${vw}:${hh},setsar=1,drawbox=x=0:y=ih-8:w=iw:h=8:color=0xD3242E:t=fill,${tail}[${q}]`); }
+    else if (p.mode === 'sticker') {   // 스티커: 테두리 없이 (png 투명 그대로)
+      chains.push(`${src}scale=${p.s}:1100:force_original_aspect_ratio=decrease,scale=trunc(iw/2)*2:trunc(ih/2)*2,setsar=1,${tail}[${q}]`);
+      x = `'${p.x}-w/2'`; y = `'${p.y}-h/2+60*pow(max(0,1-(t-${p.a})/0.22),2)'`; extra = ':eval=frame';
+    } else {   // 카드
       const ang = (k % 2 ? 1 : -1) * 0.05;
-      chains.push(`[${i}:v]scale=${p.s}:1100:force_original_aspect_ratio=decrease,scale=trunc(iw/2)*2:trunc(ih/2)*2,setsar=1,pad=iw+28:ih+28:14:14:white,pad=iw+6:ih+6:3:3:black,format=rgba,drawbox=x=iw/2-70:y=0:w=140:h=30:color=0xD3242E@0.92:t=fill,rotate=${ang}:c=none:ow=rotw(${ang}):oh=roth(${ang}),${tail}[${q}]`);
+      chains.push(`${src}scale=${p.s}:1100:force_original_aspect_ratio=decrease,scale=trunc(iw/2)*2:trunc(ih/2)*2,setsar=1,pad=iw+28:ih+28:14:14:white,pad=iw+6:ih+6:3:3:black,format=rgba,drawbox=x=iw/2-70:y=0:w=140:h=30:color=0xD3242E@0.92:t=fill,rotate=${ang}:c=none:ow=rotw(${ang}):oh=roth(${ang}),${tail}[${q}]`);
       x = `'${p.x}-w/2'`; y = `'${p.y}-h/2+60*pow(max(0,1-(t-${p.a})/0.22),2)'`; extra = ':eval=frame';
     }
     chains.push(`[${cur}][${q}]overlay=x=${x}:y=${y}:eof_action=pass${extra}[${nx}]`);
     cur = nx;
   });
-  return { inputs, chains, out: cur };
+  return { inputs, chains, out: cur, auds };
 }
-const picsOf = (E, d) => picsClean(E.s.pics, d).map(p => ({ ...p, file: E.p(p.f) })).filter(p => exists(p.file));
+// 밈 소리: 밈마다 그 구간에만 깔고, 그동안 원래 소리(목소리·BGM)는 35% 로 줄여요. afIn = 지금까지 소리 라벨
+export function picAudio(auds, afIn, out) {
+  if (!auds.length) return `;[${afIn}]anull[${out}]`;
+  const duck = auds.map(m => `between(t,${m.a},${r1(m.a + m.dur)})`).join('+');
+  return `;[${afIn}]volume=0.35:enable='${duck}'[pmd]` + auds.map((m, k) => `;[${m.i}:a]atrim=0:${m.dur},asetpts=PTS-STARTPTS,aformat=sample_rates=48000:channel_layouts=stereo,afade=t=in:d=0.04,afade=t=out:st=${r1(Math.max(0, m.dur - 0.15))}:d=0.15,adelay=${Math.round(m.a * 1000)}:all=1[pma${k}]`).join('')
+    + `;[pmd]${auds.map((m, k) => `[pma${k}]`).join('')}amix=inputs=${auds.length + 1}:duration=first:normalize=0[${out}]`;
+}
+const picsOf = async (E, d) => { const L = picsClean(E.s.pics, d).map(p => ({ ...p, file: E.p(p.f) })).filter(p => exists(p.file));
+  for (const p of L) if (p.snd) p.aud = (await probe(p.file).catch(() => ({}))).hasAudio === true;
+  return L; };
 
 async function render(E, ctx, st, plan, fin, outRel) {
   const info = source(E), lay = layOf(st);
@@ -1668,14 +1685,15 @@ async function render(E, ctx, st, plan, fin, outRel) {
     ctx.log(`흑백 장면 ${GR.map(g => `${r1(g[0])}~${r1(g[1])}초`).join(', ')}${keep.length ? ` · 하이라이트 ${keep.length}곳은 컬러로` : ''}`);
   }
   // 사진 넣기: 경기 화면 위·글자(ASS) 아래. 입력 번호는 덧그림 다음
-  const PICS = picsOf(E, d), pf = picFilter(PICS, lay, li + ovs.length, 'pv0');
-  if (PICS.length) ctx.log(`사진 ${PICS.length}장: ${PICS.map(p => `${r1(p.a)}~${r1(p.b)}초 ${({ card: '카드', full: '꽉 채우기', fit: '통째로', top: '위 절반' })[p.mode]}`).join(', ')}`);
+  const PICS = await picsOf(E, d), pf = picFilter(PICS, lay, li + ovs.length, 'pv0');
+  if (PICS.length) ctx.log(`사진·밈 ${PICS.length}개: ${PICS.map(p => `${r1(p.a)}~${r1(p.b)}초 ${/\.mp4$/.test(p.f) ? '밈 ' : ''}${PIC_NAMES[p.mode]}${p.snd && p.aud ? '+소리' : ''}`).join(', ')}`);
   const vfs = [...pre, ...(PICS.length ? [`${g0}null[pv0]`, ...pf.chains, `[${pf.out}]${sub2}[${ovs.length ? 'vs' : 'vo'}]`] : [`${g0}${sub2}[${ovs.length ? 'vs' : 'vo'}]`])];
   ovs.forEach((o, k) => vfs.push(`[${li + k}:v]${o.pre}[o${k}]`, `[${k ? 'c' + (k - 1) : 'vs'}][o${k}]overlay=x=${o.x}:y=${o.y}[${k === ovs.length - 1 ? 'vo' : 'c' + k}]`));
   const vf = vfs.join(';');
   // BGM 도 슬로우 구간에서는 꺼요
   const slowOff = plan.cuts.filter(c => (+c.speed || 1) < 1 && c.out).map(c => `volume=0:enable='between(t,${c.out[0]},${c.out[1]})'`).join(',');
-  const af = bgm ? `;[1:a]volume=${E.s.resub ? 0.1 : 0.22},atrim=0:${d},${slowOff ? slowOff + ',' : ''}afade=t=out:st=${Math.max(0, d - 1.5)}:d=1.5[b];[0:a][b]amix=inputs=2:duration=first:normalize=0[ao]` : ';[0:a]anull[ao]';
+  const af0 = bgm ? `;[1:a]volume=${E.s.resub ? 0.1 : 0.22},atrim=0:${d},${slowOff ? slowOff + ',' : ''}afade=t=out:st=${Math.max(0, d - 1.5)}:d=1.5[b];[0:a][b]amix=inputs=2:duration=first:normalize=0[${pf.auds.length ? 'am' : 'ao'}]` : pf.auds.length ? '' : ';[0:a]anull[ao]';
+  const af = af0 + (pf.auds.length ? picAudio(pf.auds, bgm ? 'am' : '0:a', 'ao') : '');
   ctx.log(`그리는 중 (${st.name}${bgm ? ' · BGM ' + bgm : ' · BGM 없음: ~/Desktop/유투브/소리/BGM 에 넣으면 깔려요'})…`);
   try {
     await ff(['-i', E.p(base), ...(bgm ? ['-stream_loop', '-1', '-i', path.join(bgmDir, bgm)] : []), ...ovs.flatMap(o => ['-i', o.f]), ...pf.inputs, '-filter_complex', vf + af,

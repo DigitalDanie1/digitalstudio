@@ -1589,20 +1589,29 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
   const HL_TOOLS = [['tap', '👆 누르기·옮기기'], ['brush', '🖌 붓으로 더 칠하기'], ['erase', '🧽 지우개']];
   const HL_DUR = [1, 2, 3, 5];
   // 📷 사진 넣기 (최종 효과, 실행기 api 85): 사진을 올리고 → 자막 줄을 누르거나 시간 막대를 끌어 구간을 정하고 → 모양을 골라요
-  const PIC_MODES = [['card', '🃏 카드'], ['full', '⬛ 꽉 채우기'], ['fit', '🖼 통째로'], ['top', '⬒ 위 절반']];
-  const PIC_TIP = { card: '영상 위에 폴라로이드 카드가 툭 올라와요. 화면에서 끌어 옮기고, 크기는 아래 막대로.', full: '경기 화면 칸을 사진으로 꽉 채우고 천천히 확대돼요. 얼굴·장면 사진에 좋아요.', fit: '사진이 잘리지 않게 통째로 보여 줘요. 뒤는 같은 사진을 흐리게 — 기사·표·대진표 캡처에 좋아요.', top: '경기 화면 위쪽 반은 사진, 아래쪽 반은 경기가 그대로 보여요. 말하면서 비교할 때 좋아요.' };
-  const PIC_NAME = { card: '카드', full: '꽉 채우기', fit: '통째로', top: '위 절반' };
+  const PIC_MODES = [['card', '🃏 카드'], ['sticker', '✂️ 스티커'], ['full', '⬛ 꽉 채우기'], ['fit', '🖼 통째로'], ['top', '⬒ 위 절반']];
+  const PIC_TIP = { sticker: '테두리 없이 그대로 톡 올라와요. 배경 지운 png·밈 짤에 좋아요. 화면에서 끌어 옮기고, 크기는 아래 막대로.', card: '영상 위에 폴라로이드 카드가 툭 올라와요. 화면에서 끌어 옮기고, 크기는 아래 막대로.', full: '경기 화면 칸을 사진으로 꽉 채우고 천천히 확대돼요. 얼굴·장면 사진에 좋아요.', fit: '사진이 잘리지 않게 통째로 보여 줘요. 뒤는 같은 사진을 흐리게 — 기사·표·대진표 캡처에 좋아요.', top: '경기 화면 위쪽 반은 사진, 아래쪽 반은 경기가 그대로 보여요. 말하면서 비교할 때 좋아요.' };
+  const PIC_NAME = { card: '카드', sticker: '스티커', full: '꽉 채우기', fit: '통째로', top: '위 절반' };
+  const picVid = p => /\.mp4$/.test(p.f || '');
+  const picImg = (epId, p) => mkFileUrl(epId, picVid(p) ? p.f.replace(/\.mp4$/, '.jpg') : p.f);   // 움직이는 밈은 표지 jpg 로 미리보기
+  const picLabel = p => `${p.a.toFixed(1)}~${p.b.toFixed(1)}초 · ${picVid(p) ? '밈 ' : ''}${PIC_NAME[p.mode]}${picVid(p) && p.snd !== false ? ' 🔊' : ''}`;
+  let MEMES = null, MEMES_AT = 0;   // 밈 서랍 (~/Desktop/유투브/밈, 에피소드끼리 같이 써요)
+  const memeUrl = n => `${RUNNER}/memefile?name=${encodeURIComponent(n)}`;
+  const memeLoad = (id, force) => { if (runnerApi < 86 || (!force && Date.now() - MEMES_AT < 60000)) return; MEMES_AT = Date.now();
+    fetch(RUNNER + '/memes').then(r => r.json()).then(j => { MEMES = j && j.list ? j : { list: [] }; const el = document.getElementById('plMk'); if (el && el.dataset.ep === id) mkPaint(id); }).catch(() => { MEMES = { list: [] }; }); };
   const PIC_DIM = {};
   const picDim = (epId, p, cb) => { const k = p.f; if (PIC_DIM[k]) return PIC_DIM[k]; PIC_DIM[k] = p.w && p.h ? [p.w, p.h] : [4, 3];
-    if (!(p.w && p.h)) { const im = new Image(); im.onload = () => { PIC_DIM[k] = [im.naturalWidth || 4, im.naturalHeight || 3]; cb && cb(); }; im.src = mkFileUrl(epId, p.f); } return PIC_DIM[k]; };
+    if (!(p.w && p.h)) { const im = new Image(); im.onload = () => { PIC_DIM[k] = [im.naturalWidth || 4, im.naturalHeight || 3]; cb && cb(); }; im.src = picImg(epId, p); } return PIC_DIM[k]; };
   const picAt = (M, t) => (M.pics || []).map((p, i) => ({ p, i })).filter(({ p }) => t >= p.a && t < p.b);
   const picOrder = M => { const o = (M.pics || []).map((p, i) => i).sort((x, y) => M.pics[x].a - M.pics[y].a); return i => o.indexOf(i); };
   const picCard = (p, dim) => { let w = p.s, h = Math.round(p.s * dim[1] / dim[0]); if (h > 1100) { w = Math.round(w * 1100 / h); h = 1100; } return [w, h]; };
   function picSvg(epId, D, M, p, i, ghost) {
-    const u = esc(mkFileUrl(epId, p.f)), vx = D.vx || 0, vw = D.vw || 1080, op = ghost ? ' opacity=".4"' : '';
+    const u = esc(picImg(epId, p)), vx = D.vx || 0, vw = D.vw || 1080, op = ghost ? ' opacity=".4"' : '';
     if (p.mode === 'full') return `<image href="${u}" x="${vx}" y="${D.vy}" width="${vw}" height="${D.vh}" preserveAspectRatio="xMidYMid slice"${op}/>`;
     if (p.mode === 'top') { const hh = Math.round(D.vh / 2); return `<g${op}><image href="${u}" x="${vx}" y="${D.vy}" width="${vw}" height="${hh}" preserveAspectRatio="xMidYMid slice"/><rect x="${vx}" y="${D.vy + hh - 8}" width="${vw}" height="8" fill="#D3242E"/></g>`; }
     if (p.mode === 'fit') return `<g${op} clip-path="url(#mkVa)"><image href="${u}" x="${vx}" y="${D.vy}" width="${vw}" height="${D.vh}" preserveAspectRatio="xMidYMid slice" style="filter:blur(14px) brightness(.8)"/><image href="${u}" x="${vx + 30}" y="${D.vy + 30}" width="${vw - 60}" height="${D.vh - 60}" preserveAspectRatio="xMidYMid meet"/></g>`;
+    if (p.mode === 'sticker') { const [w, h] = picCard(p, picDim(epId, p, () => mkLive(document.getElementById('plMk'), M)));
+      return `<g transform="translate(${p.x} ${p.y})"${op}><image href="${u}" x="${-w / 2}" y="${-h / 2}" width="${w}" height="${h}" preserveAspectRatio="none"/>${i === M.psel && !ghost ? `<rect x="${-w / 2 - 8}" y="${-h / 2 - 8}" width="${w + 16}" height="${h + 16}" fill="none" stroke="#fff" stroke-width="5" stroke-dasharray="16 10"/>` : ''}</g>`; }
     const [w, h] = picCard(p, picDim(epId, p, () => mkLive(document.getElementById('plMk'), M))), ang = (picOrder(M)(i) % 2 ? 1 : -1) * 2.86, W2 = w + 34, H2 = h + 34;
     return `<g transform="translate(${p.x} ${p.y}) rotate(${ang})"${op}><rect x="${-W2 / 2}" y="${-H2 / 2}" width="${W2}" height="${H2}" fill="#000"/><rect x="${-W2 / 2 + 3}" y="${-H2 / 2 + 3}" width="${W2 - 6}" height="${H2 - 6}" fill="#fff"/><image href="${u}" x="${-w / 2}" y="${-h / 2}" width="${w}" height="${h}" preserveAspectRatio="none"/><rect x="-70" y="${-H2 / 2}" width="140" height="30" fill="#D3242E" fill-opacity=".92"/>${i === M.psel && !ghost ? `<rect x="${-W2 / 2 - 8}" y="${-H2 / 2 - 8}" width="${W2 + 16}" height="${H2 + 16}" fill="none" stroke="#fff" stroke-width="5" stroke-dasharray="16 10"/>` : ''}</g>`;
   }
@@ -1625,7 +1634,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
     if (sv) sv.disabled = !dirty || M.busy || run; if (rs) rs.disabled = !dirty || M.busy;
     if (ms) ms.textContent = m && mkCut(m) ? '⚠ 이름표가 화면 밖으로 잘려요. 동그라미를 옮기거나 이름표 쪽을 바꾸세요.' : M.busy ? '다시 그리는 중…' : run ? '다른 단계가 도는 중이에요. 끝나면 다시 그릴 수 있어요.' : dirty ? '고친 게 있어요. 다시 그려야 영상에 들어가요.' : '영상과 같아요.';
     const dl = el.querySelector('[data-mk-act="del"]'); if (dl && m) dl.textContent = m.del ? '되살리기' : hl ? '이 하이라이트 빼기' : '이 동그라미 빼기';
-    el.querySelectorAll('[data-mk-psel]').forEach(b => { const p = (M.pics || [])[+b.dataset.mkPsel], s0 = b.querySelector('span'); if (p && s0) s0.textContent = `${p.a.toFixed(1)}~${p.b.toFixed(1)}초 · ${PIC_NAME[p.mode]}`; });
+    el.querySelectorAll('[data-mk-psel]').forEach(b => { const p = (M.pics || [])[+b.dataset.mkPsel], s0 = b.querySelector('span'); if (p && s0) s0.textContent = picLabel(p); });
     const pw = el.querySelector('.pic-when'), ps = (M.pics || [])[M.psel]; if (pw && ps) pw.textContent = `${ps.a.toFixed(1)} ~ ${ps.b.toFixed(1)}초 (${(ps.b - ps.a).toFixed(1)}초)`;
     if (ps) { el.querySelectorAll('[data-mk-cap]').forEach(b => { const c = (M.d.caps || [])[+b.dataset.mkCap]; if (c) b.classList.toggle('on', c[0] >= ps.a - 0.05 && c[1] <= ps.b + 0.05); }); for (const f of ['a', 'b']) { const inp = el.querySelector(`[data-mk-pf="${f}"]`); if (inp && inp !== document.activeElement) inp.value = ps[f].toFixed(1); } }
     if (m) for (const f of ['a', 'b']) { const inp = el.querySelector(`[data-mk-f="${f}"]`); if (inp && inp !== document.activeElement) inp.value = (Math.round(m[f] * 10) / 10).toFixed(1); }
@@ -1684,11 +1693,15 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
       : '<b>동그라미 고치기</b><span class="small">영상을 틀어 놓고 보면서 고쳐요. 화면을 누르거나 끌면 동그라미가 그 자리로 가고, "지금부터 나오기 / 지금까지 보이기"로 나오는 시간을 정해요. 다 고치고 "다시 그리기"를 누르면 Claude 없이 바로 그려요. 점선 = 영상 칸.</span>';
     const pt = hl && M.tab === 'pic', P = M.pics || [], ps = P[M.psel], caps = D.caps || [], pOld = runnerApi < 85;
     if (pt && !ps && P.length) M.psel = 0;
-    const tabs = hl ? `<div class="mk-tabs" role="tablist"><button type="button" role="tab" class="mk-tab${pt ? '' : ' on'}" aria-selected="${!pt}" data-mk-tab="hl">✨ 하이라이트·흑백</button><button type="button" role="tab" class="mk-tab${pt ? ' on' : ''}" aria-selected="${pt}" data-mk-tab="pic">📷 사진 넣기${P.length ? ` <span class="mk-n">${P.length}</span>` : ''}</button></div>` : '';
-    const pHead = '<b>사진 넣기</b><span class="small"><b>①</b> 사진 올리기 <b>②</b> 자막 줄을 눌러 그 말이 나오는 동안 띄우기 (또는 왼쪽 시간 막대를 끌기) <b>③</b> 모양 고르기 → "다시 그리기"</span>';
-    const pPanel = pOld ? '<p class="small">맥 실행기를 업데이트하면 사진을 넣을 수 있어요 (위 "실행기 업데이트" 버튼).</p>' : `<div class="mk-list">${P.map((x, i) => `<button type="button" class="mk-chip pic-chip${i === M.psel ? ' on' : ''}" data-mk-psel="${i}" aria-pressed="${i === M.psel}"><img src="${esc(mkFileUrl(epId, x.f))}" alt=""><span></span></button>`).join('')}<label class="mk-chip add pic-add">＋ 사진 올리기<input type="file" accept="image/*" multiple data-mk-pfile hidden></label></div>
-      ${M.pUp ? `<p class="small">${esc(M.pUp)}</p>` : ''}
-      ${!ps ? '<div class="pic-drop">사진을 여기로 끌어다 놓거나 <b>＋ 사진 올리기</b>를 누르세요.<br><span class="small">선수 얼굴·메달·대진표·기사 캡처처럼, 말하는 내용을 눈으로 확인시켜 주는 사진이 좋아요.</span></div>' : `<div class="mk-f">
+    const tabs = hl ? `<div class="mk-tabs" role="tablist"><button type="button" role="tab" class="mk-tab${pt ? '' : ' on'}" aria-selected="${!pt}" data-mk-tab="hl">✨ 하이라이트·흑백</button><button type="button" role="tab" class="mk-tab${pt ? ' on' : ''}" aria-selected="${pt}" data-mk-tab="pic">📷 사진·밈 넣기${P.length ? ` <span class="mk-n">${P.length}</span>` : ''}</button></div>` : '';
+    const pHead = '<b>사진·밈 넣기</b><span class="small"><b>①</b> 사진·밈(GIF·짧은 영상) 올리기, 또는 밈 서랍에서 고르기 <b>②</b> 자막 줄을 눌러 그 말이 나오는 동안 띄우기 (또는 왼쪽 시간 막대를 끌기) <b>③</b> 모양 고르기 → "다시 그리기"</span>';
+    const mOld = runnerApi < 86, ML = MEMES && MEMES.list || [];
+    const drawer = mOld ? '' : `<details class="pic-drawer"${!P.length || M.drawer ? ' open' : ''} data-mk-drawer><summary><b>🗂 밈 서랍</b> <span class="small">${MEMES ? `${ML.length}개 · 누르면 이 영상에 들어가요` : '불러오는 중…'}</span></summary>
+      ${ML.length ? `<div class="meme-grid">${ML.slice(0, 120).map(m => `<button type="button" class="meme" data-mk-meme="${esc(m.name)}" title="${esc(m.name)}">${m.kind === 'vid' ? `<video src="${esc(memeUrl(m.name))}" muted loop autoplay playsinline preload="metadata"></video><i>▶</i>` : `<img src="${esc(memeUrl(m.name))}" alt="" loading="lazy">${m.kind === 'gif' ? '<i>GIF</i>' : ''}`}<span>${esc(m.name.replace(/\.[^.]+$/, ''))}</span></button>`).join('')}</div>` : MEMES ? '<p class="small" style="margin:6px 0">아직 비어 있어요. 넣은 사진·밈에서 <b>⭐ 밈 서랍에 넣어 두기</b>를 누르거나, 맥의 <b>유투브/밈</b> 폴더에 짤을 넣어 두면 여기 떠요.</p>' : ''}</details>`;
+    if (pt && !mOld) memeLoad(epId);
+    const pPanel = pOld ? '<p class="small">맥 실행기를 업데이트하면 사진을 넣을 수 있어요 (위 "실행기 업데이트" 버튼).</p>' : `<div class="mk-list">${P.map((x, i) => `<button type="button" class="mk-chip pic-chip${i === M.psel ? ' on' : ''}" data-mk-psel="${i}" aria-pressed="${i === M.psel}"><img src="${esc(picImg(epId, x))}" alt="">${picVid(x) ? '<i>▶</i>' : ''}<span></span></button>`).join('')}<label class="mk-chip add pic-add">＋ 사진·밈 올리기<input type="file" accept="image/*,video/*,.gif" multiple data-mk-pfile hidden></label></div>
+      ${M.pUp ? `<p class="small">${esc(M.pUp)}</p>` : ''}${mOld ? '<p class="small">맥 실행기를 업데이트하면 움직이는 밈(GIF·영상)과 밈 서랍도 쓸 수 있어요.</p>' : ''}
+      ${!ps ? `<div class="pic-drop">사진·밈을 여기로 끌어다 놓거나 <b>＋ 사진·밈 올리기</b>를 누르세요.<br><span class="small">선수 얼굴·대진표·기사 캡처 같은 사진, 리액션 짤(GIF·mp4, 15초까지)이 좋아요.</span></div>${drawer}` : `<div class="mk-f">
         <div class="wide mk-time"><b>언제 나올까 · <span class="pic-when"></span></b>
           ${caps.length ? `<p class="small" style="margin:0">자막 줄을 누르면 그 말이 나오는 동안 사진이 떠요. 바로 다음 줄을 더 누르면 길어져요.</p><div class="pic-caps">${caps.map((c, i) => `<button type="button" class="pic-cap" data-mk-cap="${i}"><b>${(+c[0]).toFixed(1)}</b>${esc(c[2])}</button>`).join('')}</div>` : '<p class="small" style="margin:0">자막 줄이 없어요. 왼쪽 시간 막대를 끌어서 구간을 정하세요.</p>'}
           <div class="mk-ctl"><button type="button" class="btn" data-mk-act="pA">⟵ 지금부터</button><button type="button" class="btn" data-mk-act="pB">지금까지 ⟶</button><button type="button" class="btn ghost" data-mk-act="pSeek">▶ 확인</button></div>
@@ -1696,8 +1709,10 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
         <div class="wide mk-time"><b>어떻게 보일까</b>
           <div class="mk-ctl">${PIC_MODES.map(([v, l]) => `<button type="button" class="btn${ps.mode === v ? ' primary' : ''}" data-mk-pmode="${v}" aria-pressed="${ps.mode === v}">${l}</button>`).join('')}</div>
           <p class="small" style="margin:0">${PIC_TIP[ps.mode]}</p>
-          ${ps.mode === 'card' ? `<label class="small">카드 크기 <input type="range" data-mk-ps min="240" max="1000" step="20" value="${ps.s}"></label>` : ''}</div>
-        <p class="wide"><button type="button" class="btn" data-mk-act="pDel">이 사진 빼기</button></p></div>`}`;
+          ${ps.mode === 'card' || ps.mode === 'sticker' ? `<label class="small">${ps.mode === 'card' ? '카드' : '스티커'} 크기 <input type="range" data-mk-ps min="160" max="1000" step="20" value="${ps.s}"></label>` : ''}</div>
+        ${picVid(ps) ? `<div class="wide mk-time"><b>밈</b><div class="mk-ctl">${ps.hasA === false ? '<span class="small">소리 없는 밈이에요</span>' : `<button type="button" class="btn${ps.snd !== false ? ' primary' : ''}" data-mk-act="pSnd" aria-pressed="${ps.snd !== false}">${ps.snd !== false ? '🔊 밈 소리 켜짐' : '🔇 밈 소리 꺼짐'}</button>`}${ps.len ? `<button type="button" class="btn" data-mk-act="pLen">⏱ 밈 길이대로 (${ps.len.toFixed(1)}초)</button>` : ''}</div>
+          <p class="small" style="margin:0">구간이 밈보다 길면 되풀이돼요.${ps.snd !== false && ps.hasA !== false ? ' 소리가 켜져 있으면 그동안 원래 소리는 작아져요.' : ''}</p></div>` : ''}
+        <p class="wide mk-ctl"><button type="button" class="btn" data-mk-act="pDel">이 ${picVid(ps) ? '밈' : '사진'} 빼기</button>${mOld ? '' : `<button type="button" class="btn ghost" data-mk-act="pKeep">⭐ 밈 서랍에 넣어 두기</button>`}</p></div>${drawer}`}`;
     el.innerHTML = `<section class="mk-box">${tabs}<div class="mk-h">${pt ? pHead : head}</div>
       <div class="mk-row"><div class="mk-col"><div class="mk-stage" id="plMkStage" tabindex="0" role="application" aria-label="${hl ? '하이라이트: 화면 위를 칠하기' : '동그라미 자리: 끌거나 화살표 키로 옮기기'}"><video muted playsinline preload="auto"${D.gray ? ' style="filter:grayscale(1)"' : ''} src="${esc(mkFileUrl(epId, D.base || '편집/AI1차컷.mp4'))}"></video><span class="mk-ld small"></span><svg viewBox="0 0 1080 1920" aria-hidden="true"></svg></div>
         <div class="mk-ctl"><button type="button" class="btn" data-mk-act="play">▶ 재생</button><select class="pl-input" data-mk-rate aria-label="재생 속도">${[[0.25, '0.25배'], [0.5, '0.5배'], [1, '1배']].map(([v, l]) => `<option value="${v}"${(M.rate || 0.5) === v ? ' selected' : ''}>${l}</option>`).join('')}</select><span class="small mk-tc"></span></div>
@@ -1726,7 +1741,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
       if (M.key !== key) return;
       M.d = d; M.list = d.marks.map(x => ({ k: x.k, a: +x.a, b: +x.b, t: x.t || '', r: +x.r || 0.11, side: x.side || 'auto', look: x.look === 'spot' ? 'spot' : 'ring', area: Array.isArray(x.area) ? x.area : [], px: +x.px, py: +x.py, del: false }));
       M.grays = (d.grays || []).map(g => [+g[0], +g[1]]); M.gOrig = JSON.stringify(M.grays);
-      M.pics = (d.pics || []).map(x => ({ f: x.f, a: +x.a, b: +x.b, mode: x.mode || 'card', x: +x.x || 540, y: +x.y || 960, s: +x.s || 560 })); M.pOrig = JSON.stringify(M.pics); M.psel = Math.min(M.psel || 0, Math.max(0, M.pics.length - 1));
+      M.pics = (d.pics || []).map(x => ({ f: x.f, a: +x.a, b: +x.b, mode: x.mode || 'card', x: +x.x || 540, y: +x.y || 960, s: +x.s || 560, ...(/\.mp4$/.test(x.f) ? { snd: x.snd !== false } : {}) })); M.pOrig = JSON.stringify(M.pics); M.psel = Math.min(M.psel || 0, Math.max(0, M.pics.length - 1));
       M.orig = JSON.stringify(M.list); M.sel = Math.min(M.sel || 0, Math.max(0, M.list.length - 1)); mkPaint(epId);
     }).catch(e => { if (M.key !== key) return; M.err = '동그라미를 못 불러왔어요: ' + (e.message || e); mkPaint(epId); });
   }
@@ -1749,19 +1764,26 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
       if (c.m.area.length) { const [x0, y0, x1, y1] = arBox(c.m.area); c.m.px = Math.round((x0 + x1) / 2); c.m.py = Math.round((y0 + y1) / 2); } };
     el.addEventListener('pointermove', e => { const st = e.target.closest('#plMkStage'), c = cur(); if (!st || !c || !/brush|erase/.test(mkTool(c.M, mkHl(el))) || !c.m || c.m.look !== 'spot') return; c.M.cur = ptOf(e, st); mkLive(el, c.M); });
     el.addEventListener('pointerleave', () => { const c = cur(); if (c && c.M.cur) { c.M.cur = null; mkLive(el, c.M); } }, true);
-    const picUpload = (c, files) => {
-      files = [...(files || [])].filter(f => /^image\//.test(f.type) || /\.(jpe?g|png|webp|heic|heif|gif|avif)$/i.test(f.name)); if (!files.length) { toast('사진 파일만 넣을 수 있어요.'); return; }
-      if (runnerApi < 85) { toast('맥 실행기를 업데이트하면 사진을 넣을 수 있어요.'); return; }
-      const M = c.M, D = M.d; let left = files.length; M.pUp = `사진 ${left}장 올리는 중…`; mkPaint(c.id);
-      files.slice(0, 12).forEach(file => fetch(`${RUNNER}/fxpic?ep=${encodeURIComponent(c.id)}&name=${encodeURIComponent(file.name)}`, { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: file })
-        .then(r => r.json().then(j => { if (!r.ok || !j.f) throw new Error(j.error || r.status); return j; }))
-        .then(j => { const v = vid(), t = Math.round((v ? v.currentTime : M.t || 0) * 10) / 10, cap = (D.caps || []).find(x => t >= x[0] - 0.05 && t < x[1]);
-          const a = cap ? cap[0] : Math.max(0, Math.min(D.dur - 0.5, t)), b = cap ? cap[1] : Math.min(D.dur, a + 2);
-          if (j.w && j.h) PIC_DIM[j.f] = [j.w, j.h];
-          M.pics = M.pics || []; M.pics.push({ f: j.f, a, b: Math.max(b, a + 0.5), mode: 'card', x: 540, y: D.vy + Math.round(D.vh / 2), s: 560 }); M.psel = M.pics.length - 1; M.t = a; M.tab = 'pic'; })
-        .catch(err => toast('사진을 못 올렸어요: ' + (err.message || err)))
-        .finally(() => { left--; M.pUp = left > 0 ? `사진 ${left}장 올리는 중…` : ''; mkPaint(c.id); }));
+    const picAdd = (c, j) => {   // 올린 사진·밈(또는 밈 서랍에서 고른 것)을 지금 자막 줄(또는 지금 시각)에 붙여요. 밈은 밈 길이만큼
+      const M = c.M, D = M.d, v = vid(), t = Math.round((v ? v.currentTime : M.t || 0) * 10) / 10, cap = (D.caps || []).find(x => t >= x[0] - 0.05 && t < x[1]);
+      const a = cap ? cap[0] : Math.max(0, Math.min(D.dur - 0.5, t)), b = j.vid ? Math.min(D.dur, a + Math.max(1, Math.min(8, j.len || 2))) : cap ? cap[1] : Math.min(D.dur, a + 2);
+      if (j.w && j.h) PIC_DIM[j.f] = [j.w, j.h];
+      M.pics = M.pics || []; M.pics.push({ f: j.f, a, b: Math.max(b, a + 0.5), mode: 'card', x: 540, y: D.vy + Math.round(D.vh / 2), s: 560, name: j.name, ...(j.vid ? { snd: !!j.snd, hasA: !!j.snd, len: j.len } : {}) });
+      M.psel = M.pics.length - 1; M.t = a; M.tab = 'pic'; M.drawer = false;
     };
+    const picPost = (c, url, body, label) => { const M = c.M; M.pUpN = (M.pUpN || 0) + 1; M.pUp = `${label} ${M.pUpN}개 올리는 중…`; mkPaint(c.id);
+      return fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body })
+        .then(r => r.json().then(j => { if (!r.ok || !j.f) throw new Error(j.error || r.status); return j; }))
+        .then(j => picAdd(c, j)).catch(err => toast('못 넣었어요: ' + (err.message || err)))
+        .finally(() => { M.pUpN--; M.pUp = M.pUpN > 0 ? `${label} ${M.pUpN}개 올리는 중…` : ''; mkPaint(c.id); }); };
+    const picUpload = (c, files) => {
+      files = [...(files || [])].filter(f => /^(image|video)\//.test(f.type) || /\.(jpe?g|png|webp|heic|heif|gif|avif|mp4|mov|m4v|webm)$/i.test(f.name)); if (!files.length) { toast('사진이나 밈(GIF·mp4) 파일만 넣을 수 있어요.'); return; }
+      if (runnerApi < 85) { toast('맥 실행기를 업데이트하면 사진을 넣을 수 있어요.'); return; }
+      if (runnerApi < 86 && files.some(f => /^video\//.test(f.type) || /\.(mp4|mov|m4v|webm)$/i.test(f.name))) toast('움직이는 밈은 맥 실행기를 업데이트해야 넣을 수 있어요. 사진만 올려요.');
+      files.filter(f => runnerApi >= 86 || !(/^video\//.test(f.type) || /\.(mp4|mov|m4v|webm)$/i.test(f.name))).slice(0, 12)
+        .forEach(file => picPost(c, `${RUNNER}/fxpic?ep=${encodeURIComponent(c.id)}&name=${encodeURIComponent(file.name)}`, file, '사진·밈'));
+    };
+    el.addEventListener('toggle', e => { if (e.target.matches && e.target.matches('[data-mk-drawer]')) { const c = cur(); if (c) c.M.drawer = e.target.open; } }, true);
     el.addEventListener('change', e => { if (!e.target.matches || !e.target.matches('[data-mk-pfile]')) return; const c = cur(); if (c) picUpload(c, e.target.files); e.target.value = ''; });
     el.addEventListener('dragover', e => { const c = cur(); if (!c || !mkHl(el) || !e.dataTransfer || ![...e.dataTransfer.types].includes('Files')) return; e.preventDefault(); if (!c.M.drag) { c.M.drag = true; if (c.M.tab !== 'pic') { c.M.tab = 'pic'; mkPaint(c.id); } else mkLive(el, c.M); } });
     el.addEventListener('dragleave', e => { const c = cur(); if (c && c.M.drag && !el.contains(e.relatedTarget)) { c.M.drag = false; mkLive(el, c.M); } });
@@ -1776,7 +1798,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
       tl.addEventListener('pointermove', mv); tl.addEventListener('pointerup', up); tl.addEventListener('pointercancel', up); });
     el.addEventListener('pointerdown', e => { const st = e.target.closest('#plMkStage'); if (!st) return; e.preventDefault(); st.focus(); st.setPointerCapture(e.pointerId);
       const p0 = cur(); if (p0 && mkHl(el) && p0.M.tab === 'pic') {   // 사진 탭: 고른 카드 사진을 끌어 옮기기
-        const ps = (p0.M.pics || [])[p0.M.psel]; if (!ps || ps.mode !== 'card' || el.classList.contains('off')) return;
+        const ps = (p0.M.pics || [])[p0.M.psel]; if (!ps || (ps.mode !== 'card' && ps.mode !== 'sticker') || el.classList.contains('off')) return;
         const v = vid(); if (v && !v.paused) v.pause(); const q = ptOf(e, st), ox = ps.x - q[0], oy = ps.y - q[1];
         const mv = ev => { const r = ptOf(ev, st); ps.x = Math.round(Math.min(1080, Math.max(0, r[0] + ox))); ps.y = Math.round(Math.min(1920, Math.max(0, r[1] + oy))); mkStage(p0.id); };
         const up = () => { st.removeEventListener('pointermove', mv); st.removeEventListener('pointerup', up); st.removeEventListener('pointercancel', up); };
@@ -1839,6 +1861,12 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
         if (pa === 'pA' || pa === 'pB') { if (!ps) return; const v = vid(), t = Math.round((v ? v.currentTime : c.M.t || 0) * 10) / 10, D = c.M.d;
           if (pa === 'pA') { ps.a = Math.min(t, D.dur - 0.3); if (ps.b < ps.a + 0.3) ps.b = Math.min(D.dur, ps.a + 2); } else { ps.b = Math.max(0.3, t); if (ps.a > ps.b - 0.3) ps.a = Math.max(0, ps.b - 2); } mkStage(c.id); return; }
         if (pa === 'pSeek' && ps) { seek(c, ps.a); const v = vid(); if (v && v.paused) v.play().catch(() => {}); return; }
+        const mm = e.target.closest('[data-mk-meme]'); if (mm) { picPost(c, `${RUNNER}/memeuse?ep=${encodeURIComponent(c.id)}&name=${encodeURIComponent(mm.dataset.mkMeme)}`, undefined, '밈'); return; }
+        if (pa === 'pSnd' && ps) { ps.snd = ps.snd === false; mkPaint(c.id); return; }
+        if (pa === 'pLen' && ps && ps.len) { ps.b = Math.min(c.M.d.dur, Math.round((ps.a + Math.max(0.5, ps.len)) * 10) / 10); mkStage(c.id); return; }
+        if (pa === 'pKeep' && ps) { const nm = prompt('밈 서랍에 어떤 이름으로 넣어 둘까요?', (ps.name || '').replace(/\.[^.]+$/, '') || '밈'); if (nm === null) return;
+          fetch(`${RUNNER}/memesave?ep=${encodeURIComponent(c.id)}&f=${encodeURIComponent(ps.f)}&name=${encodeURIComponent(nm)}`, { method: 'POST' }).then(r => r.json().then(j => { if (!r.ok) throw new Error(j.error || r.status); return j; }))
+            .then(j => { toast(`밈 서랍에 '${j.name}'(으)로 넣어 뒀어요. 다른 영상에서도 꺼내 쓸 수 있어요.`); memeLoad(c.id, true); }).catch(err => toast('못 넣었어요: ' + (err.message || err))); return; }
         if (pa === 'pDel' && ps) { P.splice(c.M.psel, 1); c.M.psel = Math.max(0, c.M.psel - 1); mkPaint(c.id); return; }
       }
       const tl = e.target.closest('#plMkTl'); if (tl) { const sg = e.target.closest('[data-mk-seg]');
@@ -1866,7 +1894,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
       if (act === 'reset') { c.M.pics = JSON.parse(c.M.pOrig || '[]'); c.M.psel = 0; c.M.grays = JSON.parse(c.M.gOrig || '[]'); c.M.list = JSON.parse(c.M.orig); c.M.sel = Math.min(c.M.sel, Math.max(0, c.M.list.length - 1)); mkPaint(c.id); return; }
       if (act === 'save') { const edits = c.M.list.map(x => ({ k: x.k, px: x.px, py: x.py, r: x.r, t: x.t, side: x.side, look: x.look || 'ring', area: x.area || [], a: x.a, b: x.b, del: x.del }));
         c.M.busy = true; mkStage(c.id);
-        runnerFetch('/run', { ep: c.id, steps: ['aistyle'], marks: { edits, ...(runnerApi >= 80 ? { grays: c.M.grays || [] } : {}), ...(runnerApi >= 85 ? { pics: (c.M.pics || []).map(({ f, a, b, mode, x, y, s }) => ({ f, a, b, mode, x, y, s })) } : {}) } }).then(() => { toast(mkHl(el) ? '사진·하이라이트 넣어 다시 그려요 (Claude 없이, 1분 안팎).' : '고친 동그라미로 다시 그려요 (Claude 없이, 1분 안팎).'); runnerRefresh(); })
+        runnerFetch('/run', { ep: c.id, steps: ['aistyle'], marks: { edits, ...(runnerApi >= 80 ? { grays: c.M.grays || [] } : {}), ...(runnerApi >= 85 ? { pics: (c.M.pics || []).map(({ f, a, b, mode, x, y, s, snd }) => ({ f, a, b, mode, x, y, s, snd })) } : {}) } }).then(() => { toast(mkHl(el) ? '사진·하이라이트 넣어 다시 그려요 (Claude 없이, 1분 안팎).' : '고친 동그라미로 다시 그려요 (Claude 없이, 1분 안팎).'); runnerRefresh(); })
           .catch(err => { c.M.busy = false; mkStage(c.id); toast(err.message); }); }
     });
   }
@@ -3210,7 +3238,9 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
 .mk-go{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.mk-go .mk-msg{color:var(--muted)}
 .mk.off .mk-stage{cursor:not-allowed;opacity:.75}
 .mk-tabs{display:flex;gap:6px;margin:0 0 12px;border-bottom:1px solid var(--line)}.mk-tab{border:0;background:none;color:var(--muted);font:inherit;font-size:15px;font-weight:700;padding:8px 14px;border-bottom:3px solid transparent;cursor:pointer;margin-bottom:-1px}.mk-tab.on{color:var(--text);border-bottom-color:var(--pc)}.mk-n{display:inline-block;min-width:20px;padding:0 6px;border-radius:99px;background:var(--pc);color:#000;font-size:12px}
-.pic-chip{display:inline-flex;align-items:center;gap:8px;padding:4px 12px 4px 4px}.pic-chip img{width:36px;height:36px;object-fit:cover;border-radius:99px;display:block}.pic-add{cursor:pointer;display:inline-flex;align-items:center}
+.pic-chip{display:inline-flex;align-items:center;gap:8px;padding:4px 12px 4px 4px;position:relative}.pic-chip>i{position:absolute;left:4px;top:4px;width:36px;height:36px;display:grid;place-items:center;font-style:normal;font-size:12px;color:#fff;text-shadow:0 0 3px #000}.pic-chip img{width:36px;height:36px;object-fit:cover;border-radius:99px;display:block}.pic-add{cursor:pointer;display:inline-flex;align-items:center}
+.pic-drawer{margin-top:12px;border:1px solid var(--line);border-radius:12px;padding:10px 12px}.pic-drawer summary{cursor:pointer;list-style:none;display:flex;gap:8px;align-items:baseline}.pic-drawer summary::-webkit-details-marker{display:none}
+.meme-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:8px;margin-top:10px;max-height:300px;overflow:auto}.meme{position:relative;border:1px solid var(--line);border-radius:8px;background:#000;padding:0;overflow:hidden;cursor:pointer;aspect-ratio:1;color:#fff;font:inherit}.meme:hover,.meme:focus-visible{border-color:var(--pc);outline:none}.meme img,.meme video{width:100%;height:100%;object-fit:cover;display:block}.meme i{position:absolute;top:4px;left:4px;font-style:normal;font-size:10px;font-weight:700;background:rgba(0,0,0,.7);border-radius:4px;padding:1px 5px}.meme span{position:absolute;left:0;right:0;bottom:0;font-size:11px;padding:10px 5px 4px;background:linear-gradient(transparent,rgba(0,0,0,.85));white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:left}
 .pic-drop{border:2px dashed var(--line);border-radius:12px;padding:28px 16px;text-align:center;line-height:1.7;color:#c3c8cf}
 .pic-caps{display:grid;gap:4px;max-height:260px;overflow:auto;padding-right:2px}.pic-cap{display:flex;gap:10px;align-items:baseline;text-align:left;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--text);font:inherit;font-size:14px;padding:8px 10px;cursor:pointer;min-height:40px}.pic-cap b{flex:none;font-variant-numeric:tabular-nums;color:var(--muted);font-weight:600;font-size:12px;width:34px}.pic-cap.on{border-color:var(--pc);background:color-mix(in srgb,var(--pc) 16%,transparent)}.pic-cap.on b{color:var(--pc)}
 .mk-tl.pic{cursor:col-resize}.mk-drag{position:absolute;top:3px;bottom:3px;display:none;border-radius:5px;background:color-mix(in srgb,#fff 35%,transparent);border:2px solid #fff;pointer-events:none}
