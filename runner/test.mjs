@@ -932,6 +932,29 @@ try {
     fs.rmSync(path.join(tmp, 'data', two.d.ep), { recursive: true, force: true });
     assert.ok(!(await J('/status')).d.episodes.some(x => x.ep === two.d.ep), '폴더가 없으면 목록에서 빠져야 해요');
   });
+  await check('최종 효과 사진 넣기: picsClean 정리 · 4모드(카드·꽉·통째로·위 절반)가 그 구간에만 얹힘 · POST /fxpic 업로드', async () => {
+    const { picsClean, picFilter } = await import('./ai.mjs');
+    const c = picsClean([{ f: '편집/사진/a.jpg', a: -3, b: 99, mode: 'zzz', s: 5000 }, { f: '../../etc/passwd', a: 1, b: 2 }, { f: '편집/사진/b.png', a: 3, b: 3.1 }], 8);
+    assert.equal(c.length, 1); assert.deepEqual([c[0].a, c[0].b, c[0].mode, c[0].s], [0, 8, 'card', 1000]);
+    const D = path.join(tmp, 'pics'); fs.mkdirSync(D, { recursive: true });
+    await run(FFMPEG, ['-hide_banner', '-loglevel', 'error', '-y', '-f', 'lavfi', '-i', 'color=c=0x204060:s=1080x1920:r=30:d=4', '-c:v', 'libx264', '-preset', 'ultrafast', '-pix_fmt', 'yuv420p', path.join(D, 'base.mp4')]);
+    await run(FFMPEG, ['-hide_banner', '-loglevel', 'error', '-y', '-f', 'lavfi', '-i', 'color=c=red:s=800x600', '-frames:v', '1', path.join(D, 'r.jpg')]);
+    const pics = picsClean(['card', 'full', 'fit', 'top'].map((mode, k) => ({ f: '편집/사진/r.jpg', a: k, b: k + 0.8, mode })), 4).map(p => ({ ...p, file: path.join(D, 'r.jpg') }));
+    const pf = picFilter(pics, { vy: 470, vh: 970 }, 1, 'pv0');
+    await run(FFMPEG, ['-hide_banner', '-loglevel', 'error', '-y', '-i', path.join(D, 'base.mp4'), ...pf.inputs, '-filter_complex', ['[0:v]null[pv0]', ...pf.chains, `[${pf.out}]null[vo]`].join(';'), '-map', '[vo]', '-t', '4', '-c:v', 'libx264', '-preset', 'ultrafast', path.join(D, 'out.mp4')]);
+    const px = async (t, x, y) => { const f = path.join(D, `p${t}.raw`); await run(FFMPEG, ['-hide_banner', '-loglevel', 'error', '-y', '-ss', String(t), '-i', path.join(D, 'out.mp4'), '-frames:v', '1', '-vf', `crop=4:4:${x}:${y},scale=1:1`, '-f', 'rawvideo', '-pix_fmt', 'rgb24', f]); return [...fs.readFileSync(f)]; };
+    const red = v => v[0] > 180 && v[1] < 80 && v[2] < 80, base = v => Math.abs(v[0] - 0x20) < 20 && Math.abs(v[2] - 0x60) < 20;
+    assert.ok(red(await px(0.5, 540, 900)), '카드: 가운데 빨강'); assert.ok(base(await px(0.5, 540, 200)), '카드: 위 칸은 그대로');
+    assert.ok(red(await px(1.5, 100, 600)), '꽉 채우기: 경기 화면 칸 덮음'); assert.ok(base(await px(1.5, 540, 1700)), '꽉 채우기: 경기 화면 밖은 그대로');
+    assert.ok(red(await px(2.5, 540, 950)), '통째로: 가운데 빨강');
+    assert.ok(red(await px(3.5, 540, 600)), '위 절반: 위쪽 빨강'); assert.ok(base(await px(3.5, 540, 1300)), '위 절반: 아래쪽은 경기 그대로');
+    assert.ok(base(await px(0.95, 540, 900)) && base(await px(3.95, 540, 600)), '구간이 끝나면 사라져요');
+    await waitIdle();
+    const ep = (await J('/status')).d.episodes[0].ep;
+    const bad = await fetch(`${B}/fxpic?ep=${encodeURIComponent(ep)}&name=x.txt`, { method: 'POST', body: 'hi' }); assert.equal(bad.status, 400);
+    const up = await fetch(`${B}/fxpic?ep=${encodeURIComponent(ep)}&name=me.png`, { method: 'POST', body: PNG }), u = await up.json();
+    assert.equal(up.status, 200, JSON.stringify(u)); assert.match(u.f, /^편집\/사진\/p_\w+\.png$/);
+  });
   await check('유튜브 초기화(/reset): 돌고 있으면 409로 아무것도 안 옮기고, 아니면 에피소드·하이라이트를 휴지통 한 폴더로 (+ 재시작해도 비어 있음)', async () => {
     await waitIdle();
     const trash = path.join(tmp, 'trash'), dataDir = path.join(tmp, 'data'), before = (await J('/status')).d.episodes.map(x => x.ep).sort();

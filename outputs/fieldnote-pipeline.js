@@ -1577,7 +1577,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
     runnerFetch(`/markframe?ep=${encodeURIComponent(epId)}&t=${t}`).then(r => { M.frames[k] = r.path; mkStage(epId); }).catch(() => { M.frames[k] = ''; mkStage(epId); });
     return 0;
   }
-  const mkDirty = M => !!M.list && (JSON.stringify(M.list) !== M.orig || JSON.stringify(M.grays || []) !== (M.gOrig || '[]'));
+  const mkDirty = M => !!M.list && (JSON.stringify(M.list) !== M.orig || JSON.stringify(M.grays || []) !== (M.gOrig || '[]') || JSON.stringify(M.pics || []) !== (M.pOrig || '[]'));
   // 동그라미 고치기 칸은 동그라미만, 최종 효과 칸(data-mode="hl")은 하이라이트(스포트라이트)만 보여 줘요. 저장은 둘 다 같이
   const mkHl = el => !!el && el.dataset.mode === 'hl';
   const mkVis = (M, hl) => (M.list || []).map((x, i) => i).filter(i => (M.list[i].look === 'spot') === hl);
@@ -1588,6 +1588,32 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
   const hlSize = m => { const ar = arOf(m); if (m.hs) return m.hs; if (!ar.length) return HL_S0; const b = arBox(ar); return Math.max(120, Math.round(b[3] - b[1])); };
   const HL_TOOLS = [['tap', '👆 누르기·옮기기'], ['brush', '🖌 붓으로 더 칠하기'], ['erase', '🧽 지우개']];
   const HL_DUR = [1, 2, 3, 5];
+  // 📷 사진 넣기 (최종 효과, 실행기 api 85): 사진을 올리고 → 자막 줄을 누르거나 시간 막대를 끌어 구간을 정하고 → 모양을 골라요
+  const PIC_MODES = [['card', '🃏 카드'], ['full', '⬛ 꽉 채우기'], ['fit', '🖼 통째로'], ['top', '⬒ 위 절반']];
+  const PIC_TIP = { card: '영상 위에 폴라로이드 카드가 툭 올라와요. 화면에서 끌어 옮기고, 크기는 아래 막대로.', full: '경기 화면 칸을 사진으로 꽉 채우고 천천히 확대돼요. 얼굴·장면 사진에 좋아요.', fit: '사진이 잘리지 않게 통째로 보여 줘요. 뒤는 같은 사진을 흐리게 — 기사·표·대진표 캡처에 좋아요.', top: '경기 화면 위쪽 반은 사진, 아래쪽 반은 경기가 그대로 보여요. 말하면서 비교할 때 좋아요.' };
+  const PIC_NAME = { card: '카드', full: '꽉 채우기', fit: '통째로', top: '위 절반' };
+  const PIC_DIM = {};
+  const picDim = (epId, p, cb) => { const k = p.f; if (PIC_DIM[k]) return PIC_DIM[k]; PIC_DIM[k] = p.w && p.h ? [p.w, p.h] : [4, 3];
+    if (!(p.w && p.h)) { const im = new Image(); im.onload = () => { PIC_DIM[k] = [im.naturalWidth || 4, im.naturalHeight || 3]; cb && cb(); }; im.src = mkFileUrl(epId, p.f); } return PIC_DIM[k]; };
+  const picAt = (M, t) => (M.pics || []).map((p, i) => ({ p, i })).filter(({ p }) => t >= p.a && t < p.b);
+  const picOrder = M => { const o = (M.pics || []).map((p, i) => i).sort((x, y) => M.pics[x].a - M.pics[y].a); return i => o.indexOf(i); };
+  const picCard = (p, dim) => { let w = p.s, h = Math.round(p.s * dim[1] / dim[0]); if (h > 1100) { w = Math.round(w * 1100 / h); h = 1100; } return [w, h]; };
+  function picSvg(epId, D, M, p, i, ghost) {
+    const u = esc(mkFileUrl(epId, p.f)), vx = D.vx || 0, vw = D.vw || 1080, op = ghost ? ' opacity=".4"' : '';
+    if (p.mode === 'full') return `<image href="${u}" x="${vx}" y="${D.vy}" width="${vw}" height="${D.vh}" preserveAspectRatio="xMidYMid slice"${op}/>`;
+    if (p.mode === 'top') { const hh = Math.round(D.vh / 2); return `<g${op}><image href="${u}" x="${vx}" y="${D.vy}" width="${vw}" height="${hh}" preserveAspectRatio="xMidYMid slice"/><rect x="${vx}" y="${D.vy + hh - 8}" width="${vw}" height="8" fill="#D3242E"/></g>`; }
+    if (p.mode === 'fit') return `<g${op} clip-path="url(#mkVa)"><image href="${u}" x="${vx}" y="${D.vy}" width="${vw}" height="${D.vh}" preserveAspectRatio="xMidYMid slice" style="filter:blur(14px) brightness(.8)"/><image href="${u}" x="${vx + 30}" y="${D.vy + 30}" width="${vw - 60}" height="${D.vh - 60}" preserveAspectRatio="xMidYMid meet"/></g>`;
+    const [w, h] = picCard(p, picDim(epId, p, () => mkLive(document.getElementById('plMk'), M))), ang = (picOrder(M)(i) % 2 ? 1 : -1) * 2.86, W2 = w + 34, H2 = h + 34;
+    return `<g transform="translate(${p.x} ${p.y}) rotate(${ang})"${op}><rect x="${-W2 / 2}" y="${-H2 / 2}" width="${W2}" height="${H2}" fill="#000"/><rect x="${-W2 / 2 + 3}" y="${-H2 / 2 + 3}" width="${W2 - 6}" height="${H2 - 6}" fill="#fff"/><image href="${u}" x="${-w / 2}" y="${-h / 2}" width="${w}" height="${h}" preserveAspectRatio="none"/><rect x="-70" y="${-H2 / 2}" width="140" height="30" fill="#D3242E" fill-opacity=".92"/>${i === M.psel && !ghost ? `<rect x="${-W2 / 2 - 8}" y="${-H2 / 2 - 8}" width="${W2 + 16}" height="${H2 + 16}" fill="none" stroke="#fff" stroke-width="5" stroke-dasharray="16 10"/>` : ''}</g>`;
+  }
+  // 자막 줄 고르기: 고른 줄과 이어진 줄을 누르면 늘어나고, 떨어진 줄을 누르면 그 줄로 새로, 끝 줄을 다시 누르면 줄어요
+  function picCapPick(p, caps, i) {
+    const c = caps[i], inR = x => x[0] >= p.a - 0.05 && x[1] <= p.b + 0.05, sel = caps.map((x, k) => inR(x) ? k : -1).filter(k => k >= 0);
+    if (inR(c)) { if (sel.length > 1 && (i === sel[0] || i === sel[sel.length - 1])) { const rest = sel.filter(k => k !== i); p.a = caps[rest[0]][0]; p.b = caps[rest[rest.length - 1]][1]; } else { p.a = c[0]; p.b = c[1]; } }
+    else if (sel.length && (i === sel[0] - 1 || i === sel[sel.length - 1] + 1)) { p.a = Math.min(p.a, c[0]); p.b = Math.max(p.b, c[1]); }
+    else { p.a = c[0]; p.b = c[1]; }
+    if (p.b - p.a < 0.5) p.b = p.a + 0.5;
+  }
   // 화면(사진 + 동그라미)과 목록 글자만 다시: 입력 중인 칸은 그대로 둬요
   function mkStage(epId) {
     const el = document.getElementById('plMk'), M = MK[epId]; if (!el || el.dataset.ep !== epId || !M || !M.d) return;
@@ -1599,18 +1625,24 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
     if (sv) sv.disabled = !dirty || M.busy || run; if (rs) rs.disabled = !dirty || M.busy;
     if (ms) ms.textContent = m && mkCut(m) ? '⚠ 이름표가 화면 밖으로 잘려요. 동그라미를 옮기거나 이름표 쪽을 바꾸세요.' : M.busy ? '다시 그리는 중…' : run ? '다른 단계가 도는 중이에요. 끝나면 다시 그릴 수 있어요.' : dirty ? '고친 게 있어요. 다시 그려야 영상에 들어가요.' : '영상과 같아요.';
     const dl = el.querySelector('[data-mk-act="del"]'); if (dl && m) dl.textContent = m.del ? '되살리기' : hl ? '이 하이라이트 빼기' : '이 동그라미 빼기';
+    el.querySelectorAll('[data-mk-psel]').forEach(b => { const p = (M.pics || [])[+b.dataset.mkPsel], s0 = b.querySelector('span'); if (p && s0) s0.textContent = `${p.a.toFixed(1)}~${p.b.toFixed(1)}초 · ${PIC_NAME[p.mode]}`; });
+    const pw = el.querySelector('.pic-when'), ps = (M.pics || [])[M.psel]; if (pw && ps) pw.textContent = `${ps.a.toFixed(1)} ~ ${ps.b.toFixed(1)}초 (${(ps.b - ps.a).toFixed(1)}초)`;
+    if (ps) { el.querySelectorAll('[data-mk-cap]').forEach(b => { const c = (M.d.caps || [])[+b.dataset.mkCap]; if (c) b.classList.toggle('on', c[0] >= ps.a - 0.05 && c[1] <= ps.b + 0.05); }); for (const f of ['a', 'b']) { const inp = el.querySelector(`[data-mk-pf="${f}"]`); if (inp && inp !== document.activeElement) inp.value = ps[f].toFixed(1); } }
     if (m) for (const f of ['a', 'b']) { const inp = el.querySelector(`[data-mk-f="${f}"]`); if (inp && inp !== document.activeElement) inp.value = (Math.round(m[f] * 10) / 10).toFixed(1); }
   }
   // 실시간: 영상이 도는 시각에 보이는 동그라미를 그대로 그려요 (고르는 중인 동그라미는 시간 밖이어도 흐리게 보여서 끌 수 있어요)
   function mkLive(el, M) {
     const st = el.querySelector('#plMkStage'), v = st && st.querySelector('video'); if (!st || !M || !M.d) return;
     const D = M.d, t = v && Number.isFinite(v.currentTime) ? v.currentTime : (M.t || 0), sel = M.list[M.sel], hl = mkHl(el);
-    const on = M.list.map((x, i) => ({ x, i })).filter(({ x }) => !x.del && (x.look === 'spot') === hl && t >= x.a && t < x.b);
-    const ghost = sel && !sel.del && !(t >= sel.a && t < sel.b) ? `<g opacity=".35">${mkSvg(D, sel)}</g>` : '';
-    st.querySelector('svg').innerHTML = `<defs><clipPath id="mkVa"><rect x="${D.vx || 0}" y="${D.vy}" width="${D.vw || 1080}" height="${D.vh}"/></clipPath></defs><rect x="${(D.vx || 0) + 2}" y="${D.vy}" width="${(D.vw || 1080) - 4}" height="${D.vh}" fill="none" stroke="#fff" stroke-opacity=".35" stroke-width="4" stroke-dasharray="18 14"/>${ghost}${on.map(({ x, i }) => `<g opacity="${i === M.sel ? 1 : 0.6}">${mkSvg(D, x)}</g>`).join('')}${hl && !on.length && (!v || v.paused) ? '<text x="540" y="220" text-anchor="middle" fill="#fff" style="font-size:60px">강조할 사람을 누르세요</text>' : ''}${M.cur && sel && sel.look === 'spot' && /brush|erase/.test(mkTool(M, hl)) ? `<circle cx="${M.cur[0]}" cy="${M.cur[1]}" r="${(M.brush || (hl ? 120 : 70)) / 2}" fill="none" stroke="#fff" stroke-width="4" stroke-dasharray="${M.tool === 'erase' ? '10 8' : '0'}"/>` : ''}`;
+    const pt = hl && M.tab === 'pic', on = pt ? [] : M.list.map((x, i) => ({ x, i })).filter(({ x }) => !x.del && (x.look === 'spot') === hl && t >= x.a && t < x.b);
+    const pv = pt ? picAt(M, t) : [], psel = pt && (M.pics || [])[M.psel], pg = psel && !(t >= psel.a && t < psel.b) ? picSvg(el.dataset.ep, D, M, psel, M.psel, true) : '';
+    const ghost = pt ? pg : sel && !sel.del && !(t >= sel.a && t < sel.b) ? `<g opacity=".35">${mkSvg(D, sel)}</g>` : '';
+    st.querySelector('svg').innerHTML = `<defs><clipPath id="mkVa"><rect x="${D.vx || 0}" y="${D.vy}" width="${D.vw || 1080}" height="${D.vh}"/></clipPath></defs><rect x="${(D.vx || 0) + 2}" y="${D.vy}" width="${(D.vw || 1080) - 4}" height="${D.vh}" fill="none" stroke="#fff" stroke-opacity=".35" stroke-width="4" stroke-dasharray="18 14"/>${ghost}${on.map(({ x, i }) => `<g opacity="${i === M.sel ? 1 : 0.6}">${mkSvg(D, x)}</g>`).join('')}${pv.map(({ p, i }) => picSvg(el.dataset.ep, D, M, p, i, false)).join('')}${hl && !pt && !on.length && (!v || v.paused) ? '<text x="540" y="220" text-anchor="middle" fill="#fff" style="font-size:60px">강조할 사람을 누르세요</text>' : ''}${M.drag ? `<rect x="0" y="0" width="1080" height="1920" fill="#000" fill-opacity=".55"/><text x="540" y="960" text-anchor="middle" fill="#fff" style="font-size:64px">여기에 놓으면 사진 추가</text>` : ''}${M.cur && sel && sel.look === 'spot' && /brush|erase/.test(mkTool(M, hl)) ? `<circle cx="${M.cur[0]}" cy="${M.cur[1]}" r="${(M.brush || (hl ? 120 : 70)) / 2}" fill="none" stroke="#fff" stroke-width="4" stroke-dasharray="${M.tool === 'erase' ? '10 8' : '0'}"/>` : ''}`;
     const tl = el.querySelector('#plMkTl'); if (tl) {
       const pct = x => (Math.max(0, Math.min(D.dur, x)) / (D.dur || 1) * 100).toFixed(2) + '%';
       tl.querySelector('.mk-ph').style.left = pct(t);
+      tl.querySelectorAll('[data-mk-pseg]').forEach(b => { const p = (M.pics || [])[+b.dataset.mkPseg]; if (!p) return; b.style.left = pct(p.a); b.style.width = `calc(${pct(p.b)} - ${pct(p.a)})`; b.classList.toggle('on', +b.dataset.mkPseg === M.psel); });
+      const dr = tl.querySelector('.mk-drag'); if (dr) { if (M.tlDrag) { const [x0, x1] = [Math.min(...M.tlDrag), Math.max(...M.tlDrag)]; dr.style.display = 'block'; dr.style.left = pct(x0); dr.style.width = `calc(${pct(x1)} - ${pct(x0)})`; } else dr.style.display = 'none'; }
       tl.querySelectorAll('[data-mk-seg]').forEach(b => { const x = M.list[+b.dataset.mkSeg]; if (!x) return; b.style.left = pct(x.a); b.style.width = `calc(${pct(x.b)} - ${pct(x.a)})`; b.classList.toggle('on', +b.dataset.mkSeg === M.sel); b.classList.toggle('del', !!x.del); });
     }
     if (v && hl) { const g = (M.grays || []).some(x => t >= x[0] && t < x[1]); v.style.filter = D.gray || g ? 'grayscale(1)' : ''; }
@@ -1650,19 +1682,35 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
         ${side}${del}</div>`;
     const head = hl ? '<b>하이라이트</b><span class="small"><b>①</b> 재생하다 강조할 순간에 멈추고 <b>②</b> 화면에서 사람을 누르면 그 사람만 밝게, 나머지는 어둡게 돼요 <b>③</b> "하이라이트 넣어 다시 그리기"</span>'
       : '<b>동그라미 고치기</b><span class="small">영상을 틀어 놓고 보면서 고쳐요. 화면을 누르거나 끌면 동그라미가 그 자리로 가고, "지금부터 나오기 / 지금까지 보이기"로 나오는 시간을 정해요. 다 고치고 "다시 그리기"를 누르면 Claude 없이 바로 그려요. 점선 = 영상 칸.</span>';
-    el.innerHTML = `<section class="mk-box"><div class="mk-h">${head}</div>
+    const pt = hl && M.tab === 'pic', P = M.pics || [], ps = P[M.psel], caps = D.caps || [], pOld = runnerApi < 85;
+    if (pt && !ps && P.length) M.psel = 0;
+    const tabs = hl ? `<div class="mk-tabs" role="tablist"><button type="button" role="tab" class="mk-tab${pt ? '' : ' on'}" aria-selected="${!pt}" data-mk-tab="hl">✨ 하이라이트·흑백</button><button type="button" role="tab" class="mk-tab${pt ? ' on' : ''}" aria-selected="${pt}" data-mk-tab="pic">📷 사진 넣기${P.length ? ` <span class="mk-n">${P.length}</span>` : ''}</button></div>` : '';
+    const pHead = '<b>사진 넣기</b><span class="small"><b>①</b> 사진 올리기 <b>②</b> 자막 줄을 눌러 그 말이 나오는 동안 띄우기 (또는 왼쪽 시간 막대를 끌기) <b>③</b> 모양 고르기 → "다시 그리기"</span>';
+    const pPanel = pOld ? '<p class="small">맥 실행기를 업데이트하면 사진을 넣을 수 있어요 (위 "실행기 업데이트" 버튼).</p>' : `<div class="mk-list">${P.map((x, i) => `<button type="button" class="mk-chip pic-chip${i === M.psel ? ' on' : ''}" data-mk-psel="${i}" aria-pressed="${i === M.psel}"><img src="${esc(mkFileUrl(epId, x.f))}" alt=""><span></span></button>`).join('')}<label class="mk-chip add pic-add">＋ 사진 올리기<input type="file" accept="image/*" multiple data-mk-pfile hidden></label></div>
+      ${M.pUp ? `<p class="small">${esc(M.pUp)}</p>` : ''}
+      ${!ps ? '<div class="pic-drop">사진을 여기로 끌어다 놓거나 <b>＋ 사진 올리기</b>를 누르세요.<br><span class="small">선수 얼굴·메달·대진표·기사 캡처처럼, 말하는 내용을 눈으로 확인시켜 주는 사진이 좋아요.</span></div>' : `<div class="mk-f">
+        <div class="wide mk-time"><b>언제 나올까 · <span class="pic-when"></span></b>
+          ${caps.length ? `<p class="small" style="margin:0">자막 줄을 누르면 그 말이 나오는 동안 사진이 떠요. 바로 다음 줄을 더 누르면 길어져요.</p><div class="pic-caps">${caps.map((c, i) => `<button type="button" class="pic-cap" data-mk-cap="${i}"><b>${(+c[0]).toFixed(1)}</b>${esc(c[2])}</button>`).join('')}</div>` : '<p class="small" style="margin:0">자막 줄이 없어요. 왼쪽 시간 막대를 끌어서 구간을 정하세요.</p>'}
+          <div class="mk-ctl"><button type="button" class="btn" data-mk-act="pA">⟵ 지금부터</button><button type="button" class="btn" data-mk-act="pB">지금까지 ⟶</button><button type="button" class="btn ghost" data-mk-act="pSeek">▶ 확인</button></div>
+          <details><summary class="small">시간 직접 고치기 · 시간 막대 끌기</summary><p class="small" style="margin:6px 0">왼쪽 시간 막대를 왼쪽에서 오른쪽으로 끌면 그만큼이 구간이 돼요.</p><div class="mk-f"><label>나오는 시각 (초)<input class="pl-input" type="number" data-mk-pf="a" min="0" max="${D.dur}" step="0.1"></label><label>사라지는 시각 (초)<input class="pl-input" type="number" data-mk-pf="b" min="0" max="${D.dur}" step="0.1"></label></div></details></div>
+        <div class="wide mk-time"><b>어떻게 보일까</b>
+          <div class="mk-ctl">${PIC_MODES.map(([v, l]) => `<button type="button" class="btn${ps.mode === v ? ' primary' : ''}" data-mk-pmode="${v}" aria-pressed="${ps.mode === v}">${l}</button>`).join('')}</div>
+          <p class="small" style="margin:0">${PIC_TIP[ps.mode]}</p>
+          ${ps.mode === 'card' ? `<label class="small">카드 크기 <input type="range" data-mk-ps min="240" max="1000" step="20" value="${ps.s}"></label>` : ''}</div>
+        <p class="wide"><button type="button" class="btn" data-mk-act="pDel">이 사진 빼기</button></p></div>`}`;
+    el.innerHTML = `<section class="mk-box">${tabs}<div class="mk-h">${pt ? pHead : head}</div>
       <div class="mk-row"><div class="mk-col"><div class="mk-stage" id="plMkStage" tabindex="0" role="application" aria-label="${hl ? '하이라이트: 화면 위를 칠하기' : '동그라미 자리: 끌거나 화살표 키로 옮기기'}"><video muted playsinline preload="auto"${D.gray ? ' style="filter:grayscale(1)"' : ''} src="${esc(mkFileUrl(epId, D.base || '편집/AI1차컷.mp4'))}"></video><span class="mk-ld small"></span><svg viewBox="0 0 1080 1920" aria-hidden="true"></svg></div>
         <div class="mk-ctl"><button type="button" class="btn" data-mk-act="play">▶ 재생</button><select class="pl-input" data-mk-rate aria-label="재생 속도">${[[0.25, '0.25배'], [0.5, '0.5배'], [1, '1배']].map(([v, l]) => `<option value="${v}"${(M.rate || 0.5) === v ? ' selected' : ''}>${l}</option>`).join('')}</select><span class="small mk-tc"></span></div>
-        <div class="mk-tl" id="plMkTl" title="누르면 그 시각으로 · 색 띠 = ${W}가 보이는 동안">${vis.map(i => `<button type="button" class="mk-seg" data-mk-seg="${i}" aria-label="${esc(M.list[i].t || W + ' ' + (vis.indexOf(i) + 1))}"></button>`).join('')}<i class="mk-ph"></i></div>
-        ${hl ? '<p class="small" style="margin:0">단축키: <b>스페이스</b> 재생·멈춤</p></div>' : `<div class="mk-ctl"><button type="button" class="btn" data-mk-act="setA">⟵ 지금부터 나오기</button><button type="button" class="btn" data-mk-act="setB">지금까지 보이기 ⟶</button></div>
+        <div class="mk-tl${pt ? ' pic' : ''}" id="plMkTl" title="${pt ? '누르면 그 시각으로 · 끌면 고른 사진의 구간 · 색 띠 = 사진이 보이는 동안' : `누르면 그 시각으로 · 색 띠 = ${W}가 보이는 동안`}">${pt ? P.map((x, i) => `<button type="button" class="mk-seg" data-mk-pseg="${i}" aria-label="사진 ${i + 1}"></button>`).join('') + '<i class="mk-drag"></i>' : vis.map(i => `<button type="button" class="mk-seg" data-mk-seg="${i}" aria-label="${esc(M.list[i].t || W + ' ' + (vis.indexOf(i) + 1))}"></button>`).join('')}<i class="mk-ph"></i></div>
+        ${hl ? `<p class="small" style="margin:0">${pt ? '시간 막대를 끌면 고른 사진이 나오는 구간이 정해져요. ' : ''}단축키: <b>스페이스</b> 재생·멈춤</p></div>` : `<div class="mk-ctl"><button type="button" class="btn" data-mk-act="setA">⟵ 지금부터 나오기</button><button type="button" class="btn" data-mk-act="setB">지금까지 보이기 ⟶</button></div>
         <button type="button" class="btn ghost" data-mk-act="addNow">＋ 지금 여기에 동그라미</button>
         <p class="small" style="margin:0">재생하면서 화면을 누르거나 끌어 옮기세요. 단축키: <b>스페이스</b> 재생·멈춤 · <b>[</b> 지금부터 · <b>]</b> 지금까지</p></div>`}
-      <div class="mk-side"><div class="mk-list">${vis.map(i => `<button type="button" class="mk-chip${i === M.sel ? ' on' : ''}" data-mk-sel="${i}" aria-pressed="${i === M.sel}"></button>`).join('')}<button type="button" class="mk-chip add" data-mk-act="${hl ? 'addNow' : 'add'}">＋ ${W} 추가</button></div>
+      <div class="mk-side">${pt ? pPanel : `<div class="mk-list">${vis.map(i => `<button type="button" class="mk-chip${i === M.sel ? ' on' : ''}" data-mk-sel="${i}" aria-pressed="${i === M.sel}"></button>`).join('')}<button type="button" class="mk-chip add" data-mk-act="${hl ? 'addNow' : 'add'}">＋ ${W} 추가</button></div>
       ${fields}
       ${hl ? `<div class="mk-gray" style="border-top:1px solid var(--line);padding-top:10px;margin-top:10px"><b>⚫ 흑백 장면</b> <span class="small">이 시간 동안 경기 화면만 흑백이 돼요. 위에서 칠한 하이라이트는 컬러로 남아서 더 튀어요.</span>
         <div style="display:grid;gap:6px;margin-top:6px">${(M.grays || []).map((g, i) => `<div style="display:flex;gap:4px;align-items:center;flex-wrap:wrap"><input class="pl-input" type="number" step="0.1" min="0" data-mk-g="${i}:0" value="${(+g[0]).toFixed(1)}" style="width:72px;padding:4px 6px" aria-label="흑백 시작 초">~<input class="pl-input" type="number" step="0.1" min="0" data-mk-g="${i}:1" value="${(+g[1]).toFixed(1)}" style="width:72px;padding:4px 6px" aria-label="흑백 끝 초">초<button type="button" class="btn ghost" data-mk-act="gB" data-i="${i}" style="padding:3px 8px">⏱ 지금까지</button><button type="button" class="btn ghost" data-mk-act="gDel" data-i="${i}" style="padding:3px 8px">빼기</button></div>`).join('') || '<span class="small">아직 없어요.</span>'}</div>
-        <button type="button" class="btn" data-mk-act="gAdd" style="margin-top:8px">＋ 지금부터 흑백</button></div>` : ''}
-      <div class="mk-go"><button type="button" class="btn primary" data-mk-act="save">${hl ? '하이라이트·흑백 넣어 다시 그리기' : '고친 동그라미로 다시 그리기'}</button><button type="button" class="btn" data-mk-act="reset">되돌리기</button><span class="small mk-msg" role="status"></span></div>
+        <button type="button" class="btn" data-mk-act="gAdd" style="margin-top:8px">＋ 지금부터 흑백</button></div>` : ''}`}
+      <div class="mk-go"><button type="button" class="btn primary" data-mk-act="save">${hl ? '사진·하이라이트·흑백 넣어 다시 그리기' : '고친 동그라미로 다시 그리기'}</button><button type="button" class="btn" data-mk-act="reset">되돌리기</button><span class="small mk-msg" role="status"></span></div>
       <p class="small">자막·인트로까지 만들었으면 그것도 같이 다시 붙여요 (글은 그대로).</p></div></div></section>`;
     const v = el.querySelector('#plMkStage video');
     if (v) { v.playbackRate = M.rate || 0.5; const go = () => { try { v.currentTime = Math.min(M.t || 0, Math.max(0, (v.duration || 9e9) - 0.05)); } catch {} mkLive(el, M); };
@@ -1678,6 +1726,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
       if (M.key !== key) return;
       M.d = d; M.list = d.marks.map(x => ({ k: x.k, a: +x.a, b: +x.b, t: x.t || '', r: +x.r || 0.11, side: x.side || 'auto', look: x.look === 'spot' ? 'spot' : 'ring', area: Array.isArray(x.area) ? x.area : [], px: +x.px, py: +x.py, del: false }));
       M.grays = (d.grays || []).map(g => [+g[0], +g[1]]); M.gOrig = JSON.stringify(M.grays);
+      M.pics = (d.pics || []).map(x => ({ f: x.f, a: +x.a, b: +x.b, mode: x.mode || 'card', x: +x.x || 540, y: +x.y || 960, s: +x.s || 560 })); M.pOrig = JSON.stringify(M.pics); M.psel = Math.min(M.psel || 0, Math.max(0, M.pics.length - 1));
       M.orig = JSON.stringify(M.list); M.sel = Math.min(M.sel || 0, Math.max(0, M.list.length - 1)); mkPaint(epId);
     }).catch(e => { if (M.key !== key) return; M.err = '동그라미를 못 불러왔어요: ' + (e.message || e); mkPaint(epId); });
   }
@@ -1700,7 +1749,39 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
       if (c.m.area.length) { const [x0, y0, x1, y1] = arBox(c.m.area); c.m.px = Math.round((x0 + x1) / 2); c.m.py = Math.round((y0 + y1) / 2); } };
     el.addEventListener('pointermove', e => { const st = e.target.closest('#plMkStage'), c = cur(); if (!st || !c || !/brush|erase/.test(mkTool(c.M, mkHl(el))) || !c.m || c.m.look !== 'spot') return; c.M.cur = ptOf(e, st); mkLive(el, c.M); });
     el.addEventListener('pointerleave', () => { const c = cur(); if (c && c.M.cur) { c.M.cur = null; mkLive(el, c.M); } }, true);
+    const picUpload = (c, files) => {
+      files = [...(files || [])].filter(f => /^image\//.test(f.type) || /\.(jpe?g|png|webp|heic|heif|gif|avif)$/i.test(f.name)); if (!files.length) { toast('사진 파일만 넣을 수 있어요.'); return; }
+      if (runnerApi < 85) { toast('맥 실행기를 업데이트하면 사진을 넣을 수 있어요.'); return; }
+      const M = c.M, D = M.d; let left = files.length; M.pUp = `사진 ${left}장 올리는 중…`; mkPaint(c.id);
+      files.slice(0, 12).forEach(file => fetch(`${RUNNER}/fxpic?ep=${encodeURIComponent(c.id)}&name=${encodeURIComponent(file.name)}`, { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: file })
+        .then(r => r.json().then(j => { if (!r.ok || !j.f) throw new Error(j.error || r.status); return j; }))
+        .then(j => { const v = vid(), t = Math.round((v ? v.currentTime : M.t || 0) * 10) / 10, cap = (D.caps || []).find(x => t >= x[0] - 0.05 && t < x[1]);
+          const a = cap ? cap[0] : Math.max(0, Math.min(D.dur - 0.5, t)), b = cap ? cap[1] : Math.min(D.dur, a + 2);
+          if (j.w && j.h) PIC_DIM[j.f] = [j.w, j.h];
+          M.pics = M.pics || []; M.pics.push({ f: j.f, a, b: Math.max(b, a + 0.5), mode: 'card', x: 540, y: D.vy + Math.round(D.vh / 2), s: 560 }); M.psel = M.pics.length - 1; M.t = a; M.tab = 'pic'; })
+        .catch(err => toast('사진을 못 올렸어요: ' + (err.message || err)))
+        .finally(() => { left--; M.pUp = left > 0 ? `사진 ${left}장 올리는 중…` : ''; mkPaint(c.id); }));
+    };
+    el.addEventListener('change', e => { if (!e.target.matches || !e.target.matches('[data-mk-pfile]')) return; const c = cur(); if (c) picUpload(c, e.target.files); e.target.value = ''; });
+    el.addEventListener('dragover', e => { const c = cur(); if (!c || !mkHl(el) || !e.dataTransfer || ![...e.dataTransfer.types].includes('Files')) return; e.preventDefault(); if (!c.M.drag) { c.M.drag = true; if (c.M.tab !== 'pic') { c.M.tab = 'pic'; mkPaint(c.id); } else mkLive(el, c.M); } });
+    el.addEventListener('dragleave', e => { const c = cur(); if (c && c.M.drag && !el.contains(e.relatedTarget)) { c.M.drag = false; mkLive(el, c.M); } });
+    el.addEventListener('drop', e => { const c = cur(); if (!c || !mkHl(el)) return; e.preventDefault(); c.M.drag = false; picUpload(c, e.dataTransfer && e.dataTransfer.files); });
+    // 사진 탭: 시간 막대를 끌면 고른 사진의 구간
+    el.addEventListener('pointerdown', e => { const tl = e.target.closest('#plMkTl'), c = cur(); if (!tl || !c || !mkHl(el) || c.M.tab !== 'pic' || e.target.closest('[data-mk-pseg]')) return;
+      const ps = (c.M.pics || [])[c.M.psel]; if (!ps) return; const R = tl.getBoundingClientRect(), tOf = ev => Math.round(Math.max(0, Math.min(1, (ev.clientX - R.left) / R.width)) * c.M.d.dur * 10) / 10, t0 = tOf(e);
+      tl.setPointerCapture(e.pointerId); c.M.tlDrag = [t0, t0];
+      const mv = ev => { c.M.tlDrag = [t0, tOf(ev)]; mkLive(el, c.M); };
+      const up = ev => { tl.removeEventListener('pointermove', mv); tl.removeEventListener('pointerup', up); tl.removeEventListener('pointercancel', up); const [x0, x1] = [Math.min(t0, tOf(ev)), Math.max(t0, tOf(ev))]; c.M.tlDrag = null;
+        if (x1 - x0 >= 0.3) { ps.a = x0; ps.b = x1; c.M.tlJust = true; seek(c, x0); mkStage(c.id); } else mkLive(el, c.M); };
+      tl.addEventListener('pointermove', mv); tl.addEventListener('pointerup', up); tl.addEventListener('pointercancel', up); });
     el.addEventListener('pointerdown', e => { const st = e.target.closest('#plMkStage'); if (!st) return; e.preventDefault(); st.focus(); st.setPointerCapture(e.pointerId);
+      const p0 = cur(); if (p0 && mkHl(el) && p0.M.tab === 'pic') {   // 사진 탭: 고른 카드 사진을 끌어 옮기기
+        const ps = (p0.M.pics || [])[p0.M.psel]; if (!ps || ps.mode !== 'card' || el.classList.contains('off')) return;
+        const v = vid(); if (v && !v.paused) v.pause(); const q = ptOf(e, st), ox = ps.x - q[0], oy = ps.y - q[1];
+        const mv = ev => { const r = ptOf(ev, st); ps.x = Math.round(Math.min(1080, Math.max(0, r[0] + ox))); ps.y = Math.round(Math.min(1920, Math.max(0, r[1] + oy))); mkStage(p0.id); };
+        const up = () => { st.removeEventListener('pointermove', mv); st.removeEventListener('pointerup', up); st.removeEventListener('pointercancel', up); };
+        st.addEventListener('pointermove', mv); st.addEventListener('pointerup', up); st.addEventListener('pointercancel', up); return;
+      }
       const h0 = cur(); if (mkHl(el) && h0 && runnerApi >= 76 && mkTool(h0.M, true) === 'tap') {
         if (el.classList.contains('off')) return;
         const v = vid(); if (v && !v.paused) v.pause();
@@ -1727,6 +1808,9 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
       const d = e.shiftKey ? 40 : 10, dx = { ArrowLeft: -d, ArrowRight: d }[e.key] || 0, dy = { ArrowUp: -d, ArrowDown: d }[e.key] || 0; if (!dx && !dy) return;
       e.preventDefault(); if (arOf(c.m).length) { c.m.area = c.m.area.map(p => p.map(([a, b]) => [Math.min(1080, Math.max(0, a + dx)), Math.min(1920, Math.max(0, b + dy))])); AR_CV.delete(c.m); }
       c.m.px = Math.min(1080, Math.max(0, c.m.px + dx)); c.m.py = Math.min(1920, Math.max(0, c.m.py + dy)); mkStage(c.id); });
+    el.addEventListener('input', e => { const c = cur(), ps = c && (c.M.pics || [])[c.M.psel]; if (!ps || !e.target.dataset) return;
+      if (e.target.matches('[data-mk-ps]')) { ps.s = +e.target.value; mkStage(c.id); return; }
+      const f = e.target.dataset.mkPf; if (f) { const x = Math.round(Math.max(0, Math.min(c.M.d.dur, +e.target.value || 0)) * 10) / 10; ps[f] = x; if (ps.b < ps.a + 0.3) { if (f === 'a') ps.b = Math.min(c.M.d.dur, ps.a + 0.3); else ps.a = Math.max(0, ps.b - 0.3); } mkStage(c.id); } });
     el.addEventListener('input', e => { if (e.target.matches && e.target.matches('[data-mk-brush]')) { const c = cur(); if (c) c.M.brush = +e.target.value; return; }
       if (e.target.matches && e.target.matches('[data-mk-hs]')) { const c = cur(); if (!c || !c.m || !arOf(c.m).length) return; const S = +e.target.value, f = S / hlSize(c.m), [x0, y0, x1, y1] = arBox(arOf(c.m)), cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
         c.m.area = arOf(c.m).map(P => P.map(([x, y]) => [Math.round(Math.min(1080, Math.max(0, cx + (x - cx) * f))), Math.round(Math.min(1920, Math.max(0, cy + (y - cy) * f)))])); c.m.hs = S; c.M.hs = S; AR_CV.delete(c.m); mkStage(c.id); } });
@@ -1744,6 +1828,19 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
       if (e.key === ' ') { e.preventDefault(); const v = vid(); if (v) v.paused ? v.play() : v.pause(); return; }
       if (e.key === '[' || e.key === ']') { e.preventDefault(); setAB(c, e.key === '[' ? 'a' : 'b'); } });
     el.addEventListener('click', e => { const c = cur(); if (!c) return;
+      const tab = e.target.closest('[data-mk-tab]'); if (tab) { c.M.tab = tab.dataset.mkTab; mkPaint(c.id); return; }
+      if (mkHl(el) && c.M.tab === 'pic') {   // 사진 탭
+        const P = c.M.pics || [], ps = P[c.M.psel], pick = i => { c.M.psel = i; c.M.t = P[i].a + 0.05; mkPaint(c.id); seek(c, c.M.t); };
+        const tl = e.target.closest('#plMkTl'); if (tl) { if (c.M.tlJust) { c.M.tlJust = false; return; } const sg = e.target.closest('[data-mk-pseg]'); if (sg) { pick(+sg.dataset.mkPseg); return; } const R = tl.getBoundingClientRect(); seek(c, (e.clientX - R.left) / R.width * c.M.d.dur); return; }
+        const ch = e.target.closest('[data-mk-psel]'); if (ch) { pick(+ch.dataset.mkPsel); return; }
+        const cp = e.target.closest('[data-mk-cap]'); if (cp && ps) { picCapPick(ps, c.M.d.caps || [], +cp.dataset.mkCap); mkStage(c.id); seek(c, ps.a + 0.05); return; }
+        const md = e.target.closest('[data-mk-pmode]'); if (md && ps) { ps.mode = md.dataset.mkPmode; mkPaint(c.id); return; }
+        const pa = e.target.closest('[data-mk-act]') && e.target.closest('[data-mk-act]').dataset.mkAct;
+        if (pa === 'pA' || pa === 'pB') { if (!ps) return; const v = vid(), t = Math.round((v ? v.currentTime : c.M.t || 0) * 10) / 10, D = c.M.d;
+          if (pa === 'pA') { ps.a = Math.min(t, D.dur - 0.3); if (ps.b < ps.a + 0.3) ps.b = Math.min(D.dur, ps.a + 2); } else { ps.b = Math.max(0.3, t); if (ps.a > ps.b - 0.3) ps.a = Math.max(0, ps.b - 2); } mkStage(c.id); return; }
+        if (pa === 'pSeek' && ps) { seek(c, ps.a); const v = vid(); if (v && v.paused) v.play().catch(() => {}); return; }
+        if (pa === 'pDel' && ps) { P.splice(c.M.psel, 1); c.M.psel = Math.max(0, c.M.psel - 1); mkPaint(c.id); return; }
+      }
       const tl = e.target.closest('#plMkTl'); if (tl) { const sg = e.target.closest('[data-mk-seg]');
         if (sg) { c.M.sel = +sg.dataset.mkSeg; c.M.t = c.M.list[c.M.sel].a + 0.05; mkPaint(c.id); return; }
         const R = tl.getBoundingClientRect(); seek(c, (e.clientX - R.left) / R.width * c.M.d.dur); return; }
@@ -1766,10 +1863,10 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
       if (act === 'gAdd' || act === 'gB' || act === 'gDel') { const v = vid(), t = Math.round((v ? v.currentTime : c.M.t || 0) * 10) / 10, D = c.M.d, G = c.M.grays = c.M.grays || [], i = +e.target.closest('[data-mk-act]').dataset.i;
         if (act === 'gAdd') G.push([t, Math.round(Math.min(+D.dur || t + 2, t + 2) * 10) / 10]); else if (act === 'gB' && G[i]) G[i][1] = Math.max(G[i][0] + 0.1, t); else if (act === 'gDel') G.splice(i, 1);
         mkPaint(c.id); return; }
-      if (act === 'reset') { c.M.grays = JSON.parse(c.M.gOrig || '[]'); c.M.list = JSON.parse(c.M.orig); c.M.sel = Math.min(c.M.sel, Math.max(0, c.M.list.length - 1)); mkPaint(c.id); return; }
+      if (act === 'reset') { c.M.pics = JSON.parse(c.M.pOrig || '[]'); c.M.psel = 0; c.M.grays = JSON.parse(c.M.gOrig || '[]'); c.M.list = JSON.parse(c.M.orig); c.M.sel = Math.min(c.M.sel, Math.max(0, c.M.list.length - 1)); mkPaint(c.id); return; }
       if (act === 'save') { const edits = c.M.list.map(x => ({ k: x.k, px: x.px, py: x.py, r: x.r, t: x.t, side: x.side, look: x.look || 'ring', area: x.area || [], a: x.a, b: x.b, del: x.del }));
         c.M.busy = true; mkStage(c.id);
-        runnerFetch('/run', { ep: c.id, steps: ['aistyle'], marks: { edits, ...(runnerApi >= 80 ? { grays: c.M.grays || [] } : {}) } }).then(() => { toast(mkHl(el) ? '하이라이트 넣어 다시 그려요 (Claude 없이, 1분 안팎).' : '고친 동그라미로 다시 그려요 (Claude 없이, 1분 안팎).'); runnerRefresh(); })
+        runnerFetch('/run', { ep: c.id, steps: ['aistyle'], marks: { edits, ...(runnerApi >= 80 ? { grays: c.M.grays || [] } : {}), ...(runnerApi >= 85 ? { pics: (c.M.pics || []).map(({ f, a, b, mode, x, y, s }) => ({ f, a, b, mode, x, y, s })) } : {}) } }).then(() => { toast(mkHl(el) ? '사진·하이라이트 넣어 다시 그려요 (Claude 없이, 1분 안팎).' : '고친 동그라미로 다시 그려요 (Claude 없이, 1분 안팎).'); runnerRefresh(); })
           .catch(err => { c.M.busy = false; mkStage(c.id); toast(err.message); }); }
     });
   }
@@ -3112,6 +3209,11 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
 .mk-time{display:grid;gap:8px;padding:12px;border:1px solid var(--pc);border-radius:10px;background:color-mix(in srgb,var(--pc) 7%,transparent)}.mk-time>b{font-size:14px}
 .mk-go{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.mk-go .mk-msg{color:var(--muted)}
 .mk.off .mk-stage{cursor:not-allowed;opacity:.75}
+.mk-tabs{display:flex;gap:6px;margin:0 0 12px;border-bottom:1px solid var(--line)}.mk-tab{border:0;background:none;color:var(--muted);font:inherit;font-size:15px;font-weight:700;padding:8px 14px;border-bottom:3px solid transparent;cursor:pointer;margin-bottom:-1px}.mk-tab.on{color:var(--text);border-bottom-color:var(--pc)}.mk-n{display:inline-block;min-width:20px;padding:0 6px;border-radius:99px;background:var(--pc);color:#000;font-size:12px}
+.pic-chip{display:inline-flex;align-items:center;gap:8px;padding:4px 12px 4px 4px}.pic-chip img{width:36px;height:36px;object-fit:cover;border-radius:99px;display:block}.pic-add{cursor:pointer;display:inline-flex;align-items:center}
+.pic-drop{border:2px dashed var(--line);border-radius:12px;padding:28px 16px;text-align:center;line-height:1.7;color:#c3c8cf}
+.pic-caps{display:grid;gap:4px;max-height:260px;overflow:auto;padding-right:2px}.pic-cap{display:flex;gap:10px;align-items:baseline;text-align:left;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--text);font:inherit;font-size:14px;padding:8px 10px;cursor:pointer;min-height:40px}.pic-cap b{flex:none;font-variant-numeric:tabular-nums;color:var(--muted);font-weight:600;font-size:12px;width:34px}.pic-cap.on{border-color:var(--pc);background:color-mix(in srgb,var(--pc) 16%,transparent)}.pic-cap.on b{color:var(--pc)}
+.mk-tl.pic{cursor:col-resize}.mk-drag{position:absolute;top:3px;bottom:3px;display:none;border-radius:5px;background:color-mix(in srgb,#fff 35%,transparent);border:2px solid #fff;pointer-events:none}
 .mk[data-mode=hl] .mk-col{width:360px}.mk[data-mode=hl] .mk-stage{cursor:pointer}.mk[data-mode=hl] details summary{cursor:pointer}
 @media (max-width:640px){.mk-row{flex-direction:column;align-items:center}.mk-side{width:100%}.mk-f{grid-template-columns:1fr}}
 .ya-mkpv{display:flex;gap:16px;align-items:flex-start;margin:4px 0 12px;padding:14px;border:1px solid var(--line);border-radius:12px;background:var(--panel2)}
