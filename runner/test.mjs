@@ -18,7 +18,7 @@ const sameAsOld = P => { if (oldBuildAss) assert.equal(buildAss(P), oldBuildAss(
 const API_WANT = Number(/const API_LEVEL = (\d+)/.exec(fs.readFileSync(new URL('./server.mjs', import.meta.url), 'utf8'))[1]);
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'runner-test-'));
 const PORT = +(process.env.FIELDNOTE_TEST_PORT || process.env.TEST_PORT || 4790), B = `http://127.0.0.1:${PORT}`;
-const env = { ...process.env, FIELDNOTE_RUNNER_PORT: PORT, FIELDNOTE_RUNNER_DATA: path.join(tmp, 'data'), FIELDNOTE_RUNNER_HOME: path.join(tmp, 'home'), FIELDNOTE_TRASH_DIR: path.join(tmp, 'trash'), ANTHROPIC_API_KEY: '' };
+const env = { ...process.env, FIELDNOTE_RUNNER_PORT: PORT, FIELDNOTE_RUNNER_DATA: path.join(tmp, 'data'), FIELDNOTE_RUNNER_HOME: path.join(tmp, 'home'), FIELDNOTE_TRASH_DIR: path.join(tmp, 'trash'), FIELDNOTE_ENGINE_STATE: path.join(tmp, 'engines.json'), ANTHROPIC_API_KEY: '' };
 delete env.ANTHROPIC_API_KEY;
 
 // ---- Codex 그림 테스트용 가짜 환경 ----
@@ -193,7 +193,7 @@ try {
     const P = { width: 1080, height: 1920, total: 10, look: resolveLook(CHANNEL_PROFILES['yt-mat'].look), banner: { small: '위 줄', big: '아랫줄 ㄷㄷ' }, credit: 'UWW',
       clips: [{ start: 0, duration: 4 }, { start: 4, duration: 6, speed: 0.5 }], lines: [{ start: 0, end: 5, text: '첫 자막', ko: '첫 *자막*', tag: { main: '로페스', sub: '리우' } }, { start: 5, end: 10, text: '둘째', ko: '둘째', stamp: { main: 'FALL', sub: '폴승' } }] };
     const fx = buildAss(P, 'fx'), ln = buildAss(P, 'lines');
-    assert.match(fx, /위 줄/); assert.match(fx, /아랫줄 ㄷㄷ/); assert.match(fx, /영상: /); assert.match(fx, /SLOW 0\.5x/); assert.match(fx, /MAT/); assert.doesNotMatch(fx, /첫 /);
+    assert.match(fx, /위 줄/); assert.match(fx, /아랫줄 ㄷㄷ/); assert.match(fx, /영상: /); assert.match(fx, /SLOW 0\.5x/); assert.match(fx, /만두귀/); assert.doesNotMatch(fx, /첫 /);   // 워터마크 = 채널 이름 (MAT STORY → 만두귀 김대리)
     assert.match(ln, /Cap,,0,0,0,,.*첫 /); assert.match(ln, /Tag,,.*로페스/); assert.match(ln, /Stamp,,.*FALL/); assert.doesNotMatch(ln, /SLOW/);
     assert.match(promptFor({ s: { title: 'T', note: '', format: 'shorts', channel: 'yt-wrestling', look: 'yt-mat' } }, [{ title: 'T', channel: 'C' }], [{ duration: 30 }], 30), /> 배너[\s\S]*\[태그\][\s\S]*\[점수\]/);
   });
@@ -1005,6 +1005,8 @@ try {
     const trashBefore = fs.existsSync(trash) ? fs.readdirSync(trash).sort() : [];
     const run = await J('/run', { ep: before[0], steps: ['rough', 'fx'] }); assert.equal(run.r.status, 200, JSON.stringify(run.d));
     const busy = await J('/reset', { scope: 'youtube' }); assert.equal(busy.r.status, 409, JSON.stringify(busy.d)); assert.match(busy.d.error, /영상 단계/);
+    const sw = await J('/ai/engine', { engine: 'codex' }); assert.equal(sw.r.status, 200, '작업이 돌고 있어도 AI 엔진은 바꿀 수 있어요 ' + JSON.stringify(sw.d));
+    assert.equal(sw.d.selected, 'codex'); assert.ok(sw.d.running.length >= 1, '돌고 있는 작업을 알려 줘요'); assert.equal((await J('/ai/engine', { engine: 'nope' })).r.status, 400);
     assert.deepEqual((await J('/status')).d.episodes.map(x => x.ep).sort(), before, '막혔을 땐 아무것도 안 옮겨요');
     for (const n of before) assert.ok(fs.existsSync(path.join(dataDir, n)));
     assert.deepEqual(fs.existsSync(trash) ? fs.readdirSync(trash).sort() : [], trashBefore, '휴지통도 그대로');

@@ -97,7 +97,7 @@ document.addEventListener('click', async ev => {
   if (b.hasAttribute('data-ai-refresh')) return runnerEngineLoad(true);
   runnerEngineBusy = true; runnerEngineError = ''; runnerEnginePaint();
   try {
-    if (b.dataset.aiSelect) { runnerEngines = await runnerFetch('/ai/engine', { engine: b.dataset.aiSelect }); toast('AI 엔진을 ' + ({ claude: 'Claude', codex: 'Codex', gemini: 'Gemini' }[b.dataset.aiSelect]) + '로 바꿨어요.'); }
+    if (b.dataset.aiSelect) { runnerEngines = await runnerFetch('/ai/engine', { engine: b.dataset.aiSelect }); const nm = ({ claude: 'Claude', codex: 'Codex', gemini: 'Gemini' }[b.dataset.aiSelect]), busy = (runnerEngines.running || []).slice(0, 3); toast(busy.length ? `AI 엔진을 ${nm}로 바꿨어요. 지금 돌고 있는 ${busy.join(', ')}은(는) 원래 엔진으로 끝까지 가고, 새로 시작하는 작업부터 ${nm}를 써요.` : `AI 엔진을 ${nm}로 바꿨어요.`); }
     else { const ep = runnerEp(); if (!ep) throw Error('작업할 영상을 먼저 선택하세요.'); const memo = document.getElementById('plKeyMemo_aisubs');
       const extra = b.dataset.aiRetry === 'aisubs' && memo && memo.dataset.ep === ep.ep ? { keyMemo: memo.value } : {};
       await runnerFetch('/run', { ep: ep.ep, step: b.dataset.aiRetry, ...extra }); await runnerRefresh(); }

@@ -28,6 +28,10 @@ try {
     selectEngine(id); assert.equal(engineOf(), id);
     assert.equal(JSON.parse((await askEngine('answer with JSON', {}, { cwd: tmp })).out).answer, id);
   }
+  // 작업마다 시작할 때 엔진을 붙여 둬요: 도중에 다른 엔진을 골라도 돌던 작업(ctx.aiEngine)은 그 엔진으로
+  selectEngine('codex'); const pinned = { aiEngine: engineOf() }; selectEngine('gemini');
+  assert.equal(JSON.parse((await askEngine('answer with JSON', pinned, { cwd: tmp })).out).answer, 'codex');
+  assert.equal(JSON.parse((await askEngine('answer with JSON', {}, { cwd: tmp })).out).answer, 'gemini', '새 작업은 새 엔진');
   selectEngine('claude');
   await assert.rejects(askEngine('LIMIT_TEST', {}, { cwd: tmp }), /Claude 使用|Claude 사용 한도/);
   assert.equal((await engineStatus()).engines.find(e => e.id === 'claude').status, 'limited');

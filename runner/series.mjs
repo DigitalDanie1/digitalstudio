@@ -6,6 +6,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { StepError, StopError, lastLines } from './util.mjs';
 import { askClaude, skills } from './ai.mjs';
+import { engineOf } from './engines.mjs';
 
 // 작업판(FIELDNOTE) YouTube 채널과 같은 id·성격. longform = 이 채널 롱폼의 방향 (Claude 가 시리즈를 짤 때 참고)
 export const SERIES_CHANNELS = [
@@ -72,7 +73,7 @@ export function createSeries({ root, lf }) {
   function startRun(ch, kind, fn) {
     if (runs[ch] && runs[ch].status === 'running') throw new StepError('이 채널에서 Claude 가 이미 기획 중이에요. 끝난 뒤 다시 눌러 주세요.');
     const R = runs[ch] = { kind, status: 'running', msg: '', log: [], started: Date.now(), ctrl: { aborted: false, child: null } };
-    const ctx = { stepId: 'series', log: m => { m = String(m).replace('영상을 보는 중', '기획하는 중'); R.log.push(m); if (R.log.length > 40) R.log.splice(0, R.log.length - 40); R.msg = String(m); }, pct: () => {}, aborted: () => R.ctrl.aborted, setChild: c => { R.ctrl.child = c; } };
+    const ctx = { stepId: 'series', log: m => { m = String(m).replace('영상을 보는 중', '기획하는 중'); R.log.push(m); if (R.log.length > 40) R.log.splice(0, R.log.length - 40); R.msg = String(m); }, pct: () => {}, aborted: () => R.ctrl.aborted, setChild: c => { R.ctrl.child = c; }, aiEngine: engineOf() };   // 시작할 때 엔진으로 끝까지
     (async () => {
       try { await fn(ctx); R.status = 'done'; }
       catch (e) { R.status = R.ctrl.aborted || e instanceof StopError ? 'stopped' : 'error'; R.msg = e instanceof StepError || e instanceof StopError ? e.message : `${e.message} ${lastLines(e.err, 2)}`; }

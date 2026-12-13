@@ -13,6 +13,7 @@ import { spawn } from 'node:child_process';
 import { FFMPEG, YTDLP, HOME, StopError, StepError, run, ff, probe, lastLines, exists, sanitize, FONT_DIR, FONT_NAME } from './util.mjs';
 import { SRC_FORMAT } from './steps.mjs';
 import { AI_STYLES, askClaude, skills, CHROME } from './ai.mjs';
+import { engineOf } from './engines.mjs';
 
 export const LF_VOICES = ['Eddy', 'Reed', 'Rocko', 'Yuna', 'Flo', 'Sandy'];
 // 맥 음성은 같은 이름이 여러 언어에 있어요 (Eddy = 영어·한국어…). 이름만 주면 영어 목소리가 골라져 한글을 안 읽어요 → 한국어 이름을 통째로
@@ -331,7 +332,7 @@ JSON 하나만 답해라:
     if (step !== 'script' && !J.s.scenes.length) throw new StepError('대본을 먼저 만들어 주세요.');
     const R = J.s.run = { step, status: 'running', pct: 0, msg: '', log: [], started: Date.now(), preview: !!opts.preview };
     const ctrl = J.ctrl = { aborted: false, child: null };
-    const ctx = { log: m => { R.log.push(String(m)); if (R.log.length > 80) R.log.splice(0, R.log.length - 80); R.msg = String(m); }, pct: n => { R.pct = n; }, aborted: () => ctrl.aborted, setChild: c => { ctrl.child = c; } };
+    const ctx = { log: m => { R.log.push(String(m)); if (R.log.length > 80) R.log.splice(0, R.log.length - 80); R.msg = String(m); }, pct: n => { R.pct = n; }, aborted: () => ctrl.aborted, setChild: c => { ctrl.child = c; }, aiEngine: engineOf() };   // 시작할 때 엔진으로 끝까지
     save(J);
     (async () => {
       try { await fn(J, ctx, opts); R.status = 'done'; R.pct = 100; J.s.done[step + (opts.preview ? '_preview' : '')] = Date.now(); }
