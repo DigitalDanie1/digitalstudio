@@ -80,7 +80,13 @@ try {
   console.log('AI engines: three transports, zero-exit quota errors, manual switching, auth failures, quota normalization, Codex RPC passed.');
 } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
 
-const { memoCaptionPrompt, checkMemoCaptions } = await import('../runner/ai.mjs');
+const { memoCaptionPrompt, checkMemoCaptions, fitTarget } = await import('../runner/ai.mjs');
+// 1차 컷 목표 길이: 슬로우를 끄면 쓸 수 있는 장면보다 길게 요구하지 않아요 (원본 35.4초 · 목표 45초 → 31~39초)
+assert.deepEqual(fitTarget(45, 5, 35.39, 'off'), { T: 35, tol: 4 });
+assert.deepEqual(fitTarget(45, 5, 35.39, 'auto'), { T: 45, tol: 5 }, '슬로우를 쓰면 늘릴 수 있어서 그대로');
+assert.deepEqual(fitTarget(30, 5, 60, 'off'), { T: 30, tol: 5 }, '장면이 넉넉하면 그대로');
+assert.deepEqual(fitTarget(0, 0, 20, 'off'), { T: 0, tol: 0 });
+console.log('First-cut target fits the available footage when slow is off.');
 const memo = '알비나 드라지의 국가대표 경력과 코치 활동을 소개해 줘.';
 const prompt = memoCaptionPrompt(memo, {duration:5,cuts:[{out:[0,5]}]}, 'both', '구어체', [{s:1,e:3}]);
 assert.ok(prompt.includes(memo) && prompt.includes('같은 뜻의 영어') && prompt.includes('[1,3]'));

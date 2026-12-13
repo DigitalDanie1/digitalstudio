@@ -549,7 +549,7 @@ async function aicut(E, ctx) {
   const BR = briefOf(E); if (BR) ctx.log(`내 기획대로 잘라요: "${BR.length > 80 ? BR.slice(0, 80) + '…' : BR}"`);
   // 쇼츠 길이 (작업판에서 고른 목표 초) · 하이라이트 찾기로 만든 에피소드는 고른 구간 안에서만 봐요
   // 길이를 '알아서'(0)로 두면 경기(sport)는 30초 ±5 (25~35초, 조회 데이터: 15~30초에서 나감)
-  const T0 = +E.s.target >= 10 ? Math.min(180, Math.round(+E.s.target)) : 0, T = T0 || (st.kind === 'sport' ? SPORT_LEN : 0), tol = T0 ? Math.max(3, Math.round(T * 0.1)) : T ? 5 : 0;
+  const T0 = +E.s.target >= 10 ? Math.min(180, Math.round(+E.s.target)) : 0; let T = T0 || (st.kind === 'sport' ? SPORT_LEN : 0), tol = T0 ? Math.max(3, Math.round(T * 0.1)) : T ? 5 : 0;
   const rgs = (Array.isArray(info.ranges) ? info.ranges : []).map(r => rangeSecs(r)).filter(([a, b]) => Number.isFinite(a) && Number.isFinite(b) && b > a).map(([a, b]) => [Math.max(0, a - 2), Math.min(dur, b + 2)]);
   const span = rgs.length ? [Math.min(...rgs.map(x => x[0])), Math.max(...rgs.map(x => x[1]))] : [0, dur], spanDur = span[1] - span[0];
   let win = span, picks = rgs.length > 1 ? rgs : null, story = null;
@@ -558,6 +558,8 @@ async function aicut(E, ctx) {
     ctx.log(`고른 가안 ${(+E.s.draft.i || 0) + 1}번으로 잘라요: ${dr.map(x => `${r1(x[0])}~${r1(x[1])}`).join(', ')}`); }
   if (picks) ctx.log(`하이라이트로 고른 구간 ${picks.length}개 안에서만 잘라요: ${picks.map(x => `${r1(x[0])}~${r1(x[1])}`).join(', ')}`);
   else if (rgs.length) ctx.log(`하이라이트로 고른 구간 ${r1(span[0])}~${r1(span[1])}초 안에서만 잘라요.`);
+  { const mat = picks ? picks.reduce((t, [a, b]) => t + b - a, 0) : win[1] - win[0], f = fitTarget(T, tol, mat, E.s.slow);
+    if (f.T !== T) { ctx.log(`  쓸 수 있는 장면이 ${r1(mat)}초뿐이고 슬로우가 꺼져 있어서, 목표 ${T}초를 못 채워요 → ${f.T - f.tol}~${f.T + f.tol}초로 맞춰요.`); T = f.T; tol = f.tol; } }
   // 작업판에서 컷이 어떻게 되고 있는지 실시간으로 보게: 단계·본 장면 시트·고른 구간·컷 계획을 그때그때 적어요
   const P = { dur: r1(dur), stage: 'scan', sheets: [], fine: [], window: null, picks: null, why: '', cuts: null };
   const prog = o => { Object.assign(P, o); try { writeJson(E.p('편집/AI컷_진행.json'), { ...P, t: Date.now() }); } catch {} };
@@ -674,6 +676,13 @@ JSON 하나만 답해라:
 
 // ---------- 남의 쇼츠 재가공 (자막·음성 있음, E.s.resub) ----------
 // 박힌 자막은 지울 수 없어서, 그 가로 띠만 흐리게 덮어요. 올린 사람이 씌운 틀(위 제목 띠·종이 무늬·출처 칸)은 잘라내고 진짜 영상 칸만 써요. 원본 목소리는 그대로 둬요.
+// 목표 길이 맞추기: 슬로우를 끄면 같은 장면 다시 보기도 없어서 출력이 쓸 수 있는 장면 길이(mat)를 넘을 수 없어요 → 목표를 그 안으로
+// (예: 원본 35.4초 · 목표 45초(40~50) → 35초(30~40). 안 그러면 AI 가 몇 번을 다시 해도 검사를 못 넘어요)
+export function fitTarget(T, tol, mat, slow) {
+  if (!T || slow !== 'off' || !(mat > 0) || T - tol <= mat - 0.5) return { T, tol };
+  const nT = Math.max(10, Math.floor(mat)), nTol = Math.max(3, Math.round(nT * 0.1));
+  return { T: nT, tol: nTol };
+}
 const RESUB_CUT = `[재가공] 이 원본은 남이 이미 편집한 쇼츠다. 화면에 박힌 자막과 사람 목소리가 있다.
 - 말이 문장 중간에서 끊기지 않게 문장 단위로 자른다. 말하는 구간에는 슬로우(speed<1)를 쓰지 않는다 (목소리가 늘어진다).
 - 프레임을 보고 아래 area 와 burned 를 꼭 적는다. 위치는 프레임 높이 비율(0=맨 위, 1=맨 아래).`;
