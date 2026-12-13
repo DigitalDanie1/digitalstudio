@@ -138,7 +138,7 @@ export const PL_LFONTS = {
   poppins: { name: 'Poppins ExtraBold', fam: 'Poppins', g: 'Poppins:wght@800' },
 };
 // 채널 색 (MAT STORY = runner/ai.mjs AI_STYLES 의 brand: cream F1EBDD · tape D3242E · 먹색 100E0C). vivid = 원색 그대로
-export const PL_SCHEMES = { matstory: 'MAT STORY 채널 색 (크림·빨강 테이프)', vivid: '원색 (노랑·빨강·파랑)' };
+export const PL_SCHEMES = { matstory: '만두귀 김대리 채널 색 (크림·빨강 테이프)', vivid: '원색 (노랑·빨강·파랑)' };
 const MAT = { cream: '#F1EBDD', tape: '#D3242E', ink: '#100E0C' };
 const num = (v, lo, hi, d) => { const n = Number(v); return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : d; };
 const ACCENT = { yellow: '#FFD21F', red: '#E10600', blue: '#1E6BFF', white: '#FFFFFF', green: '#00D26A' };
