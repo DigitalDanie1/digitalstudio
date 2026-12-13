@@ -2829,9 +2829,13 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
     const tmp = document.createElement('div'); tmp.innerHTML = html;
     const next = tmp.firstElementChild; next.dataset.sig = html;
     [...next.querySelectorAll('details')].forEach((d, k) => { if (open[k]) d.open = true; });
+    // (옮기기 전에 재야 해요: 옮기는 순간 0 이 돼요)
+    const scr = [...root.querySelectorAll('*')].filter(e => e.scrollTop > 0 || e.scrollLeft > 0).map(e => [e, e.scrollTop, e.scrollLeft, e.id]);
     for (const nk of next.querySelectorAll('[data-keep-id]')) { const ok = root.querySelector('[data-keep-id="' + nk.dataset.keepId + '"]'); if (ok && ok.childElementCount) nk.replaceWith(ok); }   // 자막 편집기처럼 손으로 만지는 부분은 그대로 둔다
     for (const nv of next.querySelectorAll('video[id]')) { const ov = root.querySelector('video[id="' + nv.id + '"]'); if (ov && ov.getAttribute('src') === nv.getAttribute('src')) nv.replaceWith(ov); }   // 보고 있던 영상은 끊지 않는다
+    // 자막 목록처럼 안에서 스크롤하는 칸은 옮겨 붙이면 맨 위로 돌아가요 → 위치를 기억했다가 되돌려요 (자막 칠 때 목록이 위로 튀던 것)
     root.replaceWith(next);
+    for (const [e, t, l, id] of scr) { const g = e.isConnected ? e : id && document.getElementById(id); if (g) { g.scrollTop = t; g.scrollLeft = l; } }
     afterPaint(root.dataset.c);
   }
   // 대본 단계로 돌아가기 (빈 대본 오류가 났을 때)
