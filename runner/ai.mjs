@@ -1728,6 +1728,11 @@ export function normalizeBrandStyle(value) {
 }
 export const normalizeSeriesNo = v => Number.isInteger(+v) && +v > 0 && +v < 1000 ? +v : 0;
 const IN_D = 2.2, OUT_D = 3.2;
+// 내가 고른 인트로·아웃트로 장면 시각(초) → 영상 안에 들어가게. 안 골랐으면 인트로 0, 아웃트로 null(맨 끝)
+export function brandAtOf(v, dur, need, none = null) {
+  if (v == null || v === '' || !Number.isFinite(+v)) return none;
+  const max = Math.max(0, (+dur || 0) - need); return Math.round(Math.min(Math.max(0, +v), max) * 10) / 10;
+}
 // 경기(sport) 쇼츠: 인트로를 본편 앞에 따로 붙이지 않고 본편 첫 IN_D 초 동작 장면 위에 훅 문장을 얹어요 (정지 카드·흰 섬광 없이, 0초 첫 프레임부터 글자가 보이게).
 const introOver = st => st.kind === 'sport';
 // 작업판 미리보기용: 인트로·아웃트로 글 색·테이프 (aibrand 와 같은 값)
@@ -1749,6 +1754,11 @@ async function aibrand(E, ctx) {
   const fadeIn = at => `format=rgba,fade=in:st=${at}:d=0.2:alpha=1`;
   const logoIn = d => hasLogo ? ['-loop', '1', '-t', String(d), '-i', logoPath] : ['-f', 'lavfi', '-t', String(d), '-i', 'color=c=black@0.0:s=16x16,format=rgba'];
   const fin = readJson(E.p('편집/AI완성.json'));
+  // 인트로·아웃트로 장면: 내가 고른 시각 (E.s.brandAt, 초). 안 고르면 인트로 = 1차 컷 맨 앞, 아웃트로 = 본편 맨 끝
+  const AT = E.s.brandAt || {}, cutDur = (await probe(E.p('편집/AI1차컷.mp4'), ctx)).duration || 0, mainDur = (await probe(E.p(MAIN), ctx)).duration || 0;
+  const inAt = brandAtOf(AT.intro, cutDur, IN_D, 0), outAt = brandAtOf(AT.outro, mainDur, 0.2);
+  if (inAt > 0) ctx.log(`인트로 장면: 1차 컷 ${inAt}초부터 (내가 고름)`);
+  if (outAt != null) ctx.log(`아웃트로 장면: 본편 ${outAt}초 (내가 고름)`);
   const prog = progOf(E, 'aibrand', [['hook', '후크 문장 쓰기'], ['intro', '인트로 그리기'], ['outro', '아웃트로 그리기'], ['join', '붙이기'], ['done', '끝']]);
   prog({ info: [['로고', hasLogo ? '있음' : '없음 (글자로)']] });
   const short = (t, n) => String(t || '').replace(/\[\[|\]\]/g, '').length <= n;
@@ -1826,7 +1836,7 @@ ${lines.filter(Boolean).map(([a, sty, txt, layer = 1]) => `Dialogue: ${layer},${
     const assPath = E.p(intro ? '편집/AI인트로.ass' : '편집/AI아웃트로.ass');
     fs.writeFileSync(assPath, ass(d, lines));
     const input = intro ? E.p('편집/AI1차컷.mp4') : E.p(MAIN);
-    const offset = intro ? ['-ss', '0'] : ['-sseof', '-' + d];
+    const offset = intro ? ['-ss', String(inAt)] : outAt != null ? ['-ss', String(Math.min(outAt, Math.max(0, mainDur - d)))] : ['-sseof', '-' + d];
     const bg = isAnalysis
       ? `scale=${W}:${H},drawbox=x=0:y=0:w=iw:h=470:color=black@0.85:t=fill,drawbox=x=84:y=220:w=120:h=6:color=0xED4046:t=fill`
       : `crop=${W}:${layOf(st).vh}:0:${layOf(st).vy},scale=-2:${H},crop=${W}:${H},eq=brightness=-0.14,drawbox=x=0:y=0:w=iw:h=650:color=black@0.28:t=fill`;
@@ -1871,7 +1881,7 @@ ${lines.filter(Boolean).map(([a, sty, txt, layer = 1]) => `Dialogue: ${layer},${
     const assPath = E.p('편집/AI인트로.ass');
     fs.writeFileSync(assPath, ass(d, lines.filter(Boolean)));
     ctx.log(`시리즈 인트로 그리는 중… (${tag})`);
-    await ff(['-ss', '0', '-t', String(d), '-i', E.p('편집/AI1차컷.mp4'), ...extra, '-filter_complex',
+    await ff(['-ss', String(inAt), '-t', String(d), '-i', E.p('편집/AI1차컷.mp4'), ...extra, '-filter_complex',
       `${vf},tpad=stop_mode=clone:stop_duration=${d},trim=duration=${d},subtitles=filename='${q(assPath)}':fontsdir='${fd}',format=yuv420p[v];[0:a]asetpts=PTS-STARTPTS,aresample=48000,aformat=channel_layouts=stereo,apad,atrim=duration=${d},afade=t=out:st=${d - 0.3}:d=0.3[a]`,
       '-map', '[v]', '-map', '[a]', '-t', String(d), '-c:v', 'libx264', '-crf', '19', '-preset', 'veryfast', '-c:a', 'aac', '-b:a', '160k', E.p('편집/AI인트로.mp4')], liveCtx(ctx, E, 'aibrand', `시리즈 인트로 · ${tag}`, d, prog));
   }
@@ -1888,7 +1898,7 @@ ${lines.filter(Boolean).map(([a, sty, txt, layer = 1]) => `Dialogue: ${layer},${
   fs.writeFileSync(inAss, ass(IN_D, OVER ? inLines.filter(l => l && !/\\pos\(540,(1290|1500|1570)\)/.test(l[2])).map(l => [0, ...l.slice(1)]) : inLines));
   ctx.log('인트로 그리는 중…');
   const inHd = TAPE && handleImg && !OVER ? `[2:v]${fadeIn(0.5)}[hd];[lv][hd]overlay=x='(W-w)/2':y='1500-h/2'[lv2];[lv2]` : '[lv]';
-  await ff(['-ss', '0', '-t', String(IN_D), '-i', E.p('편집/AI1차컷.mp4'), ...logoIn(IN_D), ...(TAPE && handleImg ? stillIn(handleImg, IN_D) : []), '-filter_complex',
+  await ff(['-ss', String(inAt), '-t', String(IN_D), '-i', E.p('편집/AI1차컷.mp4'), ...logoIn(IN_D), ...(TAPE && handleImg ? stillIn(handleImg, IN_D) : []), '-filter_complex',
     `[0:v]crop=${W}:${VH}:0:${VY},scale=w='${H}*16/9*(1+0.05*t)':h=-2:eval=frame,crop=${W}:${H},${OVER ? 'eq=brightness=-0.05:saturation=1.15' : 'eq=brightness=-0.13:saturation=1.25,fade=in:st=0:d=0.18:color=white'},fps=30,setsar=1[bg];` +
     (OVER ? '[bg]null[lv];' : `[1:v]${logoF(TAPE ? 330 : 470, 0.45)}[lg];[bg][lg]overlay=x='(W-w)/2':y='${TAPE ? 1300 : 1290}-h/2':eval=frame[lv];`) + `${inHd}subtitles=filename='${q(inAss)}':fontsdir='${fd}',format=yuv420p[v];` +
     `[0:a]aresample=48000,aformat=channel_layouts=stereo,afade=t=out:st=${IN_D - 0.3}:d=0.3[a]`,
@@ -1920,19 +1930,21 @@ ${lines.filter(Boolean).map(([a, sty, txt, layer = 1]) => `Dialogue: ${layer},${
   // 채널 애셋이 있으면: 프로필(가운데 위) + 배너 문구 MAT STORY · AFTER WORK. ON THE MAT. + 핸들 (입력 3·4번)
   const outX = TAPE ? [lockImg, handleImg].filter(Boolean) : [];
   const outOv = outX.map((p, i) => `[${3 + i}:v]${fadeIn(p === lockImg ? 0.45 : 0.7)}[x${i}];[o${i}][x${i}]overlay=x='(W-w)/2':y='${p === lockImg ? 1190 : 1590}-h/2'[o${i + 1}];`).join('');
-  await ff(['-sseof', '-0.2', '-i', E.p(MAIN), ...logoIn(OUT_D), '-f', 'lavfi', '-t', String(OUT_D), '-i', 'anullsrc=r=48000:cl=stereo', ...outX.flatMap(p => stillIn(p, OUT_D)), '-filter_complex',
+  await ff([...(outAt != null ? ['-ss', String(outAt)] : ['-sseof', '-0.2']), '-i', E.p(MAIN), ...logoIn(OUT_D), '-f', 'lavfi', '-t', String(OUT_D), '-i', 'anullsrc=r=48000:cl=stereo', ...outX.flatMap(p => stillIn(p, OUT_D)), '-filter_complex',
     `[0:v]trim=end_frame=1,loop=loop=-1:size=1,trim=duration=${OUT_D},setpts=PTS-STARTPTS,crop=${W}:${layOf(st).vh}:0:${layOf(st).vy},scale=-2:${H},crop=${W}:${H},boxblur=24:2,eq=brightness=-0.32,fps=30,setsar=1[bg];` +
     `[1:v]${logoF(TAPE ? 420 : 660, 0.3)}[lg];[bg][lg]overlay=x='(W-w)/2':y='${TAPE ? 810 : 930}-h/2':eval=frame[o0];${outOv}[o${outX.length}]subtitles=filename='${q(outAss)}':fontsdir='${fd}',fade=out:st=${OUT_D - 0.25}:d=0.25,format=yuv420p[v]`,
     '-map', '[v]', '-map', '2:a', '-t', String(OUT_D), '-c:v', 'libx264', '-crf', '19', '-preset', 'veryfast', '-c:a', 'aac', '-b:a', '160k', E.p('편집/AI아웃트로.mp4')], liveCtx(ctx, E, 'aibrand', '아웃트로 그리는 중', OUT_D, prog));
   }
   await prog.snap(ctx, '편집/AI아웃트로.mp4', OUT_D * 0.7, '아웃트로');
   prog({ stage: 'join' });
-  ctx.log(OVER ? `본편 첫 ${IN_D}초를 훅 글자 얹은 장면으로 바꾸고 아웃트로 붙이는 중…` : '인트로 + 본편 + 아웃트로 붙이는 중…');
+  // 동작 위 인트로(OVER)는 본편 첫 2.2초를 대신해요. 인트로 장면을 다른 곳에서 골랐으면 본편은 처음부터 다 붙여요 (첫 장면을 잃지 않게)
+  const overCut = OVER && !(inAt > 0);
+  ctx.log(overCut ? `본편 첫 ${IN_D}초를 훅 글자 얹은 장면으로 바꾸고 아웃트로 붙이는 중…` : '인트로 + 본편 + 아웃트로 붙이는 중…');
   const norm = i => `[${i}:v]fps=30,scale=${W}:${H},setsar=1,format=yuv420p[v${i}];[${i}:a]aresample=48000,aformat=channel_layouts=stereo[a${i}]`;
-  await ff(['-i', E.p('편집/AI인트로.mp4'), ...(OVER ? ['-ss', String(IN_D)] : []), '-i', E.p(MAIN), '-i', E.p('편집/AI아웃트로.mp4'), '-filter_complex',
+  await ff(['-i', E.p('편집/AI인트로.mp4'), ...(overCut ? ['-ss', String(IN_D)] : []), '-i', E.p(MAIN), '-i', E.p('편집/AI아웃트로.mp4'), '-filter_complex',
     `${norm(0)};${norm(1)};${norm(2)};[v0][a0][v1][a1][v2][a2]concat=n=3:v=1:a=1[v][a]`,
-    '-map', '[v]', '-map', '[a]', '-c:v', 'libx264', '-crf', '19', '-preset', 'veryfast', '-c:a', 'aac', '-b:a', '160k', '-movflags', '+faststart', E.p('편집/AI최종.mp4')], liveCtx(ctx, E, 'aibrand', '인트로 + 본편 + 아웃트로 붙이는 중', (OVER ? 0 : IN_D) + OUT_D + plan.duration, prog));
-  const lenTxt = OVER ? `본편 ${plan.duration}초 (첫 ${IN_D}초에 훅 글자) + 아웃트로 ${OUT_D}초` : `인트로 ${IN_D}초 + 본편 ${plan.duration}초 + 아웃트로 ${OUT_D}초`;
+    '-map', '[v]', '-map', '[a]', '-c:v', 'libx264', '-crf', '19', '-preset', 'veryfast', '-c:a', 'aac', '-b:a', '160k', '-movflags', '+faststart', E.p('편집/AI최종.mp4')], liveCtx(ctx, E, 'aibrand', '인트로 + 본편 + 아웃트로 붙이는 중', (overCut ? 0 : IN_D) + OUT_D + plan.duration, prog));
+  const lenTxt = overCut ? `본편 ${plan.duration}초 (첫 ${IN_D}초에 훅 글자) + 아웃트로 ${OUT_D}초` : `인트로 ${IN_D}초 + 본편 ${plan.duration}초 + 아웃트로 ${OUT_D}초`;
   ctx.log(`완성: 편집/AI최종.mp4 (${lenTxt})`);
   prog({ stage: 'done', live: null, info: [['길이', lenTxt]] });
 }

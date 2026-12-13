@@ -1037,8 +1037,8 @@
   // 위 고정 제목 두 줄 (스타일 단계에서 내가 직접 · 비우면 AI가 써요)
   function ytTitleDraft(ep) { const k = 'h:' + (ep ? ep.ep : ''); if (!YD[k]) { const o = (ep && ep.titleText) || {}; YD[k] = { l1: o.l1 || '', l2: o.l2 || '' }; } return YD[k]; }
   // 인트로·아웃트로 글 (내가 직접 · 비우면 전에 만든 글, 없으면 Claude)
-  function ytBrandDraft(ep) { const k = 'b:' + (ep ? ep.ep : ''); if (!YD[k]) { const o = (ep && ep.brandText) || {}, i = o.intro || {}, u = o.outro || {}; YD[k] = { i1: i.l1 || '', i2: i.l2 || '', o1: u.l1 || '', o2: u.l2 || '', cta: u.cta || '', sno: ep?.seriesNo ? String(ep.seriesNo) : '', styles: { intro: ep?.brandStyle?.intro || 'legacy', outro: ep?.brandStyle?.outro || 'legacy' } }; } return YD[k]; }
-  window.ytAiExtra = (ep, ids) => { const x = {}; if (['aistyle', 'aisubs', 'aiupload'].some(k => ids.includes(k)) && runnerApi >= 67) { const i = ep && ep.ideaId ? db.ideas.find(d => d.id === ep.ideaId) : null; const box = document.getElementById('plKeyMemo_aisubs'); x.keyMemo = String((box && box.dataset.ep === ep?.ep ? box.value : null) ?? i?.ytKeyMemo ?? ep?.keyMemo ?? ''); } if (ids.includes('aibrand')) { const b = ytBrandDraft(ep); x.brand = { style: { ...b.styles }, seriesNo: +b.sno || 0, intro: { l1: b.i1, l2: b.i2 }, outro: { l1: b.o1, l2: b.o2, cta: b.cta } }; } if (ids.includes('aistyle')) x.title = { ...ytTitleDraft(ep) }; if (ids.includes('aisubs')) x.subs = { ...ytSubDraft(ep) }; if (ids.includes('aithumb')) x.thumb = { ...ytThumbDraft(ep) }; return x; };
+  function ytBrandDraft(ep) { const k = 'b:' + (ep ? ep.ep : ''); if (!YD[k]) { const o = (ep && ep.brandText) || {}, i = o.intro || {}, u = o.outro || {}; YD[k] = { i1: i.l1 || '', i2: i.l2 || '', o1: u.l1 || '', o2: u.l2 || '', cta: u.cta || '', sno: ep?.seriesNo ? String(ep.seriesNo) : '', styles: { intro: ep?.brandStyle?.intro || 'legacy', outro: ep?.brandStyle?.outro || 'legacy' }, at: { intro: ep?.brandAt?.intro ?? null, outro: ep?.brandAt?.outro ?? null } }; } return YD[k]; }
+  window.ytAiExtra = (ep, ids) => { const x = {}; if (['aistyle', 'aisubs', 'aiupload'].some(k => ids.includes(k)) && runnerApi >= 67) { const i = ep && ep.ideaId ? db.ideas.find(d => d.id === ep.ideaId) : null; const box = document.getElementById('plKeyMemo_aisubs'); x.keyMemo = String((box && box.dataset.ep === ep?.ep ? box.value : null) ?? i?.ytKeyMemo ?? ep?.keyMemo ?? ''); } if (ids.includes('aibrand')) { const b = ytBrandDraft(ep); x.brand = { style: { ...b.styles }, seriesNo: +b.sno || 0, intro: { l1: b.i1, l2: b.i2 }, outro: { l1: b.o1, l2: b.o2, cta: b.cta } }; if (runnerApi >= 90) x.brand.at = { ...b.at }; } if (ids.includes('aistyle')) x.title = { ...ytTitleDraft(ep) }; if (ids.includes('aisubs')) x.subs = { ...ytSubDraft(ep) }; if (ids.includes('aithumb')) x.thumb = { ...ytThumbDraft(ep) }; return x; };
   // 만든 자막 목록 (편집/AI자막.json) 은 실행기에서 받아 와서 기억해요
   const SJ = {};
   function ytSubJson(ep, o) { const k = ep.ep + ':' + (o.mtime || ''); if (SJ[k] !== undefined) return SJ[k]; SJ[k] = null;
@@ -1320,6 +1320,20 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
     }
   });
 
+  // 인트로·아웃트로 장면 막대 ↔ 미리보기 화면·글자 맞추기. 인트로는 2.2초가 들어가게, 아웃트로(멈춘 장면 0.2초 / 움직이는 3.2초)도 끝을 넘지 않게
+  const brTime = t => `${Math.floor(t / 60)}:${(t % 60).toFixed(1).padStart(4, '0')}`;
+  function brAtSync(box, ep) {
+    const D = ytBrandDraft(ep);
+    for (const [id, k] of [['in', 'intro'], ['out', 'outro']]) {
+      const r = box.querySelector(`[data-br-at="${id}"]`), v = box.querySelector(`[data-br="${id}"] video`), lab = box.querySelector(`[data-br-at-lab="${id}"]`); if (!r || !v || !(v.duration > 0)) continue;
+      const need = id === 'in' ? 2.2 : D.styles.outro === 'legacy' ? 0.2 : 3.2, max = Math.max(0, Math.floor((v.duration - need) * 10) / 10), my = D.at[k];
+      const t = my == null ? (id === 'in' ? 0 : max) : Math.min(max, Math.max(0, +my));
+      r.max = String(max); r.value = String(t);
+      if (Math.abs(v.currentTime - Math.max(0.05, t)) > 0.05) v.currentTime = Math.max(0.05, t);
+      if (lab) lab.textContent = my == null ? (id === 'in' ? '맨 앞 (기본)' : '맨 끝 (기본)') : `${brTime(t)} ${id === 'in' ? '부터 2.2초' : D.styles.outro === 'legacy' ? '장면에서 멈춤' : '부터 3.2초'}`;
+      const rb = box.querySelector(`[data-br-at-reset="${id}"]`); if (rb) rb.hidden = my == null;
+    }
+  }
   function ytBrPrevMount() {
     const box = document.getElementById('plBrPrev'); if (!box) return;
     const epId = box.dataset.ep, ep = (runnerData && runnerData.episodes || []).find(e => e.ep === epId); if (!ep) return;
@@ -1329,15 +1343,18 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
     const fin = has('aibrand', '편집/AI최종.mp4'), fm = fin && fin.mtime;
     if (done && (!BRJ[epId] || BRJ[epId].m !== fm)) { BRJ[epId] = { m: fm, j: null }; fetch(fileUrl('편집/AI인트로아웃트로.json', Date.now())).then(r => r.ok ? r.json() : null).then(j => { BRJ[epId].j = j; ytBrPrevMount(); }).catch(() => {}); }
     const L = ep.brandLook || {}, tape = L.tape ? '#' + L.tape : '', cream = L.cream ? '#' + L.cream : '#fff', Y = '#' + (L.yellow || 'FFD600'), R = '#' + (L.red || 'FF3B30');
-    const styles = ytBrandDraft(ep).styles;
+    const styles = ytBrandDraft(ep).styles, atOk = runnerApi >= 90;
     const key = (cut && cut.mtime) + '|' + (main && main.mtime) + '|' + styles.intro + '|' + styles.outro;
     if (box.dataset.k !== key) {
       box.dataset.k = key;
       const frame = (o, f, css) => o ? `<video muted playsinline preload="auto" data-br-f="${f}" src="${esc(fileUrl(o.path, o.mtime))}" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;${css}"></video>` : '';
-      const phone = (id, lab, bg) => `<figure style="margin:0;width:min(240px,44%)"><div data-br="${id}" style="position:relative;aspect-ratio:9/16;background:#000;border-radius:10px;overflow:hidden;container-type:inline-size;border:1px solid var(--line)">${bg}<div data-br-layer style="position:absolute;inset:0"></div></div><figcaption class="small" style="text-align:center;margin-top:4px">${lab}</figcaption></figure>`;
+      const phone = (id, lab, bg) => `<figure style="margin:0;width:min(240px,44%)"><div data-br="${id}" style="position:relative;aspect-ratio:9/16;background:#000;border-radius:10px;overflow:hidden;container-type:inline-size;border:1px solid var(--line)">${bg}<div data-br-layer style="position:absolute;inset:0"></div></div><figcaption class="small" style="text-align:center;margin-top:4px">${lab}</figcaption>${atOk ? `<div style="display:grid;gap:2px;margin-top:6px"><span class="small"><b style="color:var(--text)">장면 고르기</b> — 막대를 밀어서 골라요</span><input type="range" data-br-at="${id}" min="0" max="0" step="0.1" value="0" aria-label="${id === 'in' ? '인트로' : '아웃트로'} 장면 고르기" style="width:100%;accent-color:var(--pc,#e11d48)"><div style="display:flex;justify-content:space-between;align-items:center;gap:6px"><span class="small" data-br-at-lab="${id}"></span><button type="button" class="pl-link" data-br-at-reset="${id}">기본으로</button></div></div>` : ''}</figure>`;
       box.innerHTML = `<p class="small" style="margin:14px 0 6px"><b style="color:var(--text)">미리보기</b> — 선택한 스타일과 입력 문구의 배치예요. 실제 영상은 움직이며, 재생 중인 장면에 따라 화면이 달라져요.</p>
-        <div style="display:flex;gap:14px;flex-wrap:wrap">${phone('in', '인트로 (2.2초, 영상 맨 앞)', frame(cut, 0.02, styles.intro === 'breakdown' ? 'transform:scale(2.02);filter:grayscale(.55) brightness(.78) contrast(1.08)' : styles.intro === 'noway' ? 'transform:scale(2.1);filter:saturate(1.35) brightness(.9)' : styles.intro === 'reacts' ? 'transform:scale(1.98);filter:brightness(.95)' : styles.intro === 'legacy' ? 'transform:scale(1.98);filter:brightness(.87) saturate(1.25)' : styles.intro === 'analysis' ? '' : 'transform:scale(1.98);filter:brightness(.86)'))}${phone('out', '아웃트로 (3.2초, 영상 맨 끝)', frame(main, 0.995, styles.outro === 'legacy' ? 'transform:scale(1.15);filter:blur(2.2cqw) brightness(.68)' : styles.outro === 'analysis' ? '' : 'transform:scale(1.98);filter:brightness(.86)'))}</div>`;
-      box.querySelectorAll('video[data-br-f]').forEach(v => v.addEventListener('loadedmetadata', () => { v.currentTime = Math.max(0, (v.duration || 0) * +v.dataset.brF); }, { once: true }));
+        <div style="display:flex;gap:14px;flex-wrap:wrap">${phone('in', atOk ? '인트로 (2.2초, 1차 컷에서)' : '인트로 (2.2초, 영상 맨 앞)', frame(cut, 0.02, styles.intro === 'breakdown' ? 'transform:scale(2.02);filter:grayscale(.55) brightness(.78) contrast(1.08)' : styles.intro === 'noway' ? 'transform:scale(2.1);filter:saturate(1.35) brightness(.9)' : styles.intro === 'reacts' ? 'transform:scale(1.98);filter:brightness(.95)' : styles.intro === 'legacy' ? 'transform:scale(1.98);filter:brightness(.87) saturate(1.25)' : styles.intro === 'analysis' ? '' : 'transform:scale(1.98);filter:brightness(.86)'))}${phone('out', atOk ? '아웃트로 (3.2초, 본편에서)' : '아웃트로 (3.2초, 영상 맨 끝)', frame(main, 0.995, styles.outro === 'legacy' ? 'transform:scale(1.15);filter:blur(2.2cqw) brightness(.68)' : styles.outro === 'analysis' ? '' : 'transform:scale(1.98);filter:brightness(.86)'))}</div>`;
+      box.querySelectorAll('video[data-br-f]').forEach(v => v.addEventListener('loadedmetadata', () => { v.currentTime = Math.max(0, (v.duration || 0) * +v.dataset.brF); if (atOk) brAtSync(box, ep); }, { once: true }));
+      if (atOk && !box.dataset.atBound) { box.dataset.atBound = '1';   // 장면 고르기 (실행기 api 90): 막대 = 초, 기본으로 = 인트로 맨 앞 · 아웃트로 맨 끝
+        box.addEventListener('input', e => { const r = e.target.closest('[data-br-at]'), cur = (runnerData && runnerData.episodes || []).find(x => x.ep === box.dataset.ep); if (!r || !cur) return; ytBrandDraft(cur).at[r.dataset.brAt === 'in' ? 'intro' : 'outro'] = +r.value; brAtSync(box, cur); });
+        box.addEventListener('click', e => { const b = e.target.closest('[data-br-at-reset]'), cur = (runnerData && runnerData.episodes || []).find(x => x.ep === box.dataset.ep); if (!b || !cur) return; ytBrandDraft(cur).at[b.dataset.brAtReset === 'in' ? 'intro' : 'outro'] = null; brAtSync(box, cur); }); }
     }
     const B = ytBrandDraft(ep), J = (BRJ[epId] && BRJ[epId].j) || {}, JI = J.intro || {}, JO = J.outro || {};
     const pick = (mine, prev, ph) => { const m = String(mine || '').trim(); return m ? [m, 1] : prev ? [prev, 1] : [ph, 0]; };

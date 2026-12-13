@@ -84,7 +84,13 @@ try {
   console.log('AI engines: three transports, zero-exit quota errors, manual switching, auth failures, quota normalization, Codex RPC passed.');
 } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
 
-const { memoCaptionPrompt, checkMemoCaptions, fitTarget } = await import('../runner/ai.mjs');
+const { memoCaptionPrompt, checkMemoCaptions, fitTarget, brandAtOf } = await import('../runner/ai.mjs');
+// 인트로·아웃트로 장면 고르기: 안 고르면 기본(인트로 0 · 아웃트로 null=맨 끝), 고르면 영상 안에 들어가게
+assert.equal(brandAtOf(null, 34.2, 2.2, 0), 0);
+assert.equal(brandAtOf(undefined, 34.2, 0.2), null);
+assert.equal(brandAtOf(8, 34.2, 2.2, 0), 8);
+assert.equal(brandAtOf(40, 34.2, 2.2, 0), 32, '끝을 넘으면 2.2초가 들어가는 자리까지');
+assert.equal(brandAtOf(-3, 34.2, 0.2), 0);
 // 1차 컷 목표 길이: 슬로우를 끄면 쓸 수 있는 장면보다 길게 요구하지 않아요 (원본 35.4초 · 목표 45초 → 31~39초)
 assert.deepEqual(fitTarget(45, 5, 35.39, 'off'), { T: 35, tol: 4 });
 assert.deepEqual(fitTarget(45, 5, 35.39, 'auto'), { T: 45, tol: 5 }, '슬로우를 쓰면 늘릴 수 있어서 그대로');
