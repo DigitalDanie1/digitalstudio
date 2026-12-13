@@ -9,16 +9,18 @@ fs.writeFileSync(fake, `#!/usr/bin/env node
 import fs from 'node:fs';
 const a=process.argv.slice(2), p=a.join(' ');
 if (process.env.ANTHROPIC_API_KEY || process.env.OPENAI_API_KEY || process.env.GEMINI_API_KEY) { console.error('paid key leaked'); process.exit(1); }
-if(a[0]==='app-server'){
+if(a[0]==='auth'&&a[1]==='status'){console.log(JSON.stringify({loggedIn:process.env.FAKE_CLAUDE_LOGGED_IN!=='0',authMethod:'claude.ai'}));}
+else if(a[0]==='app-server'){
  let b='';process.stdin.on('data',d=>{b+=d;let i;while((i=b.indexOf('\\n'))>=0){const j=JSON.parse(b.slice(0,i));b=b.slice(i+1);if(j.id===1)console.log(JSON.stringify({id:1,result:{}}));if(j.id===2)console.log(JSON.stringify({id:2,result:{rateLimits:{primary:{usedPercent:29,windowDurationMins:300,resetsAt:1900000000}}}}));}});
 }else if(p.includes('LIMIT_TEST')){console.log(JSON.stringify({type:'result',is_error:true,result:'hit your limit · resets 11:20pm (Asia/Singapore)'}));}
+else if(p.includes('NUMBERS_TEST')){console.log(JSON.stringify({type:'rate_limit_event',rate_limit_info:{status:'allowed',resetsAt:1797140100,overageResetsAt:1797429000}}));console.error('boom');process.exit(1);}
 else if(p.includes('AUTH_TEST')){console.error('Failed to authenticate');process.exit(1);}
 else if(a[0]==='exec'){console.log(JSON.stringify({type:'item.completed',item:{type:'command_execution',text:'not the answer'}}));console.log(JSON.stringify({type:'item.completed',item:{type:'agent_message',text:'{"answer":"codex"}'}}));}
 else if(a.includes('--verbose')){console.log(JSON.stringify({type:'result',result:'{"answer":"claude"}'}));}
 else console.log(JSON.stringify({response:'{"answer":"gemini"}',stats:{models:{}}}));
 `, { mode: 0o755 });
 for (const k of ['FIELDNOTE_CLAUDE', 'FIELDNOTE_CODEX_BIN', 'FIELDNOTE_GEMINI_BIN']) process.env[k] = fake;
-const { askEngine, selectEngine, engineOf, engineStatus, quotaWindow, codexWindows, geminiWindows, claudeWindows, readCodexQuota, engineAnswer } = await import('../runner/engines.mjs');
+const { askEngine, selectEngine, engineOf, engineStatus, quotaWindow, codexWindows, geminiWindows, claudeWindows, readCodexQuota, engineAnswer, claudeLoggedIn, claudeQuotaPatch, errorText } = await import('../runner/engines.mjs');
 try {
   assert.throws(() => selectEngine('unknown'));
   process.env.ANTHROPIC_API_KEY = process.env.OPENAI_API_KEY = process.env.GEMINI_API_KEY = 'TEST_KEY_MUST_NOT_REACH_CLI';
@@ -33,6 +35,28 @@ try {
   selectEngine('codex');
   assert.equal(JSON.parse((await askEngine('resume same request', {}, { cwd: tmp })).out).answer, 'codex');
   await assert.rejects(askEngine('AUTH_TEST', {}, { cwd: tmp }), /로그인/);
+  // Claude 로그인 판정: claude auth status 가 진짜 기준. 사용량 조회 실패(401·429)는 '로그인 필요'가 아니에요
+  assert.equal(await claudeLoggedIn(fake), true);
+  process.env.FAKE_CLAUDE_LOGGED_IN = '0'; assert.equal(await claudeLoggedIn(fake), false); delete process.env.FAKE_CLAUDE_LOGGED_IN;
+  assert.equal(await claudeLoggedIn(path.join(tmp, 'nope')), null);
+  const e429 = Object.assign(new Error('사용량 조회가 잠깐 막혔어요 (HTTP 429)'), { http: 429 }), now = 1e12;
+  const p429 = claudeQuotaPatch(true, { error: e429 }, { status: 'login', windows: [] }, now);
+  assert.equal(p429.status, 'ready', '로그인돼 있으면 예전 login 표시를 풀어요'); assert.match(p429.quotaError, /429/); assert.equal(p429.quotaBackoffUntil, now + 600000);
+  assert.equal(claudeQuotaPatch(true, { error: Object.assign(new Error('x'), { http: 401 }) }, { status: 'ready' }, now).status, 'ready');
+  assert.equal(claudeQuotaPatch(false, { error: e429 }, { status: 'ready' }, now).status, 'login');
+  assert.equal(claudeQuotaPatch(null, null, { status: 'login' }, now).status, 'unverified');
+  assert.equal(claudeQuotaPatch(true, { windows: [quotaWindow('5시간', 100, now / 1000 + 3600)] }, {}, now).status, 'limited');
+  assert.equal(claudeQuotaPatch(true, { windows: [quotaWindow('5시간', 40, null)] }, { status: 'limited' }, now).status, 'ready');
+  // 시각 숫자(resetsAt:1797140100 = '401' 이 들어감)를 로그인·한도 오류로 오해하지 않아요
+  assert.equal(errorText('{"type":"rate_limit_event","rate_limit_info":{"resetsAt":1797140100}}\n{"type":"result","is_error":true,"result":"HTTP 429 Too Many Requests"}', 'plain'), 'HTTP 429 Too Many Requests\nplain');
+  selectEngine('claude'); fs.rmSync(process.env.FIELDNOTE_ENGINE_STATE, { force: true }); selectEngine('claude');
+  await assert.rejects(askEngine('NUMBERS_TEST', {}, { cwd: tmp }), e => /Claude 실행 실패/.test(e.message) && !/로그인|한도/.test(e.message));
+  assert.notEqual((await engineStatus()).engines.find(e => e.id === 'claude').status, 'login');
+  await assert.rejects(askEngine('AUTH_TEST', {}, { cwd: tmp }), /인증 오류가 났어요 \(로그인은 돼 있어요\)/);
+  assert.notEqual((await engineStatus()).engines.find(e => e.id === 'claude').status, 'login', 'auth status 가 로그인이라고 하면 login 으로 막지 않아요');
+  process.env.FAKE_CLAUDE_LOGGED_IN = '0'; await assert.rejects(askEngine('AUTH_TEST', {}, { cwd: tmp }), /로그인이 필요해요/); delete process.env.FAKE_CLAUDE_LOGGED_IN;
+  assert.equal((await engineStatus()).engines.find(e => e.id === 'claude').status, 'login');
+  selectEngine('codex');
   assert.equal(quotaWindow('null', null, null), null, 'unknown is not zero');
   assert.equal(quotaWindow('1%', 1, null).remainingPercent, 99, 'low percentages are percentages');
   assert.equal(quotaWindow('bad', NaN, null), null);

@@ -62,20 +62,45 @@ async function readClaudeQuota() {
   const token = auth?.claudeAiOauth?.accessToken;
   if (!token) throw new Error('Claude Code 구독 로그인 후 사용량을 조회해 주세요.');
   const r = await fetch('https://api.anthropic.com/api/oauth/usage', { headers: { Authorization: 'Bearer ' + token, 'anthropic-beta': 'oauth-2025-04-20' }, signal: AbortSignal.timeout(8000), redirect: 'error' });
-  if (!r.ok) throw new Error(r.status === 401 ? 'Claude 로그인이 만료됐어요. claude에서 다시 로그인해 주세요.' : `Claude 한도 조회 실패 (HTTP ${r.status}). 사용량 페이지에서 확인하세요.`);
+  if (!r.ok) { const e = new Error(r.status === 401 ? '사용량 조회 토큰이 만료돼 %를 새로 못 가져왔어요. Claude 를 한 번 쓰면 다시 받아와요.' : r.status === 429 ? '사용량 조회가 잠깐 막혔어요 (HTTP 429, 너무 자주 물어봄). 10분 뒤 다시 물어봐요.' : `Claude 한도 조회 실패 (HTTP ${r.status}). 사용량 페이지에서 확인하세요.`); e.http = r.status; throw e; }
   return r.json();
 }
+// 로그인 여부는 Claude Code 자체에 물어봐요 (claude auth status: 토큰·사용량 안 씀). true / false / null(모름: 예전 CLI 등)
+export async function claudeLoggedIn(bin = engineBin('claude')) {
+  if (!bin) return null;
+  try {
+    const { stdout } = await promisify(execFile)(bin, ['auth', 'status'], { timeout: 8000, maxBuffer: 100000, env: Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(ANTHROPIC_API_KEY|ANTHROPIC_AUTH_TOKEN|OPENAI_API_KEY|GEMINI_API_KEY|GOOGLE_API_KEY)$/.test(k))) });
+    const m = /"loggedIn"\s*:\s*(true|false)/.exec(stdout); return m ? m[1] === 'true' : null;
+  } catch (e) { const m = /"loggedIn"\s*:\s*(true|false)/.exec(String(e.stdout || '')); return m ? m[1] === 'true' : null; }
+}
+// 사용량 조회 결과로 Claude 상태 정하기. 조회 실패(401·429…)는 '%를 못 가져옴'일 뿐 로그인 문제가 아니에요 — 로그인은 loggedIn 으로만
+export function claudeQuotaPatch(loggedIn, quota, prev = {}, now = Date.now()) {
+  if (loggedIn === false) return { status: 'login', quotaError: 'Claude 에 로그인돼 있지 않아요. 맥 터미널에서 claude 를 실행해 로그인해 주세요.', queryAt: now };
+  const lim = ws => (ws || []).some(w => w.remainingPercent === 0 && (!w.resetsAt || w.resetsAt > now));
+  if (quota && quota.windows) return { windows: quota.windows, checkedAt: now, source: 'Claude 구독 사용량', status: lim(quota.windows) ? 'limited' : 'ready', quotaError: '', quotaBackoffUntil: 0 };
+  const err = quota && quota.error, keep = prev.status === 'limited' ? 'limited' : loggedIn ? 'ready' : prev.status === 'login' || !prev.status ? 'unverified' : prev.status;
+  return { quotaError: err ? String(err.message).slice(0, 160) : '', queryAt: now, status: keep, ...(err && err.http === 429 ? { quotaBackoffUntil: now + 10 * 60e3 } : {}) };
+}
 function remember(id, patch) { update(s => { s.engines ||= {}; s.engines[id] = { ...s.engines[id], ...patch }; }); }
-const LIMIT_RE = /hit your limit|usage[_ ]limit|rate[_ -]?limit[_ ](?:exceeded|reached)|quota[_ ](?:exceeded|exhausted)|exhausted.*quota|RESOURCE_EXHAUSTED|TerminalQuotaError|exhausted your capacity|429|you.ve exceeded your|exceeded.*(?:quota|usage limit)/i;
-const AUTH_RE = /authentication_error|Failed to authenticate|Re-authenticate|not logged in|login required|unauthorized|invalid_grant|401|please.*(?:log|sign) ?in/i;
-function failure(id, text) {
+// 숫자 401·429 는 'HTTP 429' 처럼 오류 문맥에 있을 때만 (resetsAt:1797140100 같은 시각 숫자에 걸리지 않게)
+const LIMIT_RE = /hit your limit|usage[_ ]limit|rate[_ -]?limit[_ ](?:exceeded|reached)|quota[_ ](?:exceeded|exhausted)|exhausted.*quota|RESOURCE_EXHAUSTED|TerminalQuotaError|exhausted your capacity|(?:HTTP|status|code|error)\W{0,3}429\b|\b429 Too Many|you.ve exceeded your|exceeded.*(?:quota|usage limit)/i;
+const AUTH_RE = /authentication_error|Failed to authenticate|Re-authenticate|not logged in|login required|unauthorized|invalid_grant|(?:HTTP|status|code|error)\W{0,3}401\b|\b401 Unauthorized|please.*(?:log|sign) ?in/i;
+// 오류 판정용 글: 스트림 JSON 줄은 결과·오류 문장만 남기고 나머지(rate_limit_event 의 시각 숫자 등)는 버려요
+export function errorText(...parts) {
+  return parts.filter(Boolean).flatMap(t => String(t).split('\n')).flatMap(l => {
+    const t = l.trim(); if (!t.startsWith('{')) return [l];
+    try { const j = JSON.parse(t); if (j.type === 'result') return j.is_error ? [String(j.result || ''), ...(j.errors || []).map(String)] : [];
+      if (j.type === 'error' || j.type === 'turn.failed' || j.error) return [String(j.error?.message || j.error || j.message || '')]; return []; } catch { return [l]; }
+  }).join('\n');
+}
+function failure(id, text, opts = {}) {
   const name = ENGINE_NAMES[id];
   if (LIMIT_RE.test(text)) {
     const detail = (/hit your limit[^\n"]*|resets\s+[^\n"]*|retry after[^\n"]*/i.exec(text)?.[0] || '').slice(0, 250);
     remember(id, { status: 'limited', limitedAt: Date.now(), limitDetail: detail });
     return new StepError(`${name} 사용 한도에 걸렸어요.${detail ? ' ' + detail : ''} AI 엔진에서 다른 AI를 고른 뒤 이 단계를 다시 실행하세요. 완료된 단계는 유지돼요.`);
   }
-  if (AUTH_RE.test(text)) { remember(id, { status: 'login' }); return new StepError(`${name} 로그인이 필요해요. 맥 터미널에서 ${id === 'gemini' ? 'agy login' : id}${id === 'codex' ? ' login' : ''} 을 실행해 로그인해 주세요.`); }
+  if (AUTH_RE.test(text)) { if (opts.loggedIn === true) return new StepError(`${name} 인증 오류가 났어요 (로그인은 돼 있어요). 이 단계를 다시 실행해 보세요.`); remember(id, { status: 'login' }); return new StepError(`${name} 로그인이 필요해요. 맥 터미널에서 ${id === 'gemini' ? 'agy login' : id}${id === 'codex' ? ' login' : ''} 을 실행해 로그인해 주세요.`); }
   return null;
 }
 export function observeEngineEvent(id, ev) {
@@ -128,7 +153,8 @@ export async function askEngine(prompt, ctx = {}, opts = {}) {
     return { out: answer, engine: id };
   } catch (e) {
     if (e instanceof StopError) throw e;
-    const err = failure(id, [e.message, e.out, e.err].filter(Boolean).join('\n'));
+    const text = errorText(e.message, e.out, e.err);
+    const err = failure(id, text, id === 'claude' && AUTH_RE.test(text) ? { loggedIn: await claudeLoggedIn(bin) } : {});
     if (err) throw err;
     throw e instanceof StepError ? e : new StepError(`${name} 실행 실패: ${String(e.err || e.message).trim().slice(-350)}`);
   }
@@ -155,10 +181,15 @@ export async function engineStatus(refresh = false) {
   if (refresh && Date.now() - lastRefresh > 30000) {
     if (!inFlight) inFlight = Promise.allSettled(['claude', 'codex', 'gemini'].map(async id => {
       const bin = engineBin(id); if (!bin) return;
+      if (id === 'claude') {   // 로그인은 claude auth status, %는 사용량 조회 (429 면 10분 쉬기)
+        const prev = read().engines?.claude || {}, li = await claudeLoggedIn(bin);
+        let q = null; if (li !== false && !(prev.quotaBackoffUntil > Date.now())) { try { q = { windows: claudeWindows(await readClaudeQuota()) }; } catch (e) { q = { error: e }; } }
+        remember(id, claudeQuotaPatch(li, q, prev)); return;
+      }
       try {
-        const result = await (id === 'codex' ? readCodexQuota(bin) : id === 'claude' ? readClaudeQuota() : readGeminiQuota(bin));
-        const windows = id === 'codex' ? codexWindows(result) : id === 'claude' ? claudeWindows(result) : geminiWindows(result);
-        remember(id, { windows, checkedAt: Date.now(), source: id === 'codex' ? 'Codex app-server' : id === 'claude' ? 'Claude 구독 사용량' : 'Antigravity Gemini', status: windows.some(w => w.remainingPercent === 0 && (!w.resetsAt || w.resetsAt > Date.now())) ? 'limited' : 'ready', quotaError: '' });
+        const result = await (id === 'codex' ? readCodexQuota(bin) : readGeminiQuota(bin));
+        const windows = id === 'codex' ? codexWindows(result) : geminiWindows(result);
+        remember(id, { windows, checkedAt: Date.now(), source: id === 'codex' ? 'Codex app-server' : 'Antigravity Gemini', status: windows.some(w => w.remainingPercent === 0 && (!w.resetsAt || w.resetsAt > Date.now())) ? 'limited' : 'ready', quotaError: '' });
       } catch (e) { remember(id, { quotaError: String(e.message).slice(0, 160), queryAt: Date.now(), ...(/로그인/.test(e.message) ? { status: 'login' } : {}) }); }
     })).finally(() => { lastRefresh = Date.now(); inFlight = null; });
     await inFlight;
