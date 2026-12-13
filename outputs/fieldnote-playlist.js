@@ -42,7 +42,7 @@
   const KFONTS = [['paperlogy', '페이퍼로지 블랙'], ['jalnan', '여기어때 잘난체'], ['aggro', 'SB 어그로체'], ['gmarket', 'G마켓 산스 볼드'], ['chab', '롯데리아 촵땡겨체'], ['ssurround', '카페24 써라운드'], ['monsori', '티몬 몬소리'], ['scoredream', '에스코어 드림 블랙'],
     ['blackhan', '검은고딕'], ['bagel', '베이글 (둥글고 두껍게)'], ['dohyeon', '배민 도현'], ['jua', '배민 주아'], ['gugi', '구기'], ['bwpicture', '흑백사진'], ['dokdo', '동해 독도 (붓글씨)'], ['gothica1', '고딕 A1 블랙']];
   const LFONTS = [['', '구도 기본'], ['none', '한글 글꼴 그대로'], ['graduate', 'Graduate · 대학 스포츠 슬랩'], ['bebas', 'Bebas Neue · 좁고 높게'], ['anton', 'Anton · 두껍고 좁게'], ['oswald', 'Oswald Bold'], ['teko', 'Teko · 스포츠 중계'], ['archivo', 'Archivo Black · 넓고 두껍게'], ['bungee', 'Bungee · 간판'], ['russo', 'Russo One · 격투 게임'], ['blackops', 'Black Ops One · 스텐실'], ['alfaslab', 'Alfa Slab · 포스터'], ['montserrat', 'Montserrat · 깔끔한 포스터'], ['poppins', 'Poppins · 둥근 굵게']];
-  const SCHEMES = [['matstory', 'MAT STORY 채널 색 (크림 · 빨강 테이프)'], ['vivid', '원색 (노랑 · 빨강 · 파랑)']];
+  const SCHEMES = [['matstory', '만두귀 김대리 채널 색 (크림 · 빨강 테이프)'], ['vivid', '원색 (노랑 · 빨강 · 파랑)']];
   const COLORS = [['yellow', '노랑'], ['red', '빨강'], ['blue', '파랑'], ['white', '흰색'], ['green', '초록']];
   const PREVIEW_API = 61;
   // 썸네일 구도 · 레퍼런스: Mario Joos '15 thumbnail formats' / Kash '20 title + thumbnail formats'

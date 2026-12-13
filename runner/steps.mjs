@@ -138,7 +138,7 @@ export const PUNCH_DEFAULTS = { kind: 'punch', accent: '#FFD400', hookFs: 140, h
 export const MAT_DEFAULTS = { kind: 'mat', footY: 470, footH: 970, titleFs: 92, titleY1: 257, titleY2: 355, c1: '#FFE100', c2: '#FF2B2B',
   accent: '#FFE100', capFs: 78, capY: 1172, capBord: 7, capWrap: 15, tagX: 44, tagY: 500, tagH: 84, tagFs: 50, tagBg: '#F23A3A', tagSubFs: 36, tagSubH: 62, tagDur: 5,
   slowFs: 66, slowY: 500, slowH: 91, slowRight: 1040, stampY: 790, stampFs: 220, stampSubFs: 62, stampRot: 4, stampBord: 10,
-  creditY: 1486, creditFs: 38, watermark: 'MAT STORY', wmFs: 46, wmX: 1050, wmY: 1420, audio: 'orig', origVol: 1.0, bgmVol: 0.22, font: '' };
+  creditY: 1486, creditFs: 38, watermark: '만두귀 김대리', wmFs: 46, wmX: 1050, wmY: 1420, audio: 'orig', origVol: 1.0, bgmVol: 0.22, font: '' };
 const LOOK_BASE = { punch: PUNCH_DEFAULTS, mat: MAT_DEFAULTS };
 export const resolveLook = look => (look ? { ...(LOOK_BASE[look.kind] || LOOK_DEFAULTS), ...look } : null);
 // 쇼츠일 때만 적용

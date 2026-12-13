@@ -64,7 +64,7 @@ const FMT = [
 const FMB = Object.fromEntries(FMT.map(f => [f.id, f]));
 
 const KEY = 'fieldnote.thumbStudio.v1';
-const defaults = () => ({ fmt: 'tier3', size: 'long', font: 'Black Han Sans', botColor: 'red', accent: 'yellow', badge: true, badgeText: 'MAT STORY', dark: 45, texts: {}, circle: { x: .62, y: .5, r: .14, on: true } });
+const defaults = () => ({ fmt: 'tier3', size: 'long', font: 'Black Han Sans', botColor: 'red', accent: 'yellow', badge: true, badgeText: '만두귀 김대리', dark: 45, texts: {}, circle: { x: .62, y: .5, r: .14, on: true } });
 let S = defaults();
 try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s && typeof s === 'object') S = { ...S, ...s, circle: { ...S.circle, ...(s.circle || {}) } }; } catch (e) {}
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };

@@ -166,7 +166,7 @@ export function createLongform({ root, homeRoot }) {
     const E = { dir: J.dir, p: (...a) => p(J, ...a) };
     ctx.log(`Claude 가 조사하고 대본을 써요 (${min}분, 내레이션 약 ${chars}자) · 3~8분`);
     const C = J.s.ctx, mat = !C || C.brand === 'matstory';
-    const who = mat ? `너는 레슬링·그래플링 해설 유튜브 채널 "MAT STORY"(${st.handle})의 롱폼 작가다.\n화자: ${st.voice}${C && C.ch === 'yt-wrestling-kr' ? `\n이 영상은 "${C.chName}" 쪽이다. 해외 원어 발언과 내 해설을 구분한다.` : ''}` : `너는 유튜브 채널 "${C.chName}"의 롱폼 작가다.\n채널 성격: ${C.persona}`;
+    const who = mat ? `너는 레슬링·그래플링 해설 유튜브 채널 "만두귀 김대리"(${st.handle})의 롱폼 작가다.\n화자: ${st.voice}${C && C.ch === 'yt-wrestling-kr' ? `\n이 영상은 "${C.chName}" 쪽이다. 해외 원어 발언과 내 해설을 구분한다.` : ''}` : `너는 유튜브 채널 "${C.chName}"의 롱폼 작가다.\n채널 성격: ${C.persona}`;
     const ser = C && C.series ? `\n[시리즈] 이 영상은 시리즈 「${C.series}」 ${C.n}편${C.total ? `(전 ${C.total}편)` : ''}이다. 시리즈 소개: ${C.logline}\n회차 공통 구조: ${C.format} — 이 구조를 아래 대본 구조 안에 녹인다. 인사에서 "「${C.series}」 ${C.n}편"을 한 번 말한다.${C.nextTitle ? `\ncta 에서 다음 편 「${C.nextTitle}」을 한 문장으로 예고한다.` : ''}\n제목 후보 중 2개는 끝에 "| ${C.series} ${C.n}편" 처럼 시리즈 이름을 붙인다.` : '';
     const j = await askClaude(E, ctx, `${skills(ctx, ['source-check-research', 'hook-first-script'])}${who}
 이번 할 일: "헬마드(헬스 건강 정보 채널)" 식 과학 해설 롱폼 대본. 길이 ${min}분, 내레이션 모두 약 ${chars}자 (한국어 초당 6.5자).
@@ -176,7 +176,7 @@ export function createLongform({ root, homeRoot }) {
 
 대본 구조 (헬마드 공식, 순서 그대로):
 1) hook (0~20초): ${mat ? `유명 선수·코치의 말 또는 흔한 통념 하나 + 질문 2~3개. 결론을 다 말하지 않는다. 예 "올림픽 레슬러를 만나 본 사람들은 다 똑같은 말을 합니다. '힘이 사람 힘이 아니다.' 근육이 더 큰 보디빌더보다 왜 셀까요?"` : '흔한 통념이나 실제 발언·장면 하나 + 질문 2~3개. 결론을 다 말하지 않는다.'}
-2) intro: ${mat ? '"안녕하세요, 퇴근 후 레슬링 분석 MAT STORY 입니다."' : `"안녕하세요, ${C.chName} 입니다." 처럼 채널 이름으로 짧게 인사`} + 오늘 무엇을 풀지 약속 한 문장.
+2) intro: ${mat ? '"안녕하세요, 퇴근하고 매트 가는 만두귀 김대리입니다."' : `"안녕하세요, ${C.chName} 입니다." 처럼 채널 이름으로 짧게 인사`} + 오늘 무엇을 풀지 약속 한 문장.
 3) point 3~5개: 전환어 고정 ("자, 첫 번째는 ~입니다", "자, 다음은 ~", "그리고 하나 더", "마지막으로"). 포인트 시작마다 chapter 카드. 포인트마다 근거(연구·숫자·원문) 하나 이상 + ${mat ? '직장인 생활체육 레슬러로서 체감·실천 한 줄' : '시청자 삶에 닿는 한 줄'}.
 4) twist 한 번: "그런데 이렇게 단순한데 왜 ~?" 같은 의외의 원인.
 5) summary: list 카드로 체크리스트 3~5줄 ("결국, ~는 이렇게 정리됩니다").

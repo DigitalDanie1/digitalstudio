@@ -57,7 +57,7 @@ const TALK = {
 };
 const TALK_RULES = ['자막과 문장은 모두 한국어로만. 영어 문장을 그대로 두지 않는다.', '화자의 말을 옮길 때 누가 한 말인지 분명히 밝힌다.', '영상에 없는 발언을 지어내지 않는다.'];
 export const AI_STYLES = {
-  'yt-mat': { ...SPORT, genre: '레슬링', name: 'MAT STORY', handle: '@matstoryhq', logo: '브랜드/matstory_avatar.png', logoAlt: '브랜드/matstory_logo.png', watermark: ['MAT', 'STORY'],
+  'yt-mat': { ...SPORT, genre: '레슬링', name: '만두귀 김대리', handle: '@만두귀김대리', logo: '브랜드/matstory_avatar.png', logoAlt: '브랜드/matstory_logo.png', watermark: ['만두귀', '김대리'],
     // 채널 애셋(프로필 구두·레슬링화 + 배너 MAT/STORY·빨간 막대): ~/Desktop/유투브/브랜드 의 투명 PNG, 없으면 예전처럼 글자·옛 로고로
     outroLine: '퇴근하고 매트 가는 30대가 매주 분석합니다', outroLineEn: 'A 30-something office worker breaks down wrestling every week',
     brand: { corner: '브랜드/matstory_corner.png', mascot: '브랜드/matstory_mascot.png', mark: '브랜드/matstory_mark.png', lockup: '브랜드/matstory_lockup.png', handle: '브랜드/matstory_handle.png', tape: 'D3242E', cream: 'F1EBDD', thumb: 'poster', tag: '퇴근 후 분석' }, yellow: 'FFD600', red: 'FF3B30', tone: '반말, 짧고 세게. 레슬링을 모르는 사람도 알아듣게. 위 제목 2줄 끝에 "ㄷㄷ" 가능.',
@@ -1419,7 +1419,7 @@ function fileCard(add, fin, intro, end, Y, hi, serNo) {
   add(0, t1, 3, 'Draw', `{\\an7\\pos(0,0)${o}${inn}\\1c${paper}\\bord0\\shad0\\p1}${box(x0, y0, x1, y1)}{\\p0}`);
   add(0, t1, 4, 'Draw', `{\\an7\\pos(0,0)${o}${inn}\\1c${ink}\\bord0\\shad0\\p1}${box(x0, y0, x1, y0 + 78)}{\\p0}`);
   add(0, t1, 4, 'Draw', `{\\an7\\pos(0,0)${o}${inn}\\1c${Y}\\bord0\\shad0\\p1}${box(x0, y0 + 78, x0 + 16, y1)}{\\p0}`);
-  add(0, t1, 5, 'FCard', `{\\an4\\pos(${x0 + 36},${y0 + 40})${o}${inn}\\fnImpact\\c&H00FFFFFF&}MAT STORY  ·  PLAYER FILE`);
+  add(0, t1, 5, 'FCard', `{\\an4\\pos(${x0 + 36},${y0 + 40})${o}${inn}\\fnImpact\\c&H00FFFFFF&}만두귀 김대리  ·  PLAYER FILE`);
   add(0, t1, 5, 'FCard', `{\\an6\\pos(${x1 - 30},${y0 + 40})${o}${inn}\\fnImpact\\c${Y}}${serNo ? 'No.' + serNo : 'SCOUTING'}`);
   add(0, t1, 5, 'FCard', `{\\an7\\pos(${x0 + 52},${y0 + 108})${o}${inn}\\fs108}${esc(P.name || '')}`);
   if (P.en) add(0, t1, 5, 'FCard', `{\\an7\\pos(${x0 + 56},${y0 + 232})${o}${inn}\\fnImpact\\fs44\\c${RD0}}${esc(P.en)}`);
@@ -1492,7 +1492,7 @@ function buildAssLay(fin, plan, st, src) {
     add(0, end, 5, 'Title', `{\\an7\\pos(64,262)\\fs62\\bord0\\c&H00D6EAF3&}${esc(fin.frame?.l2)}`);
     const ranks = fin.ranks || [], n = ranks.length, rh = n > 3 ? 112 : 138, cy0 = 1090, cy1 = cy0 + 120 + n * rh + 30;
     add(0, end, 2, 'Draw', `{\\an7\\pos(0,0)\\org(540,${cy0})\\frz-0.8\\1c${bgr(B.paper)}\\bord0\\shad0\\p1}m 60 ${cy0} l 1020 ${cy0} 1020 ${cy1} 60 ${cy1}{\\p0}`);
-    add(0, end, 3, 'RankH', `{\\an4\\pos(100,${cy0 + 62})\\org(540,${cy0})\\frz-0.8}MAT STORY 출근부`);
+    add(0, end, 3, 'RankH', `{\\an4\\pos(100,${cy0 + 62})\\org(540,${cy0})\\frz-0.8}만두귀 김대리 출근부`);
     add(0, end, 3, 'RankH', `{\\an6\\pos(980,${cy0 + 62})\\org(540,${cy0})\\frz-0.8\\fnImpact}CLOCK-IN`);
     ranks.forEach((r, k) => { const no = n - k, y = cy0 + 120 + (no - 1) * rh + rh / 2, o = `\\org(540,${cy0})\\frz-0.8`, num = no === 1 ? RK : ink;
       add(0, end, 3, 'Draw', `{\\an7\\pos(0,0)${o}\\1c${ink}\\1a&HC0&\\bord0\\shad0\\p1}m 100 ${Math.round(y - rh / 2)} l 980 ${Math.round(y - rh / 2)} 980 ${Math.round(y - rh / 2) + 3} 100 ${Math.round(y - rh / 2) + 3}{\\p0}`);
@@ -2167,7 +2167,7 @@ async function aiupload(E, ctx) {
   const ranges = upRanges(plan.cuts), dur = r1((Array.isArray(plan.cuts) ? plan.cuts : []).reduce((t, c) => t + (c.b - c.a) / Math.min(1, Math.max(0.1, +c.speed || 1)), 0));
   const emph = memoOf(E);
   ctx.log(emph ? `Claude 가 핵심 메모대로 제목·설명란·해시태그를 써요… ("${emph.slice(0, 60)}${emph.length > 60 ? '…' : ''}")` : 'Claude 가 제목·설명란·해시태그를 써요…');
-  const j = await askClaude(E, ctx, `${skills(ctx, ['upload-pack-maker'])}너는 ${st.name || 'MAT STORY'} 유튜브 채널(${st.genre}) ${short ? '쇼츠' : '롱폼'} 업로드 담당이다. 이 영상의 제목·설명란·해시태그·고정 댓글을 쓴다.
+  const j = await askClaude(E, ctx, `${skills(ctx, ['upload-pack-maker'])}너는 ${st.name || '만두귀 김대리'} 유튜브 채널(${st.genre}) ${short ? '쇼츠' : '롱폼'} 업로드 담당이다. 이 영상의 제목·설명란·해시태그·고정 댓글을 쓴다.
 ${memoBlock(E, `  - 제목 3안 중 2안 이상에 메모의 키워드(또는 핵심 정보)를 앞쪽 20자 안에 넣는다.
   - desc_ko 1줄과 desc_en 1줄에 반드시 넣는다. 정보(국적·소속·기록·대회 등)는 설명란에 그대로 살린다.
   - hashtags 1개 이상, tags 2개 이상을 메모 키워드에서 만든다.`)}${st.voice ? '채널 화자: ' + st.voice + '\n' : ''}영상 정보 (지어내지 말고 여기 있는 것만):
