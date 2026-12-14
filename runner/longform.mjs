@@ -20,6 +20,13 @@ export const LF_VOICES = ['Eddy', 'Reed', 'Rocko', 'Yuna', 'Flo', 'Sandy'];
 const sayVoice = v => `${v} (Korean (South Korea))`;
 export const CARD_KINDS = ['chapter', 'title', 'list', 'number', 'vs', 'quote'];
 export const PARTS = ['hook', 'intro', 'point', 'twist', 'summary', 'cta', 'sponsor'];
+export const LF_STYLES = ['youmat', 'maestro', 'baron', 'classic'];
+export const STYLE_META = {
+  youmat: { id: 'youmat', name: '① 유맛 · 풀영상 다큐', file: '결과/롱폼_youmat.mp4', dl: '1_유맛_풀영상_다큐.mp4' },
+  maestro: { id: 'maestro', name: '② 스포츠마에스트로 · 스포츠다큐', file: '결과/롱폼_maestro.mp4', dl: '2_스포츠마에스트로_스포츠다큐.mp4' },
+  baron: { id: 'baron', name: '③ Baron · 캐릭터·일러스트', file: '결과/롱폼_baron.mp4', dl: '3_Baron_캐릭터_일러스트.mp4' },
+  classic: { id: 'classic', name: '기본 설명 카드', file: '결과/롱폼.mp4', dl: '롱폼.mp4' },
+};
 const ACCENTS = ['#FF4D57', '#FFD600', '#3DDC84', '#4FB3FF'];
 const CPS = 6.5;   // 한국어 내레이션 초당 글자 수 (어림)
 const sha = s => crypto.createHash('sha1').update(String(s)).digest('hex').slice(0, 16);
@@ -62,7 +69,7 @@ export function normScenes(list) {
     id: str(s.id || 's' + (i + 1), 12), part: PARTS.includes(s.part) ? s.part : 'point', say: str(s.say, 200), show: s.show === 'clip' ? 'clip' : 'card',
     card: normCard(s.card) || { kind: 'title', title: clean(s.say).slice(0, 24), sub: '', items: [], value: '', left: { name: '', items: [] }, right: { name: '', items: [] } },
     clip: { query: str(s.clip && s.clip.query, 120), url: str(s.clip && s.clip.url, 600).trim(), start: str(s.clip && s.clip.start, 16).trim(), note: str(s.clip && s.clip.note, 120) },
-    dur: Number.isFinite(+s.dur) ? +s.dur : 0, vt: str(s.vt, 200),
+    dur: Number.isFinite(+s.dur) ? +s.dur : 0, vt: str(s.vt, 200), bgFile: str(s.bgFile, 120),
   }));
 }
 
@@ -121,12 +128,20 @@ export function createLongform({ root, homeRoot }) {
     try { const s = JSON.parse(fs.readFileSync(path.join(root, id, 'job.json'), 'utf8')); if (s.run && s.run.status === 'running') s.run = { ...s.run, status: 'error', msg: '실행기가 다시 켜져서 멈췄어요. 다시 눌러 주세요.' }; jobs.set(id, { id, dir: path.join(root, id), s, ctrl: {} }); } catch {}
   }
   const dlDir = J => path.join(HOME, 'Downloads', J.id);
-  const exportToDownloads = (J, rel) => {
+  const exportToDownloads = (J, rel, customName = '') => {
     try {
       if (path.resolve(root).startsWith(path.resolve(os.tmpdir()))) return;
       const src = p(J, rel); if (!exists(src)) return;
       const d = dlDir(J); fs.mkdirSync(d, { recursive: true });
-      fs.copyFileSync(src, path.join(d, path.basename(rel)));
+      fs.copyFileSync(src, path.join(d, customName || path.basename(rel)));
+    } catch {}
+  };
+  const exportClipToDownloads = (J, srcPath, fileName) => {
+    try {
+      if (path.resolve(root).startsWith(path.resolve(os.tmpdir()))) return;
+      if (!exists(srcPath)) return;
+      const d = path.join(dlDir(J), '자료'); fs.mkdirSync(d, { recursive: true });
+      fs.copyFileSync(srcPath, path.join(d, fileName));
     } catch {}
   };
   const get = id => { const J = jobs.get(String(id || '')); if (!J) throw new StepError('없는 롱폼 작업이에요.'); return J; };
@@ -137,8 +152,17 @@ export function createLongform({ root, homeRoot }) {
   const timeline = J => { let t = 0; return J.s.scenes.map(s => { const d = Math.max(1.4, (s.dur || clean(s.say).length / CPS) + 0.2), a = t; t += d; return { a, b: t, d }; }); };
   const detail = J => {
     const tl = timeline(J), total = tl.length ? tl[tl.length - 1].b : 0, rd = f => { try { return fs.readFileSync(p(J, f), 'utf8'); } catch { return ''; } };
-    return { ok: true, id: J.id, ...J.s, total: Math.round(total), voiced: J.s.scenes.filter(s => s.dur && s.vt === clean(s.say)).length,
+    const st = LF_STYLES.includes(J.s.style) ? J.s.style : 'maestro';
+    const sf = {
+      youmat: exists(p(J, STYLE_META.youmat.file)) ? STYLE_META.youmat.file : '',
+      maestro: exists(p(J, STYLE_META.maestro.file)) ? STYLE_META.maestro.file : '',
+      baron: exists(p(J, STYLE_META.baron.file)) ? STYLE_META.baron.file : '',
+    };
+    return { ok: true, id: J.id, ...J.s, style: st, styles: LF_STYLES, styleFiles: sf,
+      total: Math.round(total), voiced: J.s.scenes.filter(s => s.dur && s.vt === clean(s.say)).length,
       clipsReady: J.s.scenes.filter(s => s.show === 'clip' && s.clipFile && exists(p(J, s.clipFile))).length,
+      bgReady: J.s.scenes.filter(s => (s.clipFile && exists(p(J, s.clipFile))) || (s.bgFile && exists(p(J, s.bgFile)))).length,
+      dlDir: `~/Downloads/${J.id}`,
       research: exists(p(J, '조사/research.md')), outFile: exists(p(J, '결과/롱폼.mp4')) ? '결과/롱폼.mp4' : '', previewFile: exists(p(J, '결과/미리보기.mp4')) ? '결과/미리보기.mp4' : '',
       thumbFile: exists(p(J, '결과/썸네일.jpg')) ? '결과/썸네일.jpg' : '', upload: rd('결과/업로드.txt'), voices: LF_VOICES, mascot: noBrand(J) || !!brand('matstory_mascot.png'), chrome: !!CHROME, mascotPath: path.join(homeRoot, '브랜드', 'matstory_mascot.png') };
   };
@@ -155,6 +179,7 @@ export function createLongform({ root, homeRoot }) {
     const J = { id, dir: path.join(root, id), s: {}, ctrl: {} };
     for (const d of ['조사', '목소리', '카드', '소스', '조각', '결과']) fs.mkdirSync(p(J, d), { recursive: true });
     J.s = { created: Date.now(), topic, angle: str(b.angle, 400), minutes: [3, 4, 5, 6, 7, 8].includes(+b.minutes) ? +b.minutes : 5, voice: LF_VOICES.includes(b.voice) ? b.voice : 'Eddy', rate: 205,
+      style: LF_STYLES.includes(b.style) ? b.style : 'maestro',
       title: '', titles: [], thumb: { l1: '', l2: '' }, desc: '', tags: [], sources: [], scenes: [], done: {}, run: null, ctx: normCtx(b.ctx) };
     jobs.set(id, J); save(J); return detail(J);
   }
@@ -163,9 +188,10 @@ export function createLongform({ root, homeRoot }) {
     for (const k of ['topic', 'angle', 'title', 'desc']) if (typeof b[k] === 'string') J.s[k] = b[k].slice(0, k === 'desc' ? 3000 : 400);
     if ([3, 4, 5, 6, 7, 8].includes(+b.minutes)) J.s.minutes = +b.minutes;
     if (LF_VOICES.includes(b.voice)) J.s.voice = b.voice;
+    if (LF_STYLES.includes(b.style)) J.s.style = b.style;
     if (+b.rate >= 140 && +b.rate <= 240) J.s.rate = Math.round(+b.rate);
     if (b.thumb && typeof b.thumb === 'object') J.s.thumb = { l1: str(b.thumb.l1 ?? J.s.thumb.l1, 20), l2: str(b.thumb.l2 ?? J.s.thumb.l2, 20) };
-    if (Array.isArray(b.scenes)) { const old = new Map(J.s.scenes.map(s => [s.id, s])); J.s.scenes = normScenes(b.scenes).map(s => { const o = old.get(s.id) || {}; return { ...s, dur: o.dur || 0, vt: o.vt || '', clipFile: o.clipFile && o.clipKey === clipKey(s, o) ? o.clipFile : '', clipKey: o.clipKey || '' }; }); }
+    if (Array.isArray(b.scenes)) { const old = new Map(J.s.scenes.map(s => [s.id, s])); J.s.scenes = normScenes(b.scenes).map(s => { const o = old.get(s.id) || {}; return { ...s, dur: o.dur || 0, vt: o.vt || '', clipFile: o.clipFile && o.clipKey === clipKey(s, o) ? o.clipFile : '', clipKey: o.clipKey || '', bgFile: (o.bgFile && exists(p(J, o.bgFile))) ? o.bgFile : (s.bgFile || '') }; }); }
     save(J); return detail(J);
   }
   const clipKey = (s, o = s) => sha([s.clip.url, s.clip.start, Math.round(((o.dur || s.dur) || clean(s.say).length / CPS) * 10)].join('|'));
@@ -252,66 +278,346 @@ JSON 하나만 답해라:
     }
   }
 
+  // ---- 3-A 영상·사진 자동 찾기 (유튜브 액션 클립 우선 + 위키백과 사진 폴백) ----
+  async function searchYtClip(query, ctx) {
+    try {
+      const r = await run(YTDLP, [
+        '--no-warnings', '--no-playlist',
+        '--extractor-args', 'youtube:player_client=web_safari',
+        '--flat-playlist', '--dump-json', `ytsearch5:${query}`
+      ], ctx);
+      const list = [];
+      for (const line of String(r.out || '').split(/\r?\n/)) {
+        if (!line.trim().startsWith('{')) continue;
+        try {
+          const j = JSON.parse(line);
+          const dur = Number(j.duration || 0);
+          const u = j.webpage_url || (j.id ? `https://www.youtube.com/watch?v=${j.id}` : '');
+          if (!u || /\/shorts\//.test(u)) continue;
+          if (dur >= 25 && dur <= 1800) list.push({ id: j.id || u, url: u, dur, title: j.title || '' });
+        } catch {}
+      }
+      return list;
+    } catch (e) { if (e instanceof StopError) throw e; return []; }
+  }
+  async function wikiFallbackClip(query, outPath, durSec, ctx) {
+    try {
+      const u = `https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrnamespace=6&gsrlimit=4&prop=imageinfo&iiprop=url|size&iiurlwidth=1600&format=json&gsrsearch=${encodeURIComponent(query)}`;
+      const res = await fetch(u, { headers: { 'User-Agent': 'FieldnoteLongform/1.0' } });
+      if (!res.ok) return false;
+      const data = await res.json();
+      const pages = Object.values((data && data.query && data.query.pages) || {});
+      for (const pg of pages) {
+        const info = (pg.imageinfo || [])[0];
+        if (!info) continue;
+        const imgUrl = info.thumburl || info.url;
+        if (!imgUrl || !/\.(jpe?g|png)/i.test(imgUrl) || (info.width && info.width < 600)) continue;
+        const ir = await fetch(imgUrl, { headers: { 'User-Agent': 'FieldnoteLongform/1.0' } });
+        if (!ir.ok) continue;
+        const buf = Buffer.from(await ir.arrayBuffer());
+        if (buf.length < 15000) continue;
+        const tmpImg = outPath + '.img.jpg';
+        fs.writeFileSync(tmpImg, buf);
+        const fr = Math.max(90, Math.round(durSec * 30));
+        try {
+          await ff(['-y', '-i', tmpImg, '-vf', `scale=2600:1462:force_original_aspect_ratio=increase,crop=2600:1462,zoompan=z='min(1+0.0003*on,1.09)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=${fr}:s=1920x1080:fps=30,vignette=PI/7,setsar=1,format=yuv420p`,
+            '-t', durSec.toFixed(2), '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '19', '-an', outPath], ctx);
+          return exists(outPath);
+        } finally { fs.rmSync(tmpImg, { force: true }); }
+      }
+    } catch (e) { if (e instanceof StopError) throw e; }
+    return false;
+  }
+  async function stepAutoClips(J, ctx, opts = {}) {
+    const includeCards = opts.all !== false;
+    const todo = J.s.scenes.filter(s =>
+      (s.show === 'clip' && !(s.clipFile && exists(p(J, s.clipFile)))) ||
+      (includeCards && s.show === 'card' && !(s.bgFile && exists(p(J, s.bgFile))))
+    );
+    if (!todo.length) { ctx.log('모든 장면의 영상·사진 자료가 이미 준비돼 있어요.'); return; }
+    ctx.log(`장면 ${todo.length}개에 어울리는 실제 영상·사진을 자동으로 찾아요…`);
+    const usedBuckets = new Set();
+    let okN = 0;
+    for (const [i, s] of todo.entries()) {
+      if (ctx.aborted()) throw new StopError('멈췄어요');
+      const baseQ = (s.clip && clean(s.clip.query)) || [s.card?.title, s.card?.sub, J.s.topic].filter(Boolean).map(clean).join(' ');
+      const len = Math.min(10, Math.max(3.5, (s.dur || clean(s.say).length / CPS) + 1.2));
+      ctx.log(`[${i + 1}/${todo.length}] ${s.id} 찾는 중: ${baseQ.slice(0, 42)}`);
+      let fetchedRel = '';
+      const cands = await searchYtClip(baseQ, ctx);
+      for (const c of cands) {
+        let a = Math.max(15, Math.min(Math.round(c.dur * 0.28), Math.max(15, c.dur - 15)));
+        while (usedBuckets.has(`${c.id}:${Math.floor(a / 12)}`) && a + 15 < c.dur - 12) a += 14;
+        const bk = `${c.id}:${Math.floor(a / 12)}`;
+        if (usedBuckets.has(bk)) continue;
+        usedBuckets.add(bk);
+        const rel = `소스/${s.id}_auto_${sha(c.url + '|' + a + '|' + len.toFixed(1))}.mp4`;
+        try {
+          await run(YTDLP, [
+            '--no-warnings', '--no-playlist', '--extractor-args', 'youtube:player_client=web_safari',
+            '-f', SRC_FORMAT, '--merge-output-format', 'mp4',
+            '--download-sections', `*${a}-${a + len}`, '--force-keyframes-at-cuts',
+            '--ffmpeg-location', path.dirname(FFMPEG), '-o', p(J, rel), c.url
+          ], ctx);
+          if (exists(p(J, rel))) {
+            if (s.show === 'clip') { s.clip.url = c.url; s.clip.start = mmss(a); s.clipFile = rel; s.clipKey = clipKey(s); }
+            else s.bgFile = rel;
+            fetchedRel = rel;
+            break;
+          }
+        } catch (e) { if (e instanceof StopError) throw e; }
+      }
+      if (!fetchedRel) {
+        const rel = `소스/${s.id}_wiki_${sha(baseQ)}.mp4`;
+        if (await wikiFallbackClip(baseQ, p(J, rel), Math.max(6, len), ctx)) {
+          if (s.show === 'clip') { s.clipFile = rel; s.clipKey = clipKey(s); }
+          else s.bgFile = rel;
+          fetchedRel = rel;
+        }
+      }
+      if (fetchedRel) {
+        okN++;
+        exportClipToDownloads(J, p(J, fetchedRel), `${s.id}.mp4`);
+      }
+      ctx.pct(Math.round((i + 1) / todo.length * 100));
+      if (i % 3 === 2 || i === todo.length - 1) save(J);
+    }
+    ctx.log(`자동 자료 찾기 끝 · ${okN}/${todo.length}장면 연결 완료 (~/Downloads/${J.id}/자료/)`);
+  }
+
   // 크롬으로 HTML 한 장 찍기
-  async function shot(html, png, w, h, ctx) {
+  async function shot(html, png, w, h, ctx, opts = {}) {
     const hf = png.replace(/\.png$/, '.html'); fs.writeFileSync(hf, html); try { fs.unlinkSync(png); } catch {}
-    await new Promise((res, rej) => { const c = spawn(CHROME, ['--headless=new', '--disable-gpu', '--hide-scrollbars', '--no-first-run', '--allow-file-access-from-files', `--user-data-dir=${path.join(os.tmpdir(), 'fieldnote-chrome-lf')}`, '--virtual-time-budget=6000', `--window-size=${w},${h}`, `--screenshot=${png}`, fileUrl(hf)], { stdio: 'ignore' }); ctx.setChild?.(c);
+    const bgArgs = opts.transparent ? ['--default-background-color=00000000'] : [];
+    await new Promise((res, rej) => { const c = spawn(CHROME, ['--headless=new', '--disable-gpu', '--hide-scrollbars', '--no-first-run', '--allow-file-access-from-files', ...bgArgs, `--user-data-dir=${path.join(os.tmpdir(), 'fieldnote-chrome-lf')}`, '--virtual-time-budget=6000', `--window-size=${w},${h}`, `--screenshot=${png}`, fileUrl(hf)], { stdio: 'ignore' }); ctx.setChild?.(c);
       const t = setTimeout(() => { try { c.kill('SIGKILL'); } catch {} }, 45000); c.on('exit', () => { clearTimeout(t); res(); }); c.on('error', e => { clearTimeout(t); rej(e); }); });
     fs.rmSync(hf, { force: true });
     if (!exists(png)) throw new StepError('크롬으로 카드를 못 그렸어요.');
   }
+  async function shotTransparent(bodyHtml, png, ctx) {
+    if (exists(png)) return png;
+    const html = `<!doctype html><html><head><meta charset="utf-8"><style>*{box-sizing:border-box;margin:0;padding:0}html,body{width:1920px;height:1080px;overflow:hidden;background:transparent!important;font-family:'Apple SD Gothic Neo','Noto Sans KR',sans-serif;color:#fff}</style></head><body>${bodyHtml}</body></html>`;
+    await shot(html, png, 1920, 1080, ctx, { transparent: true });
+    return png;
+  }
   // 아래 자막: 한 줄 26자 안팎으로 나눠 차례로 (헬마드처럼 한 줄씩)
-  function pieces(t) { const ws = clean(t).split(' '), out = ['']; for (const w of ws) { if (out[out.length - 1] && (out[out.length - 1] + ' ' + w).length > 26) out.push(w); else out[out.length - 1] = (out[out.length - 1] + ' ' + w).trim(); } return out.filter(Boolean); }
+  function pieces(t, maxChars = 26) { const ws = clean(t).split(' '), out = ['']; for (const w of ws) { if (out[out.length - 1] && (out[out.length - 1] + ' ' + w).length > maxChars) out.push(w); else out[out.length - 1] = (out[out.length - 1] + ' ' + w).trim(); } return out.filter(Boolean); }
   const ts = x => { x = Math.max(0, x); return `${Math.floor(x / 3600)}:${String(Math.floor(x % 3600 / 60)).padStart(2, '0')}:${(x % 60).toFixed(2).padStart(5, '0')}`; };
   const assEsc = s => String(s).replace(/[{}\\]/g, '');
 
+  // ---- 3가지 비교 스타일 오버레이 & 자막 생성기 ----
+  function overlayHtmlFor(style, s, J) {
+    const card = (s && s.card) || {};
+    const k = card.kind || 'title';
+    if (style === 'youmat') {
+      const top = k === 'number' ? `${card.value || ''} · ${card.title || ''}`
+        : k === 'quote' ? `“${card.title || ''}”`
+        : k === 'chapter' ? `${card.title || ''} — ${card.sub || ''}`
+        : (card.title || '');
+      const sub = k === 'chapter' ? (J.s.ctx?.series ? `${J.s.ctx.series} ${J.s.ctx.n || ''}편` : J.s.topic) : (card.sub || (card.items || []).slice(0, 3).join(' · '));
+      return `<div style="position:absolute;left:64px;bottom:122px;max-width:960px;background:rgba(10,12,16,.76);border-left:5px solid #ff4d57;border-radius:0 10px 10px 0;padding:14px 24px;box-shadow:0 8px 30px rgba(0,0,0,.5)">
+        <div style="font-size:30px;font-weight:800;line-height:1.25;color:#f7f8fa">${hesc(top)}</div>
+        ${sub ? `<div style="font-size:20px;font-weight:600;color:#cfd5de;margin-top:4px">${hesc(sub)}</div>` : ''}
+      </div>`;
+    }
+    if (style === 'maestro') {
+      if (k === 'number') {
+        return `<div style="position:absolute;left:56px;top:44px;background:rgba(12,14,18,.84);border:1px solid rgba(255,224,51,.45);border-left:6px solid #ffe033;border-radius:10px;padding:16px 26px;box-shadow:0 10px 34px rgba(0,0,0,.55)">
+          <div style="font-size:48px;font-weight:900;color:#ffe033;line-height:1.05">${hesc(card.value)}</div>
+          <div style="font-size:24px;font-weight:800;color:#fff;margin-top:4px">${hesc(card.title)}</div>
+          ${card.sub ? `<div style="font-size:17px;font-weight:600;color:#b8c0cc;margin-top:2px">${hesc(card.sub)}</div>` : ''}
+        </div>`;
+      }
+      if (k === 'vs') {
+        const L = card.left || {}, R = card.right || {};
+        return `<div style="position:absolute;right:56px;top:44px;width:540px;background:rgba(12,14,18,.86);border:1px solid rgba(255,255,255,.22);border-radius:12px;padding:18px 22px;box-shadow:0 12px 36px rgba(0,0,0,.6)">
+          <div style="font-size:22px;font-weight:900;color:#ffe033;margin-bottom:10px">${hesc(card.title)}</div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px">
+            <div style="background:rgba(255,255,255,.06);border-radius:8px;padding:10px 12px"><div style="font-size:19px;font-weight:900;color:#7ec8ff;margin-bottom:4px">${hesc(L.name)}</div>${(L.items || []).map(x => `<div style="font-size:16px;color:#e5e9f0;line-height:1.45">• ${hesc(x)}</div>`).join('')}</div>
+            <div style="background:rgba(255,224,51,.1);border:1px solid rgba(255,224,51,.4);border-radius:8px;padding:10px 12px"><div style="font-size:19px;font-weight:900;color:#ffe033;margin-bottom:4px">${hesc(R.name)}</div>${(R.items || []).map(x => `<div style="font-size:16px;color:#fff;line-height:1.45">• ${hesc(x)}</div>`).join('')}</div>
+          </div>
+        </div>`;
+      }
+      if (k === 'list') {
+        return `<div style="position:absolute;left:56px;top:44px;max-width:600px;background:rgba(12,14,18,.84);border-left:6px solid #ffe033;border-radius:10px;padding:16px 24px;box-shadow:0 10px 34px rgba(0,0,0,.55)">
+          <div style="font-size:24px;font-weight:900;color:#ffe033;margin-bottom:8px">${hesc(card.title)}</div>
+          ${(card.items || []).map(x => `<div style="font-size:20px;font-weight:700;color:#f4f6fa;line-height:1.5">• ${hesc(x)}</div>`).join('')}
+        </div>`;
+      }
+      return `<div style="position:absolute;left:56px;top:44px;background:rgba(12,14,18,.82);border-left:6px solid #ffe033;border-radius:10px;padding:14px 24px;box-shadow:0 10px 30px rgba(0,0,0,.55)">
+        <div style="font-size:28px;font-weight:900;color:#fff">${hesc(card.title)}</div>
+        ${card.sub ? `<div style="font-size:20px;font-weight:700;color:#ffe033;margin-top:3px">${hesc(card.sub)}</div>` : ''}
+      </div>`;
+    }
+    // baron: 좌측 캐릭터 자리 비워 두고 우측·중앙 크림 종이 코믹 잉크 팝업 카드
+    let inner = '';
+    if (k === 'number') {
+      inner = `<div style="font-size:22px;font-weight:900;color:#c92a2a;letter-spacing:2px;margin-bottom:6px">KEY RECORD</div>
+        <div style="font-size:108px;font-weight:900;color:#d92b32;line-height:1;letter-spacing:-3px">${hesc(card.value)}</div>
+        <div style="font-size:38px;font-weight:900;color:#181c22;margin-top:12px;line-height:1.25">${hesc(card.title)}</div>
+        ${card.sub ? `<div style="font-size:22px;font-weight:700;color:#5c6470;margin-top:8px">${hesc(card.sub)}</div>` : ''}`;
+    } else if (k === 'vs') {
+      const L = card.left || {}, R = card.right || {};
+      inner = `<div style="font-size:36px;font-weight:900;color:#181c22;margin-bottom:18px;text-align:center">${hesc(card.title)}</div>
+        <div style="display:grid;grid-template-columns:1fr auto 1fr;gap:16px;align-items:stretch">
+          <div style="background:#edf2f8;border:3px solid #2b6cb0;border-radius:14px;padding:18px"><div style="font-size:30px;font-weight:900;color:#1e4e8c;margin-bottom:10px">${hesc(L.name)}</div>${(L.items || []).map(x => `<div style="font-size:23px;font-weight:700;color:#222;line-height:1.5">• ${hesc(x)}</div>`).join('')}</div>
+          <div style="display:flex;align-items:center;font-size:40px;font-weight:900;color:#d92b32">VS</div>
+          <div style="background:#fff1f1;border:3px solid #d92b32;border-radius:14px;padding:18px"><div style="font-size:30px;font-weight:900;color:#c92a2a;margin-bottom:10px">${hesc(R.name)}</div>${(R.items || []).map(x => `<div style="font-size:23px;font-weight:700;color:#222;line-height:1.5">• ${hesc(x)}</div>`).join('')}</div>
+        </div>`;
+    } else if (k === 'list') {
+      inner = `<div style="font-size:38px;font-weight:900;color:#181c22;margin-bottom:14px">${hesc(card.title)}</div>
+        <div style="display:flex;flex-direction:column;gap:10px">${(card.items || []).map((x, idx) => `<div style="display:flex;align-items:center;gap:14px;background:#fff;border:2px solid #d8d0c0;border-radius:12px;padding:12px 18px;font-size:27px;font-weight:800;color:#181c22"><span style="width:36px;height:36px;border-radius:50%;background:#d92b32;color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:20px;font-weight:900;flex:none">${idx + 1}</span><span>${hesc(x)}</span></div>`).join('')}</div>`;
+    } else if (k === 'quote') {
+      inner = `<div style="font-size:48px;font-weight:900;color:#181c22;line-height:1.3">“${hesc(card.title)}”</div>${card.sub ? `<div style="font-size:26px;font-weight:800;color:#d92b32;margin-top:14px">— ${hesc(card.sub)}</div>` : ''}`;
+    } else {
+      inner = `${k === 'chapter' ? '<div style="font-size:22px;font-weight:900;color:#d92b32;letter-spacing:3px;margin-bottom:6px">POINT</div>' : ''}<div style="font-size:58px;font-weight:900;color:#181c22;line-height:1.15">${hesc(card.title)}</div>${card.sub ? `<div style="font-size:32px;font-weight:800;color:#d92b32;margin-top:10px">${hesc(card.sub)}</div>` : ''}`;
+    }
+    return `<div style="position:absolute;left:440px;right:84px;top:50%;transform:translateY(-54%);background:rgba(248,243,232,.95);border:5px solid #181c22;border-radius:22px;padding:34px 40px;box-shadow:12px 14px 0 rgba(0,0,0,.65)">${inner}</div>`;
+  }
+  function buildStyleAss(style, scenes, J, assPath) {
+    const cfg = style === 'youmat'
+      ? { def: `Style: Sub,${FONT_NAME},40,&H00FFFFFF&,&H000000FF&,&H40000000&,&H55000000&,-1,0,0,0,100,100,0,0,3,11,0,2,40,40,36,1`, maxC: 30 }
+      : style === 'maestro'
+      ? { def: `Style: Sub,${FONT_NAME},46,&H00FFFFFF&,&H000000FF&,&H00000000&,&H80000000&,-1,0,0,0,100,100,0,0,1,3,2,2,50,50,48,1`, maxC: 28 }
+      : style === 'baron'
+      ? { def: `Style: Sub,${FONT_NAME},46,&H00FFFFFF&,&H000000FF&,&H00000000&,&H90000000&,-1,0,0,0,100,100,0,0,1,4,2,2,60,60,44,1`, maxC: 23 }
+      : { def: `Style: Sub,${FONT_NAME},50,&H00FFFFFF&,&H000000FF&,&H70000000&,&H70000000&,-1,0,0,0,100,100,0,0,3,16,0,2,0,0,58,1`, maxC: 26 };
+    const kws = new Set();
+    if (style === 'maestro') {
+      for (const s of J.s.scenes) {
+        for (const w of [s.card?.value, s.card?.left?.name, s.card?.right?.name]) if (clean(w).length >= 2) kws.add(clean(w));
+      }
+    }
+    const kwList = [...kws].sort((a, b) => b.length - a.length);
+    const ev = [];
+    for (const x of scenes) {
+      const ps = pieces(x.s.say, cfg.maxC), tot = ps.reduce((a, q) => a + q.length, 0) || 1;
+      let t = x.a;
+      for (const q of ps) {
+        const d = (x.d - 0.14) * q.length / tot;
+        let line = assEsc(q);
+        if (style === 'maestro') {
+          let hit = false;
+          for (const kw of kwList) { if (line.includes(kw)) { line = line.replace(kw, `{\\c&H0033E0FF&}${kw}{\\c&H00FFFFFF&}`); hit = true; break; } }
+          if (!hit) line = line.replace(/(\d+(?:\.\d+)?(?:년|월|일|개|배|%|kg|승|연패|연승|회))/, '{\\c&H0033E0FF&}$1{\\c&H00FFFFFF&}');
+        }
+        ev.push(`Dialogue: 0,${ts(t)},${ts(t + d)},Sub,,0,0,0,,${line}`);
+        t += d;
+      }
+    }
+    fs.writeFileSync(assPath, `[Script Info]\nScriptType: v4.00+\nPlayResX: 1920\nPlayResY: 1080\nWrapStyle: 2\nScaledBorderAndShadow: yes\n\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\n${cfg.def}\n\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n${ev.join('\n')}\n`);
+  }
+  function findNearestClip(scenes, idx, J) {
+    const cur = scenes[idx]?.s;
+    if (cur?.clipFile && exists(p(J, cur.clipFile))) return cur.clipFile;
+    if (cur?.bgFile && exists(p(J, cur.bgFile))) return cur.bgFile;
+    for (let d = 1; d < scenes.length; d++) {
+      for (const k of [idx - d, idx + d]) {
+        const sc = scenes[k]?.s;
+        if (!sc) continue;
+        if (sc.clipFile && exists(p(J, sc.clipFile))) return sc.clipFile;
+        if (sc.bgFile && exists(p(J, sc.bgFile))) return sc.bgFile;
+      }
+    }
+    return '';
+  }
+
   // ---- 4 만들기 ----
-  async function stepRender(J, ctx, opts = {}) {
-    if (!CHROME) throw new StepError('크롬이 없어서 설명 카드를 못 그려요. Google Chrome 을 설치해 주세요.');
-    await stepVoice(J, { ...ctx, pct: () => {} });
+  async function renderOneStyle(J, ctx, style, opts = {}, pctBase = 0, pctSpan = 100) {
     const A = art(J), tl = timeline(J), upto = opts.preview ? 40 : Infinity;
     const scenes = J.s.scenes.map((s, i) => ({ s, ...tl[i] })).filter(x => x.a < upto);
     let ci = 0; const chap = J.s.scenes.map(s => (s.show === 'card' && s.card.kind === 'chapter' ? ++ci : ci));
-    ctx.log(`장면 ${scenes.length}개를 그려 이어 붙여요${opts.preview ? ' (앞 40초 미리보기)' : ''}`);
+    const mascotFs = noBrand(J) ? '' : brand('matstory_mascot.png');
+    const badgeLabel = !noBrand(J) ? '만두귀' : (J.s.ctx?.chName || '다큐').slice(0, 4);
+    const youmatBadge = style === 'youmat' ? await shotTransparent(`<div style="position:absolute;top:28px;right:34px;width:54px;height:54px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ff4d57,#b8141e);border:2.5px solid rgba(255,255,255,.88);box-shadow:0 4px 16px rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;font-weight:900;font-size:15px;color:#fff">${hesc(badgeLabel)}</div>`, p(J, `카드/st_youmat_badge_${sha(badgeLabel)}.png`), ctx) : '';
+    const maestroGrad = style === 'maestro' ? await shotTransparent(`<div style="position:absolute;left:0;right:0;bottom:0;height:230px;background:linear-gradient(180deg,rgba(0,0,0,0) 0%,rgba(0,0,0,.58) 50%,rgba(0,0,0,.88) 100%)"></div>`, p(J, '카드/st_maestro_grad.png'), ctx) : '';
+    ctx.log(`[${STYLE_META[style]?.name || style}] 장면 ${scenes.length}개 렌더링 중${opts.preview ? ' (40초 미리보기)' : ''}…`);
+
     const parts = [];
     for (const [i, x] of scenes.entries()) {
       if (ctx.aborted()) throw new StopError('멈췄어요');
-      const s = x.s, useClip = s.show === 'clip' && s.clipFile && exists(p(J, s.clipFile));
-      const seg = `조각/${s.id}_${sha(['v2', useClip ? s.clipFile : s.show === 'card' ? JSON.stringify(s.card) : s.say, s.vf, x.d.toFixed(2), A.mascot, A.avatar].join('|'))}.mp4`;
+      const s = x.s;
+      const clipRel = style === 'classic'
+        ? (s.show === 'clip' && s.clipFile && exists(p(J, s.clipFile)) ? s.clipFile : '')
+        : findNearestClip(scenes, i, J);
+      const ovPng = (style !== 'classic' && s.show === 'card')
+        ? await shotTransparent(overlayHtmlFor(style, s, J), p(J, `카드/st_${style}_${s.id}_${sha(JSON.stringify(s.card) + badgeLabel)}.png`), ctx)
+        : '';
+      const seg = `조각/${style}_${s.id}_${sha(['v3', style, clipRel, ovPng ? path.basename(ovPng) : '', s.show === 'card' ? JSON.stringify(s.card) : s.say, s.vf, x.d.toFixed(2), A.mascot, A.avatar].join('|'))}.mp4`;
       if (!exists(p(J, seg))) {
-        const voice = ['-i', p(J, s.vf)], aF = `[1:a]aresample=48000,aformat=channel_layouts=stereo,apad=whole_dur=${x.d.toFixed(3)}[a]`;
-        if (useClip) {
-          await ff(['-y', '-i', p(J, s.clipFile), ...voice, '-filter_complex', `[0:v]scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080,setsar=1,fps=30,tpad=stop_mode=clone:stop_duration=${x.d.toFixed(3)},trim=duration=${x.d.toFixed(3)},format=yuv420p[v];${aF}`,
-            '-map', '[v]', '-map', '[a]', '-t', x.d.toFixed(3), '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20', '-c:a', 'aac', '-b:a', '160k', p(J, seg)], ctx);
+        const aF = `[1:a]aresample=48000,aformat=channel_layouts=stereo,apad=whole_dur=${x.d.toFixed(3)}[a]`;
+        if (clipRel) {
+          const srcPath = p(J, clipRel), pr = style === 'maestro' ? await probe(srcPath, ctx).catch(() => ({})) : {};
+          const isNarrow = style === 'maestro' && pr.width && pr.height && (pr.width / pr.height) < 1.48;
+          const ins = ['-stream_loop', '-1', '-i', srcPath, '-i', p(J, s.vf)];
+          let idxNext = 2;
+          let fc = isNarrow
+            ? `[0:v]fps=30,trim=duration=${x.d.toFixed(3)},setpts=PTS-STARTPTS,split=2[bg0][fg0];[bg0]scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080,gblur=sigma=28,eq=brightness=-0.22:saturation=0.8[bg];[fg0]scale=1380:840:force_original_aspect_ratio=decrease,pad=iw+6:ih+6:3:3:color=0xc8cfd8[fg];[bg][fg]overlay=(W-w)/2:(H-h)/2-24[v0]`
+            : (() => {
+              const grade = style === 'youmat' ? ',eq=contrast=1.06:saturation=1.08:brightness=-0.02,vignette=PI/7' : (style === 'baron' && ovPng ? ',eq=brightness=-0.12' : '');
+              return `[0:v]scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080,setsar=1,fps=30,tpad=stop_mode=clone:stop_duration=${x.d.toFixed(3)},trim=duration=${x.d.toFixed(3)},setpts=PTS-STARTPTS${grade}[v0]`;
+            })();
+          let curV = 'v0';
+          if (maestroGrad) { ins.push('-i', maestroGrad); fc += `;[${curV}][${idxNext}:v]overlay=0:0[vg]`; curV = 'vg'; idxNext++; }
+          if (youmatBadge) { ins.push('-i', youmatBadge); fc += `;[${curV}][${idxNext}:v]overlay=0:0[vb]`; curV = 'vb'; idxNext++; }
+          if (ovPng) { ins.push('-i', ovPng); fc += `;[${curV}][${idxNext}:v]overlay=0:0[vo]`; curV = 'vo'; idxNext++; }
+          if (style === 'baron' && mascotFs) { ins.push('-i', mascotFs); fc += `;[${idxNext}:v]scale=-1:320:flags=neighbor[ms];[${curV}][ms]overlay=34:H-h-28-8*abs(sin(t*3.2))[vm]`; curV = 'vm'; idxNext++; }
+          fc += `;[${curV}]format=yuv420p[v];${aF}`;
+          await ff(['-y', ...ins, '-filter_complex', fc, '-map', '[v]', '-map', '[a]', '-t', x.d.toFixed(3), '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20', '-c:a', 'aac', '-b:a', '160k', p(J, seg)], ctx);
         } else {
           const card = s.show === 'card' ? s.card : { kind: 'title', title: clean(s.say), sub: '' };
           const png = p(J, `카드/${sha('v2' + JSON.stringify(card) + A.mascot + A.avatar + chap[J.s.scenes.indexOf(s)])}.png`);
           if (!exists(png)) await shot(cardHtml(card, { ...A, logo: '', accent: ACCENTS[(chap[J.s.scenes.indexOf(s)] || 0) % ACCENTS.length] }), png, 1920, 1080, ctx);
-          // 카드는 아주 천천히 다가가요 (정지 화면 느낌 줄이기)
-          await ff(['-y', '-loop', '1', '-framerate', '30', '-t', x.d.toFixed(3), '-i', png, ...voice, '-filter_complex', `[0:v]scale=2016:1134,zoompan=z='min(1+0.0006*on,1.04)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=1:s=1920x1080:fps=30,setsar=1,format=yuv420p[v];${aF}`,
+          await ff(['-y', '-loop', '1', '-framerate', '30', '-t', x.d.toFixed(3), '-i', png, '-i', p(J, s.vf),
+            '-filter_complex', `[0:v]scale=2016:1134,zoompan=z='min(1+0.0006*on,1.04)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=1:s=1920x1080:fps=30,setsar=1,format=yuv420p[v];${aF}`,
             '-map', '[v]', '-map', '[a]', '-t', x.d.toFixed(3), '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20', '-c:a', 'aac', '-b:a', '160k', p(J, seg)], ctx);
         }
       }
-      parts.push(seg); ctx.pct(Math.round((i + 1) / scenes.length * 85));
+      parts.push(seg);
+      ctx.pct(Math.round(pctBase + ((i + 1) / scenes.length) * (pctSpan * 0.85)));
     }
-    const list = p(J, '조각/목록.txt'); fs.writeFileSync(list, parts.map(f => `file '${p(J, f).replace(/'/g, "'\\''")}'`).join('\n'));
-    const body = p(J, '조각/본편.mp4'); await ff(['-y', '-f', 'concat', '-safe', '0', '-i', list, '-c', 'copy', body], ctx);
-    // 자막 (아래 어두운 상자) + 왼쪽 위 로고 + 배경음악
-    const ev = [];
-    for (const x of scenes) { const ps = pieces(x.s.say), tot = ps.reduce((a, q) => a + q.length, 0) || 1; let t = x.a; for (const q of ps) { const d = (x.d - 0.15) * q.length / tot; ev.push(`Dialogue: 0,${ts(t)},${ts(t + d)},Sub,,0,0,0,,${assEsc(q)}`); t += d; } }
-    const assF = p(J, '조각/자막.ass');
-    fs.writeFileSync(assF, `[Script Info]\nScriptType: v4.00+\nPlayResX: 1920\nPlayResY: 1080\nWrapStyle: 2\nScaledBorderAndShadow: yes\n\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\nStyle: Sub,${FONT_NAME},50,&H00FFFFFF&,&H000000FF&,&H70000000&,&H70000000&,-1,0,0,0,100,100,0,0,3,16,0,2,0,0,58,1\n\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n${ev.join('\n')}\n`);
+    const list = p(J, `조각/목록_${style}.txt`); fs.writeFileSync(list, parts.map(f => `file '${p(J, f).replace(/'/g, "'\\''")}'`).join('\n'));
+    const body = p(J, `조각/본편_${style}.mp4`); await ff(['-y', '-f', 'concat', '-safe', '0', '-i', list, '-c', 'copy', body], ctx);
+    const assF = p(J, `조각/자막_${style}.ass`); buildStyleAss(style, scenes, J, assF);
     const bgmDir = path.join(homeRoot, '소리/BGM'), bgm = exists(bgmDir) ? fs.readdirSync(bgmDir).filter(f => /\.(mp3|m4a|wav|aac)$/i.test(f)).sort()[0] : null;
-    const mark = noBrand(J) ? '' : brand('matstory_mark.png'), q = s => s.replace(/\\/g, '/').replace(/:/g, '\\:').replace(/'/g, "\\'");
-    const total = scenes.length ? scenes[scenes.length - 1].b : 0, out = p(J, opts.preview ? '결과/미리보기.mp4' : '결과/롱폼.mp4');
+    const mark = (style === 'classic' && !noBrand(J)) ? brand('matstory_mark.png') : '';
+    const q = s => s.replace(/\\/g, '/').replace(/:/g, '\\:').replace(/'/g, "\\'");
+    const total = scenes.length ? scenes[scenes.length - 1].b : 0;
+    const meta = STYLE_META[style] || STYLE_META.classic;
+    const outRel = opts.preview ? '결과/미리보기.mp4' : meta.file;
+    const out = p(J, outRel);
     const ins = ['-i', body, ...(mark ? ['-i', mark] : []), ...(bgm ? ['-stream_loop', '-1', '-i', path.join(bgmDir, bgm)] : [])], bi = mark ? 2 : 1;
     const vf = `${mark ? '[1:v]scale=-1:60,format=rgba,colorchannelmixer=aa=0.85[lg];[0:v][lg]overlay=40:32[vl];[vl]' : '[0:v]'}subtitles=filename='${q(assF)}':fontsdir='${q(FONT_DIR)}'[v]`;
     const af = bgm ? `;[${bi}:a]volume=0.07,atrim=0:${total.toFixed(2)},afade=t=out:st=${Math.max(0, total - 3).toFixed(2)}:d=3[bg];[0:a][bg]amix=inputs=2:duration=first:normalize=0[a]` : ';[0:a]anull[a]';
-    ctx.log(`합치는 중${bgm ? ' · BGM ' + bgm : ' · BGM 없음 (~/Desktop/유투브/소리/BGM 에 넣으면 깔려요)'}…`);
     await ff(['-y', ...ins, '-filter_complex', vf + af, '-map', '[v]', '-map', '[a]', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20', '-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart', '-t', total.toFixed(2), out], ctx);
-    exportToDownloads(J, opts.preview ? '결과/미리보기.mp4' : '결과/롱폼.mp4');
-    if (!opts.preview) writeUpload(J, tl);
-    ctx.log(`완성 (${mmss(total)}) · ~/Downloads/${J.id}/ 에 저장했어요`);
+    exportToDownloads(J, outRel, opts.preview ? '' : meta.dl);
+    if (!opts.preview && outRel !== '결과/롱폼.mp4' && !opts.keepMain) {
+      fs.copyFileSync(out, p(J, '결과/롱폼.mp4'));
+      exportToDownloads(J, '결과/롱폼.mp4');
+    }
+    ctx.pct(Math.round(pctBase + pctSpan));
+    return { total, outRel };
+  }
+
+  async function stepRender(J, ctx, opts = {}) {
+    if (!CHROME) throw new StepError('크롬이 없어서 설명 카드를 못 그려요. Google Chrome 을 설치해 주세요.');
+    await stepVoice(J, { ...ctx, pct: () => {} });
+    const req = (opts.style === 'all' || LF_STYLES.includes(opts.style)) ? opts.style : (LF_STYLES.includes(J.s.style) ? J.s.style : 'classic');
+    if (req === 'all' && !opts.preview) {
+      const list = ['youmat', 'maestro', 'baron'];
+      let total = 0;
+      for (const [k, st] of list.entries()) {
+        const r = await renderOneStyle(J, ctx, st, { ...opts, keepMain: st !== 'maestro' }, k * 33, 33);
+        total = r.total;
+      }
+      writeUpload(J, timeline(J));
+      ctx.log(`3종 스타일 완성 (${mmss(total)}) · ~/Downloads/${J.id}/ 에 모두 저장했어요`);
+      return;
+    }
+    const st = LF_STYLES.includes(req) ? req : 'maestro';
+    const r = await renderOneStyle(J, ctx, st, opts, 0, 100);
+    if (!opts.preview) { J.s.style = st; writeUpload(J, timeline(J)); }
+    ctx.log(`완성 (${mmss(r.total)}) · ~/Downloads/${J.id}/ 에 저장했어요`);
   }
   // 업로드 글: 제목 · 설명 두 줄 · 챕터(번호 카드 시각) · 출처
   function writeUpload(J, tl) {
@@ -337,7 +643,7 @@ JSON 하나만 답해라:
     ctx.log(`썸네일 완성 · ~/Downloads/${J.id}/썸네일.jpg`);
   }
 
-  const STEPS = { script: stepScript, voice: stepVoice, clips: stepClips, render: stepRender, thumb: stepThumb };
+  const STEPS = { script: stepScript, voice: stepVoice, clips: stepClips, autoclips: stepAutoClips, render: stepRender, thumb: stepThumb };
   function runStep(J, step, opts = {}) {
     const fn = STEPS[step]; if (!fn) throw new StepError('없는 단계예요: ' + step);
     if (J.s.run && J.s.run.status === 'running') throw new StepError('다른 단계가 도는 중이에요.');
@@ -364,7 +670,7 @@ JSON 하나만 답해라:
       const J = get(decodeURIComponent(m[1])), act = m[2] || '';
       if (!act && method === 'GET') return { json: detail(J) };
       if (act === 'save' && method === 'POST') return { json: update(J, body || {}) };
-      if (act === 'run' && method === 'POST') { const b = body || {}; if (Object.keys(b).some(k => k !== 'step' && k !== 'preview')) update(J, b); return { json: runStep(J, b.step, { preview: !!b.preview }) }; }
+      if (act === 'run' && method === 'POST') { const b = body || {}; if (Object.keys(b).some(k => !['step', 'preview', 'style', 'all'].includes(k))) update(J, b); else if (LF_STYLES.includes(b.style)) update(J, { style: b.style }); return { json: runStep(J, b.step, { preview: !!b.preview, style: b.style, all: b.all }) }; }
       if (act === 'stop' && method === 'POST') { stop(J); return { json: { ok: true } }; }
       return null;
     } catch (e) { if (e instanceof StepError) { const x = new Error(e.message); x.code = 400; throw x; } throw e; }
