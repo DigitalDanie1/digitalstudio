@@ -46,6 +46,13 @@ try {
   const e429 = Object.assign(new Error('사용량 조회가 잠깐 막혔어요 (HTTP 429)'), { http: 429 }), now = 1e12;
   const p429 = claudeQuotaPatch(true, { error: e429 }, { status: 'login', windows: [] }, now);
   assert.equal(p429.status, 'ready', '로그인돼 있으면 예전 login 표시를 풀어요'); assert.match(p429.quotaError, /429/); assert.equal(p429.quotaBackoffUntil, now + 600000);
+  const cached = { ...p429, windows: [quotaWindow('5시간', 48, null)], checkedAt: now - 60000 };
+  const duringBackoff = claudeQuotaPatch(true, null, cached, now + 1000);
+  assert.equal(duringBackoff.quotaError, p429.quotaError);
+  assert.equal(Object.hasOwn(duringBackoff, 'checkedAt'), false);
+  const empty = claudeQuotaPatch(true, { windows: [] }, cached, now);
+  assert.match(empty.quotaError, /수치를 받지 못했어요/);
+  assert.equal(Object.hasOwn(empty, 'windows'), false);
   assert.equal(claudeQuotaPatch(true, { error: Object.assign(new Error('x'), { http: 401 }) }, { status: 'ready' }, now).status, 'ready');
   assert.equal(claudeQuotaPatch(false, { error: e429 }, { status: 'ready' }, now).status, 'login');
   assert.equal(claudeQuotaPatch(null, null, { status: 'login' }, now).status, 'unverified');

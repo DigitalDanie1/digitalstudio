@@ -77,9 +77,9 @@ export async function claudeLoggedIn(bin = engineBin('claude')) {
 export function claudeQuotaPatch(loggedIn, quota, prev = {}, now = Date.now()) {
   if (loggedIn === false) return { status: 'login', quotaError: 'Claude 에 로그인돼 있지 않아요. 맥 터미널에서 claude 를 실행해 로그인해 주세요.', queryAt: now };
   const lim = ws => (ws || []).some(w => w.remainingPercent === 0 && (!w.resetsAt || w.resetsAt > now));
-  if (quota && quota.windows) return { windows: quota.windows, checkedAt: now, source: 'Claude 구독 사용량', status: lim(quota.windows) ? 'limited' : 'ready', quotaError: '', quotaBackoffUntil: 0 };
-  const err = quota && quota.error, keep = prev.status === 'limited' ? 'limited' : loggedIn ? 'ready' : prev.status === 'login' || !prev.status ? 'unverified' : prev.status;
-  return { quotaError: err ? String(err.message).slice(0, 160) : '', queryAt: now, status: keep, ...(err && err.http === 429 ? { quotaBackoffUntil: now + 10 * 60e3 } : {}) };
+  if (quota?.windows?.length) return { windows: quota.windows, checkedAt: now, source: 'Claude 구독 사용량', status: lim(quota.windows) ? 'limited' : 'ready', quotaError: '', quotaBackoffUntil: 0 };
+  const err = quota?.error || (quota && new Error('Claude 계정에서 사용량 수치를 받지 못했어요.')), keep = prev.status === 'limited' ? 'limited' : loggedIn ? 'ready' : prev.status === 'login' || !prev.status ? 'unverified' : prev.status;
+  return { quotaError: err ? String(err.message).slice(0, 160) : prev.quotaBackoffUntil > now ? prev.quotaError || '' : '', queryAt: now, status: keep, ...(err && err.http === 429 ? { quotaBackoffUntil: now + 10 * 60e3 } : {}) };
 }
 function remember(id, patch) { update(s => { s.engines ||= {}; s.engines[id] = { ...s.engines[id], ...patch }; }); }
 // 숫자 401·429 는 'HTTP 429' 처럼 오류 문맥에 있을 때만 (resetsAt:1797140100 같은 시각 숫자에 걸리지 않게)
@@ -189,6 +189,7 @@ export async function engineStatus(refresh = false) {
       try {
         const result = await (id === 'codex' ? readCodexQuota(bin) : readGeminiQuota(bin));
         const windows = id === 'codex' ? codexWindows(result) : geminiWindows(result);
+        if (!windows.length) throw new Error('Codex 계정에서 사용량 수치를 받지 못했어요.');
         remember(id, { windows, checkedAt: Date.now(), source: id === 'codex' ? 'Codex app-server' : 'Antigravity Gemini', status: windows.some(w => w.remainingPercent === 0 && (!w.resetsAt || w.resetsAt > Date.now())) ? 'limited' : 'ready', quotaError: '' });
       } catch (e) { remember(id, { quotaError: String(e.message).slice(0, 160), queryAt: Date.now(), ...(/로그인/.test(e.message) ? { status: 'login' } : {}) }); }
     })).finally(() => { lastRefresh = Date.now(); inFlight = null; });

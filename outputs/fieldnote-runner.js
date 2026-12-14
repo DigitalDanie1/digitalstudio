@@ -53,6 +53,19 @@ function aiResetText(at) {
 function aiExhausted(w) {
   return w.remainingPercent === 0 && (!w.resetsAt || w.resetsAt > Date.now());
 }
+function aiQuotaRow(engine, window) {
+  const expired = window.resetsAt && window.resetsAt <= Date.now();
+  const previous = expired || engine.quotaError || runnerEngineError ||
+    (engine.checkedAt && Date.now() - engine.checkedAt > 300000);
+  const measured = Number.isFinite(window.usedPercent);
+  const meter = measured && !previous
+    ? `<meter min="0" max="100" value="${window.usedPercent}" aria-label="${esc(engine.name + ' ' + window.label)} 사용량"></meter>` : '';
+  return `<div class="fn-engine-window${aiExhausted(window) ? ' exhausted' : ''}"><strong>${esc(window.label)}</strong>
+    <div class="fn-engine-numbers"><span>사용 <b>${previous ? '확인 필요' : aiPctText(window.usedPercent)}</b></span><span>잔여 <b>${previous ? '확인 필요' : aiPctText(window.remainingPercent)}</b></span></div>
+    ${meter}${window.remainingAmount != null && !previous ? `<p class="small">잔여 수량: ${esc(String(window.remainingAmount))}</p>` : ''}
+    ${previous && measured ? `<p class="small">이전 조회 · 사용 ${aiPctText(window.usedPercent)} · 잔여 ${aiPctText(window.remainingPercent)}</p>` : ''}
+    <p class="small">리셋: <b>${esc(aiDate(window.resetsAt))}</b><br>${esc(aiResetText(window.resetsAt))}</p></div>`;
+}
 function aiBlockedReason(e) {
   if (!e) return '';
   if (e.installed === false || e.status === 'missing') return '설치 필요';
@@ -72,10 +85,10 @@ window.runnerEnginePanel = function () {
     ${blocked ? `<p role="status" class="fn-engine-alert">선택한 ${esc(current.name)} 실행 불가 · ${blocked}. 다른 AI를 선택해 주세요.</p>` : ''}
     <div class="fn-engine-grid" role="group" aria-label="사용할 AI">${engines.map(e => {
       const reason = aiBlockedReason(e), selected = d?.selected === e.id;
-      const status = reason || (e.quotaError || runnerEngineError || e.status === 'limited' ? '확인 필요' : e.status === 'ready' ? '연결됨' : '확인 중');
+      const status = reason || (e.windows.some(w => w.resetsAt && w.resetsAt <= Date.now()) || e.quotaError || runnerEngineError || e.status === 'limited' ? '확인 필요' : e.status === 'ready' ? '연결됨' : '확인 중');
       return `<article class="fn-engine-card${selected ? ' selected' : ''}${reason ? ' blocked' : ''}"><div class="fn-engine-head"><b>${esc(e.name)}</b><span class="small fn-engine-status">${status}</span></div>
       <button type="button" class="btn ${selected && !reason ? 'primary' : 'ghost'}" data-ai-select="${e.id}" aria-pressed="${selected}" ${busy || reason || !d ? 'disabled' : ''}>${reason ? '⛔ ' + esc(e.name) + ' 실행 불가' : selected ? '✓ 선택됨' : esc(e.name) + ' 선택'}</button>
-      ${e.windows.length ? e.windows.map(w => `<div class="fn-engine-window${aiExhausted(w) ? ' exhausted' : ''}"><strong>${esc(w.label)}</strong><div class="fn-engine-numbers"><span>사용 <b>${aiPctText(w.usedPercent)}</b></span><span>잔여 <b>${aiPctText(w.remainingPercent)}</b></span></div><meter min="0" max="100" value="${Number(w.usedPercent) || 0}" aria-label="${esc(e.name + ' ' + w.label)} 사용량"></meter>${w.remainingAmount != null ? `<p class="small">잔여 수량: ${esc(String(w.remainingAmount))}</p>` : ''}<p class="small">리셋: <b>${esc(aiDate(w.resetsAt))}</b><br>${esc(aiResetText(w.resetsAt))}</p></div>`).join('') : '<p class="small">사용량: 조회 불가<br>잔여량: 조회 불가<br>리셋 날짜·시간: 조회 불가</p>'}
+      ${e.windows.length ? e.windows.map(w => aiQuotaRow(e, w)).join('') : '<p class="small">사용량: 조회 불가<br>잔여량: 조회 불가<br>리셋 날짜·시간: 조회 불가</p>'}
       ${e.quotaError ? `<p class="small fn-engine-warning">${esc(e.quotaError)}${e.windows.length ? ' · 위 수치는 이전 조회 결과예요.' : ''}</p>` : ''}
       ${reason === '한도 소진' && e.limitDetail ? `<p class="small fn-engine-warning">${esc(e.limitDetail)}</p>` : ''}
       <p class="small">${esc(e.hint || '실행기에 연결하면 사용량을 조회해요.')}</p>${e.usageUrl ? `<a class="small" href="${esc(e.usageUrl)}" target="_blank" rel="noopener noreferrer">사용량 페이지 ↗</a>` : ''}
@@ -89,7 +102,7 @@ async function runnerEngineLoad(refresh = false) {
   if (runnerEngineBusy) return;
   runnerEngineBusy = true; runnerEngineError = ''; runnerEnginePaint();
   try { runnerEngines = await runnerFetch('/ai/engines' + (refresh ? '?refresh=1' : '')); runnerEngineAt = Date.now(); }
-  catch (e) { runnerEngineError = runnerApi < 84 ? '실행기를 업데이트하면 AI 엔진을 선택할 수 있어요.' : e.message; }
+  catch (e) { runnerEngineError = runnerApi !== null && runnerApi < 84 ? '실행기를 업데이트하면 AI 엔진을 선택할 수 있어요.' : e instanceof TypeError ? '맥 실행기에 연결할 수 없어요. 실행기 상태와 브라우저의 로컬 네트워크 접근을 확인해 주세요.' : e.message; }
   finally { runnerEngineBusy = false; runnerEnginePaint(); }
 }
 document.addEventListener('click', async ev => {
