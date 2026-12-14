@@ -120,6 +120,15 @@ export function createLongform({ root, homeRoot }) {
   for (const id of fs.readdirSync(root)) {
     try { const s = JSON.parse(fs.readFileSync(path.join(root, id, 'job.json'), 'utf8')); if (s.run && s.run.status === 'running') s.run = { ...s.run, status: 'error', msg: '실행기가 다시 켜져서 멈췄어요. 다시 눌러 주세요.' }; jobs.set(id, { id, dir: path.join(root, id), s, ctrl: {} }); } catch {}
   }
+  const dlDir = J => path.join(HOME, 'Downloads', J.id);
+  const exportToDownloads = (J, rel) => {
+    try {
+      if (path.resolve(root).startsWith(path.resolve(os.tmpdir()))) return;
+      const src = p(J, rel); if (!exists(src)) return;
+      const d = dlDir(J); fs.mkdirSync(d, { recursive: true });
+      fs.copyFileSync(src, path.join(d, path.basename(rel)));
+    } catch {}
+  };
   const get = id => { const J = jobs.get(String(id || '')); if (!J) throw new StepError('없는 롱폼 작업이에요.'); return J; };
   const brand = rel => { const f = path.join(homeRoot, '브랜드', rel); return exists(f) ? f : ''; };
   const fileUrl = f => 'file://' + f.split(path.sep).map(encodeURIComponent).join('/') + '?v=' + Math.round(fs.statSync(f).mtimeMs); // 그림을 바꾸면 카드 캐시도 새로
@@ -300,8 +309,9 @@ JSON 하나만 답해라:
     const af = bgm ? `;[${bi}:a]volume=0.07,atrim=0:${total.toFixed(2)},afade=t=out:st=${Math.max(0, total - 3).toFixed(2)}:d=3[bg];[0:a][bg]amix=inputs=2:duration=first:normalize=0[a]` : ';[0:a]anull[a]';
     ctx.log(`합치는 중${bgm ? ' · BGM ' + bgm : ' · BGM 없음 (~/Desktop/유투브/소리/BGM 에 넣으면 깔려요)'}…`);
     await ff(['-y', ...ins, '-filter_complex', vf + af, '-map', '[v]', '-map', '[a]', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20', '-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart', '-t', total.toFixed(2), out], ctx);
+    exportToDownloads(J, opts.preview ? '결과/미리보기.mp4' : '결과/롱폼.mp4');
     if (!opts.preview) writeUpload(J, tl);
-    ctx.log(`완성 (${mmss(total)}) · 아래에서 바로 볼 수 있어요`);
+    ctx.log(`완성 (${mmss(total)}) · ~/Downloads/${J.id}/ 에 저장했어요`);
   }
   // 업로드 글: 제목 · 설명 두 줄 · 챕터(번호 카드 시각) · 출처
   function writeUpload(J, tl) {
@@ -312,6 +322,7 @@ JSON 하나만 답해라:
       ...(J.s.sources.length ? ['참고 자료', ...J.s.sources.map(s => `- ${s.fact}${s.url ? ' ' + s.url : ''}`)] : []), '',
       ...(clips.length ? ['영상 출처', ...clips.map(u => '- ' + u)] : []), '', (J.s.tags || []).map(t => '#' + String(t).replace(/\s+/g, '')).join(' ')].join('\n').replace(/\n{3,}/g, '\n\n');
     fs.writeFileSync(p(J, '결과/업로드.txt'), txt.trim() + '\n');
+    exportToDownloads(J, '결과/업로드.txt');
   }
 
   // ---- 5 썸네일 ----
@@ -322,7 +333,8 @@ JSON 하나만 답해라:
     const png = p(J, '결과/썸네일.png');
     await shot(thumbHtml(t, { ...art(J), s1: fit(t.l1, 150), s2: fit(t.l2, 170) }), png, 1280, 720, ctx);
     await ff(['-y', '-i', png, '-q:v', '2', p(J, '결과/썸네일.jpg')], ctx); fs.rmSync(png, { force: true });
-    ctx.log('썸네일 완성');
+    exportToDownloads(J, '결과/썸네일.jpg');
+    ctx.log(`썸네일 완성 · ~/Downloads/${J.id}/썸네일.jpg`);
   }
 
   const STEPS = { script: stepScript, voice: stepVoice, clips: stepClips, render: stepRender, thumb: stepThumb };
