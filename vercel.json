@@ -91,6 +91,10 @@
       "destination": "/outputs/krsg-references.css"
     },
     {
+      "source": "/assets/mandu-ear-intro-v1.mp4",
+      "destination": "/outputs/assets/mandu-ear-intro-v1.mp4"
+    },
+    {
       "source": "/assets/singbubu-logo.png",
       "destination": "/outputs/assets/singbubu-logo.png"
     },

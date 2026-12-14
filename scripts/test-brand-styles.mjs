@@ -29,9 +29,9 @@ try {
     assert.equal(j.intro.l1, '이 기술,');
     const a = await probe(E.p('편집/AI인트로.mp4'), ctx), b = await probe(E.p('편집/AI아웃트로.mp4'), ctx), c = await probe(E.p('편집/AI최종.mp4'), ctx);
     assert.equal(a.width, 1080); assert.equal(b.height, 1920);
-    assert.ok(Math.abs(a.duration - 2.2) < .15); assert.ok(Math.abs(b.duration - 3.2) < .15);
-    // 경기(MAT STORY): 인트로는 본편 첫 2.2초 위에 얹혀요 → 본편 3.5 + 아웃트로 3.2
-    assert.ok(Math.abs(c.duration - 6.7) < .2, `duration ${c.duration}`);
+    assert.ok(Math.abs(a.duration - 3.6) < .15); assert.ok(Math.abs(b.duration - 3.2) < .15);
+    // 경기(MAT STORY): 인트로는 본편 첫 2.2초 위에 얹혀요 → 본편 3.5 + 채널 모션 1.4 + 아웃트로 3.2
+    assert.ok(Math.abs(c.duration - 8.1) < .2, `duration ${c.duration}`);
     assert.equal(j.outro.cta, '퇴근 후 레슬링');   // 내가 쓴 cta 가 채널 고정 문장보다 먼저
     const ass = fs.readFileSync(E.p('편집/AI인트로.ass'), 'utf8');
     assert.ok(ass.includes('\\pos('));

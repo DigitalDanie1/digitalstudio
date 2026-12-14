@@ -1323,14 +1323,20 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
   // 인트로·아웃트로 장면 막대 ↔ 미리보기 화면·글자 맞추기. 인트로는 2.2초가 들어가게, 아웃트로(멈춘 장면 0.2초 / 움직이는 3.2초)도 끝을 넘지 않게
   const brTime = t => `${Math.floor(t / 60)}:${(t % 60).toFixed(1).padStart(4, '0')}`;
   function brAtSync(box, ep) {
-    const D = ytBrandDraft(ep);
+    const D = ytBrandDraft(ep), replay = ep.brandLook?.afterWork && D.styles.outro === 'legacy';
+    const replayVideo = box.querySelector('[data-br-replay]');
+    if (replayVideo) {
+      replayVideo.style.display = D.at.outro == null ? '' : 'none';
+      const t = D.at.intro ?? 0;
+      if (replayVideo.duration > 0 && Math.abs(replayVideo.currentTime - t) > 0.05) replayVideo.currentTime = t;
+    }
     for (const [id, k] of [['in', 'intro'], ['out', 'outro']]) {
-      const r = box.querySelector(`[data-br-at="${id}"]`), v = box.querySelector(`[data-br="${id}"] video`), lab = box.querySelector(`[data-br-at-lab="${id}"]`); if (!r || !v || !(v.duration > 0)) continue;
-      const need = id === 'in' ? 2.2 : D.styles.outro === 'legacy' ? 0.2 : 3.2, max = Math.max(0, Math.floor((v.duration - need) * 10) / 10), my = D.at[k];
+      const r = box.querySelector(`[data-br-at="${id}"]`), v = box.querySelector(`[data-br="${id}"] video:not([data-br-replay])`), lab = box.querySelector(`[data-br-at-lab="${id}"]`); if (!r || !v || !(v.duration > 0)) continue;
+      const need = id === 'in' ? 2.2 : D.styles.outro === 'legacy' && !replay ? 0.2 : 3.2, max = Math.max(0, Math.floor((v.duration - need) * 10) / 10), my = D.at[k];
       const t = my == null ? (id === 'in' ? 0 : max) : Math.min(max, Math.max(0, +my));
       r.max = String(max); r.value = String(t);
       if (Math.abs(v.currentTime - Math.max(0.05, t)) > 0.05) v.currentTime = Math.max(0.05, t);
-      if (lab) lab.textContent = my == null ? (id === 'in' ? '맨 앞 (기본)' : '맨 끝 (기본)') : `${brTime(t)} ${id === 'in' ? '부터 2.2초' : D.styles.outro === 'legacy' ? '장면에서 멈춤' : '부터 3.2초'}`;
+      if (lab) lab.textContent = my == null ? (id === 'in' ? '맨 앞 (기본)' : replay ? '인트로 장면 다시 보기' : '맨 끝 (기본)') : `${brTime(t)} ${id === 'in' ? '부터 2.2초' : D.styles.outro === 'legacy' && !replay ? '장면에서 멈춤' : '부터 3.2초'}`;
       const rb = box.querySelector(`[data-br-at-reset="${id}"]`); if (rb) rb.hidden = my == null;
     }
   }
@@ -1343,20 +1349,20 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
     const fin = has('aibrand', '편집/AI최종.mp4'), fm = fin && fin.mtime;
     if (done && (!BRJ[epId] || BRJ[epId].m !== fm)) { BRJ[epId] = { m: fm, j: null }; fetch(fileUrl('편집/AI인트로아웃트로.json', Date.now())).then(r => r.ok ? r.json() : null).then(j => { BRJ[epId].j = j; ytBrPrevMount(); }).catch(() => {}); }
     const L = ep.brandLook || {}, tape = L.tape ? '#' + L.tape : '', cream = L.cream ? '#' + L.cream : '#fff', Y = '#' + (L.yellow || 'FFD600'), R = '#' + (L.red || 'FF3B30');
-    const styles = ytBrandDraft(ep).styles, atOk = runnerApi >= 90;
-    const key = (cut && cut.mtime) + '|' + (main && main.mtime) + '|' + styles.intro + '|' + styles.outro;
+    const styles = ytBrandDraft(ep).styles, atOk = runnerApi >= 90, replay = L.afterWork && styles.outro === 'legacy';
+    const key = (cut && cut.mtime) + '|' + (main && main.mtime) + '|' + styles.intro + '|' + styles.outro + '|' + replay;
     if (box.dataset.k !== key) {
       box.dataset.k = key;
-      const frame = (o, f, css) => o ? `<video muted playsinline preload="auto" data-br-f="${f}" src="${esc(fileUrl(o.path, o.mtime))}" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;${css}"></video>` : '';
+      const frame = (o, f, css, reprise = false) => o ? `<video ${reprise ? "data-br-replay" : ""} muted playsinline preload="auto" data-br-f="${f}" src="${esc(fileUrl(o.path, o.mtime))}" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;${css}"></video>` : '';
       const phone = (id, lab, bg) => `<figure style="margin:0;width:min(240px,44%)"><div data-br="${id}" style="position:relative;aspect-ratio:9/16;background:#000;border-radius:10px;overflow:hidden;container-type:inline-size;border:1px solid var(--line)">${bg}<div data-br-layer style="position:absolute;inset:0"></div></div><figcaption class="small" style="text-align:center;margin-top:4px">${lab}</figcaption>${atOk ? `<div style="display:grid;gap:2px;margin-top:6px"><span class="small"><b style="color:var(--text)">장면 고르기</b> — 막대를 밀어서 골라요</span><input type="range" data-br-at="${id}" min="0" max="0" step="0.1" value="0" aria-label="${id === 'in' ? '인트로' : '아웃트로'} 장면 고르기" style="width:100%;accent-color:var(--pc,#e11d48)"><div style="display:flex;justify-content:space-between;align-items:center;gap:6px"><span class="small" data-br-at-lab="${id}"></span><button type="button" class="pl-link" data-br-at-reset="${id}">기본으로</button></div></div>` : ''}</figure>`;
       box.innerHTML = `<p class="small" style="margin:14px 0 6px"><b style="color:var(--text)">미리보기</b> — 선택한 스타일과 입력 문구의 배치예요. 실제 영상은 움직이며, 재생 중인 장면에 따라 화면이 달라져요.</p>
-        <div style="display:flex;gap:14px;flex-wrap:wrap">${phone('in', atOk ? '인트로 (2.2초, 1차 컷에서)' : '인트로 (2.2초, 영상 맨 앞)', frame(cut, 0.02, styles.intro === 'breakdown' ? 'transform:scale(2.02);filter:grayscale(.55) brightness(.78) contrast(1.08)' : styles.intro === 'noway' ? 'transform:scale(2.1);filter:saturate(1.35) brightness(.9)' : styles.intro === 'reacts' ? 'transform:scale(1.98);filter:brightness(.95)' : styles.intro === 'legacy' ? 'transform:scale(1.98);filter:brightness(.87) saturate(1.25)' : styles.intro === 'analysis' ? '' : 'transform:scale(1.98);filter:brightness(.86)'))}${phone('out', atOk ? '아웃트로 (3.2초, 본편에서)' : '아웃트로 (3.2초, 영상 맨 끝)', frame(main, 0.995, styles.outro === 'legacy' ? 'transform:scale(1.15);filter:blur(2.2cqw) brightness(.68)' : styles.outro === 'analysis' ? '' : 'transform:scale(1.98);filter:brightness(.86)'))}</div>`;
+        <div style="display:flex;gap:14px;flex-wrap:wrap">${phone('in', atOk ? '인트로 (2.2초, 1차 컷에서)' : '인트로 (2.2초, 영상 맨 앞)', frame(cut, 0.02, styles.intro === 'breakdown' ? 'transform:scale(2.02);filter:grayscale(.55) brightness(.78) contrast(1.08)' : styles.intro === 'noway' ? 'transform:scale(2.1);filter:saturate(1.35) brightness(.9)' : styles.intro === 'reacts' ? 'transform:scale(1.98);filter:brightness(.95)' : styles.intro === 'legacy' ? 'transform:scale(1.98);filter:brightness(.87) saturate(1.25)' : styles.intro === 'analysis' ? '' : 'transform:scale(1.98);filter:brightness(.86)'))}${phone('out', atOk ? '아웃트로 (3.2초, 본편에서)' : '아웃트로 (3.2초, 영상 맨 끝)', frame(main, 0.995, replay ? 'transform:scale(1.98)' : styles.outro === 'legacy' ? 'transform:scale(1.15);filter:blur(2.2cqw) brightness(.68)' : styles.outro === 'analysis' ? '' : 'transform:scale(1.98);filter:brightness(.86)') + (replay ? frame(cut, 0, '', true) : ''))}</div>`;
       box.querySelectorAll('video[data-br-f]').forEach(v => v.addEventListener('loadedmetadata', () => { v.currentTime = Math.max(0, (v.duration || 0) * +v.dataset.brF); if (atOk) brAtSync(box, ep); }, { once: true }));
       if (atOk && !box.dataset.atBound) { box.dataset.atBound = '1';   // 장면 고르기 (실행기 api 90): 막대 = 초, 기본으로 = 인트로 맨 앞 · 아웃트로 맨 끝
         box.addEventListener('input', e => { const r = e.target.closest('[data-br-at]'), cur = (runnerData && runnerData.episodes || []).find(x => x.ep === box.dataset.ep); if (!r || !cur) return; ytBrandDraft(cur).at[r.dataset.brAt === 'in' ? 'intro' : 'outro'] = +r.value; brAtSync(box, cur); });
         box.addEventListener('click', e => { const b = e.target.closest('[data-br-at-reset]'), cur = (runnerData && runnerData.episodes || []).find(x => x.ep === box.dataset.ep); if (!b || !cur) return; ytBrandDraft(cur).at[b.dataset.brAtReset === 'in' ? 'intro' : 'outro'] = null; brAtSync(box, cur); }); }
     }
-    const B = ytBrandDraft(ep), J = (BRJ[epId] && BRJ[epId].j) || {}, JI = J.intro || {}, JO = J.outro || {};
+    const B = ytBrandDraft(ep), J = (BRJ[epId] && BRJ[epId].j) || {}, JI = !L.afterWork || J.afterWork ? J.intro || {} : {}, JO = !L.afterWork || J.afterWork ? J.outro || {} : {};
     const pick = (mine, prev, ph) => { const m = String(mine || '').trim(); return m ? [m, 1] : prev ? [prev, 1] : [ph, 0]; };
     const fit = (t, base) => { const n = [...String(t).replace(/\[\[|\]\]/g, '')].reduce((a, c) => a + (c === ' ' ? 0.35 : /[ -~]/.test(c) ? 0.6 : 1), 0); return Math.min(base, Math.floor(960 / Math.max(1, n))); };
     const cq = px => (px / 10.8).toFixed(2) + 'cqw', escH = t => String(t || '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -1392,7 +1398,12 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
     };
     const variant = (part, style) => {
       if (part === 'intro' && serOf(style)) return serVariant(serOf(style));
-      if (style === 'legacy') return part === 'intro' ? inL : outL;
+      if (style === 'legacy') {
+        if (part === 'intro' && runnerApi >= 94 && L.afterWork && L.logo) {
+          return line(i1, r1, 850, 105, 9, cream, R) + line(i2, r2, 1000, 142, 11, cream, R);
+        }
+        return part === 'intro' ? inL : outL;
+      }
       const analysis = style === 'analysis', impact = style === 'impact', intro = part === 'intro';
       const first = intro ? i1 : o1, second = intro ? i2 : o2, real1 = intro ? r1 : r3, real2 = intro ? r2 : r4;
       const text = (t, real, y, size, accent = false, center = false) => line(t, real, y, size, 0, accent ? '#ed4046' : '#f5f5f5', '#ed4046', `left:${center ? 0 : cq(84)};right:${center ? 0 : cq(84)};text-align:${center ? 'center' : 'left'};${center ? '' : 'transform:none;'}-webkit-text-stroke:0;text-shadow:0 1px 1px #000;`);
@@ -1402,7 +1413,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
         text(L.name || '', 1, impact ? 1500 : 1530, impact ? 64 : 60, false, impact) + text(L.handle || '', 1, impact ? 1590 : 1620, impact ? 38 : 36, false, impact) +
         (!intro ? text(ct, r5, 1420, 44, false, impact) : '');
     };
-    if (li) li.innerHTML = variant('intro', styles.intro); if (lo) lo.innerHTML = variant('outro', styles.outro);
+    if (li) li.innerHTML = variant('intro', styles.intro); if (lo) lo.innerHTML = replay ? line(o2, r4, 690, 108, 9, cream, R) + (r5 ? line(ct, r5, 830, 56, 4, cream, R) : '') : variant('outro', styles.outro);
     document.querySelectorAll('[data-pl-br]').forEach(el => { const ph = { i1: JI.l1, i2: JI.l2, o1: JO.l1, o2: JO.l2, cta: JO.cta }[el.dataset.plBr]; if (ph) el.placeholder = ph; });
   }
   // ===== 썸네일 미리보기: 실행기 aithumb 과 같은 쇼츠 세로 1080x1920 배치 (위 큰 카피 y300 · 빨강/파랑 띠 455~630 · 장면 2분할 680~1440) =====
@@ -2492,13 +2503,22 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
       result: () => '',
     });
     const BR = ['aibrand'], brDone = ok('aibrand'), BT = ytBrandDraft(ep), brOk = runnerApi >= 41;
+    const afterWork = !!ep?.brandLook?.afterWork;
+    const brandMotion = afterWork || (!ep && sport) ? `<details data-keep-id="mandu-brand-motion" style="margin:12px 0">
+      <summary>만두귀 김대리 채널 모션 미리보기</summary>
+      <p class="small">경기 훅 → 채널 모션 → 본편</p>
+      <video controls playsinline preload="none" aria-label="만두귀 김대리 채널 모션" src="/assets/mandu-ear-intro-v1.mp4" style="width:min(240px,100%);aspect-ratio:9/16;background:#100c0e;border-radius:8px"></video>
+      ${runnerApi && runnerApi < 96 ? '<p class="small">실행기를 업데이트하면 이 모션으로 영상을 만들어요.</p>' : ''}</details>` : '';
+
     const brIn = (k, lab, ph) => `<label>${lab}<input class="pl-input" data-pl-br="${k}" maxlength="30" placeholder="${esc(ph)}" value="${esc(BT[k])}" ${brOk ? '' : 'disabled'}></label>`;
     const c5 = card(8, {
-      body: () => styDone ? `${ytBrandStyles(ep, off || busyElse(BR) || runIn(BR))}<div class="pl-ya-form">${brIn('i1', '인트로 첫 줄 <span class="small">(짧은 도발 · 10자 안팎)</span>', '예: 이 아저씨 누군데')}${brIn('i2', '인트로 둘째 줄 <span class="small">(크게 · [[단어]] 는 강조)</span>', '예: 아무도 [[못 버텨]]')}
-        ${brIn('o1', '아웃트로 첫 줄 <span class="small">(여운·반전·질문)</span>', '예: 다음은 누가 버틸까?')}${brIn('o2', '아웃트로 둘째 줄 <span class="small">(다음 편 떡밥)</span>', '예: 2탄 바로 간다')}${brIn('cta', '구독 유도 한 줄 <span class="small">(14자 안팎)</span>', '예: 구독하고 다음 기술 보기')}</div>
+      body: () => brandMotion + (styDone ? `${ytBrandStyles(ep, off || busyElse(BR) || runIn(BR))}<div class="pl-ya-form">${brIn('i1', '인트로 첫 줄 <span class="small">(짧은 도발 · 10자 안팎)</span>', '예: 이 아저씨 누군데')}${brIn('i2', '인트로 둘째 줄 <span class="small">(크게 · [[단어]] 는 강조)</span>', '예: 아무도 [[못 버텨]]')}
+        ${afterWork
+          ? brIn('o1', '아웃트로 첫 줄 <span class="small">(첫 장면에서 던진 말)</span>', '예: 저 발 한 칸이') + brIn('o2', '아웃트로 둘째 줄 <span class="small">(내 훈련 한마디)</span>', '예: 오늘 내 드릴 숙제') + brIn('cta', '마지막 문구 (선택)', '')
+          : brIn('o1', '아웃트로 첫 줄 <span class="small">(여운·반전·질문)</span>', '예: 다음은 누가 버틸까?') + brIn('o2', '아웃트로 둘째 줄 <span class="small">(다음 편 떡밥)</span>', '예: 2탄 바로 간다') + brIn('cta', '구독 유도 한 줄 <span class="small">(14자 안팎)</span>', '예: 구독하고 다음 기술 보기')}</div>
         <p class="small">${brOk ? '비운 칸은 전에 만든 글 그대로, 처음이면 AI가 써요. 이미 만든 뒤 글만 바꾸면 Claude 없이 바로 다시 그려요.' : '실행기를 업데이트하면 직접 쓸 수 있어요.'}</p>
-        ${ep ? `<div data-keep-id="brpv-${esc(ep.ep)}" id="plBrPrev" data-ep="${esc(ep.ep)}"></div>` : ''}` : '',
-      desc: !styDone ? '스타일을 입히면 열려요.' : `채널 로고가 들어간 인트로·아웃트로를 따로 만들어 본편 앞뒤에 붙여요 (로고 파일이 없으면 글자만). 인트로는 스크롤을 멈추게 하는 한 방, 아웃트로는 다시 보게·구독하게 만드는 한 방.`,
+        ${ep ? `<div data-keep-id="brpv-${esc(ep.ep)}" id="plBrPrev" data-ep="${esc(ep.ep)}"></div>` : ''}` : ''),
+      desc: !styDone ? '스타일을 입히면 열려요.' : afterWork && runnerApi >= 94 ? '경기 위에 강한 한 문장을 먼저 보여주고, 짧은 채널 타이틀을 넣은 뒤 본편으로 이어져요.' : afterWork ? '첫 경기 장면에서 던진 말을 마지막에 내 훈련 한마디로 되받아요. 기본 아웃트로는 인트로 장면을 다시 보여줘요. 직접 고른 장면이 있으면 그 장면으로 끝나요.' : `채널 로고가 들어간 인트로·아웃트로를 따로 만들어 본편 앞뒤에 붙여요 (로고 파일이 없으면 글자만). 인트로는 스크롤을 멈추게 하는 한 방, 아웃트로는 다시 보게·구독하게 만드는 한 방.`,
       btn: () => runIn(BR) ? '실행 멈춤' : brDone ? '다시 만들기' : '인트로·아웃트로 만들기',
       attrs: stopOr(BR, 'data-ya-steps="aibrand"'), cls: runIn(BR) ? 'danger' : '',
       disabled: () => off || !styDone || busyElse(BR) || (runnerApi < 55 && Object.values(BT.styles).some(v => v !== 'legacy')) || (runnerApi < 64 && !!serOf(BT.styles.intro)),
