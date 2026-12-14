@@ -996,6 +996,59 @@ try {
     assert.match(mu.f || '', /^편집\/사진\/p_\w+\.mp4$/, JSON.stringify(mu)); assert.notEqual(mu.f, g.f);
     assert.equal((await fetch(E(`/memeuse?ep=${epQ}&name=nope.gif`), { method: 'POST' })).status, 404);
   });
+  await check('원본 박힌 자막 자연스럽게 없애기: 검은 여백 자막 자동 감지 · 순수 검정/배경 선형 복원/잘라내기 ffmpeg 실측 · GET /subclean · POST /subclean/detect', async () => {
+    const { subCleanFilter, detectSubClean } = await import('./ai.mjs');
+    const D = path.join(tmp, 'subclean'); fs.mkdirSync(D, { recursive: true });
+    // 1) 검은 여백 아래 흰 영어 자막이 박힌 1080x1920 (mat 틀: 영상 y=470..1440, 그중 y=1300..1440 검은 레터박스 + 흰 영어 자막)
+    const barVid = path.join(D, 'bar.mp4');
+    await run(FFMPEG, ['-hide_banner', '-loglevel', 'error', '-y', '-f', 'lavfi', '-i', 'color=c=black:s=1080x1920:r=15:d=2',
+      '-vf', "drawbox=x=0:y=470:w=1080:h=830:color=0x2c6ca8:t=fill,drawtext=fontfile=/System/Library/Fonts/Helvetica.ttc:text='Carolyn could lock his arms around':fontcolor=white:fontsize=54:x=40:y=1330:enable='lt(t,1)',drawtext=fontfile=/System/Library/Fonts/Helvetica.ttc:text='their bodies on the mat right now':fontcolor=white:fontsize=54:x=60:y=1330:enable='gte(t,1)'",
+      '-c:v', 'libx264', '-preset', 'ultrafast', '-pix_fmt', 'yuv420p', barVid]);
+    const fakeE = { dir: D, s: { look: 'yt-mat', channel: 'yt-wrestling' }, p: (...a) => path.join(D, ...a) };
+    fs.mkdirSync(path.join(D, '편집'), { recursive: true });
+    fs.writeFileSync(path.join(D, '편집/AI컷.json'), JSON.stringify({ duration: 2, cuts: [{ a: 0, b: 2, speed: 1, out: [0, 2] }] }));
+    fs.copyFileSync(barVid, path.join(D, '편집/AI1차컷.mp4'));
+    const det = await detectSubClean(fakeE, { log() {}, aborted: () => false, setChild() {} }, { strict: true });
+    assert.equal(det.found, true, '검은 여백 영어 자막을 자동 감지해야 해요: ' + JSON.stringify(det));
+    assert.equal(det.boxes[0].kind, 'bar'); assert.ok(det.boxes[0].y >= 1296 && det.boxes[0].y <= 1324, '밝은 영상 경계 아래 스냅: ' + det.boxes[0].y);
+    const lay = { vy: 470, vh: 970 };
+    const px = async (f, x, y, w = 8, h = 8) => { const r = path.join(D, `px_${x}_${y}.raw`); await run(FFMPEG, ['-hide_banner', '-loglevel', 'error', '-y', '-ss', '0.4', '-i', f, '-frames:v', '1', '-vf', `crop=${w}:${h}:${x}:${y},scale=1:1`, '-f', 'rawvideo', '-pix_fmt', 'rgb24', r]); return [...fs.readFileSync(r)]; };
+    // auto(검은 띠) 적용: 흰 글자는 완전히 사라지고(luma < 10) 위쪽 파란 영상은 그대로
+    const sfBar = subCleanFilter('[0:v]', 'vo', 1080, 1920, det.boxes, 'auto', lay);
+    const barOut = path.join(D, 'bar_clean.mp4');
+    await run(FFMPEG, ['-hide_banner', '-loglevel', 'error', '-y', '-i', barVid, '-filter_complex', sfBar.chains.join(';'), '-map', sfBar.out, '-c:v', 'libx264', '-preset', 'ultrafast', barOut]);
+    const barSub = await px(barOut, 200, 1340, 600, 48), barTop = await px(barOut, 540, 1240);
+    assert.ok(Math.max(...barSub) < 12, '검은 여백 흰 영어 자막이 흐림 없이 순수 검정으로 사라져야 해요: ' + barSub);
+    assert.ok(barTop[2] > 140 && barTop[0] < 80, '위쪽 파란 경기 영상은 그대로: ' + barTop);
+    // crop(잘라내기) 적용: 검은 띠가 잘리고 파란 영상이 y=1410 까지 꽉 참
+    const sfCrop = subCleanFilter('[0:v]', 'vo', 1080, 1920, det.boxes, 'crop', lay);
+    const cropOut = path.join(D, 'bar_crop.mp4');
+    await run(FFMPEG, ['-hide_banner', '-loglevel', 'error', '-y', '-i', barVid, '-filter_complex', sfCrop.chains.join(';'), '-map', sfCrop.out, '-c:v', 'libx264', '-preset', 'ultrafast', cropOut]);
+    const cropBot = await px(cropOut, 540, 1400);
+    assert.ok(cropBot[2] > 140 && cropBot[0] < 80, '잘라내기 모드: 파란 영상이 아래 끝까지 채워짐: ' + cropBot);
+    // 2) 컬러 장면 위 가장자리까지 닿는 흰 자막: blend(maskedmerge 선형 복원)로 흰 글자 없이 배경색 복원
+    const scVid = path.join(D, 'scene.mp4');
+    await run(FFMPEG, ['-hide_banner', '-loglevel', 'error', '-y', '-f', 'lavfi', '-i', 'color=c=black:s=1080x1920:r=15:d=2',
+      '-vf', "drawbox=x=0:y=470:w=1080:h=970:color=0x8a4b2a:t=fill,drawtext=fontfile=/System/Library/Fonts/Helvetica.ttc:text='Carolyn could lock his arms around their':fontcolor=white:fontsize=56:borderw=3:bordercolor=black:x=0:y=1280",
+      '-c:v', 'libx264', '-preset', 'ultrafast', '-pix_fmt', 'yuv420p', scVid]);
+    const sfBlend = subCleanFilter('[0:v]', 'vo', 1080, 1920, [{ x: 0, y: 1264, w: 1080, h: 100, kind: 'scene' }], 'blend', lay);
+    const blendOut = path.join(D, 'scene_blend.mp4');
+    await run(FFMPEG, ['-hide_banner', '-loglevel', 'error', '-y', '-i', scVid, '-filter_complex', sfBlend.chains.join(';'), '-map', sfBlend.out, '-c:v', 'libx264', '-preset', 'ultrafast', blendOut]);
+    const scPix = await px(blendOut, 100, 1280, 880, 60);
+    assert.ok(Math.abs(scPix[0] - 0x8a) < 18 && Math.abs(scPix[1] - 0x4b) < 18 && Math.abs(scPix[2] - 0x2a) < 18, '컬러 배경 위 자막이 배경색으로 자연스럽게 복원: ' + scPix);
+    // 서버 API 확인: /subclean 및 /subclean/detect (1차 컷 없으면 409)
+    await waitIdle();
+    const ep = (await J('/status')).d.episodes[0].ep;
+    assert.equal((await J('/subclean?ep=' + encodeURIComponent(ep))).r.status, 409);
+    const epDir = path.join(tmp, 'data', ep);
+    fs.mkdirSync(path.join(epDir, '편집'), { recursive: true });
+    fs.writeFileSync(path.join(epDir, '편집/AI컷.json'), JSON.stringify({ duration: 2, cuts: [{ a: 0, b: 2, speed: 1, out: [0, 2] }] }));
+    fs.copyFileSync(barVid, path.join(epDir, '편집/AI1차컷.mp4'));
+    const gsc = await J('/subclean?ep=' + encodeURIComponent(ep));
+    assert.equal(gsc.r.status, 200, JSON.stringify(gsc.d)); assert.equal(gsc.d.vy, 470); assert.equal(gsc.d.vh, 970);
+    const dsc = await J('/subclean/detect', { ep });
+    assert.equal(dsc.r.status, 200, JSON.stringify(dsc.d)); assert.equal(dsc.d.found, true); assert.equal(dsc.d.boxes[0].kind, 'bar');
+  });
   await check('유튜브 초기화(/reset): 돌고 있으면 409로 아무것도 안 옮기고, 아니면 에피소드·하이라이트를 휴지통 한 폴더로 (+ 재시작해도 비어 있음)', async () => {
     await waitIdle();
     const trash = path.join(tmp, 'trash'), dataDir = path.join(tmp, 'data'), before = (await J('/status')).d.episodes.map(x => x.ep).sort();

@@ -84,7 +84,54 @@ try {
   console.log('AI engines: three transports, zero-exit quota errors, manual switching, auth failures, quota normalization, Codex RPC passed.');
 } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
 
-const { memoCaptionPrompt, checkMemoCaptions, fitTarget, brandAtOf } = await import('../runner/ai.mjs');
+const { memoCaptionPrompt, checkMemoCaptions, fitTarget, brandAtOf, subCleanClean, subCleanActive, subCleanFilter, detectBurnedOnFrames, analyzeBoxesOnFrames } = await import('../runner/ai.mjs');
+// 원본 박힌 자막 없애기: 정규화·영역 클램프·검은 여백 자막 자동 감지·필터 생성
+assert.equal(subCleanClean(null), null);
+assert.equal(subCleanClean({ mode: 'auto', boxes: [] }), null);
+assert.deepEqual(subCleanClean({ mode: 'auto', off: true, boxes: [] }), { mode: 'auto', off: true, boxes: [] });
+const sc1 = subCleanClean({ mode: 'crop', boxes: [{ x: 1, y: 1301, w: 1080, h: 141 }] });
+assert.equal(sc1.mode, 'crop'); assert.equal(sc1.boxes[0].x, 0); assert.equal(sc1.boxes[0].w, 1080);
+assert.equal(subCleanActive({ mode: 'auto', boxes: [{ x: 0, y: 1500, w: 1080, h: 100 }] }, { vy: 470, vh: 970 }), null, '영상 칸 밖 박스는 무시');
+const scAct = subCleanActive({ mode: 'auto', boxes: [{ x: 0, y: 1320, w: 1080, h: 180 }] }, { vy: 470, vh: 970 });
+assert.equal(scAct.boxes[0].y, 1320); assert.equal(scAct.boxes[0].h, 120, '영상 칸 아래 끝(1440)에 맞춰 클램프');
+// 합성 프레임(270x242): 위 82% 밝은 컬러 영상 + 아래 18% 검은 레터박스 바 + 흰 영어 자막 획
+{
+  const SW = 270, SH = 242, lay = { vy: 470, vh: 970 }, mkFrame = (bar, textShift) => {
+    const b = Buffer.alloc(SW * SH * 3);
+    const cut = bar ? Math.floor(SH * 0.82) : SH;
+    for (let r = 0; r < SH; r++) for (let c = 0; c < SW; c++) {
+      const i = (r * SW + c) * 3;
+      if (r < cut) { b[i] = 50; b[i + 1] = 110; b[i + 2] = 170; }
+    }
+    if (textShift >= 0) {
+      const r0 = bar ? cut + 6 : Math.floor(SH * 0.78);
+      for (let r = r0; r < r0 + 18; r += 2) for (let c = 25 + textShift; c < SW - 25; c += 6) {
+        const i = (r * SW + c) * 3; b[i] = 245; b[i + 1] = 245; b[i + 2] = 245;
+        b[i + 3] = 245; b[i + 4] = 245; b[i + 5] = 245;
+      }
+    }
+    return b;
+  };
+  assert.equal(detectBurnedOnFrames([mkFrame(false, -1), mkFrame(false, -1)], SW, SH, lay).boxes.length, 0, '깨끗한 영상은 오탐 없음');
+  assert.equal(detectBurnedOnFrames([mkFrame(true, -1), mkFrame(true, -1)], SW, SH, lay).boxes.length, 0, '글자 없는 검은 띠도 오탐 없음');
+  const detBar = detectBurnedOnFrames([mkFrame(true, 0), mkFrame(true, 3), mkFrame(true, 1)], SW, SH, lay, { strict: true });
+  assert.equal(detBar.boxes.length, 1); assert.equal(detBar.boxes[0].kind, 'bar'); assert.equal(detBar.boxes[0].color, '0x000000');
+  assert.ok(detBar.boxes[0].y >= 470 + Math.floor(970 * 0.81), '밝은 영상 경계 아래로 스냅: ' + detBar.boxes[0].y);
+  // 사용자가 밝은 영상 가장자리까지 살짝 높게 잡았을 때도 검은 띠 안쪽으로 스냅
+  const snapped = analyzeBoxesOnFrames([mkFrame(true, 0), mkFrame(true, 3)], SW, SH, [{ x: 0, y: 1220, w: 1080, h: 220, kind: 'auto' }], lay);
+  assert.equal(snapped[0].kind, 'bar'); assert.ok(snapped[0].y >= 470 + Math.floor(970 * 0.81), '스냅된 y: ' + snapped[0].y);
+  // 영상 장면 위 자막: strict 는 보수적으로 0, 일반 자동 찾기는 scene 감지
+  const sceneFs = [mkFrame(false, 0), mkFrame(false, 4), mkFrame(false, 8), mkFrame(false, 2)];
+  assert.equal(detectBurnedOnFrames(sceneFs, SW, SH, lay, { strict: true }).boxes.length, 0);
+  const detScene = detectBurnedOnFrames(sceneFs, SW, SH, lay, { strict: false });
+  assert.equal(detScene.boxes.length, 1); assert.equal(detScene.boxes[0].kind, 'scene');
+  // 필터 생성 확인 (bar → drawbox, scene 안쪽 → delogo, scene 풀폭 → maskedmerge, crop → crop+scale)
+  assert.match(subCleanFilter('[0:v]', 'sc', 1080, 1920, detBar.boxes, 'auto', lay).chains.join(';'), /drawbox=/);
+  assert.match(subCleanFilter('[0:v]', 'sc', 1080, 1920, [{ x: 200, y: 1150, w: 600, h: 120, kind: 'scene' }], 'blend', lay).chains.join(';'), /delogo=/);
+  assert.match(subCleanFilter('[0:v]', 'sc', 1080, 1920, [{ x: 0, y: 1200, w: 1080, h: 140, kind: 'scene' }], 'blend', lay).chains.join(';'), /maskedmerge/);
+  assert.match(subCleanFilter('[0:v]', 'sc', 1080, 1920, detBar.boxes, 'crop', lay).chains.join(';'), /crop=1080:.*scale=1080:970/);
+}
+console.log('SubClean detection, dark-bar snapping, and filter builders passed.');
 // 인트로·아웃트로 장면 고르기: 안 고르면 기본(인트로 0 · 아웃트로 null=맨 끝), 고르면 영상 안에 들어가게
 assert.equal(brandAtOf(null, 34.2, 2.2, 0), 0);
 assert.equal(brandAtOf(undefined, 34.2, 0.2), null);

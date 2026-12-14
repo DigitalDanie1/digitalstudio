@@ -664,11 +664,12 @@ JSON 하나만 답해라:
   if (BR) { E.s.briefGap = String(plan.brief_gap || '').trim().slice(0, 400);
     for (const x of plan.brief_fit || []) ctx.log(`  기획 반영: ${String(x).slice(0, 160)}`);
     ctx.log(E.s.briefGap ? `  기획에서 못 한 것: ${E.s.briefGap}` : '  기획을 전부 반영했어요.'); } else delete E.s.briefGap;
-  if (Array.isArray(plan.burned) && plan.burned.length) ctx.log(`  원본에 박힌 자막 ${plan.burned.length}개를 찾아 그 자리를 흐리게 가려요: ${plan.burned.map(b => `${Math.round(b[0] * 100)}~${Math.round(b[1] * 100)}%`).join(', ')}`);
+  if (Array.isArray(plan.burned) && plan.burned.length) ctx.log(`  원본에 박힌 자막 ${plan.burned.length}개를 찾아 자연스럽게 지워요: ${plan.burned.map(b => `${Math.round(b[0] * 100)}~${Math.round(b[1] * 100)}%`).join(', ')}`);
   if (E.s.slow === 'off' || E.s.slow === 'on') { const p0 = { cuts: plan.cuts }; applySlow(E, p0); plan.cuts0 = p0.cuts0; plan.cuts = p0.cuts; plan.slowMode = p0.slowMode; ctx.log(`  슬로우 ${E.s.slow === 'off' ? '빼기' : '넣기'}: 컷 ${p0.cuts0.length}개 → ${plan.cuts.length}개`); }
   writeJson(E.p('편집/AI컷.json'), { window: win, target: T || null, vtype: E.s.vtype || 'highlight', brief: BR || null, sheets: fine, ...plan });
   prog({ stage: 'render', story: plan.story, why: `[${plan.story.engineName}] ${plan.story.question}`, cuts: plan.cuts.map(c => ({ a: r1(+c.a), b: r1(+c.b), role: c.role || '', beat: c.beat || '', tag: c.tag || '', speed: +c.speed || 1, note: String(c.step || c.note || c.why || '').slice(0, 60) })) });
   for (const f of ['편집/AI완성.json', '편집/AI스타일본.mp4', '편집/AI완성.mp4']) fs.rmSync(E.p(f), { force: true });
+  if (E.s.subClean?.auto) delete E.s.subClean;
   for (const id of ['aistyle', 'aisubs', 'aibrand', 'aithumb']) if (E.s.steps[id]) E.s.steps[id] = { status: 'todo' };
   await renderCut(E, liveCtx(ctx, E, 'aicut', '1차 컷 그리는 중', plan.cuts.reduce((t, c) => t + (c.b - c.a) / Math.min(1, Math.max(0.1, +c.speed || 1)), 0), prog), info);
   prog({ stage: 'done', live: null });
@@ -687,29 +688,451 @@ const RESUB_CUT = `[재가공] 이 원본은 남이 이미 편집한 쇼츠다. 
 - 말이 문장 중간에서 끊기지 않게 문장 단위로 자른다. 말하는 구간에는 슬로우(speed<1)를 쓰지 않는다 (목소리가 늘어진다).
 - 프레임을 보고 아래 area 와 burned 를 꼭 적는다. 위치는 프레임 높이 비율(0=맨 위, 1=맨 아래).`;
 // [박힌 자막 감지] 재가공 여부와 상관없이 늘 켜 둬요: 경기 원본이라도 올린 사람·중계가 이미 박아 넣은 자막·번역·댓글 캡처가 있을 수 있어요(내가 나중에 넣을 자막과 겹치면 글자가 뭉개져요)
-const BURN_WATCH = `[박힌 자막] 프레임을 보다가 이미 박힌 자막·번역·댓글 캡처 같은 글자가 보이면(원본 업로더·중계·리포스터가 입힌 것이지 내가 나중에 넣을 자막이 아니다) 아래 burned 에 그 가로 띠를 적어라. 그 자리는 흐리게 가려지고 내 자막이 그 위에 새로 올라간다. 그런 글자가 전혀 없으면 빈 배열.`;
+const BURN_WATCH = `[박힌 자막] 프레임을 보다가 화면 안이나 위·아래 검은 여백에 이미 박힌 영어·외국어 자막·번역·댓글 캡처 같은 글자가 보이면(원본 업로더·중계·리포스터가 입힌 것이지 내가 나중에 넣을 자막이 아니다) 아래 burned 에 그 가로 띠를 적어라. 그 자리는 자연스럽게 지워지고 내 자막이 그 위에 새로 올라간다. 그런 글자가 전혀 없으면 빈 배열.`;
 const ok01 = (x, y) => +x >= 0 && +y <= 1 && +y > +x;
 const burnedCheck = j => !Array.isArray(j.burned) || j.burned.length > 3 || j.burned.some(b => !Array.isArray(b) || !ok01(b[0], b[1]) || +b[1] - +b[0] > 0.3)
   ? 'burned 는 [[위, 아래], ...] 비율 0~3개 (띠 높이 0.3 이하) 여야 해요.' : '';
 const BURN_JSON = `,
- "burned": [[위, 아래], ...] 화면에 이미 박힌 자막·글자(원본에 있던 것, 내가 넣을 자막이 아님)가 나오는 가로 띠 비율 (0~3개, 없으면 [])`;
+ "burned": [[위, 아래], ...] 화면 안·검은 여백에 이미 박힌 자막·글자(원본에 있던 것, 내가 넣을 자막이 아님)가 나오는 가로 띠 비율 (0~3개, 없으면 [])`;
 const RESUB_JSON = `,
  "area": [위, 아래] 진짜 영상이 나오는 칸의 위·아래 끝 비율. 올린 사람이 씌운 틀(위 제목 띠, 아래 종이 무늬·출처 칸, 검은 여백)은 뺀다. 틀이 없으면 [0, 1]`;
 const resubCheck = j => { const a = j.area; return !Array.isArray(a) || !ok01(a[0], a[1]) || +a[1] - +a[0] < 0.3 ? 'area 는 [위, 아래] 비율 (0~1, 높이 0.3 이상) 이어야 해요.' : ''; };
 // 틀 가장자리(찢긴 종이 테두리 등)가 비치지 않게 위·아래를 1.2%씩 더 안쪽으로 잘라요
 const srcArea = plan => { const a = plan.area; return Array.isArray(a) && (+a[0] > 0.01 || +a[1] < 0.99) ? [+a[0] > 0.01 ? +a[0] + 0.012 : 0, +a[1] < 0.99 ? +a[1] - 0.012 : 1] : null; };
-// 원본 한 장면 입력(inL)에 붙일 앞부분: 박힌 자막 띠 흐리게 → 영상 칸만 자르기. 끝은 라벨이나 'filter,' 라서 뒤에 필터를 바로 이어 써요
+// ---------- 원본 박힌 자막 자연스럽게 없애기 (subClean, api 91) ----------
+// 1) 검은 여백(레터박스) 위 자막 → 밝은 영상 경계 아래로 정확히 맞춰 순수 배경색으로 깔끔하게 지움 (흐림·회색 번짐 없음)
+// 2) 영상 장면 위 자막 → 안쪽 작은 박스는 4면 확장 delogo + 부드러운 테두리·결, 가로로 넓거나 가장자리에 닿은 박스는 위·아래 깨끗한 띠 1px 평균 선형 복원(maskedmerge) + 결 + 부드러운 테두리
+// 3) 잘라내기(crop) 모드 → 아래/위 자막 띠를 잘라내고 남은 깨끗한 영상으로 화면 칸을 채움
+export const SUBCLEAN_MODES = ['auto', 'blend', 'crop', 'black'];
+export const SUBCLEAN_NAMES = { auto: '자연스럽게 (자동)', blend: '배경 복원', crop: '잘라내기 (화면 채우기)', black: '깔끔한 검은 띠' };
+const ev2 = (v, lo, hi) => Math.max(lo, Math.min(hi, Math.round(v / 2) * 2));
+export function subCleanClean(v) {
+  if (!v || typeof v !== 'object') return null;
+  const mode = SUBCLEAN_MODES.includes(v.mode) ? v.mode : 'auto';
+  const off = !!v.off, auto = !!v.auto;
+  const boxes = (Array.isArray(v.boxes) ? v.boxes : []).slice(0, 4).map(b => {
+    if (!b || typeof b !== 'object') return null;
+    const x = Math.max(0, Math.min(W - 16, Math.floor((+b.x || 0) / 2) * 2));
+    const y = Math.max(0, Math.min(H - 12, Math.floor((+b.y || 0) / 2) * 2));
+    const w = Math.max(0, Math.min(W - x, Math.ceil((+b.w || 0) / 2) * 2));
+    const h = Math.max(0, Math.min(H - y, Math.ceil((+b.h || 0) / 2) * 2));
+    if (w < 16 || h < 12) return null;
+    const kind = ['auto', 'bar', 'scene'].includes(b.kind) ? b.kind : 'auto';
+    const color = /^0x[0-9a-fA-F]{6}$/.test(String(b.color || '')) ? String(b.color).toLowerCase() : undefined;
+    return { x, y, w, h, kind, ...(color ? { color } : {}) };
+  }).filter(Boolean);
+  if (!off && !boxes.length) return null;
+  return { mode, off, ...(auto ? { auto: true } : {}), boxes };
+}
+export function subCleanActive(sc, lay) {
+  const c = subCleanClean(sc);
+  if (!c || c.off || !c.boxes.length) return null;
+  const vx = lay?.vx || 0, vy = lay?.vy || 0, vw = lay?.vw || W, vh = lay?.vh || H;
+  const boxes = c.boxes.map(b => {
+    const rx0 = Math.max(vx, b.x), ry0 = Math.max(vy, b.y);
+    const rx1 = Math.min(vx + vw, b.x + b.w), ry1 = Math.min(vy + vh, b.y + b.h);
+    if (rx1 - rx0 < 16 || ry1 - ry0 < 10) return null;
+    const x0 = ev2(rx0, vx, vx + vw - 16), y0 = ev2(ry0, vy, vy + vh - 10);
+    const x1 = ev2(rx1, x0 + 16, vx + vw), y1 = ev2(ry1, y0 + 10, vy + vh);
+    return { ...b, x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+  }).filter(Boolean);
+  return boxes.length ? { ...c, boxes } : null;
+}
+// 박스 하나를 자연스럽게 없애는 ffmpeg 필터 체인 생성 (inLab = '[0:v]', outLab = 'sc0')
+export function cleanBoxChain(inLab, outLab, tag, FW, FH, box, mode, vp) {
+  const vx = vp?.vx || 0, vy = vp?.vy || 0, vw = vp?.vw || FW, vh = vp?.vh || FH;
+  const x = ev2(Math.max(vx, box.x), vx, vx + vw - 4), y = ev2(Math.max(vy, box.y), vy, vy + vh - 4);
+  const w = ev2(Math.min(vx + vw - x, box.w), 4, vx + vw - x), h = ev2(Math.min(vy + vh - y, box.h), 4, vy + vh - y);
+  if (mode === 'black' || (mode === 'auto' && box.kind === 'bar')) {
+    const col = /^0x[0-9a-fA-F]{6}$/.test(box.color || '') ? box.color : '0x000000';
+    return [`${inLab}drawbox=x=${x}:y=${y}:w=${w}:h=${h}:color=${col}:t=fill[${outLab}]`];
+  }
+  const topSp = y - vy, botSp = (vy + vh) - (y + h), leftSp = x - vx, rightSp = (vx + vw) - (x + w);
+  // 안쪽 컴팩트 박스: 4면 확장 delogo + 내부 미세 정리 + 결 + 바깥 페더 마스크
+  if (leftSp >= 24 && rightSp >= 24 && topSp >= 16 && botSp >= 16 && w < vw * 0.72) {
+    const pad = 12, px = x - pad, py = y - pad, pw = w + pad * 2, ph = h + pad * 2;
+    if (px >= 2 && py >= 2 && px + pw <= FW - 2 && py + ph <= FH - 2) {
+      return [
+        `${inLab}split[${tag}o][${tag}d]`,
+        `[${tag}d]delogo=x=${px}:y=${py}:w=${pw}:h=${ph},crop=${pw}:${ph}:${px}:${py},gblur=sigma=3.5:steps=2,noise=alls=3:allf=t,format=rgba[${tag}p]`,
+        `color=c=black:s=${pw}x${ph}:r=30:d=0.04,trim=end_frame=1,drawbox=x=6:y=6:w=${pw - 12}:h=${ph - 12}:color=white:t=fill,gblur=sigma=2.5:steps=2,format=gray[${tag}m]`,
+        `[${tag}p][${tag}m]alphamerge[${tag}a]`,
+        `[${tag}o][${tag}a]overlay=${px}:${py}:shortest=1[${outLab}]`,
+      ];
+    }
+  }
+  // 가로로 넓거나 가장자리에 닿은 박스: 위·아래 깨끗한 띠 1px 평균 선형 복원 (양옆 잘린 글자 절대 번지지 않음)
+  const padT = ev2(Math.min(10, Math.max(0, topSp - 6)), 0, 10);
+  const padB = ev2(Math.min(10, Math.max(0, botSp - 6)), 0, 10);
+  const padL = leftSp >= 14 ? 8 : 0, padR = rightSp >= 14 ? 8 : 0;
+  const px = x - padL, py = y - padT, pw = w + padL + padR, ph = h + padT + padB;
+  const tsH = Math.min(12, Math.max(0, py - vy)), tsY = py - tsH;
+  const bsH = Math.min(12, Math.max(0, (vy + vh) - (py + ph))), bsY = py + ph;
+  const chains = [];
+  if (tsH >= 2 && bsH >= 2) {
+    chains.push(
+      `${inLab}split=3[${tag}o][${tag}t][${tag}b]`,
+      `[${tag}t]crop=${pw}:${tsH}:${px}:${tsY},format=gbrp,scale=${pw}:1:flags=area,gblur=sigma=4:sigmaV=0,scale=${pw}:${ph}:flags=neighbor[${tag}t1]`,
+      `[${tag}b]crop=${pw}:${bsH}:${px}:${bsY},format=gbrp,scale=${pw}:1:flags=area,gblur=sigma=4:sigmaV=0,scale=${pw}:${ph}:flags=neighbor[${tag}b1]`,
+      `gradients=s=${pw}x${ph}:c0=0x000000:c1=0xffffff:x0=0:y0=0:x1=0:y1=${Math.max(1, ph - 1)}:r=30:d=0.04,trim=end_frame=1,format=gbrp[${tag}g]`,
+      `[${tag}t1][${tag}b1][${tag}g]maskedmerge,noise=alls=3:allf=t,format=rgba[${tag}p]`,
+    );
+  } else if (tsH >= 2) {
+    chains.push(
+      `${inLab}split[${tag}o][${tag}t]`,
+      `[${tag}t]crop=${pw}:${tsH}:${px}:${tsY},format=gbrp,scale=${pw}:1:flags=area,gblur=sigma=4:sigmaV=0,scale=${pw}:${ph}:flags=neighbor,noise=alls=3:allf=t,format=rgba[${tag}p]`,
+    );
+  } else if (bsH >= 2) {
+    chains.push(
+      `${inLab}split[${tag}o][${tag}b]`,
+      `[${tag}b]crop=${pw}:${bsH}:${px}:${bsY},format=gbrp,scale=${pw}:1:flags=area,gblur=sigma=4:sigmaV=0,scale=${pw}:${ph}:flags=neighbor,noise=alls=3:allf=t,format=rgba[${tag}p]`,
+    );
+  } else {
+    return [`${inLab}drawbox=x=${x}:y=${y}:w=${w}:h=${h}:color=0x000000:t=fill[${outLab}]`];
+  }
+  if (padT > 0 || padB > 0 || padL > 0 || padR > 0) {
+    const mx = Math.floor(padL / 2), my = Math.floor(padT / 2);
+    const mw = Math.max(4, pw - mx - Math.floor(padR / 2)), mh = Math.max(4, ph - my - Math.floor(padB / 2));
+    chains.push(
+      `color=c=black:s=${pw}x${ph}:r=30:d=0.04,trim=end_frame=1,drawbox=x=${mx}:y=${my}:w=${mw}:h=${mh}:color=white:t=fill,gblur=sigma=2.5:steps=2,format=gray[${tag}m]`,
+      `[${tag}p][${tag}m]alphamerge[${tag}a]`,
+      `[${tag}o][${tag}a]overlay=${px}:${py}:shortest=1[${outLab}]`,
+    );
+  } else {
+    chains.push(`[${tag}o][${tag}p]overlay=${px}:${py}:shortest=1[${outLab}]`);
+  }
+  return chains;
+}
+export function subCleanFilter(inLab, outLab, FW, FH, boxes, mode = 'auto', lay = LAY.mat) {
+  if (!Array.isArray(boxes) || !boxes.length) return { chains: [], out: inLab };
+  const vx = lay?.vx || 0, vy = lay?.vy || 0, vw = lay?.vw || FW, vh = lay?.vh || FH;
+  const vp = { vx, vy, vw, vh };
+  const chains = [];
+  let cur = inLab, rest = boxes;
+  if (mode === 'crop') {
+    const botBoxes = boxes.filter(b => b.y >= vy + vh * 0.55 && b.y + b.h >= vy + vh - 40);
+    const topBoxes = boxes.filter(b => b.y <= vy + 40 && b.y + b.h <= vy + vh * 0.45);
+    const cutBot = botBoxes.length ? Math.min(Math.round(vh * 0.38), Math.max(...botBoxes.map(b => (vy + vh) - b.y))) : 0;
+    const cutTop = topBoxes.length ? Math.min(Math.round(vh * 0.35), Math.max(...topBoxes.map(b => (b.y + b.h) - vy))) : 0;
+    const keepH = ev2(vh - cutTop - cutBot, 0, vh);
+    if ((cutTop >= 8 || cutBot >= 8) && keepH >= vh * 0.52) {
+      rest = boxes.filter(b => !botBoxes.includes(b) && !topBoxes.includes(b));
+      const next = rest.length ? 'sccr' : outLab;
+      const cropY = ev2(vy + cutTop, vy, vy + vh - keepH);
+      if (vx === 0 && vy === 0 && vw === FW && vh === FH) {
+        chains.push(`${cur}crop=${vw}:${keepH}:0:${cropY},scale=${vw}:${vh}:force_original_aspect_ratio=increase,crop=${vw}:${vh},setsar=1[${next}]`);
+      } else {
+        chains.push(
+          `${cur}split[scc0][scc1]`,
+          `[scc1]crop=${vw}:${keepH}:${vx}:${cropY},scale=${vw}:${vh}:force_original_aspect_ratio=increase,crop=${vw}:${vh},setsar=1[scc2]`,
+          `[scc0][scc2]overlay=${vx}:${vy}[${next}]`,
+        );
+      }
+      cur = `[${next}]`;
+    }
+  }
+  const boxMode = mode === 'crop' ? 'blend' : mode;
+  rest.forEach((b, k) => {
+    const next = k === rest.length - 1 ? outLab : `scx${k}`;
+    chains.push(...cleanBoxChain(cur, next, `sc${k}`, FW, FH, b, boxMode, vp));
+    cur = `[${next}]`;
+  });
+  return { chains, out: cur };
+}
+// 원본 한 장면 입력(inL)에 붙일 앞부분: 박힌 자막 띠 자연스럽게 제거 → 영상 칸만 자르기. 끝은 라벨이나 'filter,' 라서 뒤에 필터를 바로 이어 써요
 function srcPre(plan, pr, inL, tag) {
   const sw = pr.width, sh = pr.height; if (!sw || !sh) return inL;
   const ev = x => Math.max(0, Math.min(sh, 2 * Math.round(x * sh / 2)));
   let cur = inL, out = '';
   (Array.isArray(plan.burned) ? plan.burned : []).slice(0, 3).forEach(([a, b], k) => {
-    const y = ev(+a - 0.015), h = ev(+b + 0.015) - y; if (!(h >= 2)) return;
-    out += `${cur}split[${tag}s${k}][${tag}t${k}];[${tag}t${k}]crop=${sw}:${h}:0:${y},gblur=sigma=16:steps=3[${tag}g${k}];[${tag}s${k}][${tag}g${k}]overlay=0:${y}[${tag}o${k}];`;
+    const y = ev(+a - 0.012), h = ev(+b + 0.012) - y; if (!(h >= 4)) return;
+    const ch = cleanBoxChain(cur, `${tag}o${k}`, `${tag}c${k}`, sw, sh, { x: 0, y, w: sw, h, kind: 'scene' }, 'blend', { vx: 0, vy: 0, vw: sw, vh: sh });
+    out += ch.join(';') + ';';
     cur = `[${tag}o${k}]`;
   });
   const ar = srcArea(plan); if (ar) { const y = ev(ar[0]), h = ev(ar[1]) - y; if (h >= 2) return `${out}${cur}crop=${sw}:${h}:0:${y},`; }
   return out + cur;
+}
+// 영상에서 균등 간격 RGB24 저해상도 프레임 뽑기 (0.3초 이내, Claude 없이 박힌 자막 분석)
+function ffRaw(args, ctx) {
+  return new Promise((resolve, reject) => {
+    if (ctx?.aborted?.()) return reject(new StopError());
+    const p = spawn(FFMPEG, ['-hide_banner', '-loglevel', 'error', ...args], { stdio: ['ignore', 'pipe', 'pipe'] });
+    const chunks = []; let total = 0, err = '';
+    ctx?.setChild?.(p);
+    p.stdout.on('data', d => { total += d.length; if (total <= 24 * 1024 * 1024) chunks.push(d); });
+    p.stderr.on('data', d => { err += d; });
+    p.on('error', reject);
+    p.on('close', code => {
+      ctx?.setChild?.(null);
+      if (ctx?.aborted?.()) return reject(new StopError());
+      if (code !== 0) return reject(new Error(lastLines(err) || 'ffmpeg frame sample failed'));
+      resolve(Buffer.concat(chunks));
+    });
+  });
+}
+async function sampleViewportFrames(file, lay, count = 10, ctx = QUIET) {
+  const vx = lay?.vx || 0, vy = lay?.vy || 0, vw = lay?.vw || W, vh = lay?.vh || H;
+  const pr = await probe(file, ctx);
+  const dur = Math.max(0.2, pr.duration || 1);
+  const SW = 270, SH = Math.max(40, Math.round(SW * vh / vw));
+  const fps = Math.max(0.15, Math.min(count / dur, 4));
+  const buf = await ffRaw(['-i', file, '-vf', `fps=${fps.toFixed(4)},crop=${vw}:${vh}:${vx}:${vy},scale=${SW}:${SH}:flags=area,format=rgb24`, '-frames:v', String(count), '-f', 'rawvideo', '-'], ctx);
+  const fSize = SW * SH * 3, frames = [];
+  for (let off = 0; off + fSize <= buf.length; off += fSize) frames.push(buf.subarray(off, off + fSize));
+  return { frames, SW, SH, dur };
+}
+const rgbHex = (r, g, b) => '0x' + [r, g, b].map(v => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0')).join('');
+// 사용자가 그린(또는 감지된) 박스의 실제 배경 분석: 검은/어두운 레터박스 띠인지('bar') 영상 장면 위인지('scene') + 밝은 영상 경계 안쪽 스냅
+export function analyzeBoxesOnFrames(frames, SW, SH, boxes, lay = LAY.mat) {
+  if (!frames.length || !boxes.length) return boxes;
+  const vx = lay?.vx || 0, vy = lay?.vy || 0, vw = lay?.vw || W, vh = lay?.vh || H;
+  return boxes.map(box => {
+    const bx0 = Math.max(0, Math.min(SW - 2, Math.floor((box.x - vx) * SW / vw)));
+    const bx1 = Math.max(bx0 + 2, Math.min(SW, Math.ceil((box.x + box.w - vx) * SW / vw)));
+    const by0 = Math.max(0, Math.min(SH - 2, Math.floor((box.y - vy) * SH / vh)));
+    const by1 = Math.max(by0 + 2, Math.min(SH, Math.ceil((box.y + box.h - vy) * SH / vh)));
+    const rowInfo = []; let dr = 0, dg = 0, db = 0, dn = 0, nonBrightSum = 0, nonBrightN = 0;
+    for (let r = by0; r < by1; r++) {
+      let dark = 0, neutralOrText = 0, tot = 0, maxEd = 0;
+      for (const f of frames) {
+        const rowOff = r * SW * 3;
+        let prevL = -1, ed = 0;
+        for (let c = bx0; c < bx1; c++) {
+          const i = rowOff + c * 3, R = f[i], G = f[i + 1], B = f[i + 2];
+          const L = (R * 77 + G * 150 + B * 29) >> 8, ch = Math.max(R, G, B) - Math.min(R, G, B);
+          tot++;
+          if (L < 80) { nonBrightSum += L; nonBrightN++; }
+          if (L < 30 && ch < 24) { dark++; neutralOrText++; dr += R; dg += G; db += B; dn++; }
+          else if (ch < 36 || (R >= 170 && G >= 150 && B <= 130 && L >= 110)) neutralOrText++;
+          if (prevL >= 0 && Math.abs(L - prevL) >= 55 && Math.min(L, prevL) < 55 && Math.max(L, prevL) >= 115) ed++;
+          prevL = L;
+        }
+        if (ed > maxEd) maxEd = ed;
+      }
+      const frac = tot ? dark / tot : 0, ntFrac = tot ? neutralOrText / tot : 0;
+      const isBar = frac >= 0.58 || (frac >= 0.28 && maxEd >= 6 && ntFrac >= 0.85);
+      rowInfo.push({ r, frac, isBar });
+    }
+    const barRows = rowInfo.filter(x => x.isBar).length;
+    const avgDarkBase = nonBrightN ? nonBrightSum / nonBrightN : 255;
+    if (barRows >= rowInfo.length * 0.62 && avgDarkBase < 26 && dn > 0) {
+      // 위쪽 몇 줄이 밝은 영상 가장자리와 겹쳤으면 검은 띠가 시작하는 줄로 깔끔하게 내림
+      let firstDark = 0;
+      while (firstDark < rowInfo.length - 2 && !rowInfo[firstDark].isBar) firstDark++;
+      let lastDark = rowInfo.length - 1;
+      while (lastDark > firstDark + 1 && !rowInfo[lastDark].isBar) lastDark--;
+      const mr = dr / dn, mg = dg / dn, mb = db / dn;
+      const color = Math.max(mr, mg, mb) < 16 ? '0x000000' : rgbHex(mr, mg, mb);
+      const ny0 = firstDark > 0 ? ev2(vy + Math.ceil((by0 + firstDark + 0.5) * vh / SH), vy, vy + vh - 12) : box.y;
+      const ny1 = lastDark < rowInfo.length - 1 ? ev2(vy + Math.floor((by0 + lastDark + 1) * vh / SH), ny0 + 12, vy + vh) : box.y + box.h;
+      return { ...box, y: ny0, h: Math.max(12, ny1 - ny0), kind: 'bar', color };
+    }
+    return { ...box, kind: 'scene' };
+  });
+}
+// 프레임 배열에서 박힌 자막 자동 감지: 1) 검은 레터박스 위 밝은 자막(초고정확도, strict 모드 포함) 2) 영상 하단/상단 고대비 변화 텍스트 띠
+export function detectBurnedOnFrames(frames, SW, SH, lay = LAY.mat, { strict = false } = {}) {
+  if (!frames.length) return { boxes: [], method: 'none' };
+  const vx = lay?.vx || 0, vy = lay?.vy || 0, vw = lay?.vw || W, vh = lay?.vh || H;
+  const N = frames.length;
+  const darkFrac = new Float32Array(SH), ntFrac = new Float32Array(SH), brightFrac = new Float32Array(SH);
+  const maxEdges = new Int32Array(SH), activeF = new Int32Array(SH);
+  const darkR = new Float64Array(SH), darkG = new Float64Array(SH), darkB = new Float64Array(SH), darkN = new Int32Array(SH);
+  for (let r = 0; r < SH; r++) {
+    let dark = 0, nt = 0, bright = 0;
+    for (let fi = 0; fi < N; fi++) {
+      const f = frames[fi], rowOff = r * SW * 3;
+      let prevL = -1, ed = 0;
+      for (let c = 0; c < SW; c++) {
+        const i = rowOff + c * 3, R = f[i], G = f[i + 1], B = f[i + 2];
+        const L = (R * 77 + G * 150 + B * 29) >> 8, ch = Math.max(R, G, B) - Math.min(R, G, B);
+        if (L < 30 && ch < 24) { dark++; nt++; darkR[r] += R; darkG[r] += G; darkB[r] += B; darkN[r]++; }
+        else if (ch < 36 || (R >= 170 && G >= 150 && B <= 130 && L >= 110)) nt++;
+        if (L >= 140) bright++;
+        if (prevL >= 0 && Math.abs(L - prevL) >= 55 && Math.min(L, prevL) < 55 && Math.max(L, prevL) >= 115) ed++;
+        prevL = L;
+      }
+      if (ed > maxEdges[r]) maxEdges[r] = ed;
+      if (ed >= 6) activeF[r]++;
+    }
+    darkFrac[r] = dark / (N * SW);
+    ntFrac[r] = nt / (N * SW);
+    brightFrac[r] = bright / (N * SW);
+  }
+  const isBarRow = r => darkFrac[r] >= 0.60 || (darkFrac[r] >= 0.28 && maxEdges[r] >= 6 && ntFrac[r] >= 0.85);
+  const boxes = [];
+  let method = 'none';
+  const minActive = N <= 2 ? 1 : 2;
+  // 1) 아래 검은 레터박스 바 + 밝은 자막 감지
+  const minBotStart = Math.floor(SH * 0.56);
+  let barStart = SH;
+  for (let r = SH - 1; r >= minBotStart; r--) {
+    if (isBarRow(r)) barStart = r;
+    else if (r > minBotStart && isBarRow(r - 1) && darkFrac[r] >= 0.35 && ntFrac[r] >= 0.78) barStart = r;
+    else break;
+  }
+  if (SH - barStart >= Math.max(8, Math.round(SH * 0.05))) {
+    let textRows = 0, firstText = SH;
+    for (let r = barStart + 1; r < SH - 1; r++) {
+      if (maxEdges[r] >= 6 && brightFrac[r] <= 0.55 && activeF[r] >= minActive) { textRows++; if (r < firstText) firstText = r; }
+    }
+    if (textRows >= Math.max(3, Math.round(SH * 0.015))) {
+      const snapRow = Math.min(barStart + 1, Math.max(barStart, firstText - 2));
+      let sr = 0, sg = 0, sb = 0, sn = 0;
+      for (let r = snapRow; r < SH; r++) { sr += darkR[r]; sg += darkG[r]; sb += darkB[r]; sn += darkN[r]; }
+      const color = sn && Math.max(sr / sn, sg / sn, sb / sn) < 16 ? '0x000000' : sn ? rgbHex(sr / sn, sg / sn, sb / sn) : '0x000000';
+      const yPx = ev2(Math.ceil(snapRow * vh / SH), 0, vh - 12);
+      boxes.push({ x: vx, y: vy + yPx, w: vw, h: vh - yPx, kind: 'bar', color });
+      method = 'bar';
+    }
+  }
+  // 1-b) 위 검은 레터박스 바 + 밝은 자막 감지
+  const maxTopEnd = Math.floor(SH * 0.28);
+  let barEnd = -1;
+  for (let r = 0; r <= maxTopEnd; r++) {
+    if (isBarRow(r)) barEnd = r; else break;
+  }
+  if (barEnd + 1 >= Math.max(8, Math.round(SH * 0.05))) {
+    let textRows = 0, lastText = 0;
+    for (let r = 1; r < barEnd; r++) {
+      if (maxEdges[r] >= 6 && brightFrac[r] <= 0.55 && activeF[r] >= minActive) { textRows++; lastText = r; }
+    }
+    if (textRows >= Math.max(3, Math.round(SH * 0.015))) {
+      const snapEnd = Math.max(barEnd - 1, Math.min(barEnd, lastText + 2));
+      let sr = 0, sg = 0, sb = 0, sn = 0;
+      for (let r = 0; r <= snapEnd; r++) { sr += darkR[r]; sg += darkG[r]; sb += darkB[r]; sn += darkN[r]; }
+      const color = sn && Math.max(sr / sn, sg / sn, sb / sn) < 16 ? '0x000000' : sn ? rgbHex(sr / sn, sg / sn, sb / sn) : '0x000000';
+      const hPx = ev2(Math.floor((snapEnd + 1) * vh / SH), 12, vh);
+      boxes.push({ x: vx, y: vy, w: vw, h: hPx, kind: 'bar', color });
+      method = 'bar';
+    }
+  }
+  if (strict || boxes.length) return { boxes, method };
+  // 2) 영상 장면 위(하단 56~98%) 고대비 변화 자막 띠 감지 (자동 찾기 버튼용)
+  const rStart = Math.floor(SH * 0.56), rEnd = SH - 2;
+  const rowHit = new Uint8Array(SH), rowX0 = new Int32Array(SH).fill(SW), rowX1 = new Int32Array(SH).fill(0);
+  const lum = (f, off) => (f[off] * 77 + f[off + 1] * 150 + f[off + 2] * 29) >> 8;
+  for (let r = rStart; r < rEnd; r++) {
+    const rowOff = r * SW * 3;
+    let fHits = 0, dynHits = 0, x0 = SW, x1 = 0;
+    let prevMask = null;
+    for (let fi = 0; fi < N; fi++) {
+      const f = frames[fi], curMask = new Uint8Array(SW);
+      let strokes = 0, fx0 = SW, fx1 = 0;
+      for (let c = 3; c < SW - 3; c++) {
+        const i = rowOff + c * 3, R = f[i], G = f[i + 1], B = f[i + 2];
+        const L = (R * 77 + G * 150 + B * 29) >> 8;
+        const isBrightText = L >= 195 || (R >= 185 && G >= 165 && B <= 115);
+        if (!isBrightText) continue;
+        // 주변 3px 안에 어두운 테두리/배경 대비가 있는 선명한 글자 획인지 확인
+        let minN = 255;
+        for (let d = -3; d <= 3; d++) { const nl = lum(f, rowOff + (c + d) * 3); if (nl < minN) minN = nl; }
+        if (L - minN >= 75) {
+          curMask[c] = 1;
+          if (!curMask[c - 1]) strokes++;
+          if (c < fx0) fx0 = c;
+          if (c > fx1) fx1 = c;
+        }
+      }
+      if (strokes >= 7 && (fx1 - fx0) >= SW * 0.16) {
+        fHits++;
+        if (fx0 < x0) x0 = fx0;
+        if (fx1 > x1) x1 = fx1;
+      }
+      if (prevMask) {
+        let diff = 0, union = 0;
+        for (let c = 3; c < SW - 3; c++) { if (curMask[c] || prevMask[c]) union++; if (curMask[c] !== prevMask[c]) diff++; }
+        if (union >= 8 && diff / union >= 0.25) dynHits++;
+      }
+      prevMask = curMask;
+    }
+    const okF = N <= 2 ? fHits >= 1 : (fHits >= Math.max(2, Math.ceil(N * 0.25)) && dynHits >= 1);
+    if (okF) { rowHit[r] = 1; rowX0[r] = x0; rowX1[r] = x1; }
+  }
+  // 연속된 자막 줄 묶기 (줄 사이 6행 이하 빈틈 허용)
+  const clusters = [];
+  for (let r = rStart; r < rEnd; r++) {
+    if (!rowHit[r]) continue;
+    const last = clusters[clusters.length - 1];
+    if (last && r - last.y1 <= 6) { last.y1 = r; last.hits++; last.x0 = Math.min(last.x0, rowX0[r]); last.x1 = Math.max(last.x1, rowX1[r]); }
+    else clusters.push({ y0: r, y1: r, hits: 1, x0: rowX0[r], x1: rowX1[r] });
+  }
+  const best = clusters.filter(c => c.hits >= 3 && (c.y1 - c.y0 + 1) <= SH * 0.34).sort((a, b) => b.hits - a.hits)[0];
+  if (best) {
+    const padY = 14, padX = 28;
+    const fullW = best.x0 <= SW * 0.08 || best.x1 >= SW * 0.92;
+    const x0 = fullW ? vx : ev2(vx + Math.floor(best.x0 * vw / SW) - padX, vx, vx + vw - 32);
+    const x1 = fullW ? vx + vw : ev2(vx + Math.ceil(best.x1 * vw / SW) + padX, x0 + 32, vx + vw);
+    const y0 = ev2(vy + Math.floor(best.y0 * vh / SH) - padY, vy, vy + vh - 16);
+    const y1 = ev2(vy + Math.ceil((best.y1 + 1) * vh / SH) + padY, y0 + 16, vy + vh);
+    const refined = analyzeBoxesOnFrames(frames, SW, SH, [{ x: x0, y: y0, w: x1 - x0, h: y1 - y0, kind: 'scene' }], lay);
+    boxes.push(...refined);
+    method = refined[0]?.kind === 'bar' ? 'bar' : 'scene';
+  }
+  return { boxes, method };
+}
+export async function subCleanMeta(E) {
+  if (!exists(E.p('편집/AI컷.json'))) throw new StepError('1차 컷이 먼저예요.');
+  const st = styleOf(E), lay = layOf(st), plan = readJson(E.p('편집/AI컷.json'));
+  const base = markBase(E, st);
+  return { w: W, h: H, vx: lay.vx || 0, vy: lay.vy, vw: lay.vw || W, vh: lay.vh, dur: plan.duration, base, subClean: E.s.subClean || null };
+}
+export async function detectSubClean(E, ctx = QUIET, { strict = false, ai = false } = {}) {
+  if (!exists(E.p('편집/AI컷.json'))) throw new StepError('1차 컷이 먼저예요.');
+  const st = styleOf(E), lay = layOf(st), baseRel = layBase(st);
+  const baseFile = exists(E.p(baseRel)) ? E.p(baseRel) : E.p('편집/AI1차컷.mp4');
+  if (!exists(baseFile)) throw new StepError('1차 컷 영상이 없어요.');
+  const { frames, SW, SH, dur } = await sampleViewportFrames(baseFile, lay, 10, ctx);
+  if (!ai) {
+    const res = detectBurnedOnFrames(frames, SW, SH, lay, { strict });
+    if (res.boxes.length || strict) return { boxes: res.boxes, mode: 'auto', found: res.boxes.length > 0, method: res.method };
+    return { boxes: [], mode: 'auto', found: false, method: 'none' };
+  }
+  // AI 정밀 찾기: 깨끗한 컷 영상의 6장면(3x2 시트)을 AI 가 직접 보고 박힌 자막 위치 반환
+  const vx = lay.vx || 0, vy = lay.vy, vw = lay.vw || W, vh = lay.vh;
+  const sheet = E.p(AN, 'subclean_sheet.jpg');
+  fs.mkdirSync(E.p(AN), { recursive: true });
+  const fps = Math.max(0.1, Math.min(6 / Math.max(0.5, dur), 2));
+  await ff(['-y', '-i', baseFile, '-vf', `fps=${fps.toFixed(4)},crop=${vw}:${vh}:${vx}:${vy},scale=540:-2,tile=3x2`, '-frames:v', '1', '-q:v', '3', sheet], ctx);
+  const j = await askClaude(E, ctx, `너는 영상 편집자다. 아래 이미지는 원본 영상 클립에서 뽑은 6개 프레임(3x2 타일)이다.
+Read 도구로 ${sheet} 를 보고, 원본 영상에 이미 박혀 있는 자막(영어 자막, 외국어 자막, 번역, 아래 검은 여백의 자막 포함)이 있는 영역을 찾아라.
+- 좌표는 각 타일 안에서의 비율 0~1: [x0, y0, x1, y1] (x0<x1, y0<y1).
+- 글자 전체(위아래 여유 포함)가 들어가되, 검은 여백 위의 자막이면 위쪽 밝은 영상 영역을 건드리지 않게 검은 여백 안으로 잡는다.
+- 박힌 자막이 전혀 없으면 빈 배열 [].
+JSON 하나만 답해라: {"boxes":[[x0,y0,x1,y1]]}`,
+    x => !Array.isArray(x?.boxes) || x.boxes.length > 3 || x.boxes.some(b => !Array.isArray(b) || b.length < 4 || !ok01(b[0], b[2]) || !ok01(b[1], b[3])) ? 'boxes 는 [[x0,y0,x1,y1], ...] (0~1, 최대 3개) 여야 해요.' : '');
+  const rawBoxes = j.boxes.map(([x0, y0, x1, y1]) => ({
+    x: ev2(vx + x0 * vw, vx, vx + vw - 16),
+    y: ev2(vy + y0 * vh, vy, vy + vh - 12),
+    w: ev2((x1 - x0) * vw, 16, vw),
+    h: ev2((y1 - y0) * vh, 12, vh),
+    kind: 'auto',
+  }));
+  const boxes = analyzeBoxesOnFrames(frames, SW, SH, rawBoxes, lay);
+  return { boxes, mode: 'auto', found: boxes.length > 0, method: boxes.length ? 'ai' : 'none' };
+}
+async function autoSubCleanIfNeeded(E, ctx, st, plan) {
+  if (E.s.subClean) return false;   // 이미 사용자가 정했거나 명시적으로 끔(off)
+  const lay = layOf(st), baseRel = layBase(st);
+  if (lay !== LAY.mat) {
+    const t = f => { try { return fs.statSync(E.p(f)).mtimeMs; } catch { return 0; } };
+    if (t(baseRel) < t('편집/AI컷.json')) await renderCut(E, ctx, source(E), lay, baseRel);
+  }
+  const baseFile = exists(E.p(baseRel)) ? E.p(baseRel) : E.p('편집/AI1차컷.mp4');
+  if (!exists(baseFile)) return false;
+  try {
+    const { frames, SW, SH } = await sampleViewportFrames(baseFile, lay, 10, ctx);
+    const det = detectBurnedOnFrames(frames, SW, SH, lay, { strict: true });
+    if (!det.boxes.length) return false;
+    E.s.subClean = { mode: 'auto', off: false, auto: true, boxes: det.boxes };
+    ctx.log(`원본 영상에 박힌 자막 ${det.boxes.length}곳을 자동 감지해 자연스럽게 없애요.`);
+    if (exists(E.p('편집/AI스타일.json'))) {
+      const sty = readJson(E.p('편집/AI스타일.json'));
+      await render(E, ctx, st, plan, { ...sty, captions: [] }, '편집/AI스타일본.mp4');
+    }
+    return true;
+  } catch (e) { if (e instanceof StopError) throw e; return false; }
 }
 
 // 화면 틀: 영상 칸 y(vy)·높이(vh)·바탕. mat 이 기본 (1차 컷은 늘 이 틀로 만들고, 다른 틀은 스타일을 입힐 때 같은 컷으로 다시 그려요)
@@ -981,6 +1404,23 @@ export function applyMarks(fx, edits, d) {
 // 내가 스타일 단계에서 적은 위 제목 두 줄 (빈 줄은 Claude 것 그대로)
 const myTitle = (E, frame) => { const t = E.s.titleText || {}; return { ...(frame || {}), ...(t.l1 ? { l1: t.l1 } : {}), ...(t.l2 ? { l2: t.l2 } : {}) }; };
 async function aistyle(E, ctx) {
+  if (E.s.subCleanOnly) {   // 원본 박힌 자막만 자연스럽게 없애고 다시 그리기 (Claude 없이)
+    E.s.subCleanOnly = false;
+    const prog = progOf(E, 'aistyle', [['render', '원본 자막 자연스럽게 없애고 다시 그리기'], ['done', '끝']]);
+    const st = styleOf(E), plan = readJson(E.p('편집/AI컷.json')), j = readJson(E.p('편집/AI스타일.json'));
+    const hadMain = exists(E.p('편집/AI완성.mp4'));
+    let fin = j; try { fin = { ...readJson(E.p('편집/AI완성.json')) }; } catch {}
+    const sc = subCleanActive(E.s.subClean, layOf(st));
+    const n = sc ? sc.boxes.length : 0;
+    ctx.log(n ? `원본 영상 자막 영역 ${n}곳을 자연스럽게 없애고 다시 그려요 (${SUBCLEAN_NAMES[sc.mode] || '자동'}, Claude 없이)${hadMain ? ' · 자막 넣은 본편도 같이' : ''}` : `원본 자막 없애기를 해제하고 다시 그려요${hadMain ? ' · 자막 넣은 본편도 같이' : ''}`);
+    prog({ stage: 'render', info: [['원본 자막 없애기', n ? `${n}곳 (${SUBCLEAN_NAMES[sc.mode] || '자동'})` : '끔 (원본 그대로)']] });
+    await render(E, liveCtx(ctx, E, 'aistyle', '원본 자막 없애고 스타일본 그리는 중', plan.duration, prog), st, plan, { ...j, captions: [] }, '편집/AI스타일본.mp4');
+    if (hadMain) await render(E, liveCtx(ctx, E, 'aistyle', '자막 넣은 본편 다시 그리는 중', plan.duration, prog), st, plan, fin, '편집/AI완성.mp4');
+    prog({ live: null });
+    await prog.snap(ctx, hadMain ? '편집/AI완성.mp4' : '편집/AI스타일본.mp4', Math.min(plan.duration - 0.1, plan.duration * 0.5), '원본 자막 정리 후');
+    prog({ stage: 'done' });
+    return;
+  }
   if (E.s.marksOnly) {   // 동그라미만 고쳐 다시 그리기: 조사·제목·라벨·자막은 그대로, Claude 없이. 자막까지 만든 본편(AI완성.mp4)도 같이 다시 그려요
     E.s.marksOnly = false;
     const prog = progOf(E, 'aistyle', [['render', '고친 동그라미로 다시 그리기'], ['done', '끝']]);
@@ -1096,6 +1536,7 @@ export function checkMemoCaptions(memo, captions, sources, duration) {
 async function aisubs(E, ctx) {
   const st = styleOf(E), info = source(E), plan = readJson(E.p('편집/AI컷.json'));
   let base; try { base = readJson(E.p(exists(E.p('편집/AI스타일.json')) ? '편집/AI스타일.json' : '편집/AI완성.json')); } catch { throw new StepError('스타일 입히기를 먼저 해 주세요.'); }
+  await autoSubCleanIfNeeded(E, ctx, st, plan);
   const o = { en: true, ko: true, ai: true, mine: [], ...(E.s.subsOpt || {}) };
   if (o.nobottom) {   // 하단 자막 안 함: 위 고정 제목만 그리고 아래 자막 자리는 비워요 (캡컷에서 직접 넣어요)
     const prog = progOf(E, 'aisubs', [['render', '위 제목만 그리기 (하단 비움)'], ['done', '끝']]);
@@ -1676,14 +2117,31 @@ async function render(E, ctx, st, plan, fin, outRel) {
   if (mascotPath) ovs.push({ f: mascotPath, pre: `scale=${MASCOT.w}:-1,format=rgba`, x: MASCOT.x, y: `'${MASCOT.y}+${MASCOT.rise}*pow(max(0,1-t/0.45),2)':eval=frame` });
   else if (markPath) ovs.push({ f: markPath, pre: 'format=rgba,colorchannelmixer=aa=0.92', x: 908, y: 1326 });
   if (cutoutPath) ovs.push({ f: cutoutPath, pre: 'scale=250:-1,format=rgba', x: W - 250 - 40, y: `'1395+150*pow(max(0,1-t/0.45),2)':eval=frame` });
-  // 순서: 흑백 → 글자·동그라미(ASS) → 덧그림 (스포트라이트의 검은 막이 캐릭터를 덮지 않게)
-  // 흑백 장면 (최종 효과 단계, E.s.grays = [[시작, 끝], …] 완성 화면 초): 그동안 경기 화면만 흑백, 칠한 하이라이트 영역은 컬러 그대로 남겨요
+  // 순서: 원본 박힌 자막 제거 → 흑백 → 사진·밈 → 글자·동그라미(ASS) → 덧그림 (우리 자막은 깨끗하게 위에 올라가요)
   const GR = st.gray ? [] : (E.s.grays || []).map(g => [Math.max(0, +g[0]), Math.min(d, +g[1])]).filter(g => g[1] - g[0] >= 0.1);
-  const grade = st.grade ? st.grade + ',' : '', pre = []; let g0 = `[0:v]${st.gray ? 'hue=s=0,' : ''}${grade}`;
+  const grade = st.grade ? st.grade + ',' : '', pre = [];
+  let vIn = '[0:v]';
+  const sc = subCleanActive(E.s.subClean, lay);
+  if (sc) {
+    if (sc.mode === 'auto' && sc.boxes.some(b => b.kind === 'auto')) {
+      try {
+        const { frames, SW, SH } = await sampleViewportFrames(E.p(base), lay, 8, ctx);
+        sc.boxes = analyzeBoxesOnFrames(frames, SW, SH, sc.boxes, lay);
+        if (E.s.subClean && Array.isArray(E.s.subClean.boxes)) E.s.subClean.boxes = sc.boxes;
+      } catch (e) { if (e instanceof StopError) throw e; }
+    }
+    const sf = subCleanFilter(vIn, 'sc_out', W, H, sc.boxes, sc.mode, lay);
+    if (sf.chains.length) {
+      pre.push(...sf.chains);
+      vIn = sf.out;
+      ctx.log(`원본 박힌 자막 제거 (${SUBCLEAN_NAMES[sc.mode] || sc.mode} · ${sc.boxes.length}곳)`);
+    }
+  }
+  let g0 = `${vIn}${st.gray ? 'hue=s=0,' : ''}${grade}`;
   if (GR.length) {
     const vx = lay.vx || 0, vw = lay.vw || W, en = GR.map(g => `between(t,${r1(g[0])},${r1(g[1])})`).join('+');
     const keep = (fin.fx || []).filter(x => x && x[2] && x[2].look === 'spot' && areaOf(x[2]).length);
-    pre.push(`[0:v]${grade}split=${keep.length ? 3 : 2}[gs0][gs1]${keep.length ? '[gc]' : ''}`, `[gs1]crop=${vw}:${lay.vh}:${vx}:${lay.vy},hue=s=0[gg]`, `[gs0][gg]overlay=${vx}:${lay.vy}:enable='${en}'[${keep.length ? 'gb' : 'g0'}]`);
+    pre.push(`${vIn}${grade}split=${keep.length ? 3 : 2}[gs0][gs1]${keep.length ? '[gc]' : ''}`, `[gs1]crop=${vw}:${lay.vh}:${vx}:${lay.vy},hue=s=0[gg]`, `[gs0][gg]overlay=${vx}:${lay.vy}:enable='${en}'[${keep.length ? 'gb' : 'g0'}]`);
     if (keep.length) {   // 하이라이트 모양대로 흰 마스크 → 그 자리만 원래 컬러를 덮어요
       const maskF = E.p('편집/AI흑백마스크.ass');
       fs.writeFileSync(maskF, `[Script Info]\nScriptType: v4.00+\nPlayResX: ${W}\nPlayResY: ${H}\nScaledBorderAndShadow: yes\n\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\nStyle: M,${FONT},10,&H00FFFFFF&,&H00FFFFFF&,&H00000000&,&H00000000&,0,0,0,0,100,100,0,0,1,0,0,7,0,0,0,1\n\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n`

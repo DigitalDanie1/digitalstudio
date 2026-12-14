@@ -1934,8 +1934,10 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
     const ajOf = e => ((e.steps || []).find(x => x.id === 'aisubs') || {}).outputs?.find(o => o.path === '편집/AI자막.json' && o.exists);
     const amOf = e => { const o = ajOf(e); return o ? String(o.mtime || '') : ''; };
     const baseM = ep.steps?.find(x => x.id === 'aistyle')?.outputs?.find(o => o.path === '편집/AI스타일본.mp4' && o.exists)?.mtime;
-    if (box.childElementCount && box.dataset.baseM === String(baseM)) { const s0 = SED[epId]; if (s0 && s0.sync && amOf(ep) && amOf(ep) !== s0.srcM) s0.sync(); return; }
+    if (box.childElementCount && box.dataset.baseM === String(baseM)) { const s0 = SED[epId]; if (s0 && s0.syncClean) s0.syncClean(ep); if (s0 && s0.sync && amOf(ep) && amOf(ep) !== s0.srcM) s0.sync(); return; }
     if (box.childElementCount) {
+      const oldV = box.querySelector('#plSeVid');
+      if (oldV && SED[epId] && Number.isFinite(oldV.currentTime)) SED[epId].lastT = oldV.currentTime;
       // Replace the old media element and its delegated listeners together.
       const fresh = box.cloneNode(false); box.replaceWith(fresh); return ytSubEdMount();
     }
@@ -1946,15 +1948,47 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
     const base = has('aistyle', '편집/AI스타일본.mp4');
     if (!base) { box.innerHTML = '<p class="small">스타일을 입히면 자막 편집기가 열려요.</p>'; return; }
     const t1 = x => (Math.round((+x || 0) * 10) / 10).toFixed(1), clamp = x => Math.max(0, Math.round((+x || 0) * 10) / 10);
+    const scOk = runnerApi >= 91;
+    const scSaved = ep.subClean && !ep.subClean.off && Array.isArray(ep.subClean.boxes) && ep.subClean.boxes.length ? ep.subClean : null;
+    if (!st.sc || st.sc.justApplied) {
+      const wasApplied = !!(st.sc && st.sc.justApplied);
+      st.sc = { mode: scSaved?.mode || 'auto', boxes: scSaved ? scSaved.boxes.map(b => ({ ...b })) : [], draw: false, busy: false, msg: wasApplied ? (scSaved ? '✓ 원래 영상 자막을 자연스럽게 없앴어요. 왼쪽 영상에서 바로 확인해 보세요.' : '✓ 원래 영상 그대로 되돌렸어요.') : '', justApplied: false };
+    } else if (scSaved && !st.sc.dirty && !st.sc.draw) {
+      st.sc.mode = scSaved.mode || 'auto';
+      st.sc.boxes = scSaved.boxes.map(b => ({ ...b }));
+    }
     box.innerHTML = `<section style="border:1px solid var(--line);border-radius:12px;padding:12px;margin:12px 0">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><h3 style="margin:0;font-size:16px">자막 편집기 <span class="small" style="font-weight:400">— 내가 직접 쓰기: "모두 지우기" → 영상 멈추고 "＋ 지금 위치에 자막" → 글 쓰기 → "이 자막으로 그리기"</span></h3>
         <div style="display:flex;gap:6px;flex-wrap:wrap"><button type="button" class="btn" data-se="load-ai">자동 자막 불러오기</button><button type="button" class="btn" data-se="load-src">영어 원문만 불러오기</button><button type="button" class="btn ghost" data-se="clear">모두 지우기</button><button type="button" class="btn primary" data-se="keep">💾 작업 저장</button></div></div>
+      <div id="plSeCleanBar" style="border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-top:10px;background:rgba(255,255,255,.02)">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+          <div><b>🧹 원래 영상 자막 없애기</b> <span id="plSeCleanBadge" class="small"></span></div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap">
+            <button type="button" class="btn primary" data-sc="auto" ${scOk ? '' : 'disabled'}>✨ 자동 찾아서 없애기</button>
+            <button type="button" class="btn" data-sc="draw" ${scOk ? '' : 'disabled'}>영역 직접 지정</button>
+            <button type="button" class="btn ghost" data-sc="ai" ${scOk ? '' : 'disabled'} title="자동 찾기가 못 잡으면 AI가 프레임을 보고 정밀하게 찾아요">AI 정밀 찾기</button>
+          </div>
+        </div>
+        <div id="plSeCleanOpt" hidden style="margin-top:8px;padding-top:8px;border-top:1px solid var(--line)">
+          <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><span class="small">없애는 방식</span>
+            <div role="radiogroup" aria-label="원본 자막 없애는 방식" style="display:flex;gap:5px;flex-wrap:wrap" id="plSeCleanModes"></div>
+          </div>
+          <div id="plSeCleanBoxes" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:8px"></div>
+          <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:8px">
+            <button type="button" class="btn primary" data-sc="apply">이 영역 자연스럽게 없애기</button>
+            <button type="button" class="btn" data-sc="add-bot">＋ 아래 자막 영역 추가</button>
+            <button type="button" class="btn ghost" data-sc="reset" hidden>되돌리기 (원본 그대로)</button>
+          </div>
+        </div>
+        <p id="plSeCleanMsg" class="small" aria-live="polite" style="margin:6px 0 0">${scOk ? '' : '맥 실행기를 업데이트하면(위 "실행기 업데이트" 버튼) 원래 영상에 박힌 영어 자막을 자연스럽게 없앨 수 있어요 (api 91).'}</p>
+      </div>
       <p id="plSeSaved" class="small" aria-live="polite" style="margin:6px 0 0;text-align:right"></p>
       <div style="display:grid;grid-template-columns:minmax(220px,300px) 1fr;gap:14px;margin-top:10px;align-items:start">
-        <div style="position:sticky;top:8px"><div style="position:relative;aspect-ratio:9/16;background:#000;border-radius:10px;overflow:hidden;container-type:inline-size">
+        <div style="position:sticky;top:8px"><div id="plSeStage" style="position:relative;aspect-ratio:9/16;background:#000;border-radius:10px;overflow:hidden;container-type:inline-size">
           <video id="plSeVid" src="${fileUrl(base.path)}&t=${base.mtime || ''}" playsinline preload="metadata" style="position:absolute;inset:0;width:100%;height:100%;object-fit:contain"></video>
           <div id="plSeMine" style="position:absolute;left:4%;right:4%;top:26.6%;text-align:center;font-weight:800;color:#ffe600;font-size:calc(58/1080*100cqw);-webkit-text-stroke:calc(5/1080*100cqw) #000;paint-order:stroke;line-height:1.2;pointer-events:none"></div>
           <div id="plSeCap" style="position:absolute;left:3%;right:3%;bottom:29.9%;text-align:center;font-weight:800;color:#fff;font-size:calc(74/1080*100cqw);-webkit-text-stroke:calc(7/1080*100cqw) #000;paint-order:stroke;line-height:1.25;pointer-events:none"></div>
+          <div id="plSeClean" style="position:absolute;inset:0;z-index:5;pointer-events:none"></div>
         </div>
         <div style="display:flex;gap:6px;align-items:center;margin-top:8px;flex-wrap:wrap"><button type="button" class="btn primary" data-se="play">▶ 재생</button><span id="plSeT" class="small">0.0초</span></div>
         <div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap"><button type="button" class="btn" data-se="add-ai">＋ 지금 위치에 자막</button><button type="button" class="btn" data-se="add-my">＋ 지금 위치에 내 자막 (노랑)</button></div>
@@ -1963,6 +1997,106 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
           <div style="display:flex;gap:8px;margin-top:10px;align-items:center;flex-wrap:wrap"><button type="button" class="btn primary" data-se="save">이 자막으로 그리기</button></div><p id="plSeMsg" class="small" aria-live="polite" style="margin:6px 0 0"></p></div>
       </div></section>`;
     const vid = box.querySelector('#plSeVid'), list = box.querySelector('#plSeList'), cap = box.querySelector('#plSeCap'), mineEl = box.querySelector('#plSeMine'), tEl = box.querySelector('#plSeT'), msg = box.querySelector('#plSeMsg');
+    const stage = box.querySelector('#plSeStage'), cleanLayer = box.querySelector('#plSeClean'), cleanOpt = box.querySelector('#plSeCleanOpt'), cleanModes = box.querySelector('#plSeCleanModes'), cleanBoxesEl = box.querySelector('#plSeCleanBoxes'), cleanBadge = box.querySelector('#plSeCleanBadge'), cleanMsg = box.querySelector('#plSeCleanMsg'), cleanResetBtn = box.querySelector('[data-sc="reset"]'), cleanDrawBtn = box.querySelector('[data-sc="draw"]');
+    const SC_MODES = [['auto', '자연스럽게 (자동)'], ['crop', '잘라내기 (화면 채우기)'], ['blend', '배경 복원'], ['black', '검은 띠']];
+    const ev2 = (v, lo, hi) => Math.max(lo, Math.min(hi, Math.round(v / 2) * 2));
+    let curEp = ep;
+    const scHasSaved = () => !!(curEp.subClean && !curEp.subClean.off && Array.isArray(curEp.subClean.boxes) && curEp.subClean.boxes.length);
+    const paintClean = () => {
+      const sc = st.sc, busy = !!sc.busy || !!curEp.running;
+      cleanBadge.innerHTML = scHasSaved() ? `<span style="color:#4ade80;font-weight:700">✓ 적용 중 (${curEp.subClean.boxes.length}곳)</span>` : '원본 영상에 박힌 영어 자막을 자연스럽게 지워요 (Claude 없이 바로)';
+      cleanDrawBtn.textContent = sc.draw ? '영역 지정 닫기' : '영역 직접 지정';
+      cleanDrawBtn.classList.toggle('primary', !!sc.draw);
+      cleanOpt.hidden = !scOk || (!sc.draw && !sc.boxes.length && !scHasSaved());
+      cleanResetBtn.hidden = !scHasSaved();
+      cleanModes.innerHTML = SC_MODES.map(([k, l]) => `<button type="button" class="pl-chip ${sc.mode === k ? 'on' : ''}" data-sc-mode="${k}" aria-pressed="${sc.mode === k}" ${busy ? 'disabled' : ''}>${l}</button>`).join('');
+      cleanBoxesEl.innerHTML = sc.boxes.length
+        ? sc.boxes.map((b, i) => `<span class="pl-chip on" style="display:inline-flex;align-items:center;gap:5px;font-size:12px">영역 ${i + 1} (${Math.round(b.y / 19.2)}~${Math.round((b.y + b.h) / 19.2)}%${b.kind === 'bar' ? ' · 검은 띠' : ''}) <button type="button" data-sc-del="${i}" aria-label="영역 ${i + 1} 지우기" style="border:0;background:none;color:inherit;cursor:pointer;padding:0 2px;font-weight:700">×</button></span>`).join('')
+          + (sc.draw ? '<span class="small">왼쪽 영상 위 박스를 끌어서 위치·크기를 맞추세요.</span>' : '')
+        : (sc.draw ? '<span class="small">왼쪽 영상에서 영어 자막이 있는 곳을 드래그하거나 "＋ 아래 자막 영역 추가"를 누르세요.</span>' : '');
+      for (const b of box.querySelectorAll('[data-sc]')) b.disabled = !scOk || busy;
+      if (scOk) {
+        const applyBtn = box.querySelector('[data-sc="apply"]');
+        if (applyBtn) applyBtn.disabled = busy || !sc.boxes.length;
+      }
+      if (curEp.running === 'aistyle' && st.sc.justApplied) {
+        const pct = Number.isFinite(curEp.progress) ? ` ${curEp.progress}%` : '';
+        cleanMsg.textContent = `원본 자막을 자연스럽게 없애고 다시 그리는 중…${pct} (Claude 없이 바로)`;
+      } else if (!curEp.running && st.sc.justApplied && ((curEp.steps || []).find(x => x.id === 'aistyle') || {}).status === 'failed') {
+        st.sc.justApplied = false;
+        st.sc.msg = '적용하지 못했어요: ' + (((curEp.steps || []).find(x => x.id === 'aistyle') || {}).error || '오류');
+        cleanMsg.textContent = st.sc.msg;
+      } else if (scOk) cleanMsg.textContent = sc.msg || '';
+      cap.style.opacity = sc.draw ? '0.25' : '1';
+      mineEl.style.opacity = sc.draw ? '0.25' : '1';
+      cleanLayer.style.pointerEvents = sc.draw ? 'auto' : 'none';
+      cleanLayer.style.cursor = sc.draw ? 'crosshair' : 'default';
+      cleanLayer.style.touchAction = sc.draw ? 'none' : '';
+      cleanLayer.innerHTML = (sc.draw ? sc.boxes : []).map((b, i) => {
+        const l = (b.x / 1080 * 100).toFixed(2), tp = (b.y / 1920 * 100).toFixed(2), ww = (b.w / 1080 * 100).toFixed(2), hh = (b.h / 1920 * 100).toFixed(2);
+        return `<div data-sc-box="${i}" data-sc-drag="move" style="position:absolute;left:${l}%;top:${tp}%;width:${ww}%;height:${hh}%;border:2px dashed #38bdf8;background:rgba(56,189,248,.22);box-sizing:border-box;cursor:move">
+          <span style="position:absolute;left:2px;top:-16px;font-size:10px;font-weight:700;background:#0ea5e9;color:#000;padding:0 4px;border-radius:3px;pointer-events:none">자막 ${i + 1}</span>
+          <button type="button" data-sc-del="${i}" style="position:absolute;right:-2px;top:-18px;width:16px;height:16px;border:0;border-radius:50%;background:#ef4444;color:#fff;font-size:11px;line-height:16px;padding:0;cursor:pointer" aria-label="영역 지우기">×</button>
+          <i data-sc-box="${i}" data-sc-drag="n" style="position:absolute;left:15%;right:15%;top:-5px;height:10px;cursor:ns-resize"></i>
+          <i data-sc-box="${i}" data-sc-drag="s" style="position:absolute;left:15%;right:15%;bottom:-5px;height:10px;cursor:ns-resize"></i>
+          <i data-sc-box="${i}" data-sc-drag="w" style="position:absolute;top:15%;bottom:15%;left:-5px;width:10px;cursor:ew-resize"></i>
+          <i data-sc-box="${i}" data-sc-drag="e" style="position:absolute;top:15%;bottom:15%;right:-5px;width:10px;cursor:ew-resize"></i>
+        </div>`;
+      }).join('');
+    };
+    const applySubClean = (boxes, off) => {
+      st.sc.busy = true; st.sc.dirty = false; st.sc.justApplied = true;
+      st.sc.msg = off ? '원래 영상 그대로 되돌리는 중…' : '원본 자막을 자연스럽게 없애고 다시 그리는 중… (Claude 없이 바로)';
+      paintClean();
+      return runnerFetch('/run', { ep: epId, steps: ['aistyle'], subClean: { mode: st.sc.mode, off: !!off, boxes: off ? [] : boxes, only: true } })
+        .then(() => { st.sc.busy = false; paintClean(); runnerRefresh(); })
+        .catch(err => { st.sc.busy = false; st.sc.justApplied = false; st.sc.msg = err.message; paintClean(); });
+    };
+    st.syncClean = e2 => { curEp = e2; paintClean(); };
+    // 영상 위 드래그로 원본 자막 영역 직접 지정·이동·크기 조절
+    cleanLayer.addEventListener('pointerdown', e => {
+      if (!st.sc.draw || e.target.closest('[data-sc-del]')) return;
+      e.preventDefault();
+      const R = stage.getBoundingClientRect(), toX = cx => ev2((cx - R.left) / R.width * 1080, 0, 1080), toY = cy => ev2((cy - R.top) / R.height * 1920, 0, 1920);
+      const sx = toX(e.clientX), sy = toY(e.clientY);
+      const hEl = e.target.closest('[data-sc-drag]');
+      let idx, mode, orig;
+      if (hEl) {
+        idx = +hEl.dataset.scBox; mode = hEl.dataset.scDrag; orig = { ...st.sc.boxes[idx] };
+      } else {
+        if (st.sc.boxes.length >= 4) { st.sc.msg = '영역은 최대 4개까지 지정할 수 있어요.'; paintClean(); return; }
+        st.sc.boxes.push({ x: sx, y: sy, w: 16, h: 12, kind: 'auto' });
+        idx = st.sc.boxes.length - 1; mode = 'new'; orig = { x: sx, y: sy, w: 16, h: 12 };
+      }
+      st.sc.dirty = true;
+      cleanLayer.setPointerCapture?.(e.pointerId);
+      const mv = ev => {
+        const cx = toX(ev.clientX), cy = toY(ev.clientY), b = st.sc.boxes[idx]; if (!b) return;
+        if (mode === 'new') {
+          const x0 = Math.min(sx, cx), y0 = Math.min(sy, cy), x1 = Math.max(sx, cx), y1 = Math.max(sy, cy);
+          b.x = x0; b.y = y0; b.w = Math.max(16, x1 - x0); b.h = Math.max(12, y1 - y0); b.kind = 'auto';
+        } else if (mode === 'move') {
+          b.x = ev2(orig.x + (cx - sx), 0, 1080 - orig.w); b.y = ev2(orig.y + (cy - sy), 0, 1920 - orig.h); b.kind = 'auto';
+        } else if (mode === 'n') {
+          const y0 = ev2(cy, 0, orig.y + orig.h - 12); b.y = y0; b.h = orig.y + orig.h - y0; b.kind = 'auto';
+        } else if (mode === 's') {
+          const y1 = ev2(cy, orig.y + 12, 1920); b.h = y1 - orig.y; b.kind = 'auto';
+        } else if (mode === 'w') {
+          const x0 = ev2(cx, 0, orig.x + orig.w - 16); b.x = x0; b.w = orig.x + orig.w - x0; b.kind = 'auto';
+        } else if (mode === 'e') {
+          const x1 = ev2(cx, orig.x + 16, 1080); b.w = x1 - orig.x; b.kind = 'auto';
+        }
+        paintClean();
+      };
+      const up = () => {
+        cleanLayer.removeEventListener('pointermove', mv); cleanLayer.removeEventListener('pointerup', up); cleanLayer.removeEventListener('pointercancel', up);
+        const b = st.sc.boxes[idx];
+        if (mode === 'new' && b && (b.w < 24 && b.h < 18)) st.sc.boxes.splice(idx, 1);
+        paintClean();
+      };
+      cleanLayer.addEventListener('pointermove', mv); cleanLayer.addEventListener('pointerup', up); cleanLayer.addEventListener('pointercancel', up);
+    });
+    paintClean();
     const duration = () => Number.isFinite(vid.duration) ? Math.floor(vid.duration * 10 + 0.01) / 10 : 0;
     const endTime = () => Math.max(0, ...(st.rows || []).map(r => r.e));
     const overflow = box.querySelector('[data-se-overflow]');
@@ -1975,7 +2109,10 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
         b.title = b.disabled ? '영상이 끝난 뒤예요. 자막 시각을 조정하세요.' : '여기부터 재생';
       }
     };
-    vid.addEventListener('loadedmetadata', () => { checkLength(); draw(); });
+    vid.addEventListener('loadedmetadata', () => {
+      if (st.lastT > 0 && Number.isFinite(vid.duration)) { vid.currentTime = Math.min(vid.duration - 0.05, st.lastT); st.lastT = 0; }
+      checkLength(); draw();
+    });
     const KIND = { sp: '원문·번역', ai: '자막', my: '내 자막' };
     const escH = t => String(t || '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
     const fmt = t => escH(t).replace(/\\n|\n/g, '<br>').replace(/\[\[(.+?)\]\]/g, '<span style="color:#ffd600">$1</span>');
@@ -2015,6 +2152,73 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
       return fetch(fileUrl(o.path) + '&_=' + Date.now()).then(r => r.json()).then(d => { st.rows = fromJson(d); st.srcM = m; paint(); keep(true); msg.textContent = d.opt && d.opt.nobottom ? '하단 자막 안 함으로 만들어서 비어 있어요. 아래에서 켜고 "자막 넣기" 하거나, 여기서 직접 추가하세요.' : `만든 자막 ${st.rows.length}줄을 불러왔어요. 글은 바로 고치고, ⏱ 로 시각을 맞추세요.`; return true; }).catch(() => { msg.textContent = '자동 자막을 못 읽었어요.'; return false; }); };
     const loadSrc = () => runnerFetch('/segs?ep=' + encodeURIComponent(epId)).then(d => { st.rows = (d.segs || []).map(g => ({ s: g.s, e: g.e, kind: 'sp', ko: '', en: g.t })); paint(); msg.textContent = d.segs && d.segs.length ? `영어 원문 ${d.segs.length}줄을 불러왔어요. 한국어 칸을 채우세요.` : '이 영상은 원문 자막이 없어요.'; }).catch(e => { msg.textContent = e.message; });
     box.addEventListener('click', e => {
+      const scDel = e.target.closest('[data-sc-del]');
+      if (scDel) { e.stopPropagation(); st.sc.boxes.splice(+scDel.dataset.scDel, 1); st.sc.dirty = true; paintClean(); return; }
+      const scMode = e.target.closest('[data-sc-mode]');
+      if (scMode) { st.sc.mode = scMode.dataset.scMode; st.sc.dirty = true; paintClean(); return; }
+      const scBtn = e.target.closest('[data-sc]');
+      if (scBtn) {
+        const act = scBtn.dataset.sc;
+        if (act === 'draw') {
+          st.sc.draw = !st.sc.draw;
+          if (st.sc.draw && !vid.paused) vid.pause();
+          paintClean(); return;
+        }
+        if (act === 'add-bot') {
+          if (st.sc.boxes.length >= 4) { st.sc.msg = '영역은 최대 4개까지 지정할 수 있어요.'; paintClean(); return; }
+          const pushBot = vp => {
+            const h = ev2(Math.round(vp.vh * 0.16), 40, vp.vh);
+            st.sc.boxes.push({ x: vp.vx, y: ev2(vp.vy + vp.vh - h, vp.vy, vp.vy + vp.vh - 12), w: vp.vw, h, kind: 'auto' });
+            st.sc.draw = true; st.sc.dirty = true;
+            if (!vid.paused) vid.pause();
+            st.sc.msg = '왼쪽 영상 위 파란 박스를 끌어 원래 영어 자막에 맞춘 뒤 "이 영역 자연스럽게 없애기"를 누르세요.';
+            paintClean();
+          };
+          if (st.sc.vp) { pushBot(st.sc.vp); return; }
+          runnerFetch('/subclean?ep=' + encodeURIComponent(epId)).then(d => { st.sc.vp = { vx: d.vx || 0, vy: d.vy ?? 470, vw: d.vw || 1080, vh: d.vh || 970 }; pushBot(st.sc.vp); })
+            .catch(() => pushBot({ vx: 0, vy: 470, vw: 1080, vh: 970 }));
+          return;
+        }
+        if (act === 'auto' || act === 'ai') {
+          st.sc.busy = true;
+          st.sc.msg = act === 'ai' ? 'AI가 영상 프레임을 보고 원본 영어 자막 위치를 찾는 중… (30초~1분)' : '영상에서 원본 영어 자막 위치를 찾는 중…';
+          paintClean();
+          runnerFetch('/subclean/detect', { ep: epId, ai: act === 'ai' }).then(d => {
+            st.sc.busy = false;
+            if (d && d.found && Array.isArray(d.boxes) && d.boxes.length) {
+              st.sc.boxes = d.boxes.map(b => ({ ...b }));
+              st.sc.mode = d.mode || st.sc.mode || 'auto';
+              st.sc.dirty = true;
+              if (act === 'auto') {
+                st.sc.draw = false;
+                applySubClean(st.sc.boxes, false);
+              } else {
+                st.sc.draw = true;
+                if (!vid.paused) vid.pause();
+                st.sc.msg = `AI가 원본 자막 영역 ${d.boxes.length}곳을 찾았어요. 왼쪽 영상에서 확인하고 "이 영역 자연스럽게 없애기"를 누르세요.`;
+                paintClean();
+              }
+            } else {
+              st.sc.draw = true;
+              if (!vid.paused) vid.pause();
+              st.sc.msg = act === 'ai' ? 'AI도 박힌 자막을 찾지 못했어요. 왼쪽 영상 위에서 영어 자막 부분을 직접 드래그해 지정하세요.' : '자동으로 못 찾았어요. "AI 정밀 찾기"를 누르거나, 왼쪽 영상 위에서 영어 자막 부분을 직접 드래그해 지정하세요.';
+              paintClean();
+            }
+          }).catch(err => { st.sc.busy = false; st.sc.msg = err.message; paintClean(); });
+          return;
+        }
+        if (act === 'apply') {
+          if (!st.sc.boxes.length) { st.sc.msg = '먼저 없앨 영역을 지정해 주세요.'; paintClean(); return; }
+          st.sc.draw = false;
+          applySubClean(st.sc.boxes, false);
+          return;
+        }
+        if (act === 'reset') {
+          st.sc.boxes = []; st.sc.draw = false;
+          applySubClean([], true);
+          return;
+        }
+      }
       const b = e.target.closest('[data-se]'); if (!b) return; const i = +b.dataset.i, r = st.rows && st.rows[i], now = clamp(vid.currentTime);
       const a = b.dataset.se;
       if (a === 'play') { if (vid.paused) vid.play(); else vid.pause(); }
