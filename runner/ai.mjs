@@ -1374,7 +1374,7 @@ export async function marksOf(E) {
   const marks = [];
   (j.fx || []).forEach((x, k) => { const f = x && x[2]; if (!f || f.type !== 'ring') return;
     const [X, Yp] = ringAt(f, conv), rx = ringR(f), ry = Math.round(rx * 0.8), cy = Math.min(L.vy + L.vh - ry - 10, Math.max(L.vy + ry + 10, Yp));
-    marks.push({ k, a: r1(+x[0]), b: r1(+x[1]), t: String(f.t || ''), r: +(+f.r || 0.11).toFixed(3), side: f.side || 'auto', look: f.look === 'spot' ? 'spot' : 'ring', area: areaOf(f), px: X, py: cy, moved: hasPx(f) }); });
+    marks.push({ k, a: r1(+x[0]), b: r1(+x[1]), t: String(f.t || ''), r: +(+f.r || 0.11).toFixed(3), side: f.side || 'auto', look: f.look === 'spot' ? 'spot' : 'ring', area: areaOf(f), hold: holdOf(f), px: X, py: cy, moved: hasPx(f) }); });
   let caps = []; try { caps = (readJson(E.p(exists(E.p('편집/AI완성.json')) ? '편집/AI완성.json' : '편집/AI스타일.json')).captions || []).map(c => [r1(+c[0]), r1(+c[1]), String(c[2] || '').replace(/\{[^}]*\}/g, '').replace(/\\N|\n/g, ' ').replace(/\[\[|\]\]/g, '').trim()]).filter(c => c[2] && c[1] > c[0]).slice(0, 80); } catch {}
   return { w: W, h: H, vy: L.vy, vh: L.vh, vx: L.vx || 0, vw: L.vw || W, gray: !!st.gray, dur: plan.duration, caps, pics: picsClean(E.s.pics, plan.duration), col: '#' + (st.ring || st.yellow || 'FFD600'), glow: !!st.glow, marks, base: markBase(E, st), at: fs.statSync(E.p('편집/AI스타일.json')).mtimeMs };
 }
@@ -1390,7 +1390,7 @@ export function applyMarks(fx, edits, d) {
   const tm = (a, b) => { a = Math.max(0, Math.min(d - 0.3, +a || 0)); b = Math.max(a + 0.3, Math.min(d, +b || a + 2)); return [r1(a), r1(b)]; };
   const merge = (x, e) => { const f = { ...(x[2] || {}), type: 'ring' };
     if (hasPx(e)) { f.px = Math.round(+e.px); f.py = Math.round(+e.py); }
-    if (e.r != null) f.r = +e.r; if (e.t != null) f.t = String(e.t); if (e.side) { if (e.side === 'auto') delete f.side; else f.side = e.side; }
+    if (e.r != null) f.r = +e.r; if (e.t != null) f.t = String(e.t); if (e.hold != null && Number.isFinite(+e.hold)) f.hold = Math.min(4, Math.max(0, +e.hold)); if (e.side) { if (e.side === 'auto') delete f.side; else f.side = e.side; }
     if (e.look) { if (e.look === 'spot') f.look = 'spot'; else delete f.look; }
     if (Array.isArray(e.area)) { const ar = areaOf(e); if (ar.length) f.area = ar.map(p => p.map(q => [Math.round(+q[0]), Math.round(+q[1])])); else delete f.area; }
     if (!hasPx(f) && !(f.x >= 0)) { f.x = 0.5; f.y = 0.5; }
@@ -1776,6 +1776,27 @@ const markStyle = (S, size = 66) => S('MarkT', size, '&H00FFFFFF&', 6);
 const hasPx = f => f.px != null && f.px !== '' && Number.isFinite(+f.px) && Number.isFinite(+f.py);
 const ringAt = (f, conv) => hasPx(f) ? [Math.round(Math.min(W, Math.max(0, +f.px))), Math.round(Math.min(H, Math.max(0, +f.py)))] : conv(+f.x, +f.y);
 const ringR = f => Math.round(Math.min(260, Math.max(70, (+f.r || 0.11) * W)));
+// 동그라미 멈춤: 동그라미와 이름표가 다 그려진 순간(나오고 0.45초 뒤) 영상을 그 장면에서 h초 멈춰요 (시청자가 글을 다 읽게).
+// f.hold = 멈출 초 (0 = 안 멈춤). 안 정했으면 동그라미는 HOLD0초, 스포트라이트(하이라이트)는 안 멈춤. 인트로(처음 IN_D초)·맨 끝 0.3초 안은 멈추지 않아요
+export const HOLD0 = 1.5;
+export const holdOf = f => !f || f.type !== 'ring' ? 0 : f.hold != null && f.hold !== '' && Number.isFinite(+f.hold) ? Math.min(4, Math.max(0, +f.hold)) : f.look === 'spot' ? 0 : HOLD0;
+export function holdsOf(fx, d, t0 = 2.2) {
+  const out = [];
+  for (const x of fx || []) { const h = x && holdOf(x[2]); if (!(h >= 0.2)) continue;
+    const t = r1(Math.min(+x[1] - 0.1, +x[0] + 0.45)); if (!(t >= t0 && t <= d - 0.3)) continue;
+    const o = out.find(y => Math.abs(y.t - t) < 0.2); if (o) o.h = Math.max(o.h, h); else out.push({ t, h: r1(h) }); }
+  return out.sort((p, q) => p.t - q.t);
+}
+// 멈춤 넣기 (filter_complex 조각): [vi][ai] 를 멈출 시각마다 잘라 그 마지막 장면을 h초 늘려요 (소리는 그동안 조용히) → [vo][ao]
+export function holdFilter(holds, d, vi, ai, vo, ao) {
+  const cuts = [0, ...holds.map(x => x.t), d], n = cuts.length - 1, f = [];
+  f.push(`[${vi}]split=${n}${[...Array(n)].map((_, i) => `[hv${i}]`).join('')}`, `[${ai}]asplit=${n}${[...Array(n)].map((_, i) => `[ha${i}]`).join('')}`);
+  for (let i = 0; i < n; i++) { const h = holds[i] ? holds[i].h : 0;
+    f.push(`[hv${i}]trim=start=${cuts[i]}:end=${cuts[i + 1]},setpts=PTS-STARTPTS${h ? `,tpad=stop_mode=clone:stop_duration=${h}` : ''}[hw${i}]`,
+      `[ha${i}]atrim=start=${cuts[i]}:end=${cuts[i + 1]},asetpts=PTS-STARTPTS${h ? `,apad=pad_dur=${h}` : ''}[hb${i}]`); }
+  f.push(`${[...Array(n)].map((_, i) => `[hw${i}][hb${i}]`).join('')}concat=n=${n}:v=1:a=1[${vo}][${ao}]`);
+  return f.join(';');
+}
 
 // BREAKDOWN 자막: 가운데 정렬 글 뒤에 먹색 띠 + 왼쪽 빨간 막대 (yB = 글 아래 끝). 띠 크기는 글자 폭 실측값(textW)으로 어림해요
 function capBand(add, a, b, t, en, yB, red, hi) {
@@ -2161,10 +2182,14 @@ async function render(E, ctx, st, plan, fin, outRel) {
   const slowOff = plan.cuts.filter(c => (+c.speed || 1) < 1 && c.out).map(c => `volume=0:enable='between(t,${c.out[0]},${c.out[1]})'`).join(',');
   const af0 = bgm ? `;[1:a]volume=${E.s.resub ? 0.1 : 0.22},atrim=0:${d},${slowOff ? slowOff + ',' : ''}afade=t=out:st=${Math.max(0, d - 1.5)}:d=1.5[b];[0:a][b]amix=inputs=2:duration=first:normalize=0[${pf.auds.length ? 'am' : 'ao'}]` : pf.auds.length ? '' : ';[0:a]anull[ao]';
   const af = af0 + (pf.auds.length ? picAudio(pf.auds, bgm ? 'am' : '0:a', 'ao') : '');
+  // 동그라미가 다 그려진 순간마다 영상을 잠깐 멈춰요 (글을 다 읽게)
+  const holds = holdsOf(fin.fx, d, IN_D), holdT = holds.reduce((t, x) => t + x.h, 0);
+  const hf = holds.length ? ';' + holdFilter(holds, d, 'vo', 'ao', 'vz', 'az') : '';
+  if (holds.length) ctx.log(`동그라미 멈춤 ${holds.map(x => `${x.t}초 ${x.h}초`).join(', ')} → 본편 ${r1(d + holdT)}초`);
   ctx.log(`그리는 중 (${st.name}${bgm ? ' · BGM ' + bgm : ' · BGM 없음: ~/Desktop/유투브/소리/BGM 에 넣으면 깔려요'})…`);
   try {
-    await ff(['-i', E.p(base), ...(bgm ? ['-stream_loop', '-1', '-i', path.join(bgmDir, bgm)] : []), ...ovs.flatMap(o => ['-i', o.f]), ...pf.inputs, '-filter_complex', vf + af,
-      '-map', '[vo]', '-map', '[ao]', '-c:v', 'libx264', '-crf', '19', '-preset', 'veryfast', '-c:a', 'aac', '-b:a', '160k', '-t', String(d), '-movflags', '+faststart', E.p(outRel)], ctx);
+    await ff(['-i', E.p(base), ...(bgm ? ['-stream_loop', '-1', '-i', path.join(bgmDir, bgm)] : []), ...ovs.flatMap(o => ['-i', o.f]), ...pf.inputs, '-filter_complex', vf + af + hf,
+      '-map', holds.length ? '[vz]' : '[vo]', '-map', holds.length ? '[az]' : '[ao]', '-c:v', 'libx264', '-crf', '19', '-preset', 'veryfast', '-c:a', 'aac', '-b:a', '160k', '-t', String(r1(d + holdT)), '-movflags', '+faststart', E.p(outRel)], ctx);
   } catch (e) {
     if (e instanceof StopError) throw e;
     throw new StepError(/No such filter: 'subtitles'|Filter not found/.test(e.err || '') ? 'ffmpeg 에 자막 기능(libass)이 없어요.' : 'ffmpeg 오류: ' + lastLines(e.err));

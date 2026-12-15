@@ -1526,6 +1526,8 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
   // ===== 동그라미 편집기 (스타일 입히기 칸, 실행기 api 48): 그 시각의 깨끗한 화면 위에서 동그라미를 끌어 옮기고, 이름표 글·크기·쪽·시간을 고쳐요 → Claude 없이 다시 그리기 =====
   // 좌표는 완성 화면 1080x1920. 모양·이름표 자리 계산은 실행기 ai.mjs markDraw 와 같아요.
   const MK = {};
+  const MK_HOLDS = [[0, '안 멈춤'], [1, '1초'], [1.5, '1.5초'], [2.5, '2.5초'], [4, '4초']];
+  const mkHold = m => m && m.hold != null ? +m.hold : m && m.look === 'spot' ? 0 : 1.5;   // 실행기 ai.mjs holdOf 와 같은 기본값
   const MK_SIDES = [['auto', '자동'], ['left', '왼쪽'], ['right', '오른쪽'], ['top', '위']];
   // ===== 강조 영역 (스포트라이트, 실행기 api 76): 붓·타원·네모로 칠한 걸 1/6 크기 칸에 그려 두고, 바깥 윤곽만 따서 도형(완성 화면 좌표)으로 저장 =====
   const MK_TOOLS = [['move', '✋ 옮기기'], ['brush', '🖌 칠하기'], ['ellipse', '⬭ 타원'], ['rect', '▭ 네모'], ['erase', '🧽 지우개']];
@@ -1720,7 +1722,9 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
       : `<div class="mk-f">${time}
         <label class="wide">화살표 이름표 글 <span class="small">(비우면 동그라미만)</span><input class="pl-input" data-mk-f="t" maxlength="12" value="${esc(m.t)}" placeholder="예: 미끼, 손목 컨트롤"></label>
         <label>동그라미 크기<input type="range" data-mk-f="r" min="0.065" max="0.24" step="0.005" value="${m.r}"></label>
-        ${side}${del}</div>`;
+        ${side}${runnerApi >= 101 ? `<div class="wide mk-time"><b>⏸ 동그라미가 뜨면 영상 멈추기</b>
+          <div class="mk-ctl">${MK_HOLDS.map(([v, l]) => `<button type="button" class="btn${Math.abs(mkHold(m) - v) < 0.05 ? ' primary' : ''}" data-mk-hold="${v}" aria-pressed="${Math.abs(mkHold(m) - v) < 0.05}">${l}</button>`).join('')}</div>
+          <p class="small" style="margin:0">동그라미와 이름표가 다 그려진 순간 화면을 그대로 멈춰서, 보는 사람이 글을 다 읽고 넘어가요. 그만큼 영상이 길어져요. (처음 2초 인트로 안에서는 안 멈춰요)</p></div>` : ''}${del}</div>`;
     const head = hl ? '<b>하이라이트</b><span class="small"><b>①</b> 재생하다 강조할 순간에 멈추고 <b>②</b> 화면에서 사람을 누르면 그 사람만 밝게, 나머지는 어둡게 돼요 <b>③</b> "하이라이트 넣어 다시 그리기"</span>'
       : '<b>동그라미 고치기</b><span class="small">영상을 틀어 놓고 보면서 고쳐요. 화면을 누르거나 끌면 동그라미가 그 자리로 가고, "지금부터 나오기 / 지금까지 보이기"로 나오는 시간을 정해요. 다 고치고 "다시 그리기"를 누르면 Claude 없이 바로 그려요. 점선 = 영상 칸.</span>';
     const pt = hl && M.tab === 'pic', P = M.pics || [], ps = P[M.psel], caps = D.caps || [], pOld = runnerApi < 85;
@@ -1762,7 +1766,12 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
     const v = el.querySelector('#plMkStage video');
     if (v) { v.playbackRate = M.rate || 0.5; const go = () => { try { v.currentTime = Math.min(M.t || 0, Math.max(0, (v.duration || 9e9) - 0.05)); } catch {} mkLive(el, M); };
       v.addEventListener('loadedmetadata', go, { once: true });
-      const loop = () => { M.t = v.currentTime; mkLive(el, M); if (!v.paused && document.body.contains(v)) requestAnimationFrame(loop); };
+      // 미리보기도 완성본처럼: 동그라미가 다 그려진 순간(나오고 0.45초 뒤) 그만큼 멈췄다가 다시 재생
+      const holdAt = (t0, t1) => runnerApi >= 101 && !hl && t1 > t0 && t1 - t0 < 0.5 ? (M.list || []).find(m => !m.del && mkHold(m) >= 0.2 && (m.look || 'ring') === 'ring' && (h => h >= 2.2 && h > t0 && h <= t1)(Math.min(m.b - 0.1, m.a + 0.45))) : null;
+      const loop = () => { const t0 = M.t || 0; M.t = v.currentTime; const hm = !v.paused && holdAt(t0, M.t);
+        if (hm) { v.pause(); const tok = M.holdTok = {}; setTimeout(() => { if (M.holdTok === tok && v.paused && document.body.contains(v)) v.play().catch(() => {}); }, mkHold(hm) * 1000); }
+        mkLive(el, M); if (!v.paused && document.body.contains(v)) requestAnimationFrame(loop); };
+      v.addEventListener('seeking', () => { M.holdTok = null; });
       v.addEventListener('play', () => requestAnimationFrame(loop)); v.addEventListener('pause', () => { M.t = v.currentTime; mkLive(el, M); }); v.addEventListener('seeked', () => { M.t = v.currentTime; mkLive(el, M); });
       v.addEventListener('error', () => { const ld = el.querySelector('.mk-ld'); if (ld) ld.textContent = '영상을 못 불러왔어요'; }); }
     mkStage(epId);
@@ -1771,7 +1780,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
     const M = MK[epId], key = M.key;
     runnerFetch(`/marks?ep=${encodeURIComponent(epId)}`).then(d => {
       if (M.key !== key) return;
-      M.d = d; M.list = d.marks.map(x => ({ k: x.k, a: +x.a, b: +x.b, t: x.t || '', r: +x.r || 0.11, side: x.side || 'auto', look: x.look === 'spot' ? 'spot' : 'ring', area: Array.isArray(x.area) ? x.area : [], px: +x.px, py: +x.py, del: false }));
+      M.d = d; M.list = d.marks.map(x => ({ k: x.k, a: +x.a, b: +x.b, t: x.t || '', r: +x.r || 0.11, side: x.side || 'auto', look: x.look === 'spot' ? 'spot' : 'ring', area: Array.isArray(x.area) ? x.area : [], ...(x.hold != null ? { hold: +x.hold } : {}), px: +x.px, py: +x.py, del: false }));
       M.grays = (d.grays || []).map(g => [+g[0], +g[1]]); M.gOrig = JSON.stringify(M.grays);
       M.pics = (d.pics || []).map(x => ({ f: x.f, a: +x.a, b: +x.b, mode: x.mode || 'card', x: +x.x || 540, y: +x.y || 960, s: +x.s || 560, ...(/\.mp4$/.test(x.f) ? { snd: x.snd !== false } : {}) })); M.pOrig = JSON.stringify(M.pics); M.psel = Math.min(M.psel || 0, Math.max(0, M.pics.length - 1));
       M.orig = JSON.stringify(M.list); M.sel = Math.min(M.sel || 0, Math.max(0, M.list.length - 1)); mkPaint(epId);
@@ -1905,6 +1914,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
         if (sg) { c.M.sel = +sg.dataset.mkSeg; c.M.t = c.M.list[c.M.sel].a + 0.05; mkPaint(c.id); return; }
         const R = tl.getBoundingClientRect(); seek(c, (e.clientX - R.left) / R.width * c.M.d.dur); return; }
       const sb = e.target.closest('[data-mk-sel]'); if (sb) { c.M.sel = +sb.dataset.mkSel; c.M.t = c.M.list[c.M.sel].a + 0.05; mkPaint(c.id); return; }
+      const hb = e.target.closest('[data-mk-hold]'); if (hb && c.m) { c.m.hold = +hb.dataset.mkHold; c.m.del = false; mkPaint(c.id); return; }
       const du = e.target.closest('[data-mk-dur]'); if (du && c.m) { c.m.b = Math.min(c.M.d.dur, c.m.a + +du.dataset.mkDur); c.m.del = false; mkPaint(c.id); return; }
       const a0 = e.target.closest('[data-mk-act]') && e.target.closest('[data-mk-act]').dataset.mkAct;
       const tb = e.target.closest('[data-mk-tool]'); if (tb) { c.M.tool = tb.dataset.mkTool; c.M.cur = null; if (c.M.tool !== 'move') { const v = vid(); if (v && !v.paused) v.pause(); } mkPaint(c.id); return; }
@@ -1924,7 +1934,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
         if (act === 'gAdd') G.push([t, Math.round(Math.min(+D.dur || t + 2, t + 2) * 10) / 10]); else if (act === 'gB' && G[i]) G[i][1] = Math.max(G[i][0] + 0.1, t); else if (act === 'gDel') G.splice(i, 1);
         mkPaint(c.id); return; }
       if (act === 'reset') { c.M.pics = JSON.parse(c.M.pOrig || '[]'); c.M.psel = 0; c.M.grays = JSON.parse(c.M.gOrig || '[]'); c.M.list = JSON.parse(c.M.orig); c.M.sel = Math.min(c.M.sel, Math.max(0, c.M.list.length - 1)); mkPaint(c.id); return; }
-      if (act === 'save') { const edits = c.M.list.map(x => ({ k: x.k, px: x.px, py: x.py, r: x.r, t: x.t, side: x.side, look: x.look || 'ring', area: x.area || [], a: x.a, b: x.b, del: x.del }));
+      if (act === 'save') { const edits = c.M.list.map(x => ({ k: x.k, px: x.px, py: x.py, r: x.r, t: x.t, side: x.side, look: x.look || 'ring', area: x.area || [], a: x.a, b: x.b, ...(x.hold != null ? { hold: x.hold } : {}), del: x.del }));
         c.M.busy = true; mkStage(c.id);
         runnerFetch('/run', { ep: c.id, steps: ['aistyle'], marks: { edits, ...(runnerApi >= 80 ? { grays: c.M.grays || [] } : {}), ...(runnerApi >= 85 ? { pics: (c.M.pics || []).map(({ f, a, b, mode, x, y, s, snd }) => ({ f, a, b, mode, x, y, s, snd })) } : {}) } }).then(() => { toast(mkHl(el) ? '사진·하이라이트 넣어 다시 그려요 (Claude 없이, 1분 안팎).' : '고친 동그라미로 다시 그려요 (Claude 없이, 1분 안팎).'); runnerRefresh(); })
           .catch(err => { c.M.busy = false; mkStage(c.id); toast(err.message); }); }
