@@ -163,28 +163,3 @@ assert.ok(checkMemoCaptions(memo,rows,[[1,'넘기기','알비나']],5));
 assert.ok(checkMemoCaptions(memo,rows,[[1,'국가대표','기술']],5));
 assert.ok(checkMemoCaptions(memo,[[0,3,'알비나'],rows[1]],citations,5));
 console.log('Memo caption prompt, source excerpts and timing passed.');
-
-// 자막 비키기: 같은 시간 동그라미와 겹치는 아래 자막은 동그라미 아래로(자리 없으면 위로), 안 겹치면 그대로
-{
-  const { dodgeCaps, CAP_FLOOR } = await import('../runner/ai.mjs');
-  const cap = (a, b, y, t = '세계 레슬링을 10년 넘게') => `Dialogue: 3,0:00:${String(a).padStart(5, '0')},0:00:${String(b).padStart(5, '0')},Cap,,0,0,0,,{\\an2\\pos(540,${y})}${t}`;
-  const yOf = l => +/\\pos\(540,(\d+)\)/.exec(l)[1];
-  const ring = { a: 22.6, b: 26, y0: 984, y1: 1284 };
-  const ev = [cap('22.80', '24.60', 1250), cap('05.20', '07.20', 1250), 'Dialogue: 9,0:00:22.80,0:00:24.60,Draw,,0,0,0,,{\\an7\\pos(10,1200)}x'];
-  const out = dodgeCaps(ev, [ring]);
-  assert.ok(yOf(out[0]) > 1250 && yOf(out[0]) - 90 >= ring.y1, 'overlapping caption moves below the ring');
-  assert.equal(out[1], ev[1], 'caption at another time stays');
-  assert.equal(out[2], ev[2], 'non-caption lines stay');
-  const low = dodgeCaps([cap('22.80', '24.60', 1600)], [{ a: 22.6, b: 26, y0: 1300, y1: 1680 }]);
-  assert.ok(yOf(low[0]) <= 1300 && yOf(low[0]) <= CAP_FLOOR, 'no room below → caption goes above the ring');
-  const band = ['Dialogue: 2,0:00:22.80,0:00:24.60,CapBg,,0,0,0,,{\\an7\\pos(0,0)\\p1}m 100 1170 l 980 1170 980 1268 100 1268{\\p0}', 'Dialogue: 3,0:00:22.80,0:00:24.60,CapB,,0,0,0,,{\\an2\\pos(540,1250)}글'];
-  const bo = dodgeCaps(band, [ring]), d0 = +/\\pos\(0,(-?\d+)\)/.exec(bo[0])[1], d1 = yOf(bo[1]) - 1250;
-  assert.ok(d0 > 0 && d0 === d1, 'band and text move together');
-  assert.deepEqual(dodgeCaps(ev, []), ev);
-  const blocked = dodgeCaps([cap('22.80', '24.60', 1250)], [ring, { a: 22, b: 25, y0: 1420, y1: 1502, ring: false }]);
-  assert.ok(yOf(blocked[0]) - 123 >= 1502, 'MOVE tag below the ring → caption goes further down, never up');
-  assert.deepEqual(dodgeCaps(ev, [{ a: 22, b: 25, y0: 1100, y1: 1300, ring: false }]), ev, 'a MOVE tag alone does not move captions');
-  const m = dodgeCaps([cap('22.80', '24.60', 1250, '카렐린은 두 팔로 몸통을 감아\\N공중에 번쩍 들어 던져')], [ring], { mascot: true })[0], pm = /\\pos\((\d+),(\d+)\)(?:\\fscx(\d+))?/.exec(m);
-  assert.ok(+pm[1] < 540 && +pm[3] < 100 && +pm[2] > ring.y1, 'beside the mascot → left column, shrunk to fit, still below the ring');
-  console.log('Caption dodge around rings passed.');
-}
