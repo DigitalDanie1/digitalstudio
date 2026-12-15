@@ -2236,10 +2236,11 @@ async function aibrand(E, ctx) {
   const logoIn = d => hasLogo ? ['-loop', '1', '-t', String(d), '-i', logoPath] : ['-f', 'lavfi', '-t', String(d), '-i', 'color=c=black@0.0:s=16x16,format=rgba'];
   const fin = readJson(E.p('편집/AI완성.json'));
   // 인트로·아웃트로 장면: 내가 고른 시각 (E.s.brandAt, 초). 안 고르면 인트로 = 1차 컷 맨 앞, 아웃트로 = 본편 맨 끝
-  const AT = E.s.brandAt || {}, cutDur = (await probe(E.p('편집/AI1차컷.mp4'), ctx)).duration || 0, mainDur = (await probe(E.p(MAIN), ctx)).duration || 0;
-  const inAt = brandAtOf(AT.intro, cutDur, IN_D, 0), outAt = brandAtOf(AT.outro, mainDur, 0.2);
+  const AT = E.s.brandAt || {}, cutDur = (await probe(E.p('편집/AI1차컷.mp4'), ctx)).duration || 0;
+  // 아웃트로 바탕도 1차 컷 (글자 없는 경기 화면): 본편(AI완성)에는 위 제목·선수 카드·자막·마스코트가 박혀 있어서 아웃트로 글자와 겹쳐요
+  const inAt = brandAtOf(AT.intro, cutDur, IN_D, 0), outAt = brandAtOf(AT.outro, cutDur, 0.2), CUT = E.p('편집/AI1차컷.mp4');
   if (inAt > 0) ctx.log(`인트로 장면: 1차 컷 ${inAt}초부터 (내가 고름)`);
-  if (outAt != null) ctx.log(`아웃트로 장면: 본편 ${outAt}초 (내가 고름)`);
+  if (outAt != null) ctx.log(`아웃트로 장면: 1차 컷 ${outAt}초 (내가 고름)`);
   const prog = progOf(E, 'aibrand', [['hook', '후크 문장 쓰기'], ['intro', '인트로 그리기'], ['outro', '아웃트로 그리기'], ['join', '붙이기'], ['done', '끝']]);
   prog({ info: [['로고', hasLogo ? '있음' : '없음 (글자로)']] });
   const short = (t, n) => String(t || '').replace(/\[\[|\]\]/g, '').length <= n;
@@ -2329,8 +2330,8 @@ ${lines.filter(Boolean).map(([a, sty, txt, layer = 1, end = d]) => `Dialogue: ${
     if (!intro && text.cta) lines.push(line(text.cta, 1420, 44, false, isImpact));
     const assPath = E.p(intro ? '편집/AI인트로.ass' : '편집/AI아웃트로.ass');
     fs.writeFileSync(assPath, ass(d, lines));
-    const input = intro ? E.p('편집/AI1차컷.mp4') : E.p(MAIN);
-    const offset = intro ? ['-ss', String(inAt)] : outAt != null ? ['-ss', String(Math.min(outAt, Math.max(0, mainDur - d)))] : ['-sseof', '-' + d];
+    const input = CUT;
+    const offset = intro ? ['-ss', String(inAt)] : outAt != null ? ['-ss', String(Math.min(outAt, Math.max(0, cutDur - d)))] : ['-sseof', '-' + d];
     const bg = isAnalysis
       ? `scale=${W}:${H},drawbox=x=0:y=0:w=iw:h=470:color=black@0.85:t=fill,drawbox=x=84:y=220:w=120:h=6:color=0xED4046:t=fill`
       : `crop=${W}:${layOf(st).vh}:0:${layOf(st).vy},scale=-2:${H},crop=${W}:${H},eq=brightness=-0.14,drawbox=x=0:y=0:w=iw:h=650:color=black@0.28:t=fill`;
@@ -2460,9 +2461,9 @@ ${lines.filter(Boolean).map(([a, sty, txt, layer = 1, end = d]) => `Dialogue: ${
     const lines = [[0, 'Mid', caption(j.outro.l1, 94), 1, beat], [beat, 'Mid', caption(j.outro.l2, 108)]];
     if (j.outro.cta) lines.push([beat, 'Small', String.raw`{\an5\pos(540,830)}` + esc(j.outro.cta)]);
     fs.writeFileSync(outAss, ass(OUT_D, lines));
-    const input = outAt == null ? E.p('편집/AI1차컷.mp4') : E.p(MAIN);
-    const start = outAt == null ? inAt : Math.min(outAt, Math.max(0, mainDur - OUT_D));
-    const crop = outAt == null ? '' : `crop=${W}:${layOf(st).vh}:0:${layOf(st).vy},`;
+    const input = CUT;
+    const start = outAt == null ? inAt : Math.min(outAt, Math.max(0, cutDur - OUT_D));
+    const crop = '';
     await ff(['-ss', String(start), '-i', input, '-f', 'lavfi', '-i', 'anullsrc=r=48000:cl=stereo',
       '-vf', `${crop}scale=${W}:${H}:force_original_aspect_ratio=increase,crop=${W}:${H},tpad=stop_mode=clone:stop_duration=${OUT_D},fps=30,setsar=1,subtitles=filename='${q(outAss)}':fontsdir='${fd}',format=yuv420p`,
       '-map', '0:v', '-map', '1:a', '-t', String(OUT_D), '-c:v', 'libx264', '-crf', '19', '-preset', 'veryfast', '-c:a', 'aac', '-b:a', '160k', E.p('편집/AI아웃트로.mp4')],
@@ -2480,7 +2481,7 @@ ${lines.filter(Boolean).map(([a, sty, txt, layer = 1, end = d]) => `Dialogue: ${
   // 채널 애셋이 있으면: 프로필(가운데 위) + 배너 문구 MAT STORY · AFTER WORK. ON THE MAT. + 핸들 (입력 3·4번)
   const outX = TAPE ? [lockImg, handleImg].filter(Boolean) : [];
   const outOv = outX.map((p, i) => `[${3 + i}:v]${fadeIn(p === lockImg ? 0.45 : 0.7)}[x${i}];[o${i}][x${i}]overlay=x='(W-w)/2':y='${p === lockImg ? 1190 : 1590}-h/2'[o${i + 1}];`).join('');
-  await ff([...(outAt != null ? ['-ss', String(outAt)] : ['-sseof', '-0.2']), '-i', E.p(MAIN), ...logoIn(OUT_D), '-f', 'lavfi', '-t', String(OUT_D), '-i', 'anullsrc=r=48000:cl=stereo', ...outX.flatMap(p => stillIn(p, OUT_D)), '-filter_complex',
+  await ff([...(outAt != null ? ['-ss', String(outAt)] : ['-sseof', '-0.2']), '-i', CUT, ...logoIn(OUT_D), '-f', 'lavfi', '-t', String(OUT_D), '-i', 'anullsrc=r=48000:cl=stereo', ...outX.flatMap(p => stillIn(p, OUT_D)), '-filter_complex',
     `[0:v]trim=end_frame=1,loop=loop=-1:size=1,trim=duration=${OUT_D},setpts=PTS-STARTPTS,crop=${W}:${layOf(st).vh}:0:${layOf(st).vy},scale=-2:${H},crop=${W}:${H},boxblur=24:2,eq=brightness=-0.32,fps=30,setsar=1[bg];` +
     `[1:v]${logoF(TAPE ? 420 : 660, 0.3)}[lg];[bg][lg]overlay=x='(W-w)/2':y='${TAPE ? 810 : 930}-h/2':eval=frame[o0];${outOv}[o${outX.length}]subtitles=filename='${q(outAss)}':fontsdir='${fd}',fade=out:st=${OUT_D - 0.25}:d=0.25,format=yuv420p[v]`,
     '-map', '[v]', '-map', '2:a', '-t', String(OUT_D), '-c:v', 'libx264', '-crf', '19', '-preset', 'veryfast', '-c:a', 'aac', '-b:a', '160k', E.p('편집/AI아웃트로.mp4')], liveCtx(ctx, E, 'aibrand', '아웃트로 그리는 중', OUT_D, prog));
