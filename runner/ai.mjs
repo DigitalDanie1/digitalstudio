@@ -273,7 +273,8 @@ const REF_BASES = { 'yt-mat': 'BREAKDOWN 필름룸: 흑백 경기 화면, 위에
 const REF_FX = { 'yt-mat': 'label, badge, ring', 'yt-top5': 'ring', 'yt-post': 'ring' };
 const styleOf = E => { const rs = isRefLook(E.s.look) && E.s.refStyle && E.s.refStyle.look === E.s.look ? E.s.refStyle : null;
   // 레퍼런스는 구조(컷 리듬·후크·자막 방식)만 따르고 겉(색·글꼴·틀)은 MAT STORY 브랜드 틀 그대로 (skin 이 있는 레슬링 틀)
-  const rb = rs && AI_STYLES[rs.base], st = rs ? { ...rb, ...rs.over, ...(rb && rb.skin ? { yellow: rb.yellow, red: rb.red } : {}) } : AI_STYLES[E.s.look || ''] || AI_STYLES[CH_STYLE[E.s.channel] || 'yt-mat']; const v = st.kind === 'sport' && VTYPES[E.s.vtype]; return v ? { ...st, ...v } : st; };
+  // 단 경기 화면은 늘 컬러 (바탕이 BREAKDOWN 이어도 흑백을 물려받지 않음, 레퍼런스 영상은 컬러)
+  const rb = rs && AI_STYLES[rs.base], st = rs ? { ...rb, ...rs.over, ...(rb && rb.skin ? { yellow: rb.yellow, red: rb.red } : {}), gray: false } : AI_STYLES[E.s.look || ''] || AI_STYLES[CH_STYLE[E.s.channel] || 'yt-mat']; const v = st.kind === 'sport' && VTYPES[E.s.vtype]; return v ? { ...st, ...v } : st; };
 
 // 원본 여러 개를 한 영상으로 이어 붙인 합본의 구간 설명 (Claude 프롬프트의 "원본 제목"으로 들어가요)
 export const partsTitle = parts => `원본 ${parts.length}개 합본 — ` + parts.map((p, i) => `[${Math.round(p.offset)}~${Math.round(p.offset + p.dur)}초] 원본${i + 1} "${p.title || ''}" (${p.channel || ''})`).join(' / ');
