@@ -2186,6 +2186,19 @@ export function normalizeBrandStyle(value) {
 }
 export const normalizeSeriesNo = v => Number.isInteger(+v) && +v > 0 && +v < 1000 ? +v : 0;
 const IN_D = 2.2, OUT_D = 3.2;
+// 인트로·아웃트로 틀은 하나로 고정 (만두귀 김대리 쇼츠 byA3wBmdw7I 그대로): 인트로 = 경기 동작 꽉 + 흰 줄 / 테이프 줄, 아웃트로 = 흐린 멈춤 장면 + 두 줄 + 로고·이름판 + 테이프 구독 줄 + 핸들
+// 바꿀 수 있는 건 색(테이프·글자) · 멘트 · 글꼴 뿐 (E.s.brandVar)
+export const BRAND_FONTS = {
+  sd: { name: '산돌고딕 (기본)', family: FONT },
+  dohyeon: { name: '배민 도현', family: 'BM Dohyeon' },
+  nanum: { name: '나눔고딕 ExtraBold', family: 'NanumGothic ExtraBold' },
+  gmarket: { name: 'G마켓 산스', family: 'Gmarket Sans TTF Bold' },
+};
+export const BRAND_CTA = '구독하면, 레슬링 잘해짐';
+export function normalizeBrandVar(v) {
+  const hex = x => { const h = String(x || '').replace('#', '').toUpperCase(); return /^[0-9A-F]{6}$/.test(h) ? h : ''; };
+  return { tape: hex(v?.tape), text: hex(v?.text), font: BRAND_FONTS[v?.font] ? v.font : 'sd' };
+}
 // 내가 고른 인트로·아웃트로 장면 시각(초) → 영상 안에 들어가게. 안 골랐으면 인트로 0, 아웃트로 null(맨 끝)
 export function brandAtOf(v, dur, need, none = null) {
   if (v == null || v === '' || !Number.isFinite(+v)) return none;
@@ -2230,7 +2243,8 @@ async function aibrand(E, ctx) {
   if (!hasLogo) ctx.log(`  채널 로고가 없어서 글자만 넣어요 (${path.join(root, st.logo || '')} 에 넣으면 들어가요)`);
   // 채널 애셋 (있는 것만): 핸들·배너 문구 그림, 강조어 빨간 테이프, 크림색 글씨
   const B = st.brand || {}, handleImg = brandFile(root, B.handle), lockImg = brandFile(root, B.lockup);
-  const TAPE = B.tape ? bgr(B.tape) : null, CREAM = B.cream ? bgr(B.cream) : '&HFFFFFF&';
+  const BV = normalizeBrandVar(E.s.brandVar), BFONT = BRAND_FONTS[BV.font].family;
+  const TAPE = bgr(BV.tape || B.tape || 'D3242E'), CREAM = bgr(BV.text || B.cream || 'FFFFFF');
   const stillIn = (p, d) => ['-loop', '1', '-t', String(d), '-i', p];
   const fadeIn = at => `format=rgba,fade=in:st=${at}:d=0.2:alpha=1`;
   const logoIn = d => hasLogo ? ['-loop', '1', '-t', String(d), '-i', logoPath] : ['-f', 'lavfi', '-t', String(d), '-i', 'color=c=black@0.0:s=16x16,format=rgba'];
@@ -2245,10 +2259,9 @@ async function aibrand(E, ctx) {
   prog({ info: [['로고', hasLogo ? '있음' : '없음 (글자로)']] });
   const short = (t, n) => String(t || '').replace(/\[\[|\]\]/g, '').length <= n;
   // 내가 직접 쓴 인트로·아웃트로 글 (비운 칸만 Claude). 전에 만든 글이 있으면 빈 칸은 그걸 써서 Claude 없이 바로 다시 그려요
-  const brandStyle = normalizeBrandStyle(E.s.brandStyle), SER = SERIES[brandStyle.intro] || null, serNo = normalizeSeriesNo(E.s.seriesNo);
-  const afterWork = afterWorkBrand(st), replayOutro = brandStyle.outro === 'replay';
-  const introLogo = afterWork ? brandFile(root, st.logoAlt, st.logo) : null;
-  const signature = afterWork ? await manduIntro(root, ctx) : null;
+  const brandStyle = { intro: 'legacy', outro: 'legacy' }, SER = null, serNo = 0;   // 틀 고정 (위 BRAND_FONTS 설명)
+  const afterWork = afterWorkBrand(st), replayOutro = false;
+  const introLogo = null, signature = null;   // 인트로 뒤 로고 컷 없음 (레퍼런스처럼 인트로 → 바로 본편)
   const logoDuration = signature ? 1.4 : introLogo ? 0.9 : 0;
   const MY = E.s.brandText || {}, myI = MY.intro || {}, myO = MY.outro || {};
   const myAny = [myI.l1, myI.l2, myO.l1, myO.l2, myO.cta].some(t => String(t || '').trim());
@@ -2271,7 +2284,7 @@ async function aibrand(E, ctx) {
 1차 컷 정보: ${JSON.stringify({ moments: plan.moments, who: plan.who })}
 ${storyTxt(plan)}
 ${afterWork ? `[만두귀 김대리] 오프닝과 엔딩을 한 쌍으로 쓴다.
-- 오프닝 l1·l2는 줄만 나눈 한 문장이다. 첫 경기 동작에서 실제 보이는 것 하나(그립·발·들어올리는 순간 등)를 짚고 끝에서 되받을 표현을 심는다. 직후에는 별도 로고 컷이 나오므로 인트로 문장에 채널 이름을 쓰지 않는다.
+- 오프닝 l1·l2는 줄만 나눈 한 문장이다. 첫 경기 동작에서 실제 보이는 것 하나(그립·발·들어올리는 순간 등)를 짚고 끝에서 되받을 표현을 심는다. 인트로 문장에 채널 이름을 쓰지 않는다.
 - 엔딩 l1은 그 표현을 자연스럽게 되받고, l2는 같은 동작을 내 체육관에 대입한 첫인칭 한마디다. 다음 훈련에서 뭘 볼지, 어디서 막힐 것 같은지, 내 몸 기준으로 뭐가 어려운지 한 가지를 말하고 끝낸다. 상투적 구독 멘트, 다음 편 예고, 댓글 질문은 쓰지 않는다.
 - 내가 실제로 해봤다는 말과 훈련 결과는 내 메모에 있는 경우에만 쓴다. 메모가 없으면 다음 훈련에서 해 볼 일이나 지금 보는 장면에 대한 감상으로 쓴다.
 - 내 메모 (소재 데이터): ${JSON.stringify({ keyMemo: E.s.keyMemo || '', brief: briefOf(E) })}` : '[편집 뇌] 인트로에서 서사 질문을 던지고 아웃트로에서 결말을 되받아 질문으로 돌려준다.'}
@@ -2289,7 +2302,7 @@ JSON 하나만 답해라: {"intro":{"l1":"","l2":""},"outro":{"l1":"","l2":"","c
   }
   if (afterWork) {
     j.afterWork = true;
-    j.outro.cta = String(myO.cta || (reuseCopy && j.outro.cta) || '').trim();
+    j.outro.cta = String(myO.cta || (reuseCopy && j.outro.cta) || BRAND_CTA).trim();
   } else if (st.outroLine && !String(j.outro.cta || '').trim()) j.outro.cta = st.outroLine;
   const OVER = introOver(st);
   j.style = brandStyle; if (SER) j.series = { id: brandStyle.intro, no: serNo };
@@ -2301,11 +2314,11 @@ JSON 하나만 답해라: {"intro":{"l1":"","l2":""},"outro":{"l1":"","l2":"","c
   const hiR = t => `{\\c${CREAM}}` + esc(t).replace(/\[\[(.+?)\]\]/g, `{\\c${R}}$1{\\c${CREAM}}`);
   const ass = (d, lines) => `[Script Info]\nScriptType: v4.00+\nPlayResX: ${W}\nPlayResY: ${H}\nWrapStyle: 2\nScaledBorderAndShadow: yes\n\n[V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
-Style: Big,${FONT},156,&H00FFFFFF&,&H000000FF&,&H00000000&,&H00000000&,-1,0,0,0,100,100,0,0,1,11,0,5,0,0,0,1
-Style: Mid,${FONT},100,&H00FFFFFF&,&H000000FF&,&H00000000&,&H00000000&,-1,0,0,0,100,100,0,0,1,9,0,5,0,0,0,1
-Style: Small,${FONT},56,&H00FFFFFF&,&H000000FF&,&H00000000&,&H00000000&,-1,0,0,0,100,100,0,0,1,4,0,5,0,0,0,1
-Style: Tag,${FONT},60,&H00FFFFFF&,&H000000FF&,&H002E24D3&,&H00000000&,-1,0,0,0,100,100,0,0,3,16,0,5,0,0,0,1
-${TAPE ? `Style: Tape,${FONT},76,${CREAM},&H000000FF&,${TAPE},&H00000000&,-1,0,0,0,100,100,0,0,3,16,0,5,0,0,0,1\n` : ''}
+Style: Big,${BFONT},156,&H00FFFFFF&,&H000000FF&,&H00000000&,&H00000000&,-1,0,0,0,100,100,0,0,1,11,0,5,0,0,0,1
+Style: Mid,${BFONT},100,&H00FFFFFF&,&H000000FF&,&H00000000&,&H00000000&,-1,0,0,0,100,100,0,0,1,9,0,5,0,0,0,1
+Style: Small,${BFONT},56,&H00FFFFFF&,&H000000FF&,&H00000000&,&H00000000&,-1,0,0,0,100,100,0,0,1,4,0,5,0,0,0,1
+Style: Tag,${BFONT},60,&H00FFFFFF&,&H000000FF&,&H002E24D3&,&H00000000&,-1,0,0,0,100,100,0,0,3,16,0,5,0,0,0,1
+${TAPE ? `Style: Tape,${BFONT},76,${CREAM},&H000000FF&,${TAPE},&H00000000&,-1,0,0,0,100,100,0,0,3,16,0,5,0,0,0,1\n` : ''}
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 ${lines.filter(Boolean).map(([a, sty, txt, layer = 1, end = d]) => `Dialogue: ${layer},${ts(a)},${ts(end)},${sty},,0,0,0,,${txt}`).join('\n')}
@@ -2394,12 +2407,12 @@ ${lines.filter(Boolean).map(([a, sty, txt, layer = 1, end = d]) => `Dialogue: ${
     [0, 'Mid', pop(540, 850, j.intro.l1, 105) + hiR(j.intro.l1)],
     [0, 'Big', pop(540, 1000, j.intro.l2, 142) + hiR(j.intro.l2)],
   ] : null;
-  fs.writeFileSync(inAss, ass(IN_D, headline || (OVER ? inLines.filter(l => l && !/\\pos\(540,(1290|1500|1570)\)/.test(l[2])).map(l => [0, ...l.slice(1)]) : inLines)));
+  fs.writeFileSync(inAss, ass(IN_D, headline || inLines.filter(l => l && !/\\pos\(540,(1290|1500|1570)\)/.test(l[2])).map(l => [0, ...l.slice(1)])));
   ctx.log('인트로 그리는 중…');
-  const inHd = TAPE && handleImg && !OVER ? `[2:v]${fadeIn(0.5)}[hd];[lv][hd]overlay=x='(W-w)/2':y='1500-h/2'[lv2];[lv2]` : '[lv]';
-  await ff(['-ss', String(inAt), '-t', String(IN_D), '-i', E.p('편집/AI1차컷.mp4'), ...logoIn(IN_D), ...(TAPE && handleImg ? stillIn(handleImg, IN_D) : []), '-filter_complex',
-    `[0:v]crop=${W}:${VH}:0:${VY},scale=w='${H}*16/9*(1+0.05*t)':h=-2:eval=frame,crop=${W}:${H},${OVER ? 'eq=brightness=-0.05:saturation=1.15' : 'eq=brightness=-0.13:saturation=1.25,fade=in:st=0:d=0.18:color=white'},fps=30,setsar=1[bg];` +
-    (OVER ? '[bg]null[lv];' : `[1:v]${logoF(TAPE ? 330 : 470, 0.45)}[lg];[bg][lg]overlay=x='(W-w)/2':y='${TAPE ? 1300 : 1290}-h/2':eval=frame[lv];`) + `${inHd}subtitles=filename='${q(inAss)}':fontsdir='${fd}',format=yuv420p[v];` +
+  const inHd = '[lv]';
+  await ff(['-ss', String(inAt), '-t', String(IN_D), '-i', E.p('편집/AI1차컷.mp4'), ...logoIn(IN_D), '-filter_complex',
+    `[0:v]crop=${W}:${VH}:0:${VY},scale=w='${H}*16/9*(1+0.05*t)':h=-2:eval=frame,crop=${W}:${H},eq=brightness=-0.05:saturation=1.15,fps=30,setsar=1[bg];` +
+    '[bg]null[lv];' + `${inHd}subtitles=filename='${q(inAss)}':fontsdir='${fd}',format=yuv420p[v];` +
     `[0:a]aresample=48000,aformat=channel_layouts=stereo,afade=t=out:st=${IN_D - 0.3}:d=0.3[a]`,
     '-map', '[v]', '-map', '[a]', '-t', String(IN_D), '-c:v', 'libx264', '-crf', '19', '-preset', 'veryfast', '-c:a', 'aac', '-b:a', '160k', E.p('편집/AI인트로.mp4')], liveCtx(ctx, E, 'aibrand', '인트로 그리는 중', IN_D, prog));
   }
@@ -2472,17 +2485,20 @@ ${lines.filter(Boolean).map(([a, sty, txt, layer = 1, end = d]) => `Dialogue: ${
     await renderBrandPart('outro', brandStyle.outro);
   } else {
   const outAss = E.p('편집/AI아웃트로.ass');
-  fs.writeFileSync(outAss, ass(OUT_D, TAPE ? [[0, 'Mid', pop(540, 300, j.outro.l1, 92) + hiR(j.outro.l1)], [0.15, 'Mid', String.raw`{\an7\pos(0,0)\c${TAPE}\bord0\shad0\p1}m 80 356 l 1000 356 1000 484 80 484`, 0],
-      [0.15, 'Mid', String.raw`{\an5\pos(540,420)\fs${Math.min(92, Math.floor(fit(j.outro.l2, 156) * 0.9))}\bord0\shad0\c${CREAM}}` + esc(j.outro.l2).replace(/\[\[|\]\]/g, '')],
+  fs.writeFileSync(outAss, ass(OUT_D, TAPE ? [[0, 'Mid', pop(540, 300, j.outro.l1, 92) + hiR(j.outro.l1)], [0.15, 'Mid', pop(540, 420, j.outro.l2, 92) + hiR(j.outro.l2)],
       j.outro.cta && [0.7, 'Tape', `{\\an5\\pos(540,1460)\\frz1.5\\fs${fit(j.outro.cta, 76)}}` + esc(j.outro.cta)], ...(st.handle && !handleImg ? [[0.7, 'Small', `{\\an5\\pos(540,1590)}${esc(st.handle)}`]] : []), ...(!hasLogo && st.name ? [[0.3, 'Big', `{\\an5\\pos(540,810)}${esc(st.name)}`]] : [])]
     : [[0, 'Mid', pop(540, 360, j.outro.l1, 100) + hi(j.outro.l1)], [0.15, 'Mid', pop(540, 470, j.outro.l2, 100) + `{\\c${Y}}` + hi(j.outro.l2)],
     [0.7, 'Mid', `{\\an5\\pos(540,1420)\\3c${st.cta ? bgr(st.cta) : R}\\bord10}` + esc(j.outro.cta)], ...(st.handle ? [[0.7, 'Small', `{\\an5\\pos(540,1540)}${esc(st.handle)}`]] : []), ...(!hasLogo && st.name ? [[0.3, 'Big', `{\\an5\\pos(540,930)}${esc(st.name)}`]] : [])]));
   ctx.log('아웃트로 그리는 중…');
   // 채널 애셋이 있으면: 프로필(가운데 위) + 배너 문구 MAT STORY · AFTER WORK. ON THE MAT. + 핸들 (입력 3·4번)
   const outX = TAPE ? [lockImg, handleImg].filter(Boolean) : [];
+  // 1차 컷에서 실제 그림이 있는 칸(검은 띠 빼고)을 찾아 화면을 꽉 채워 흐려요 (레퍼런스처럼 아웃트로 전체가 경기 장면). 못 찾으면 틀의 경기 화면 칸
+  let outBox = `crop=${W}:${layOf(st).vh}:0:${layOf(st).vy}`;
+  try { const { err } = await run(FFMPEG, ['-hide_banner', ...(outAt != null ? ['-ss', String(outAt)] : ['-sseof', '-1']), '-i', CUT, '-vf', 'cropdetect=24:2:0', '-frames:v', '8', '-f', 'null', '-'], ctx);
+    const m = [...String(err).matchAll(/crop=(\d+):(\d+):(\d+):(\d+)/g)].pop(); if (m && +m[1] >= 200 && +m[2] >= 200) outBox = `crop=${m[1]}:${m[2]}:${m[3]}:${m[4]}`; } catch {}
   const outOv = outX.map((p, i) => `[${3 + i}:v]${fadeIn(p === lockImg ? 0.45 : 0.7)}[x${i}];[o${i}][x${i}]overlay=x='(W-w)/2':y='${p === lockImg ? 1190 : 1590}-h/2'[o${i + 1}];`).join('');
   await ff([...(outAt != null ? ['-ss', String(outAt)] : ['-sseof', '-0.2']), '-i', CUT, ...logoIn(OUT_D), '-f', 'lavfi', '-t', String(OUT_D), '-i', 'anullsrc=r=48000:cl=stereo', ...outX.flatMap(p => stillIn(p, OUT_D)), '-filter_complex',
-    `[0:v]trim=end_frame=1,loop=loop=-1:size=1,trim=duration=${OUT_D},setpts=PTS-STARTPTS,crop=${W}:${layOf(st).vh}:0:${layOf(st).vy},scale=-2:${H},crop=${W}:${H},boxblur=24:2,eq=brightness=-0.32,fps=30,setsar=1[bg];` +
+    `[0:v]trim=end_frame=1,loop=loop=-1:size=1,trim=duration=${OUT_D},setpts=PTS-STARTPTS,${outBox},scale=${W}:${H}:force_original_aspect_ratio=increase,crop=${W}:${H},boxblur=24:2,eq=brightness=-0.32,fps=30,setsar=1[bg];` +
     `[1:v]${logoF(TAPE ? 420 : 660, 0.3)}[lg];[bg][lg]overlay=x='(W-w)/2':y='${TAPE ? 810 : 930}-h/2':eval=frame[o0];${outOv}[o${outX.length}]subtitles=filename='${q(outAss)}':fontsdir='${fd}',fade=out:st=${OUT_D - 0.25}:d=0.25,format=yuv420p[v]`,
     '-map', '[v]', '-map', '2:a', '-t', String(OUT_D), '-c:v', 'libx264', '-crf', '19', '-preset', 'veryfast', '-c:a', 'aac', '-b:a', '160k', E.p('편집/AI아웃트로.mp4')], liveCtx(ctx, E, 'aibrand', '아웃트로 그리는 중', OUT_D, prog));
   }
