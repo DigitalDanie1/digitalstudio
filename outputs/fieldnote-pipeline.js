@@ -1181,6 +1181,8 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
     { id: 'impact', name: '임팩트형', desc: '중앙의 큰 질문 · 빨간 핵심 문구', sample: '방금 봤어?', accent: '이 한 동작' },
     { id: 'legacy', name: '기존 테이프형', desc: '현재 채널 디자인 · 강조 테이프와 로고', sample: '결정적 순간', accent: '다시 보기' }
   ];
+  const BR_REPLAY = { id: 'replay', name: '훈련 리플레이형', desc: '첫 장면을 다시 보여주며 훈련 한마디로 마무리', sample: '그 한 발부터', accent: '오늘 내 드릴 숙제' };
+  const isReplayOutro = (look, style) => !!look?.afterWork && style === (runnerApi >= 98 ? 'replay' : 'legacy');
   // 시리즈 인트로 (실행기 api 64): 인트로에서만 골라요. 기획 = ~/Desktop/유투브/시리즈_기획.md
   const SER_STYLES = [
     { id: 'breakdown', tag: 'BREAKDOWN', icon: '🔍', name: '기술분석', color: '#D3242E', ink: '#F1EBDD', desc: '흑백 격자 필름룸 · 빨간 꼬리표 · 기술이 왜 통하는지', l1: '15살이 성인을', l2: '이 각도로 넘긴다' },
@@ -1211,9 +1213,10 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
   function ytBrandStyles(ep, disabled) {
     const d = ytBrandDraft(ep), ready = runnerApi >= 55;
     return `<section aria-label="인트로·아웃트로 스타일" style="margin-bottom:18px"><h3>스타일 고르기</h3><p class="small">인트로와 아웃트로를 각각 고르세요. 선택하면 아래 미리보기가 바뀌고, ‘만들기 / 다시 만들기’를 누르면 영상에 적용돼요.</p>
+      ${ep?.brandLook?.afterWork && runnerApi > 0 && runnerApi < 98 ? '<p class="pl-error">‘기존 테이프형’ 아웃트로를 적용하려면 실행기를 업데이트하세요.</p>' : ''}
       ${!ready ? '<p class="pl-error">스타일을 영상에 적용하려면 상단 ‘실행기 업데이트’를 먼저 눌러 주세요. 미리보기는 지금 비교할 수 있어요.</p>' : ''}
       ${ytSeriesPick(ep, d, disabled)}
-      ${['intro', 'outro'].map(part => `<fieldset style="border:0;padding:0;margin:14px 0"><legend style="font-weight:800;margin-bottom:8px">${part === 'intro' ? '인트로 (일반)' : '아웃트로'} 스타일</legend><div role="radiogroup" aria-label="${part === 'intro' ? '인트로' : '아웃트로'} 스타일" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px">${BR_STYLES.map(o => {
+      ${['intro', 'outro'].map(part => `<fieldset style="border:0;padding:0;margin:14px 0"><legend style="font-weight:800;margin-bottom:8px">${part === 'intro' ? '인트로 (일반)' : '아웃트로'} 스타일</legend><div role="radiogroup" aria-label="${part === 'intro' ? '인트로' : '아웃트로'} 스타일" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px">${(part === 'outro' && ep?.brandLook?.afterWork && runnerApi >= 98 ? [...BR_STYLES, BR_REPLAY] : BR_STYLES).map(o => {
         const selected = d.styles[part] === o.id, center = o.id === 'impact' || o.id === 'legacy';
         return `<label data-br-card style="position:relative;cursor:pointer;padding:10px;border:2px solid ${selected ? 'var(--accent,#f45)' : 'var(--line)'};border-radius:12px;background:var(--panel,#17191e);display:flex;flex-direction:column;gap:8px">
           <div aria-hidden="true" style="aspect-ratio:9/10;border-radius:6px;background:linear-gradient(155deg,#303b4c,#10141c 65%,#45424a);position:relative;overflow:hidden;padding:14px;text-align:${center ? 'center' : 'left'};color:#fff;font-weight:800">
@@ -1323,7 +1326,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
   // 인트로·아웃트로 장면 막대 ↔ 미리보기 화면·글자 맞추기. 인트로는 2.2초가 들어가게, 아웃트로(멈춘 장면 0.2초 / 움직이는 3.2초)도 끝을 넘지 않게
   const brTime = t => `${Math.floor(t / 60)}:${(t % 60).toFixed(1).padStart(4, '0')}`;
   function brAtSync(box, ep) {
-    const D = ytBrandDraft(ep), replay = ep.brandLook?.afterWork && D.styles.outro === 'legacy';
+    const D = ytBrandDraft(ep), replay = isReplayOutro(ep.brandLook, D.styles.outro);
     const replayVideo = box.querySelector('[data-br-replay]');
     if (replayVideo) {
       replayVideo.style.display = D.at.outro == null ? '' : 'none';
@@ -1349,7 +1352,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
     const fin = has('aibrand', '편집/AI최종.mp4'), fm = fin && fin.mtime;
     if (done && (!BRJ[epId] || BRJ[epId].m !== fm)) { BRJ[epId] = { m: fm, j: null }; fetch(fileUrl('편집/AI인트로아웃트로.json', Date.now())).then(r => r.ok ? r.json() : null).then(j => { BRJ[epId].j = j; ytBrPrevMount(); }).catch(() => {}); }
     const L = ep.brandLook || {}, tape = L.tape ? '#' + L.tape : '', cream = L.cream ? '#' + L.cream : '#fff', Y = '#' + (L.yellow || 'FFD600'), R = '#' + (L.red || 'FF3B30');
-    const styles = ytBrandDraft(ep).styles, atOk = runnerApi >= 90, replay = L.afterWork && styles.outro === 'legacy';
+    const styles = ytBrandDraft(ep).styles, atOk = runnerApi >= 90, replay = isReplayOutro(L, styles.outro);
     const key = (cut && cut.mtime) + '|' + (main && main.mtime) + '|' + styles.intro + '|' + styles.outro + '|' + replay;
     if (box.dataset.k !== key) {
       box.dataset.k = key;
@@ -1376,7 +1379,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
       : line(i1, r1, 460, 100, 9, '#fff', Y) + line(i2, r2, 640, 156, 11, Y, Y) + logo(1290, 470) + handle(1570);
     const ctaBox = tape ? line(ct, r5, 1460, 76, 0, cream, 'tape', `-webkit-text-stroke:0;`).replace('<div style="', `<div style="transform:translateY(-50%) rotate(-1.5deg);`).replace(/>([^<]*)<\/div>$/, (m, t) => `><span style="background:${tape};padding:${cq(16)} ${cq(28)}">${t}</span></div>`)
       : line(ct, r5, 1420, 100, 0, '#fff', Y, `-webkit-text-stroke:${cq(20)} ${L.cta ? '#' + L.cta : R};`);
-    const outL = tape ? line(o1, r3, 300, 92, 9, cream, R) + line(o2, r4, 420, 92, 9, cream, R) + logo(810, 420) + (L.lockup ? bImg('lockup', 1190, 820) : '') + ctaBox + handle(1590)
+    const outL = tape ? line(o1, r3, 300, 92, 9, cream, R) + `<div style="position:absolute;left:7.4%;right:7.4%;top:18.54%;height:6.67%;background:${tape}"></div>` + line(String(o2).replace(/\[\[|\]\]/g, ''), r4, 420, 92, 0, cream, R) + logo(810, 420) + (L.lockup ? bImg('lockup', 1190, 820) : '') + (r5 ? ctaBox : '') + handle(1590)
       : line(o1, r3, 360, 100, 9, '#fff', Y) + line(o2, r4, 470, 100, 9, Y, Y) + logo(930, 520) + ctaBox + handle(1540);
     const li = box.querySelector('[data-br="in"] [data-br-layer]'), lo = box.querySelector('[data-br="out"] [data-br-layer]');
     // 시리즈 인트로 미리보기 (실행기 renderSeriesIntro 와 같은 자리, 1080x1920 기준 · 글자 크기는 대략)

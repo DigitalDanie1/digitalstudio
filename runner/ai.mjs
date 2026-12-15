@@ -2182,7 +2182,7 @@ export const SERIES = {
 };
 export function normalizeBrandStyle(value) {
   const pick = (v, extra) => BRAND_STYLES.includes(v) || (extra && SERIES[v]) ? v : 'legacy';
-  return { intro: pick(value?.intro, true), outro: pick(value?.outro) };
+  return { intro: pick(value?.intro, true), outro: value?.outro === 'replay' ? 'replay' : pick(value?.outro) };
 }
 export const normalizeSeriesNo = v => Number.isInteger(+v) && +v > 0 && +v < 1000 ? +v : 0;
 const IN_D = 2.2, OUT_D = 3.2;
@@ -2245,7 +2245,7 @@ async function aibrand(E, ctx) {
   const short = (t, n) => String(t || '').replace(/\[\[|\]\]/g, '').length <= n;
   // 내가 직접 쓴 인트로·아웃트로 글 (비운 칸만 Claude). 전에 만든 글이 있으면 빈 칸은 그걸 써서 Claude 없이 바로 다시 그려요
   const brandStyle = normalizeBrandStyle(E.s.brandStyle), SER = SERIES[brandStyle.intro] || null, serNo = normalizeSeriesNo(E.s.seriesNo);
-  const afterWork = afterWorkBrand(st), replayOutro = afterWork && brandStyle.outro === 'legacy';
+  const afterWork = afterWorkBrand(st), replayOutro = brandStyle.outro === 'replay';
   const introLogo = afterWork ? brandFile(root, st.logoAlt, st.logo) : null;
   const signature = afterWork ? await manduIntro(root, ctx) : null;
   const logoDuration = signature ? 1.4 : introLogo ? 0.9 : 0;
@@ -2471,8 +2471,9 @@ ${lines.filter(Boolean).map(([a, sty, txt, layer = 1, end = d]) => `Dialogue: ${
     await renderBrandPart('outro', brandStyle.outro);
   } else {
   const outAss = E.p('편집/AI아웃트로.ass');
-  fs.writeFileSync(outAss, ass(OUT_D, TAPE ? [[0, 'Mid', pop(540, 300, j.outro.l1, 92) + hiR(j.outro.l1)], [0.15, 'Mid', pop(540, 420, j.outro.l2, 92) + hiR(j.outro.l2)],
-      [0.7, 'Tape', `{\\an5\\pos(540,1460)\\frz1.5\\fs${fit(j.outro.cta, 76)}}` + esc(j.outro.cta)], ...(st.handle && !handleImg ? [[0.7, 'Small', `{\\an5\\pos(540,1590)}${esc(st.handle)}`]] : []), ...(!hasLogo && st.name ? [[0.3, 'Big', `{\\an5\\pos(540,810)}${esc(st.name)}`]] : [])]
+  fs.writeFileSync(outAss, ass(OUT_D, TAPE ? [[0, 'Mid', pop(540, 300, j.outro.l1, 92) + hiR(j.outro.l1)], [0.15, 'Mid', String.raw`{\an7\pos(0,0)\c${TAPE}\bord0\shad0\p1}m 80 356 l 1000 356 1000 484 80 484`, 0],
+      [0.15, 'Mid', String.raw`{\an5\pos(540,420)\fs${Math.min(92, Math.floor(fit(j.outro.l2, 156) * 0.9))}\bord0\shad0\c${CREAM}}` + esc(j.outro.l2).replace(/\[\[|\]\]/g, '')],
+      j.outro.cta && [0.7, 'Tape', `{\\an5\\pos(540,1460)\\frz1.5\\fs${fit(j.outro.cta, 76)}}` + esc(j.outro.cta)], ...(st.handle && !handleImg ? [[0.7, 'Small', `{\\an5\\pos(540,1590)}${esc(st.handle)}`]] : []), ...(!hasLogo && st.name ? [[0.3, 'Big', `{\\an5\\pos(540,810)}${esc(st.name)}`]] : [])]
     : [[0, 'Mid', pop(540, 360, j.outro.l1, 100) + hi(j.outro.l1)], [0.15, 'Mid', pop(540, 470, j.outro.l2, 100) + `{\\c${Y}}` + hi(j.outro.l2)],
     [0.7, 'Mid', `{\\an5\\pos(540,1420)\\3c${st.cta ? bgr(st.cta) : R}\\bord10}` + esc(j.outro.cta)], ...(st.handle ? [[0.7, 'Small', `{\\an5\\pos(540,1540)}${esc(st.handle)}`]] : []), ...(!hasLogo && st.name ? [[0.3, 'Big', `{\\an5\\pos(540,930)}${esc(st.name)}`]] : [])]));
   ctx.log('아웃트로 그리는 중…');
