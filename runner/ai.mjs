@@ -1772,13 +1772,16 @@ function markDraw(add, a, b, f, X, Yp, L, col, glow) {
     add(a, b, 9, 'MarkT', `{\\an2\\pos(${X},${tip - AL + 14})\\c${col}${late}}${t}`);
   }
 }
-// 자막 비키기: 아래 자막이 같은 시간의 동그라미(강조)와 세로로 겹치면, 자막 전체(띠·막대 포함)를 동그라미 아래로 내려요.
-// 아래에 자리가 없으면(바닥 CAP_FLOOR 넘거나 MOVE 꼬리표와 겹침) 동그라미 위로, 둘 다 안 되면 그대로. 같은 시각의 자막 조각(CapB·CapBg…)은 같이 움직여요
-export const CAP_FLOOR = 1460, CAP_GAP = 26;   // 바닥 = 오른쪽 아래 마스코트 가운데쯤 (더 내려가면 유튜브 버튼·마스코트와 겹쳐요)
+// 자막 비키기: 아래 자막이 같은 시간의 동그라미(강조)와 세로로 겹치면, 자막 전체(띠·막대 포함)를 동그라미 아래로 내려요 (사용자 결정: 위로는 안 올림, 늘 아래로).
+// 내려간 자리에 MOVE 꼬리표·출처 줄이 있으면 그 아래로 더. 오른쪽 아래 마스코트 높이에 걸리면 마스코트 왼쪽 칸으로 옮기고 그 폭에 맞게 줄여요.
+// 바닥(CAP_FLOOR)까지 내려도 안 되면 그때만 동그라미 위로. 같은 시각의 자막 조각(CapB·CapBg…)은 같이 움직여요
+export const CAP_FLOOR = 1770, CAP_GAP = 22;
+export const CAP_MASCOT = { x0: MASCOT.x - 18, y0: MASCOT.y, y1: MASCOT.y + 282 };   // 마스코트(+@핸들 띠) 자리: 이 높이에선 자막을 왼쪽 칸(40 ~ x0)에
 const CAP_ST = new Set(['Cap', 'CapB', 'CapBg', 'CapG', 'CapN']);
 const tsSec = t => { const [h, m, x] = String(t).split(':'); return +h * 3600 + +m * 60 + +x; };
-export function dodgeCaps(ev, boxes) {
-  if (!boxes || !boxes.length) return ev;
+export function dodgeCaps(ev, boxes, opt = {}) {
+  if (!boxes || !boxes.some(o => o.ring !== false)) return ev;
+  const mas = opt.mascot ? CAP_MASCOT : null;
   const rows = ev.map(line => { const m = /^Dialogue: [^,]*,([^,]*),([^,]*),([^,]*),(?:[^,]*,){5}(.*)$/.exec(line); return m && CAP_ST.has(m[3]) ? { a: tsSec(m[1]), b: tsSec(m[2]), st: m[3], text: m[4] } : null; });
   const span = r => { const pm = /\\pos\((-?[\d.]+),(-?[\d.]+)\)/.exec(r.text); if (!pm) return null; const y = +pm[2];
     if (r.st === 'CapBg') { const ys = [...r.text.matchAll(/(?:m|l) ?((?:-?[\d.]+ -?[\d.]+ ?)+)/g)].flatMap(q => q[1].trim().split(/\s+/).filter((_, i) => i % 2)).map(Number); return ys.length ? [y + Math.min(...ys), y + Math.max(...ys)] : null; }
@@ -1789,12 +1792,26 @@ export function dodgeCaps(ev, boxes) {
     g.y0 = Math.min(g.y0, sp[0]); g.y1 = Math.max(g.y1, sp[1]); g.idx.push(i); groups.set(k, g); });
   const out = ev.slice();
   for (const g of groups.values()) {
-    const hit = boxes.filter(o => o.a < g.b - 0.05 && o.b > g.a + 0.05 && o.y0 < g.y1 && o.y1 > g.y0); if (!hit.length) continue;
-    const top = Math.min(...hit.map(o => o.y0)), bot = Math.max(...hit.map(o => o.y1)), h = g.y1 - g.y0;
-    // 후보: 동그라미 아래 → 위. 화면 안(위 140 ~ 바닥 CAP_FLOOR)이고 같은 시간 다른 덧그림(MOVE 꼬리표 등)과 안 겹치는 첫 자리
-    const ok = dy => g.y0 + dy >= 140 && g.y1 + dy <= CAP_FLOOR && !boxes.some(o => o.a < g.b - 0.05 && o.b > g.a + 0.05 && o.y0 < g.y1 + dy && o.y1 > g.y0 + dy);
-    const dy = Math.round([bot + CAP_GAP - g.y0, top - CAP_GAP - g.y1].find(ok) ?? 0); if (!dy) continue;
-    for (const i of g.idx) out[i] = out[i].replace(/\\pos\((-?[\d.]+),(-?[\d.]+)\)/, (m, x, y) => `\\pos(${x},${Math.round(+y + dy)})`);
+    const live = boxes.filter(o => o.a < g.b - 0.05 && o.b > g.a + 0.05), coll = dy => live.filter(o => o.y0 < g.y1 + dy && o.y1 > g.y0 + dy);
+    const hit = coll(0).filter(o => o.ring !== false); if (!hit.length) continue;
+    const band = g.idx.some(i => rows[i].st === 'CapBg');
+    // 마스코트 높이에 걸리면 왼쪽 칸으로 옮기고 폭에 맞게 줄여요 (띠 자막은 띠 모양이 깨져서 높이만)
+    const fit = dy => { if (!mas || band || g.y1 + dy <= mas.y0 || g.y0 + dy >= mas.y1) return null;
+      const r = rows[g.idx[0]], fs = +(/\\fs(\d+)/.exec(r.text) || [0, r.st === 'CapN' ? 104 : 76])[1];
+      const w = Math.max(...r.text.replace(/\{[^}]*\}/g, '').split(/\\N|\\n/).map(l => textW(l.replace(/\[\[|\]\]/g, '')) * fs)) + 40, room = mas.x0 - 40;
+      return { x: Math.round(40 + room / 2), k: Math.max(55, Math.min(100, Math.floor(room / w * 100))) }; };
+    // 아래로: 동그라미 바로 아래 → 거기 다른 덧그림(MOVE 꼬리표 등)이 있으면 그 아래로 (줄인 만큼 키는 줄어요)
+    let dy = Math.max(...hit.map(o => o.y1)) + CAP_GAP - g.y0;
+    for (let k = 0; k < 6; k++) { const c = coll(dy); if (!c.length) break; dy = Math.max(...c.map(o => o.y1)) + CAP_GAP - g.y0; }
+    const f0 = fit(dy), hh = (g.y1 - g.y0) * (f0 ? f0.k / 100 : 1);
+    if (g.y0 + dy + hh > CAP_FLOOR || coll(dy).length) {   // 바닥까지도 자리가 없을 때만 위로
+      const up = Math.min(...hit.map(o => o.y0)) - CAP_GAP - g.y1; if (g.y0 + up < 140 || coll(up).length) continue; dy = up; }
+    dy = Math.round(dy); const f = fit(dy);
+    for (const i of g.idx) out[i] = out[i].replace(/\\pos\((-?[\d.]+),(-?[\d.]+)\)/, (m, x, y) => {
+      if (!f) return `\\pos(${x},${Math.round(+y + dy)})`;
+      // 키를 줄이면 아래 끝(an2) 기준이라, 줄어든 만큼 위 끝이 내려가요 → 위 끝을 그대로 두려고 아래 끝을 당겨요
+      const yy = Math.round(+y + dy - (g.y1 - g.y0) * (1 - f.k / 100));
+      return `\\pos(${f.x},${yy})${f.k < 100 ? `\\fscx${f.k}\\fscy${f.k}` : ''}`; });
   }
   return out;
 }
@@ -1846,7 +1863,7 @@ export function buildAss(fin, plan, st, src) {
   const Y = bgr(st.yellow), R = bgr(st.red), capC = cs ? bgr(cs.cap.c) : '&H00FFFFFF&', capA = cs && cs.cap.acc ? bgr(cs.cap.acc) : Y, hi = (s, base = capC, acc = capA) => esc(s).replace(/\[\[(.+?)\]\]/g, `{\\c${acc}}$1{\\c${base}}`);
   const end = plan.duration, ev = [], mxy = vxy(src || { w: 1920, h: 1080, cb: 0 }, LAY.mat);
   const add = (a, b, layer, style, text) => ev.push(`Dialogue: ${layer},${ts(a)},${ts(b)},${style},,0,0,0,,${text}`);
-  const boxes = []; add.box = (a, b, y0, y1) => boxes.push({ a, b, y0, y1 });   // 동그라미 자리 → 자막 비키기
+  const boxes = []; add.box = (a, b, y0, y1, ring = true) => boxes.push({ a, b, y0, y1, ring });   // 동그라미 자리 → 자막 비키기
   // BREAKDOWN 필름룸 (yt-mat 기본): 빨간 꼬리표 + 왼쪽 정렬 굵은 제목(강조어 빨강) + 작은 회색 둘째 줄 + 슬로우 단계 번호 + 검은 띠 자막(빨간 막대)
   const bd = st.skin === 'breakdown', RD = bgr(BRAND_C.breakdown), Wh = '&H00FFFFFF&';
   if (bd) {
@@ -1864,7 +1881,7 @@ export function buildAss(fin, plan, st, src) {
     if (fin.frame?.l2) add(0, end, 5, cs.l2.box ? 'T2' : 'Title2', `{\\an5\\pos(540,${cs.l2.box ? 364 : 354})}${hi(fin.frame.l2, bgr(cs.l2.c), bgr(cs.l2.acc || 'FFD400'))}`);
   }
   if (st.watermark) add(0, end, 4, 'Mark', `{\\an3\\pos(1050,1424)}${st.watermark[0]} {\\c${Y}}${st.watermark[1]}`);
-  for (const [a, b, t] of fin.credits || []) add(a, b, 4, 'Credit', `{\\an8\\pos(540,1466)}영상: ${esc(t)}`);
+  for (const [a, b, t] of fin.credits || []) { add(a, b, 4, 'Credit', `{\\an8\\pos(540,1466)}영상: ${esc(t)}`); add.box(a, b, 1460, 1510, false); }
   for (const [a, b, t, en] of fin.captions || []) {
     if (bd && !cs) { capBand(add, a, b, t, en, 1345, RD, hi); continue; }
     add(a, b, 3, 'Cap', `{\\an2\\pos(540,1345)}${cs ? (latin(t) && `{\\fs${Math.round(cs.cap.size * 0.75)}}`) : latin(t)}${hi(capQ(cs, wrapMain(t)))}${enTail(en)}`);
@@ -1890,7 +1907,7 @@ ${[...(cs ? capSty(S, cs) : [S('Title', 84, '&H00FFFFFF&', 0), S('Cap', 74, '&H0
 
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
-${dodgeCaps(ev, boxes).join('\n')}
+${dodgeCaps(ev, boxes, { mascot: true }).join('\n')}
 `;
 }
 
@@ -1925,7 +1942,7 @@ function buildAssLay(fin, plan, st, src) {
   const L = layOf(st), Y = bgr(st.yellow), R = bgr(st.red), end = plan.duration, ev = [], white = st.lay === 'post';
   const hi = (s, c = Y, back = '&HFFFFFF&') => esc(s).replace(/\[\[(.+?)\]\]/g, `{\\c${c}}$1{\\c${back}}`);
   const add = (a, b, layer, style, text) => ev.push(`Dialogue: ${layer},${ts(a)},${ts(b)},${style},,0,0,0,,${text}`);
-  const boxes = []; add.box = (a, b, y0, y1) => boxes.push({ a, b, y0, y1 });   // 동그라미 자리 → 자막 비키기
+  const boxes = []; add.box = (a, b, y0, y1, ring = true) => boxes.push({ a, b, y0, y1, ring });   // 동그라미 자리 → 자막 비키기
   const xy = vxy(src, L);
   const intro = plan.cuts[0]?.out || [0, 2];
   // 링 = 기술 동그라미 (markDraw: 손그림 타원 + 화살표 + 이름표)
@@ -1970,7 +1987,7 @@ function buildAssLay(fin, plan, st, src) {
     (fin.moves || []).forEach(([a, b, t], k) => { const no = 'MOVE ' + String(k + 1).padStart(2, '0'), nw = Math.round(textW(no) * 32) + 40;
       add(+a, +b, 6, 'Draw', `{\\an7\\pos(0,0)\\1c${Y}\\bord0\\shad0\\fad(120,120)\\p1}m 56 1430 l ${56 + nw} 1430 ${56 + nw} 1492 56 1492{\\p0}`);
       add(+a, +b, 6, 'Draw', `{\\an7\\pos(0,0)\\1c&H000000&\\1a&H40&\\bord0\\shad0\\fad(120,120)\\p1}m ${56 + nw} 1430 l ${56 + nw + Math.round(textW(t) * 52) + 50} 1430 ${56 + nw + Math.round(textW(t) * 52) + 50} 1492 ${56 + nw} 1492{\\p0}`);
-      add.box?.(+a, +b, 1420, 1502);   // 자막 비키기: 이 꼬리표 자리엔 자막을 안 내려요
+      add.box?.(+a, +b, 1420, 1502, false);   // 자막 비키기: 이 꼬리표 자리엔 자막을 안 내려요
       add(+a, +b, 7, 'FTag', `{\\fnImpact\\an4\\pos(76,1461)\\fs40\\fad(120,120)}${no}`);
       add(+a, +b, 7, 'FName', `{\\an4\\pos(${76 + nw},1461)\\fs52\\fad(120,120)}${esc(t)}`); });
     const s0 = Math.max(t0, end - 2.6), RD0 = bgr(B.breakdown), bx = 640, by = 250, bw = 380, bh = 132, th = 9;
@@ -2078,7 +2095,7 @@ ${styles.join('\n')}
 
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
-${dodgeCaps(ev, boxes).join('\n')}
+${dodgeCaps(ev, boxes, { mascot: !!NW[st.skin] && st.lay !== 'post' }).join('\n')}
 `;
 }
 
