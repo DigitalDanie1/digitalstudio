@@ -2256,9 +2256,9 @@ async function manduIntro(root, ctx) {
 
 // 작업판 미리보기용: 인트로·아웃트로 글 색·테이프 (aibrand 와 같은 값)
 export function brandAssetOf(E, k) { const st = styleOf(E), B = st.brand || {}, root = E.homeRoot || path.join(HOME, 'Desktop/유투브');
-  return k === 'logo' ? brandFile(root, st.logo, st.logoAlt) : k === 'lockup' ? brandFile(root, B.lockup) : k === 'handle' ? brandFile(root, B.handle) : null; }
+  return k === 'logo' ? brandFile(root, st.logo, st.logoAlt) : k === 'lockup' ? brandFile(root, B.lockup) : k === 'handle' ? brandFile(root, B.handle) : k === 'corner' ? brandFile(root, B.corner, B.mascot) : null; }
 export function brandLookOf(E) { try { const st = styleOf(E), B = st.brand || {}, a = k => { try { return !!brandAssetOf(E, k); } catch { return false; } };
-  return { afterWork: afterWorkBrand(st), tape: B.tape || '', cream: B.cream || '', yellow: st.yellow || 'FFD600', red: st.red || 'FF3B30', cta: st.cta || '', name: st.name || '', handle: st.handle || '', thumb: B.thumb || '', tag: B.tag || '', logo: a('logo'), lockup: a('lockup'), handleImg: a('handle') }; } catch { return null; } }
+  return { afterWork: afterWorkBrand(st), tape: B.tape || '', cream: B.cream || '', yellow: st.yellow || 'FFD600', red: st.red || 'FF3B30', cta: st.cta || '', name: st.name || '', handle: st.handle || '', thumb: B.thumb || '', tag: B.tag || '', logo: a('logo'), lockup: a('lockup'), handleImg: a('handle'), corner: a('corner') }; } catch { return null; } }
 async function aibrand(E, ctx) {
   const st = styleOf(E), info = source(E), plan = readJson(E.p('편집/AI컷.json'));
   // 본편: 자막 단계를 했으면 AI완성.mp4, 안 했으면 스타일본 (자막 단계는 작업판에서 뺐어요)
@@ -2441,8 +2441,8 @@ ${lines.filter(Boolean).map(([a, sty, txt, layer = 1, end = d]) => `Dialogue: ${
     `[0:a]aresample=48000,aformat=channel_layouts=stereo,afade=t=out:st=${IN_D - 0.3}:d=0.3[a]`,
     '-map', '[v]', '-map', '[a]', '-t', String(IN_D), '-c:v', 'libx264', '-crf', '19', '-preset', 'veryfast', '-c:a', 'aac', '-b:a', '160k', E.p('편집/AI인트로.mp4')], liveCtx(ctx, E, 'aibrand', '인트로 그리는 중', IN_D, prog));
   }
-  // 경기 쇼츠(동작 위 인트로): 본편 첫 2.2초를 이 인트로가 대신하니, 본편과 같은 자리에 채널 마스코트를 얹어 처음부터 보이게 (아래에서 쑥 올라와요)
-  const cornerPath = !introLogo && !signature && OVER && layOf(st) === LAY.mat ? brandFile(root, B.corner, B.mascot) : null;
+  // 고정 틀(레퍼런스 쇼츠): 인트로 오른쪽 아래에 늘 채널 마스코트(+@핸들 띠)를 얹어요. 화면 틀(mat·full…)과 상관없이 (아래에서 쑥 올라와요)
+  const cornerPath = brandFile(root, B.corner, B.mascot);
   if (cornerPath) {
     const tmpI = E.p('편집/AI인트로_마스코트.mp4');
     await ff(['-i', E.p('편집/AI인트로.mp4'), '-loop', '1', '-t', String(IN_D), '-i', cornerPath, '-filter_complex',

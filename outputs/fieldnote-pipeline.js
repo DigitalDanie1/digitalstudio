@@ -1375,7 +1375,9 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
     const logo = (y, w) => L.logo ? bImg('logo', y, w) : `<div style="position:absolute;left:50%;top:${(y / 19.2).toFixed(2)}%;transform:translate(-50%,-50%);width:${cq(w)};aspect-ratio:1;border:2px dashed rgba(255,255,255,.55);border-radius:50%;display:grid;place-items:center;color:#fff;font-size:${cq(44)};font-weight:700;text-align:center;line-height:1.2">${escH(L.name || '로고')}<br>로고</div>`;
     const [i1, r1] = pick(B.i1, JI.l1, '인트로 첫 줄'), [i2, r2] = pick(B.i2, JI.l2, '인트로 [[둘째]] 줄'), [o1, r3] = pick(B.o1, JO.l1, '아웃트로 첫 줄'), [o2, r4] = pick(B.o2, JO.l2, '아웃트로 둘째 줄'), [ct, r5] = pick(B.cta, JO.cta || '구독하면, 레슬링 잘해짐', '구독하면, 레슬링 잘해짐');
     const handle = (y) => tape && L.handleImg ? bImg('handle', y, 520) : L.handle ? `<div style="position:absolute;left:0;right:0;top:${(y / 19.2).toFixed(2)}%;transform:translateY(-50%);text-align:center;color:#fff;font-weight:700;font-size:${cq(56)};-webkit-text-stroke:${cq(8)} #000;paint-order:stroke fill">${escH(L.handle)}</div>` : '';
-    const inL = tape ? line(i1, r1, 460, 100, 9, cream, 'tape') + line(i2, r2, 640, 156, 11, cream, 'tape')
+    // 인트로 오른쪽 아래 마스코트(+@핸들 띠): 실행기와 같은 자리 (폭 270, x 788, y 1362 → 가운데 1362+139)
+    const corner = L.corner ? `<img alt="" src="${RUNNER}/brand?ep=${encodeURIComponent(epId)}&k=corner" style="position:absolute;left:${cq(788)};top:${(1362 / 19.2).toFixed(2)}%;width:${cq(270)}">` : '';
+    const inL = tape ? line(i1, r1, 460, 100, 9, cream, 'tape') + line(i2, r2, 640, 156, 11, cream, 'tape') + corner
       : line(i1, r1, 460, 100, 9, '#fff', Y) + line(i2, r2, 640, 156, 11, Y, Y) + logo(1290, 470) + handle(1570);
     const ctaBox = tape ? line(ct, r5, 1460, 76, 0, cream, 'tape', `-webkit-text-stroke:0;`).replace('<div style="', `<div style="transform:translateY(-50%) rotate(-1.5deg);`).replace(/>([^<]*)<\/div>$/, (m, t) => `><span style="background:${tape};padding:${cq(16)} ${cq(28)}">${t}</span></div>`)
       : line(ct, r5, 1420, 100, 0, '#fff', Y, `-webkit-text-stroke:${cq(20)} ${L.cta ? '#' + L.cta : R};`);
