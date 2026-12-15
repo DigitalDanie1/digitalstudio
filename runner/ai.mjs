@@ -1756,6 +1756,7 @@ function markDraw(add, a, b, f, X, Yp, L, col, glow) {
     add(a, b, 8, 'Draw', `{\\an7\\pos(${x0},${y0})\\1a&HFF&\\3c&H000000&\\3a&H90&\\bord${glow ? 18 : 13}\\blur${glow ? 12 : 5}${glow ? `\\3c${col}\\3a&H70&` : ''}${wipe}\\fad(0,160)\\p1}${shape}`);
     add(a, b, 9, 'Draw', `{\\an7\\pos(${x0},${y0})\\1a&HFF&\\3c${col}\\bord7\\blur0.8${wipe}\\fad(0,160)\\p1}${shape}`);
   }
+  add.box?.(a, b, cy - ry - 20, cy + ry + 20);   // 자막 비키기(dodgeCaps)용: 동그라미 세로 자리 (테두리 빛 포함)
   const t = String(f.t || '').replace(/[{}\\]/g, '').trim(); if (!t) return;
   const fs = 66, tw = Math.round(textW(t) * fs), AL = 96, ay = cy - Math.round(ry * 0.35), late = '\\alpha&HFF&\\t(240,360,\\alpha&H00&)';
   const right = X + rx + 18 + AL + 14 + tw <= W - 24, left = X - rx - 18 - AL - 14 - tw >= 24;
@@ -1766,10 +1767,36 @@ function markDraw(add, a, b, f, X, Yp, L, col, glow) {
     add(a, b, 9, 'Draw', `{\\an7\\pos(${tip},${ay})\\1c${col}\\3c&H000000&\\bord3\\shad0${late}\\p1}${arrow}`);
     add(a, b, 9, 'MarkT', `{\\an${side > 0 ? 4 : 6}\\pos(${tail + side * 14},${ay})\\c${col}${late}}${t}`);
   } else {      // 양옆이 좁으면 위에: 이름 ↓
-    const tip = cy - ry - 14;
+    const tip = cy - ry - 14; add.box?.(a, b, tip - AL - 60, cy + ry + 20);
     add(a, b, 9, 'Draw', `{\\an7\\pos(${X},${tip})\\1c${col}\\3c&H000000&\\bord3\\shad0${late}\\p1}m 0 0 l -17 -30 l -5 -30 l -5 -${AL - 20} l 5 -${AL - 20} l 5 -30 l 17 -30`);
     add(a, b, 9, 'MarkT', `{\\an2\\pos(${X},${tip - AL + 14})\\c${col}${late}}${t}`);
   }
+}
+// 자막 비키기: 아래 자막이 같은 시간의 동그라미(강조)와 세로로 겹치면, 자막 전체(띠·막대 포함)를 동그라미 아래로 내려요.
+// 아래에 자리가 없으면(바닥 CAP_FLOOR 넘거나 MOVE 꼬리표와 겹침) 동그라미 위로, 둘 다 안 되면 그대로. 같은 시각의 자막 조각(CapB·CapBg…)은 같이 움직여요
+export const CAP_FLOOR = 1460, CAP_GAP = 26;   // 바닥 = 오른쪽 아래 마스코트 가운데쯤 (더 내려가면 유튜브 버튼·마스코트와 겹쳐요)
+const CAP_ST = new Set(['Cap', 'CapB', 'CapBg', 'CapG', 'CapN']);
+const tsSec = t => { const [h, m, x] = String(t).split(':'); return +h * 3600 + +m * 60 + +x; };
+export function dodgeCaps(ev, boxes) {
+  if (!boxes || !boxes.length) return ev;
+  const rows = ev.map(line => { const m = /^Dialogue: [^,]*,([^,]*),([^,]*),([^,]*),(?:[^,]*,){5}(.*)$/.exec(line); return m && CAP_ST.has(m[3]) ? { a: tsSec(m[1]), b: tsSec(m[2]), st: m[3], text: m[4] } : null; });
+  const span = r => { const pm = /\\pos\((-?[\d.]+),(-?[\d.]+)\)/.exec(r.text); if (!pm) return null; const y = +pm[2];
+    if (r.st === 'CapBg') { const ys = [...r.text.matchAll(/(?:m|l) ?((?:-?[\d.]+ -?[\d.]+ ?)+)/g)].flatMap(q => q[1].trim().split(/\s+/).filter((_, i) => i % 2)).map(Number); return ys.length ? [y + Math.min(...ys), y + Math.max(...ys)] : null; }
+    const fs = +(/\\fs(\d+)/.exec(r.text) || [0, r.st === 'CapN' ? 104 : 76])[1], n = (r.text.match(/\\N|\\n/g) || []).length + 1, h = Math.round(n * fs * 1.25) + 28;
+    const an = +(/\\an(\d)/.exec(r.text) || [0, 2])[1]; return an >= 7 ? [y - 14, y + h - 14] : an >= 4 ? [y - h / 2, y + h / 2] : [y - h + 14, y + 14]; };
+  const groups = new Map();
+  rows.forEach((r, i) => { if (!r) return; const sp = span(r); if (!sp) return; const k = r.a + '|' + r.b, g = groups.get(k) || { a: r.a, b: r.b, y0: 1e9, y1: -1e9, idx: [] };
+    g.y0 = Math.min(g.y0, sp[0]); g.y1 = Math.max(g.y1, sp[1]); g.idx.push(i); groups.set(k, g); });
+  const out = ev.slice();
+  for (const g of groups.values()) {
+    const hit = boxes.filter(o => o.a < g.b - 0.05 && o.b > g.a + 0.05 && o.y0 < g.y1 && o.y1 > g.y0); if (!hit.length) continue;
+    const top = Math.min(...hit.map(o => o.y0)), bot = Math.max(...hit.map(o => o.y1)), h = g.y1 - g.y0;
+    // 후보: 동그라미 아래 → 위. 화면 안(위 140 ~ 바닥 CAP_FLOOR)이고 같은 시간 다른 덧그림(MOVE 꼬리표 등)과 안 겹치는 첫 자리
+    const ok = dy => g.y0 + dy >= 140 && g.y1 + dy <= CAP_FLOOR && !boxes.some(o => o.a < g.b - 0.05 && o.b > g.a + 0.05 && o.y0 < g.y1 + dy && o.y1 > g.y0 + dy);
+    const dy = Math.round([bot + CAP_GAP - g.y0, top - CAP_GAP - g.y1].find(ok) ?? 0); if (!dy) continue;
+    for (const i of g.idx) out[i] = out[i].replace(/\\pos\((-?[\d.]+),(-?[\d.]+)\)/, (m, x, y) => `\\pos(${x},${Math.round(+y + dy)})`);
+  }
+  return out;
 }
 const markStyle = (S, size = 66) => S('MarkT', size, '&H00FFFFFF&', 6);
 // 동그라미 자리: 작업판에서 내가 옮겼으면(px, py = 완성 화면 좌표) 그 자리, 아니면 Claude 가 본 원본 프레임 x,y 를 틀 좌표로
@@ -1819,6 +1846,7 @@ export function buildAss(fin, plan, st, src) {
   const Y = bgr(st.yellow), R = bgr(st.red), capC = cs ? bgr(cs.cap.c) : '&H00FFFFFF&', capA = cs && cs.cap.acc ? bgr(cs.cap.acc) : Y, hi = (s, base = capC, acc = capA) => esc(s).replace(/\[\[(.+?)\]\]/g, `{\\c${acc}}$1{\\c${base}}`);
   const end = plan.duration, ev = [], mxy = vxy(src || { w: 1920, h: 1080, cb: 0 }, LAY.mat);
   const add = (a, b, layer, style, text) => ev.push(`Dialogue: ${layer},${ts(a)},${ts(b)},${style},,0,0,0,,${text}`);
+  const boxes = []; add.box = (a, b, y0, y1) => boxes.push({ a, b, y0, y1 });   // 동그라미 자리 → 자막 비키기
   // BREAKDOWN 필름룸 (yt-mat 기본): 빨간 꼬리표 + 왼쪽 정렬 굵은 제목(강조어 빨강) + 작은 회색 둘째 줄 + 슬로우 단계 번호 + 검은 띠 자막(빨간 막대)
   const bd = st.skin === 'breakdown', RD = bgr(BRAND_C.breakdown), Wh = '&H00FFFFFF&';
   if (bd) {
@@ -1862,7 +1890,7 @@ ${[...(cs ? capSty(S, cs) : [S('Title', 84, '&H00FFFFFF&', 0), S('Cap', 74, '&H0
 
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
-${ev.join('\n')}
+${dodgeCaps(ev, boxes).join('\n')}
 `;
 }
 
@@ -1897,6 +1925,7 @@ function buildAssLay(fin, plan, st, src) {
   const L = layOf(st), Y = bgr(st.yellow), R = bgr(st.red), end = plan.duration, ev = [], white = st.lay === 'post';
   const hi = (s, c = Y, back = '&HFFFFFF&') => esc(s).replace(/\[\[(.+?)\]\]/g, `{\\c${c}}$1{\\c${back}}`);
   const add = (a, b, layer, style, text) => ev.push(`Dialogue: ${layer},${ts(a)},${ts(b)},${style},,0,0,0,,${text}`);
+  const boxes = []; add.box = (a, b, y0, y1) => boxes.push({ a, b, y0, y1 });   // 동그라미 자리 → 자막 비키기
   const xy = vxy(src, L);
   const intro = plan.cuts[0]?.out || [0, 2];
   // 링 = 기술 동그라미 (markDraw: 손그림 타원 + 화살표 + 이름표)
@@ -1941,6 +1970,7 @@ function buildAssLay(fin, plan, st, src) {
     (fin.moves || []).forEach(([a, b, t], k) => { const no = 'MOVE ' + String(k + 1).padStart(2, '0'), nw = Math.round(textW(no) * 32) + 40;
       add(+a, +b, 6, 'Draw', `{\\an7\\pos(0,0)\\1c${Y}\\bord0\\shad0\\fad(120,120)\\p1}m 56 1430 l ${56 + nw} 1430 ${56 + nw} 1492 56 1492{\\p0}`);
       add(+a, +b, 6, 'Draw', `{\\an7\\pos(0,0)\\1c&H000000&\\1a&H40&\\bord0\\shad0\\fad(120,120)\\p1}m ${56 + nw} 1430 l ${56 + nw + Math.round(textW(t) * 52) + 50} 1430 ${56 + nw + Math.round(textW(t) * 52) + 50} 1492 ${56 + nw} 1492{\\p0}`);
+      add.box?.(+a, +b, 1420, 1502);   // 자막 비키기: 이 꼬리표 자리엔 자막을 안 내려요
       add(+a, +b, 7, 'FTag', `{\\fnImpact\\an4\\pos(76,1461)\\fs40\\fad(120,120)}${no}`);
       add(+a, +b, 7, 'FName', `{\\an4\\pos(${76 + nw},1461)\\fs52\\fad(120,120)}${esc(t)}`); });
     const s0 = Math.max(t0, end - 2.6), RD0 = bgr(B.breakdown), bx = 640, by = 250, bw = 380, bh = 132, th = 9;
@@ -2048,7 +2078,7 @@ ${styles.join('\n')}
 
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
-${ev.join('\n')}
+${dodgeCaps(ev, boxes).join('\n')}
 `;
 }
 
