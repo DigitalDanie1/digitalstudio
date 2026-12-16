@@ -2437,11 +2437,13 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
       result: () => ep ? errOf(ST) + (runnerApi >= 19 && (runIn(ST) || styDone) ? ytStepLive(ep, ST[0], runIn(ST)) : '') + (styDone ? ba('aicut', '편집/AI1차컷.mp4', 'aistyle', '편집/AI스타일본.mp4', '1차 컷', '스타일 입힌 뒤 (자막 전)') + getf('aistyle', [['편집/AI스타일본.mp4', '스타일본 영상']]) + (out('aistyle', '조사/research.md') ? `<p class="small">${ytFileLink(ep.ep, { path: '조사/research.md' })} · 제목·라벨에 쓴 사실의 근거</p>` : '') : '') + logs(ST) : '',
     });
     // ⑤ 동그라미 고치기: 스타일을 입힌 뒤 기술 동그라미 자리·크기·이름표·시간을 직접 고치고 Claude 없이 다시 그리기 (안 고쳐도 다음 단계로)
+    // 스타일 입히기가 그리다 실패해도 AI 가 정한 동그라미(AI완성.json)가 있으면 바로 고칠 수 있게 열어요 (고친 뒤 다시 그리기 = Claude 없이)
+    const mkOk = styDone || !!out('aistyle', '편집/AI완성.json');
     const cMk = card(4, {
-      body: () => styDone && sport ? (true ? (runnerApi >= 48 ? '<div class="mk" id="plMk" data-keep-id="mk"></div>' : '<p class="small">맥 실행기를 업데이트하면 동그라미를 직접 옮기고 이름표 글을 고칠 수 있어요.</p>') : '') : '',
-      desc: !styDone ? '스타일을 입히면 열려요.' : !sport ? '이 스타일에는 기술 동그라미가 없어요. 다음 단계로 넘어가세요.' : '스타일을 입힐 때 AI가 넣은 기술 동그라미를 직접 옮기고, 크기·이름표·나오는 시간을 고쳐요. 고칠 게 없으면 다음 단계로 넘어가세요.',
+      body: () => mkOk && sport ? (true ? (runnerApi >= 48 ? '<div class="mk" id="plMk" data-keep-id="mk"></div>' : '<p class="small">맥 실행기를 업데이트하면 동그라미를 직접 옮기고 이름표 글을 고칠 수 있어요.</p>') : '') : '',
+      desc: !mkOk ? '스타일을 입히면 열려요.' : !styDone ? '스타일 입히기가 그리다 멈췄어요. AI 가 정한 동그라미는 남아 있으니 여기서 고치고 "다시 그리기"를 누르면 Claude 없이 다시 그려요.' : !sport ? '이 스타일에는 기술 동그라미가 없어요. 다음 단계로 넘어가세요.' : '스타일을 입힐 때 AI가 넣은 기술 동그라미를 직접 옮기고, 크기·이름표·나오는 시간을 고쳐요. 고칠 게 없으면 다음 단계로 넘어가세요.',
       hideBtn: () => true,
-      disabled: () => off || !styDone,
+      disabled: () => off || !mkOk,
       isDone: () => styDone,
       result: () => '',
     });
