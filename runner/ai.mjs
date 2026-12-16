@@ -2472,7 +2472,8 @@ async function aibrand(E, ctx) {
   // 내가 직접 쓴 인트로·아웃트로 글 (비운 칸만 Claude). 전에 만든 글이 있으면 빈 칸은 그걸 써서 Claude 없이 바로 다시 그려요
   const brandStyle = { intro: 'legacy', outro: 'legacy' }, SER = null, serNo = 0;   // 틀 고정 (위 BRAND_FONTS 설명)
   const afterWork = afterWorkBrand(st), replayOutro = false;
-  const introLogo = null, signature = null;   // 인트로 뒤 로고 컷 없음 (레퍼런스처럼 인트로 → 바로 본편)
+  // 만두귀 김대리: 훅 인트로(레퍼런스 틀 그대로) 뒤에 채널 컷 1.4초 (만두 → 귀 → 김대리, outputs/assets/mandu-ear-intro-v1.mp4) → 본편. api 100 때 잘못 꺼 둔 걸 다시 켬 (api 114)
+  const introLogo = null, signature = afterWork ? await manduIntro(root, ctx) : null;
   const logoDuration = signature ? 1.4 : introLogo ? 0.9 : 0;
   const MY = E.s.brandText || {}, myI = MY.intro || {}, myO = MY.outro || {};
   const myAny = [myI.l1, myI.l2, myO.l1, myO.l2, myO.cta].some(t => String(t || '').trim());
@@ -2614,7 +2615,7 @@ ${lines.filter(Boolean).map(([a, sty, txt, layer = 1, end = d]) => `Dialogue: ${
   const inLines = TAPE ? [[0, 'Mid', pop(540, 460, j.intro.l1, 100) + hiT(j.intro.l1, 9)], tapeAt(0, 460, j.intro.l1, 100), [0.12, 'Big', pop(540, 640, j.intro.l2, 156) + hiT(j.intro.l2, 11)], tapeAt(0.12, 640, j.intro.l2, 156),
       ...(st.handle && !handleImg ? [[0.5, 'Small', `{\\an5\\pos(540,1500)}${esc(st.handle)}`]] : []), ...(!hasLogo && st.name ? [[0.45, 'Mid', `{\\an5\\pos(540,1290)}${esc(st.name)}`]] : [])]
     : [[0, 'Mid', pop(540, 460, j.intro.l1, 100) + hi(j.intro.l1)], [0.12, 'Big', pop(540, 640, j.intro.l2, 156) + `{\\c${Y}}` + hi(j.intro.l2)], ...(st.handle ? [[0.5, 'Small', `{\\an5\\pos(540,1570)}${esc(st.handle)}`]] : []), ...(!hasLogo && st.name ? [[0.45, 'Mid', `{\\an5\\pos(540,1290)}${esc(st.name)}`]] : [])];
-  const headline = introLogo || signature ? [
+  const headline = introLogo ? [   // 채널 컷(signature)이 있어도 훅 글자는 레퍼런스 틀 그대로
     [0, 'Mid', pop(540, 850, j.intro.l1, 105) + hiR(j.intro.l1)],
     [0, 'Big', pop(540, 1000, j.intro.l2, 142) + hiR(j.intro.l2)],
   ] : null;
