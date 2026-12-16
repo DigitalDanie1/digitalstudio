@@ -1860,14 +1860,14 @@ const markStyle = (S, size = 66) => S('MarkT', size, '&H00FFFFFF&', 6);
 const hasPx = f => f.px != null && f.px !== '' && Number.isFinite(+f.px) && Number.isFinite(+f.py);
 const ringAt = (f, conv, t) => hasPx(f) ? [Math.round(Math.min(W, Math.max(0, +f.px))), Math.round(Math.min(H, Math.max(0, +f.py)))] : conv(+f.x, +f.y, undefined, t);
 const ringR = f => Math.round(Math.min(260, Math.max(70, (+f.r || 0.11) * W)));
-// 동그라미 멈춤: 동그라미와 이름표가 다 그려진 순간(나오고 0.45초 뒤) 영상을 그 장면에서 h초 멈춰요 (시청자가 글을 다 읽게).
+// 동그라미 멈춤: 동그라미와 이름표가 뜨는 바로 그 프레임 영상을 그 장면에서 h초 멈춰요 (시청자가 글을 다 읽게).
 // f.hold = 멈출 초 (0 = 안 멈춤). 안 정했으면 동그라미는 HOLD0초, 스포트라이트(하이라이트)는 안 멈춤. 인트로(처음 IN_D초)·맨 끝 0.3초 안은 멈추지 않아요
 export const HOLD0 = 1.5;
 export const holdOf = f => !f || f.type !== 'ring' ? 0 : f.hold != null && f.hold !== '' && Number.isFinite(+f.hold) ? Math.min(4, Math.max(0, +f.hold)) : f.look === 'spot' ? 0 : HOLD0;
 export function holdsOf(fx, d, t0 = 2.2) {
   const out = [];
   for (const x of fx || []) { const h = x && holdOf(x[2]); if (!(h >= 0.2)) continue;
-    const t = r1(Math.min(+x[1] - 0.1, +x[0] + 0.1));   // 동그라미가 나오자마자 멈춤 (동그라미·이름표는 그리는 효과 없이 바로 떠요) if (!(t >= t0 && t <= d - 0.3)) continue;
+    const t = Math.round(Math.min(+x[1] - 0.05, +x[0] + 0.04) * 1000) / 1000;   // 동그라미가 뜨는 바로 그 프레임(30fps 1프레임)에서 멈춤 (동그라미·이름표는 그리는 효과 없이 바로 떠요) if (!(t >= t0 && t <= d - 0.3)) continue;
     const o = out.find(y => Math.abs(y.t - t) < 0.2); if (o) o.h = Math.max(o.h, h); else out.push({ t, h: r1(h) }); }
   return out.sort((p, q) => p.t - q.t);
 }
@@ -1889,10 +1889,10 @@ export async function applyHolds(src, holds, d, out, ctx) {
   const cuts = [0, ...holds.map(x => x.t), d], n = cuts.length - 1, dir = out.replace(/\.mp4$/, '_멈춤조각'), parts = [];
   fs.rmSync(dir, { recursive: true, force: true }); fs.mkdirSync(dir, { recursive: true });
   try {
-    for (let i = 0; i < n; i++) { const h = holds[i] ? holds[i].h : 0, len = r1(cuts[i + 1] - cuts[i]); if (len <= 0) continue;
+    for (let i = 0; i < n; i++) { const h = holds[i] ? holds[i].h : 0, len = Math.round((cuts[i + 1] - cuts[i]) * 1000) / 1000; if (len <= 0) continue;
       const f = path.join(dir, `p${i}.mp4`);
       await ff(['-ss', String(cuts[i]), '-t', String(len), '-i', src, ...(h ? ['-vf', `tpad=stop_mode=clone:stop_duration=${h}`, '-af', `apad=pad_dur=${h}`] : []),
-        '-c:v', 'libx264', '-crf', '19', '-preset', 'veryfast', '-pix_fmt', 'yuv420p', '-r', '30', '-c:a', 'aac', '-b:a', '160k', '-ar', '48000', '-ac', '2', '-t', String(r1(len + h)), f], { ...ctx, onTime: null, liveJpg: null });
+        '-c:v', 'libx264', '-crf', '19', '-preset', 'veryfast', '-pix_fmt', 'yuv420p', '-r', '30', '-c:a', 'aac', '-b:a', '160k', '-ar', '48000', '-ac', '2', '-t', String(Math.round((len + h) * 1000) / 1000), f], { ...ctx, onTime: null, liveJpg: null });
       parts.push(f); }
     const list = path.join(dir, 'list.txt'); fs.writeFileSync(list, parts.map(f => `file '${f.replace(/'/g, "'\\''")}'`).join('\n'));
     await ff(['-f', 'concat', '-safe', '0', '-i', list, '-c', 'copy', '-movflags', '+faststart', out], { ...ctx, onTime: null, liveJpg: null });

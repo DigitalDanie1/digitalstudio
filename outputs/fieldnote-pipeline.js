@@ -1985,9 +1985,9 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
     if (v) { v.playbackRate = M.rate || 0.5; const go = () => { try { v.currentTime = Math.min(M.t || 0, Math.max(0, (v.duration || 9e9) - 0.05)); } catch {} mkLive(el, M); };
       v.addEventListener('loadedmetadata', go, { once: true });
       // 미리보기도 완성본처럼: 동그라미가 다 그려진 순간(나오고 0.45초 뒤) 그만큼 멈췄다가 다시 재생
-      const holdAt = (t0, t1) => runnerApi >= 101 && !hl && t1 > t0 && t1 - t0 < 0.5 ? (M.list || []).find(m => !m.del && mkHold(m) >= 0.2 && (m.look || 'ring') === 'ring' && (h => h >= 2.2 && h > t0 && h <= t1)(Math.min(m.b - 0.1, m.a + 0.45))) : null;
+      const holdAt = (t0, t1) => runnerApi >= 101 && !hl && t1 > t0 && t1 - t0 < 0.5 ? (M.list || []).find(m => !m.del && mkHold(m) >= 0.2 && (m.look || 'ring') === 'ring' && (h => h >= 2.2 && h > t0 && h <= t1)(+m.a)) : null;   // 동그라미가 나오는 그 순간에 멈춰요 (실행기 api 113 과 같게)
       const loop = () => { const t0 = M.t || 0; M.t = v.currentTime; const hm = !v.paused && holdAt(t0, M.t);
-        if (hm) { v.pause(); const tok = M.holdTok = {}; setTimeout(() => { if (M.holdTok === tok && v.paused && document.body.contains(v)) v.play().catch(() => {}); }, mkHold(hm) * 1000); }
+        if (hm) { v.pause(); try { v.currentTime = +hm.a + 0.02; M.t = v.currentTime; } catch {} const tok = M.holdTok = {}; setTimeout(() => { if (M.holdTok === tok && v.paused && document.body.contains(v)) v.play().catch(() => {}); }, mkHold(hm) * 1000); }
         mkLive(el, M); if (!v.paused && document.body.contains(v)) requestAnimationFrame(loop); };
       v.addEventListener('seeking', () => { M.holdTok = null; });
       v.addEventListener('play', () => requestAnimationFrame(loop)); v.addEventListener('pause', () => { M.t = v.currentTime; mkLive(el, M); }); v.addEventListener('seeked', () => { M.t = v.currentTime; mkLive(el, M); });
