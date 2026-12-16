@@ -1801,16 +1801,21 @@ export function holdFilter(holds, d, vi, ai, vo, ao) {
   return f.join(';');
 }
 
-// 멈춤을 두 번째 패스로: 다 그린 영상을 구간마다 따로 열어(-ss/-t) 끝 장면을 늘린 뒤 이어 붙여요.
-// 한 그래프에서 split + trim 으로 하면 뒤 구간 프레임을 전부 메모리에 쌓아 맥이 ffmpeg 를 강제로 꺼요 (오류 글 없음).
-export function holdArgs(src, holds, d, out) {
-  const cuts = [0, ...holds.map(x => x.t), d], n = cuts.length - 1, ins = [], f = [];
-  for (let i = 0; i < n; i++) { const h = holds[i] ? holds[i].h : 0, len = r1(cuts[i + 1] - cuts[i]);
-    ins.push('-ss', String(cuts[i]), '-t', String(len), '-i', src);
-    f.push(`[${i}:v]setpts=PTS-STARTPTS${h ? `,tpad=stop_mode=clone:stop_duration=${h}` : ''}[hw${i}]`,
-      `[${i}:a]asetpts=PTS-STARTPTS${h ? `,apad=pad_dur=${h}` : ''}[hb${i}]`); }
-  f.push(`${[...Array(n)].map((_, i) => `[hw${i}][hb${i}]`).join('')}concat=n=${n}:v=1:a=1[v][a]`);
-  return [...ins, '-filter_complex', f.join(';'), '-map', '[v]', '-map', '[a]', '-c:v', 'libx264', '-crf', '19', '-preset', 'veryfast', '-c:a', 'aac', '-b:a', '160k', '-movflags', '+faststart', out];
+// 멈춤을 두 번째 패스로: 다 그린 영상을 구간마다 하나씩 따로 그려(끝 장면 늘리기) 작은 파일로 만든 뒤 그대로 이어 붙여요(-c copy).
+// 한 그래프에서 split + trim 이나 여러 입력 concat 으로 하면 기다리는 구간 프레임이 메모리에 쌓여(5GB+) 맥이 ffmpeg 를 강제로 꺼요 (오류 글 없음).
+export async function applyHolds(src, holds, d, out, ctx) {
+  holds = holds.filter(x => x.t > 0 && x.t < d);
+  const cuts = [0, ...holds.map(x => x.t), d], n = cuts.length - 1, dir = out.replace(/\.mp4$/, '_멈춤조각'), parts = [];
+  fs.rmSync(dir, { recursive: true, force: true }); fs.mkdirSync(dir, { recursive: true });
+  try {
+    for (let i = 0; i < n; i++) { const h = holds[i] ? holds[i].h : 0, len = r1(cuts[i + 1] - cuts[i]); if (len <= 0) continue;
+      const f = path.join(dir, `p${i}.mp4`);
+      await ff(['-ss', String(cuts[i]), '-t', String(len), '-i', src, ...(h ? ['-vf', `tpad=stop_mode=clone:stop_duration=${h}`, '-af', `apad=pad_dur=${h}`] : []),
+        '-c:v', 'libx264', '-crf', '19', '-preset', 'veryfast', '-pix_fmt', 'yuv420p', '-r', '30', '-c:a', 'aac', '-b:a', '160k', '-ar', '48000', '-ac', '2', '-t', String(r1(len + h)), f], { ...ctx, onTime: null, liveJpg: null });
+      parts.push(f); }
+    const list = path.join(dir, 'list.txt'); fs.writeFileSync(list, parts.map(f => `file '${f.replace(/'/g, "'\\''")}'`).join('\n'));
+    await ff(['-f', 'concat', '-safe', '0', '-i', list, '-c', 'copy', '-movflags', '+faststart', out], { ...ctx, onTime: null, liveJpg: null });
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 }
 
 // BREAKDOWN 자막: 가운데 정렬 글 뒤에 먹색 띠 + 왼쪽 빨간 막대 (yB = 글 아래 끝). 띠 크기는 글자 폭 실측값(textW)으로 어림해요
@@ -2129,6 +2134,10 @@ async function render(E, ctx, st, plan, fin, outRel) {
     const t = f => { try { return fs.statSync(E.p(f)).mtimeMs; } catch { return 0; } };
     if (t(base) < t('편집/AI컷.json')) await renderCut(E, ctx, info, lay, base);
   }
+  {   // 바탕 컷 파일이 계획보다 짧으면(중간에 끊긴 파일) 다시 그려요: 짧은 컷 위에 긴 계획을 얹으면 ffmpeg 가 메모리를 끝없이 잡아 맥이 강제로 꺼요
+    const bd = (await probe(E.p(base), ctx)).duration || 0;
+    if (bd && bd < plan.duration - 1) { ctx.log(`1차 컷 파일이 ${r1(bd)}초로 짧아요 (계획 ${r1(plan.duration)}초) · 다시 그려요…`); await renderCut(E, ctx, info, lay, base); }
+  }
   const pr = await probe(info.file, ctx), ar = srcArea(plan), src = ar ? { w: pr.width || 1920, h: Math.round((pr.height || 1080) * (ar[1] - ar[0])), cb: 0 } : { w: pr.width || 1920, h: pr.height || 1080, cb: Math.min(0.25, Math.max(0, +plan.crop_bottom || 0)) };
   const root = E.homeRoot || path.join(HOME, 'Desktop/유투브'), logoPath = brandFile(root, st.logo, st.logoAlt), logo = st.lay === 'post' && !!logoPath;
   // 워터마크: 채널 애셋 PNG(배너 MAT/STORY + 빨간 막대)가 있으면 그림으로, 없으면 예전처럼 글자로
@@ -2205,7 +2214,7 @@ async function render(E, ctx, st, plan, fin, outRel) {
   try {
     await ff(['-i', E.p(base), ...(bgm ? ['-stream_loop', '-1', '-i', path.join(bgmDir, bgm)] : []), ...ovs.flatMap(o => ['-i', o.f]), ...pf.inputs, '-filter_complex', vf + af,
       '-map', '[vo]', '-map', '[ao]', '-c:v', 'libx264', '-crf', '19', '-preset', 'veryfast', '-c:a', 'aac', '-b:a', '160k', '-t', String(r1(d)), '-movflags', '+faststart', passOut], ctx);
-    if (holds.length) { await ff(holdArgs(passOut, holds, d, E.p(outRel)), ctx); fs.rmSync(passOut, { force: true }); }
+    if (holds.length) { ctx.log('동그라미 멈춤 붙이는 중…'); await applyHolds(passOut, holds, d, E.p(outRel), ctx); fs.rmSync(passOut, { force: true }); }
   } catch (e) {
     if (e instanceof StopError) throw e;
     throw new StepError(/No such filter: 'subtitles'|Filter not found/.test(e.err || '') ? 'ffmpeg 에 자막 기능(libass)이 없어요.' : 'ffmpeg 오류: ' + (lastLines(e.err) || `${e.message} (오류 글 없이 꺼졌어요: 맥이 메모리 부족 등으로 강제로 끈 것일 수 있어요. 다시 눌러 주세요)`));
