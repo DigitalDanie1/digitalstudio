@@ -1324,6 +1324,110 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
     }
   });
 
+  // ===== 1차 컷 장면 편집기 (실행기 api 110): 장면마다 화면 위치(끌기)·확대·시작/끝·빼기를 내가 정해요 → 1차 컷만 다시 그리기 (Claude 없이) =====
+  // 미리보기 = 핸드폰 화면 그대로 (1080×1920 틀, 경기 화면 칸 cutBox) + 유튜브 쇼츠 버튼·제목 자리를 겹쳐 봐요
+  const CES = {};
+  const CE_ROLE = { intro: '인트로', outro: '아웃트로', slow: '슬로우', setup: '준비', main: '본 장면', hook: '후크', reveal: '반전', reaction: '반응' };
+  const ceT = x => { x = Math.max(0, +x || 0); return Math.floor(x / 60) + ':' + (x % 60).toFixed(1).padStart(4, '0'); };
+  const ceFrame = (epId, t) => `${RUNNER}/cutframe?ep=${encodeURIComponent(epId)}&t=${(Math.round(Math.max(0, t) * 10) / 10).toFixed(1)}`;
+  const ceLen = c => (c.b - c.a) / Math.min(1, Math.max(0.1, +c.speed || 1));
+  function ytCutEdMount() {
+    const box = document.getElementById('plCutEd'); if (!box) return;
+    const epId = box.dataset.ep, ep = (runnerData && runnerData.episodes || []).find(e => e.ep === epId); if (!ep) return;
+    const o = ((ep.steps || []).find(x => x.id === 'aicut') || {}).outputs || [], js = o.find(x => x.path === '편집/AI컷.json' && x.exists); if (!js) return;
+    const S = CES[epId] || (CES[epId] = { m: null, plan: null, ed: null, sel: 0, ui: true });
+    if (S.m !== js.mtime) { S.m = js.mtime; S.plan = null;
+      fetch(`${RUNNER}/file?ep=${encodeURIComponent(epId)}&path=${encodeURIComponent('편집/AI컷.json')}&t=${js.mtime || ''}`).then(r => r.json()).then(p => {
+        S.plan = p; S.ed = p.cuts.map(c => ({ a: +c.a, b: +c.b, speed: +c.speed || 1, role: c.role || '', zoom: +c.zoom || 1, panX: c.panX == null ? 0.5 : +c.panX, panY: c.panY == null ? 0.5 : +c.panY, del: false, t: null }));
+        S.sel = Math.min(S.sel, S.ed.length - 1); box.dataset.k = ''; ytCutEdMount(); }).catch(() => { box.innerHTML = '<p class="pl-error">컷 정보를 못 불러왔어요. 새로고침해 주세요.</p>'; });
+    }
+    if (!S.ed) return;
+    const key = JSON.stringify([S.m, S.sel, S.ed, S.ui, !!ep.running]); if (box.dataset.k === key) return; box.dataset.k = key;
+    const B = ep.cutBox || { w: 1080, h: 1920, vy: 470, vh: 970, vx: 0, vw: 1080 }, c = S.ed[S.sel], t = c.t != null ? c.t : (c.a + c.b) / 2;
+    const changed = S.ed.some((e, i) => { const p = S.plan.cuts[i]; return e.del || Math.abs(e.a - p.a) > 0.005 || Math.abs(e.b - p.b) > 0.005 || Math.abs(e.zoom - (+p.zoom || 1)) > 0.001 || Math.abs(e.panX - (p.panX == null ? 0.5 : +p.panX)) > 0.001 || Math.abs(e.panY - (p.panY == null ? 0.5 : +p.panY)) > 0.001; });
+    const total = S.ed.filter(e => !e.del).reduce((s, e) => s + ceLen(e), 0), pc = (v, of) => (v / of * 100).toFixed(3) + '%';
+    const ui = S.ui ? `<div aria-hidden="true" style="position:absolute;left:${pc(940, 1080)};top:${pc(980, 1920)};width:${pc(110, 1080)};height:${pc(720, 1920)};border:1px dashed rgba(255,255,255,.55);border-radius:8px;background:rgba(255,255,255,.08);pointer-events:none"></div>
+      <div aria-hidden="true" style="position:absolute;left:${pc(40, 1080)};top:${pc(1560, 1920)};width:${pc(860, 1080)};height:${pc(250, 1920)};border:1px dashed rgba(255,255,255,.55);border-radius:8px;background:rgba(255,255,255,.08);pointer-events:none"></div>` : '';
+    box.innerHTML = `<details class="pl-peek" open><summary><b>장면 직접 고르기</b> · 위치·확대·길이를 정해요 (핸드폰 화면 그대로)</summary>
+      <div class="ce-strip" role="listbox" aria-label="장면 목록" style="display:flex;gap:8px;overflow-x:auto;padding:8px 0">${S.ed.map((e, i) => `<button type="button" role="option" aria-selected="${i === S.sel}" data-ce-sel="${i}" style="flex:0 0 auto;width:88px;padding:4px;border-radius:8px;border:2px solid ${i === S.sel ? 'var(--accent,#ff5a5a)' : 'var(--line)'};background:var(--panel,#111);color:inherit;opacity:${e.del ? .4 : 1};cursor:pointer;text-align:left">
+        <img src="${esc(ceFrame(epId, (e.a + e.b) / 2))}" alt="" loading="lazy" style="width:100%;aspect-ratio:16/10;object-fit:cover;border-radius:4px;display:block"><span class="small" style="display:block;margin-top:3px"><b>${i + 1}</b> ${esc(CE_ROLE[e.role] || e.role || '장면')}${e.speed < 1 ? ' · 슬로우' : ''}<br>${e.del ? '뺌' : ceLen(e).toFixed(1) + '초'}${e.zoom > 1.01 ? ` · ${e.zoom.toFixed(1)}배` : ''}</span></button>`).join('')}</div>
+      <div style="display:flex;gap:18px;flex-wrap:wrap;align-items:flex-start">
+        <figure style="margin:0;width:min(270px,80vw)"><div class="ce-phone" style="position:relative;aspect-ratio:9/16;background:#000;border-radius:18px;overflow:hidden;border:6px solid #222;box-shadow:0 8px 30px rgba(0,0,0,.4)">
+          <div class="ce-box" data-ce-drag style="position:absolute;left:${pc(B.vx, B.w)};top:${pc(B.vy, B.h)};width:${pc(B.vw, B.w)};height:${pc(B.vh, B.h)};overflow:hidden;cursor:grab;touch-action:none;background:#111;opacity:${c.del ? .35 : 1}">
+            <img class="ce-img" alt="원본 ${ceT(t)} 장면" draggable="false" src="${esc(ceFrame(epId, t))}" style="position:absolute;left:0;top:0;max-width:none;user-select:none;pointer-events:none"></div>${ui}</div>
+          <figcaption class="small" style="margin-top:6px">화면을 <b>끌어서</b> 위치를, 아래 막대로 <b>확대</b>를 정해요.${S.ui ? ' 점선 = 유튜브 버튼·제목 자리' : ''}</figcaption></figure>
+        <div style="flex:1;min-width:240px;display:grid;gap:12px">
+          <p style="margin:0"><b>${S.sel + 1}번 장면</b> · ${esc(CE_ROLE[c.role] || c.role || '장면')}${c.speed < 1 ? ` · 슬로우 ×${c.speed}` : ''} · 원본 ${ceT(c.a)}~${ceT(c.b)} · 영상에서 <b>${ceLen(c).toFixed(1)}초</b></p>
+          <label class="small" style="display:grid;gap:4px"><span><b>확대</b> <output data-ce-zout>${c.zoom.toFixed(2)}배</output></span>
+            <input type="range" min="1" max="3" step="0.05" value="${c.zoom}" data-ce-zoom aria-label="확대 배율"></label>
+          <div style="display:flex;gap:6px;flex-wrap:wrap">${[1, 1.3, 1.6, 2, 2.5].map(z => `<button type="button" class="btn ghost" data-ce-zset="${z}">${z}배</button>`).join('')}<button type="button" class="btn ghost" data-ce-center>가운데로</button></div>
+          ${['a', 'b'].map(k => `<div class="small" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><b style="width:28px">${k === 'a' ? '시작' : '끝'}</b>
+            ${[-0.5, -0.1].map(d => `<button type="button" class="btn ghost" data-ce-nudge="${k}:${d}">${d}</button>`).join('')}
+            <input type="number" class="pl-input" step="0.1" min="0" value="${c[k].toFixed(1)}" data-ce-time="${k}" aria-label="${k === 'a' ? '시작' : '끝'} (원본 초)" style="width:86px">
+            ${[0.1, 0.5].map(d => `<button type="button" class="btn ghost" data-ce-nudge="${k}:${d}">+${d}</button>`).join('')}<button type="button" class="btn ghost" data-ce-peek="${k}">이 순간 보기</button></div>`).join('')}
+          <label class="small" style="display:grid;gap:4px"><span><b>보는 순간</b> ${ceT(t)} (화면 잡기는 장면 전체에 똑같이 적용돼요)</span>
+            <input type="range" min="${c.a}" max="${c.b}" step="0.1" value="${t}" data-ce-t aria-label="미리보기 순간"></label>
+          <div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn ghost" data-ce-del>${c.del ? '다시 넣기' : '이 장면 빼기'}</button>
+            <label class="small" style="display:flex;gap:6px;align-items:center"><input type="checkbox" data-ce-ui ${S.ui ? 'checked' : ''}>유튜브 화면 겹쳐 보기</label></div>
+        </div></div>
+      <p style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:12px"><button type="button" class="btn primary" data-ce-go ${!changed || ep.running ? 'disabled' : ''}>이대로 1차 컷 다시 그리기</button>
+        <button type="button" class="btn ghost" data-ce-reset ${changed ? '' : 'disabled'}>처음대로</button>
+        <span class="small">전체 ${total.toFixed(1)}초 · ${ep.running ? '다른 단계가 도는 중이에요.' : changed ? 'Claude 없이 1차 컷만 다시 그려요 (1~2분). 길이를 바꾸면 스타일·자막은 다시 해야 해요.' : '바꾼 게 없어요.'}</span></p></details>`;
+    ceLayout(box, S);
+    const img = box.querySelector('.ce-img'); if (img && !img.complete) img.addEventListener('load', () => ceLayout(box, S), { once: true });
+  }
+  // 고른 확대·위치대로 원본 사진을 경기 화면 칸 안에 놓아요 (실행기 renderCut 과 같은 계산: 칸을 꽉 채운 뒤 zoom 배, 남는 만큼 panX·panY 비율로 밀기)
+  function ceLayout(box, S) {
+    const c = S.ed[S.sel], fb = box.querySelector('.ce-box'), img = box.querySelector('.ce-img'); if (!fb || !img || !img.naturalWidth) return;
+    const BW = fb.clientWidth, BH = fb.clientHeight, s = Math.max(BW / img.naturalWidth, BH / img.naturalHeight) * c.zoom, w = img.naturalWidth * s, h = img.naturalHeight * s;
+    img.style.width = w + 'px'; img.style.height = h + 'px'; img.style.left = -(w - BW) * c.panX + 'px'; img.style.top = -(h - BH) * c.panY + 'px';
+    S.span = [w - BW, h - BH];
+  }
+  const ceS = box => box && CES[box.dataset.ep] && CES[box.dataset.ep].ed ? CES[box.dataset.ep] : null;
+  const ceRe = box => { box.dataset.k = ''; ytCutEdMount(); };
+  document.addEventListener('click', e => {
+    const box = e.target.closest && e.target.closest('#plCutEd'), S = ceS(box); if (!S) return;
+    const c = S.ed[S.sel], q = s => e.target.closest(s);
+    if (q('[data-ce-sel]')) { S.sel = +q('[data-ce-sel]').dataset.ceSel; ceRe(box); return; }
+    if (q('[data-ce-zset]')) { c.zoom = +q('[data-ce-zset]').dataset.ceZset; ceRe(box); return; }
+    if (q('[data-ce-center]')) { c.panX = 0.5; c.panY = 0.5; ceRe(box); return; }
+    if (q('[data-ce-del]')) { c.del = !c.del; ceRe(box); return; }
+    if (q('[data-ce-peek]')) { c.t = q('[data-ce-peek]').dataset.cePeek === 'a' ? c.a : Math.max(c.a, c.b - 0.1); ceRe(box); return; }
+    if (q('[data-ce-nudge]')) { const [k, d] = q('[data-ce-nudge]').dataset.ceNudge.split(':'); ceSetTime(c, k, c[k] + +d); c.t = k === 'a' ? c.a : Math.max(c.a, c.b - 0.1); ceRe(box); return; }
+    if (q('[data-ce-reset]')) { S.m = null; ytCutEdMount(); return; }
+    const go = q('[data-ce-go]'); if (go) { const epId = box.dataset.ep, timing = S.ed.some((x, i) => x.del || Math.abs(x.a - S.plan.cuts[i].a) > 0.005 || Math.abs(x.b - S.plan.cuts[i].b) > 0.005);
+      const later = ((runnerData.episodes || []).find(x => x.ep === epId)?.steps || []).some(x => ['aistyle', 'aisubs', 'aibrand'].includes(x.id) && x.status === 'done');
+      if (later && !confirm(timing ? '장면 길이가 바뀌어서 스타일·자막·인트로아웃트로를 다시 해야 해요. 계속할까요?' : '1차 컷을 다시 그리면 스타일 입히기부터 다시 해야 영상에 반영돼요 (글·자막은 그대로). 계속할까요?')) return;
+      go.disabled = true;
+      runnerFetch('/cutedit', { ep: epId, cuts: S.ed.map(x => ({ a: x.a, b: x.b, zoom: x.zoom, panX: x.panX, panY: x.panY, del: x.del })) })
+        .then(() => runnerFetch('/run', { ep: epId, steps: ['aicut'], redraw: true })).then(() => { toast('고른 화면대로 1차 컷을 다시 그려요 (1~2분).'); S.m = null; return runnerRefresh(); })
+        .catch(err => { go.disabled = false; toast(err.message); });
+    }
+  });
+  function ceSetTime(c, k, v) { v = Math.round(Math.max(0, +v || 0) * 10) / 10; if (k === 'a') c.a = Math.min(v, c.b - 0.3); else c.b = Math.max(v, c.a + 0.3); c.a = Math.round(c.a * 10) / 10; c.b = Math.round(c.b * 10) / 10; }
+  document.addEventListener('input', e => {
+    const box = e.target.closest && e.target.closest('#plCutEd'), S = ceS(box); if (!S) return;
+    const c = S.ed[S.sel], d = e.target.dataset;
+    // 막대를 끄는 동안은 화면만 바꾸고(다시 그리면 막대가 놓쳐요), 손을 떼면(change) 다시 그려요
+    if (d.ceZoom != null) { c.zoom = +e.target.value; const o = box.querySelector('[data-ce-zout]'); if (o) o.textContent = c.zoom.toFixed(2) + '배'; ceLayout(box, S); return; }
+    if (d.ceT != null) { c.t = +e.target.value; clearTimeout(S.tt); S.tt = setTimeout(() => { const img = box.querySelector('.ce-img'); if (img) { img.onload = () => ceLayout(box, S); img.src = ceFrame(box.dataset.ep, c.t); } }, 200); return; }
+    if (d.ceUi != null) { S.ui = e.target.checked; ceRe(box); return; }
+  });
+  document.addEventListener('change', e => {
+    const box = e.target.closest && e.target.closest('#plCutEd'), S = ceS(box); if (!S) return;
+    if (e.target.dataset.ceZoom != null || e.target.dataset.ceT != null) { ceRe(box); return; }
+    if (!e.target.dataset.ceTime) return;
+    const c = S.ed[S.sel], k = e.target.dataset.ceTime; ceSetTime(c, k, e.target.value); c.t = k === 'a' ? c.a : Math.max(c.a, c.b - 0.1); ceRe(box);
+  });
+  // 끌어서 위치 잡기 (마우스·손가락): 움직인 만큼 반대로 밀어요 → panX·panY
+  document.addEventListener('pointerdown', e => {
+    const fb = e.target.closest && e.target.closest('[data-ce-drag]'), box = fb && fb.closest('#plCutEd'), S = ceS(box); if (!S) return;
+    const c = S.ed[S.sel], x0 = e.clientX, y0 = e.clientY, p0 = [c.panX, c.panY], sp = S.span || [0, 0]; fb.setPointerCapture(e.pointerId); fb.style.cursor = 'grabbing';
+    const mv = ev => { if (sp[0] > 0) c.panX = Math.min(1, Math.max(0, p0[0] - (ev.clientX - x0) / sp[0])); if (sp[1] > 0) c.panY = Math.min(1, Math.max(0, p0[1] - (ev.clientY - y0) / sp[1])); ceLayout(box, S); };
+    const up = () => { fb.removeEventListener('pointermove', mv); fb.removeEventListener('pointerup', up); fb.removeEventListener('pointercancel', up); fb.style.cursor = 'grab'; ceRe(box); };
+    fb.addEventListener('pointermove', mv); fb.addEventListener('pointerup', up); fb.addEventListener('pointercancel', up); e.preventDefault();
+  });
+
   // 인트로·아웃트로 장면 막대 ↔ 미리보기 화면·글자 맞추기. 인트로는 2.2초가 들어가게, 아웃트로(멈춘 장면 0.2초 / 움직이는 3.2초)도 끝을 넘지 않게
   const brTime = t => `${Math.floor(t / 60)}:${(t % 60).toFixed(1).padStart(4, '0')}`;
   function brAtSync(box, ep) {
@@ -2364,7 +2468,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
       disabled: () => !it.idea || off || runnerOnline === null || old || busyElse(CUT),
       isDone: () => cutDone,
       statusLine: runLine(CUT),
-      result: () => ep ? errOf(CUT) + (runnerApi >= 18 && (runIn(CUT) || cutDone) ? ytCutLive(ep, runIn(CUT)) : '') + (cutDone && ep.brief ? (ep.briefGap ? `<p class="pl-error" role="note"><b>기획에서 못 한 것:</b> ${esc(ep.briefGap)}</p>` : '<p class="small">✓ 적어 둔 기획을 전부 반영했다고 해요. 영상으로 확인해 보세요.</p>') : '') + (cutDone ? `<p><b>1차 컷이 나왔어요.</b> 인트로·아웃트로가 후크인지 보고, 아니면 "AI 가 다시 자르기"를 누르세요.</p>` + ba('src', '', 'aicut', '편집/AI1차컷.mp4', '원본 (같은 순간)', '1차 컷', 'cut') + getf('aicut', [['편집/AI1차컷.mp4', '1차 컷 영상']]) : '') + logs(CUT) : '',
+      result: () => ep ? errOf(CUT) + (runnerApi >= 18 && (runIn(CUT) || cutDone) ? ytCutLive(ep, runIn(CUT)) : '') + (cutDone && ep.brief ? (ep.briefGap ? `<p class="pl-error" role="note"><b>기획에서 못 한 것:</b> ${esc(ep.briefGap)}</p>` : '<p class="small">✓ 적어 둔 기획을 전부 반영했다고 해요. 영상으로 확인해 보세요.</p>') : '') + (cutDone ? `<p><b>1차 컷이 나왔어요.</b> 인트로·아웃트로가 후크인지 보고, 아니면 "AI 가 다시 자르기"를 누르세요.${runnerApi >= 110 ? ' 화면 위치·확대·길이는 아래 "장면 직접 고르기"에서 내가 정할 수 있어요.' : ''}</p>` + (runnerApi >= 110 ? `<div data-keep-id="ce-${esc(ep.ep)}" id="plCutEd" data-ep="${esc(ep.ep)}"></div>` : '') + ba('src', '', 'aicut', '편집/AI1차컷.mp4', '원본 (같은 순간)', '1차 컷', 'cut') + getf('aicut', [['편집/AI1차컷.mp4', '1차 컷 영상']]) : '') + logs(CUT) : '',
       body: () => (off ? '<p class="pl-error" role="alert"><b>실행기가 꺼져 있어요.</b></p>' : old ? oldMsg : '') + (it.idea ? briefBox() + vtChips() + lenChips() : ''),
     });
     const refWait = id => runnerApi >= 17 && (RA.st[id.slice(4)] || {}).status !== 'done';
@@ -3111,7 +3215,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
   window.ytGoScript = function () { const { steps } = evalSteps('youtube'), k = steps.findIndex(x => x.id === 'g-voice'); if (k >= 0) { T.view.youtube = k; repaint('youtube', true); } };
   window.ytRepaint = function () { repaint('youtube'); };
   function afterPaint(c) {
-    if (c === 'youtube') { ytDeskRefresh(); setTimeout(ytPrevSync, 0); setTimeout(ytUpTextHydrate, 0); setTimeout(ytSubEdMount, 0); setTimeout(ytThPrevMount, 0); setTimeout(ytBrPrevMount, 0); setTimeout(ytDraftMount, 0); setTimeout(ytStPrevMount, 0); setTimeout(ytMkMount, 0); }
+    if (c === 'youtube') { ytDeskRefresh(); setTimeout(ytPrevSync, 0); setTimeout(ytUpTextHydrate, 0); setTimeout(ytSubEdMount, 0); setTimeout(ytThPrevMount, 0); setTimeout(ytBrPrevMount, 0); setTimeout(ytDraftMount, 0); setTimeout(ytCutEdMount, 0); setTimeout(ytStPrevMount, 0); setTimeout(ytMkMount, 0); }
     if (window.CodexImg) setTimeout(() => CodexImg.hydrate(), 0);
     if (c === 'insta') setTimeout(() => window.InstaToon && window.InstaToon.hydrateArt(), 0);
     if (c === 'youtube' && T.logOpen) { const el = document.getElementById('plLog'), ep = ytItem().ep; if (el && ep) runnerFetch(`/log?ep=${encodeURIComponent(ep.ep)}&step=${T.logOpen}&tail=6000`).then(t => { el.textContent = t || '(로그 없음)'; el.scrollTop = el.scrollHeight; }).catch(e => { el.textContent = '로그를 못 읽었어요: ' + e.message; }); }

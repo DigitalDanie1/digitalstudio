@@ -535,6 +535,9 @@ const BRIEF_JSON = ',"brief_fit":["기획 요구 하나마다: 무엇을 → 어
 const briefCheck = j => !Array.isArray(j.brief_fit) || !j.brief_fit.length ? 'brief_fit 에 기획 요구를 하나씩 어디에 반영했는지 적어라.' : typeof j.brief_gap !== 'string' ? 'brief_gap 은 문자열이어야 해요 (없으면 "").' : '';
 
 async function aicut(E, ctx) {
+  if (E.s.redrawOnly) {   // 작업판 장면 편집기(위치·확대·길이)에서 저장한 컷 그대로 1차 컷만 다시 그려요 (Claude 없이)
+    delete E.s.redrawOnly; ctx.log('직접 고친 장면(위치·확대·길이)대로 1차 컷을 다시 그려요…'); await renderCut(E, ctx, source(E)); return;
+  }
   if (E.s.slowOnly) {   // 스타일 선택에서 슬로우 넣기/빼기를 누른 순간: Claude 없이 컷만 다시 짜서 1차 컷을 바로 다시 그려요
     delete E.s.slowOnly;
     const p0 = readJson(E.p('편집/AI컷.json'));
@@ -1171,7 +1174,9 @@ async function renderCut(E, ctx, info, lay = LAY.mat, outRel = '편집/AI1차컷
   plan.cuts.forEach((c, i) => {
     const s = Math.min(1, Math.max(0.1, +c.speed || 1));
     args.push('-ss', String(c.a), '-t', String(r1(c.b - c.a + 0.05)), '-i', info.file);
-    fc.push(`${srcPre(plan, pr, `[${i}:v]`, 'r' + i)}${crop}setpts=(PTS-STARTPTS)/${s},scale=${VW}:${VH}:force_original_aspect_ratio=increase,crop=${VW}:${VH},fps=30,setsar=1,format=yuv420p[v${i}]`);
+    // 화면 잡기 (작업판 장면 편집기): 확대한 만큼 크게 채운 뒤, 고른 위치(panX·panY)로 화면 칸만큼 잘라요. 기본(1·가운데) = 예전과 같아요
+    const fr = cutFrameOf(c), zw = 2 * Math.round(VW * fr.zoom / 2), zh = 2 * Math.round(VH * fr.zoom / 2);
+    fc.push(`${srcPre(plan, pr, `[${i}:v]`, 'r' + i)}${crop}setpts=(PTS-STARTPTS)/${s},scale=${zw}:${zh}:force_original_aspect_ratio=increase,crop=${VW}:${VH}:(iw-ow)*${fr.panX.toFixed(4)}:(ih-oh)*${fr.panY.toFixed(4)},fps=30,setsar=1,format=yuv420p[v${i}]`);
     const at = []; let x = s; while (x < 0.5) { at.push('atempo=0.5'); x /= 0.5; } if (x < 0.999) at.push(`atempo=${+x.toFixed(3)}`);
     // 슬로우 구간은 배경음 없이 (늘어진 현장음은 지저분해요)
     fc.push(hasA && s >= 1 ? `[${i}:a]asetpts=PTS-STARTPTS${at.length ? ',' + at.join(',') : ''},aresample=48000,aformat=channel_layouts=stereo[a${i}]`
@@ -1187,6 +1192,41 @@ async function renderCut(E, ctx, info, lay = LAY.mat, outRel = '편집/AI1차컷
   if (outRel !== '편집/AI1차컷.mp4') { const now = new Date(); fs.utimesSync(E.p(outRel), now, now); }   // 틀 컷이 AI컷.json 보다 새것으로 (다음 렌더에 또 그리지 않게)
   ctx.log(`1차 컷 완성 (${plan.duration}초) · 인트로 ${plan.cuts[0].out.join('~')}초 · 아웃트로 ${plan.cuts[plan.cuts.length - 1].out.join('~')}초`);
 }
+
+// ---------- 작업판 장면 편집기 (api 110): 원본 한 장면 사진 · 컷 고치기 · 화면 칸 ----------
+// 원본 t초 장면 (1차 컷과 같은 전처리: 위아래 여백 자르기만) → 편집/컷프레임/<t>.jpg (0.1초 단위로 남겨 둬요)
+export async function cutFrame(E, t, ctx = {}) {
+  const info = source(E), plan = exists(E.p('편집/AI컷.json')) ? readJson(E.p('편집/AI컷.json')) : {}, pr = await probe(info.file, ctx);
+  const tt = Math.max(0, Math.min(Math.max(0, (pr.duration || 0) - 0.05), +t || 0)), rel = `편집/컷프레임/${tt.toFixed(1)}.jpg`;
+  if (exists(E.p(rel))) return E.p(rel);
+  fs.mkdirSync(E.p('편집/컷프레임'), { recursive: true });
+  const ar = srcArea(plan), cb = ar ? 0 : Math.min(0.25, Math.max(0, +plan.crop_bottom || 0)), sh = pr.height || 0;
+  const crop = ar && sh ? `crop=iw:${2 * Math.round((ar[1] - ar[0]) * sh / 2)}:0:${2 * Math.round(ar[0] * sh / 2)},` : cb ? `crop=iw:trunc(ih*${(1 - cb).toFixed(3)}/2)*2:0:0,` : '';
+  await run(FFMPEG, ['-hide_banner', '-loglevel', 'error', '-y', '-ss', String(tt), '-i', info.file, '-frames:v', '1', '-vf', `${crop}scale='min(960,iw)':-2`, '-q:v', '4', E.p(rel)], ctx);
+  return E.p(rel);
+}
+// 작업판에서 고친 컷 검사: 컷 수 그대로, 빼기(del)·시작/끝(a,b)·확대·위치만. 길이가 바뀌었는지(timing)도 알려 줘요
+export function cutEdits(plan, edits) {
+  const cuts = plan && plan.cuts || [];
+  if (!Array.isArray(edits) || edits.length !== cuts.length) throw new StepError('컷 수가 달라요. 작업판을 새로고침해 주세요.');
+  let timing = false;
+  const out = cuts.map((c, i) => { const e = edits[i] || {}; if (e.del) { timing = true; return null; }
+    const a = Math.round(+e.a * 100) / 100, b = Math.round(+e.b * 100) / 100;
+    if (!Number.isFinite(a) || !Number.isFinite(b) || a < 0) throw new StepError(`${i + 1}번 장면 시간이 이상해요.`);
+    if (b - a < 0.3) throw new StepError(`${i + 1}번 장면이 너무 짧아요 (0.3초 이상).`);
+    if (b - a > 90) throw new StepError(`${i + 1}번 장면이 너무 길어요 (90초까지).`);
+    if (Math.abs(a - c.a) > 0.005 || Math.abs(b - c.b) > 0.005) timing = true;
+    const f = cutFrameOf(e); return { ...c, a, b, zoom: +f.zoom.toFixed(3), panX: +f.panX.toFixed(4), panY: +f.panY.toFixed(4) }; }).filter(Boolean);
+  if (!out.length) throw new StepError('장면을 하나 이상 남겨 주세요.');
+  return { cuts: out, timing };
+}
+export function saveCutEdits(E, edits) {
+  if (!exists(E.p('편집/AI컷.json'))) throw new StepError('1차 컷을 먼저 만들어 주세요.');
+  const plan = readJson(E.p('편집/AI컷.json')), r = cutEdits(plan, edits);
+  plan.cuts = r.cuts; plan.cuts0 = JSON.parse(JSON.stringify(r.cuts)); plan.slowMode = E.s.slow === 'off' || E.s.slow === 'on' ? E.s.slow : 'auto'; plan.edited = Date.now();
+  writeJson(E.p('편집/AI컷.json'), plan); return r;
+}
+export const cutBoxOf = E => { try { const L = layOf(styleOf(E)); return { w: W, h: H, vy: L.vy, vh: L.vh, vx: L.vx || 0, vw: L.vw || W }; } catch { return null; } };
 
 // ---------- 4. 스타일 입히기 / 5. 자막: Claude 가 AI완성.json 을 쓰고 그려요 ----------
 // 동그라미·화살표 좌표 정리: 화살표를 x1,y1,x2,y2 로 주면 끝점(x2,y2)을 x,y 로, 0~100 은 % 로 보고 0~1 로. 그래도 0~1 밖이면 그 이펙트만 빼요.
@@ -1373,10 +1413,10 @@ const markBase = (E, st) => { const b = layBase(st); return exists(E.p(b)) ? b :
 // 지금 그려지는 동그라미들을 완성 화면(1080x1920) 좌표로: k = AI스타일.json fx 의 번호
 export async function marksOf(E) {
   if (!exists(E.p('편집/AI스타일.json'))) throw new StepError('스타일 입히기를 먼저 해 주세요.');
-  const plan = readJson(E.p('편집/AI컷.json')), j = readJson(E.p('편집/AI스타일.json')), st = styleOf(E), L = layOf(st), conv = vxy(await srcOf(E, plan), L);
+  const plan = readJson(E.p('편집/AI컷.json')), j = readJson(E.p('편집/AI스타일.json')), st = styleOf(E), L = layOf(st), conv = vxy(await srcOf(E, plan), L, plan);
   const marks = [];
   (j.fx || []).forEach((x, k) => { const f = x && x[2]; if (!f || f.type !== 'ring') return;
-    const [X, Yp] = ringAt(f, conv), rx = ringR(f), ry = Math.round(rx * 0.8), cy = Math.min(L.vy + L.vh - ry - 10, Math.max(L.vy + ry + 10, Yp));
+    const [X, Yp] = ringAt(f, conv, +x[0]), rx = ringR(f), ry = Math.round(rx * 0.8), cy = Math.min(L.vy + L.vh - ry - 10, Math.max(L.vy + ry + 10, Yp));
     marks.push({ k, a: r1(+x[0]), b: r1(+x[1]), t: String(f.t || ''), r: +(+f.r || 0.11).toFixed(3), side: f.side || 'auto', look: f.look === 'spot' ? 'spot' : 'ring', area: areaOf(f), hold: holdOf(f), px: X, py: cy, moved: hasPx(f) }); });
   let caps = []; try { caps = (readJson(E.p(exists(E.p('편집/AI완성.json')) ? '편집/AI완성.json' : '편집/AI스타일.json')).captions || []).map(c => [r1(+c[0]), r1(+c[1]), String(c[2] || '').replace(/\{[^}]*\}/g, '').replace(/\\N|\n/g, ' ').replace(/\[\[|\]\]/g, '').trim()]).filter(c => c[2] && c[1] > c[0]).slice(0, 80); } catch {}
   return { w: W, h: H, vy: L.vy, vh: L.vh, vx: L.vx || 0, vw: L.vw || W, gray: !!st.gray, dur: plan.duration, caps, pics: picsClean(E.s.pics, plan.duration), col: '#' + (st.ring || st.yellow || 'FFD600'), glow: !!st.glow, marks, base: markBase(E, st), at: fs.statSync(E.p('편집/AI스타일.json')).mtimeMs };
@@ -1713,8 +1753,14 @@ const capSty = (S, cs) => { const t = cs.l1 || { c: 'FFFFFF' }, t2 = cs.l2 || { 
     c.box ? S('Cap', c.size, bgr(c.c), 14, 3, oc) : S('Cap', c.size, bgr(c.c), 7).replace(/,&H00000000&,&H00000000&,-1/, `,${oc},&H00000000&,-1`)]; };
 // ---------- 기술 동그라미 (모든 틀 공통) ----------
 // 원본 프레임 x,y(0~1) → 틀의 영상 칸 좌표. 1차 컷은 영상 칸을 꽉 채우게 키우고 가운데를 잘라요 (scale increase + crop)
-const vxy = (src, L) => { const VX = L.vx || 0, VW = L.vw || W, sh = src.h * (1 - (src.cb || 0)), sc = Math.max(VW / src.w, L.vh / sh), ox = (src.w * sc - VW) / 2, oy = (sh * sc - L.vh) / 2;
-  return (x, y, padY = 40) => [Math.round(Math.min(VX + VW - 60, Math.max(VX + 60, x * src.w * sc - ox + VX))), Math.round(Math.min(L.vy + L.vh - padY, Math.max(L.vy + padY, y * src.h * sc - oy + L.vy)))]; };
+// 원본 좌표(0~1) → 화면 좌표. plan 을 주면 그 시각(t, 출력 기준)의 컷 확대(zoom)·위치(panX·panY)대로 (작업판 장면 편집기, api 110)
+const vxy = (src, L, plan) => { const VX = L.vx || 0, VW = L.vw || W, sh = src.h * (1 - (src.cb || 0)), sc0 = Math.max(VW / src.w, L.vh / sh);
+  return (x, y, padY = 40, t) => { const f = cutFrameOf(plan && t != null ? (plan.cuts || []).find(c => c.out && t >= c.out[0] && t < c.out[1]) : null), sc = sc0 * f.zoom,
+    ox = (src.w * sc - VW) * f.panX, oy = (sh * sc - L.vh) * f.panY;
+    return [Math.round(Math.min(VX + VW - 60, Math.max(VX + 60, x * src.w * sc - ox + VX))), Math.round(Math.min(L.vy + L.vh - padY, Math.max(L.vy + padY, y * src.h * sc - oy + L.vy)))]; }; };
+// 컷 화면 잡기: zoom 1~4 (1 = 화면 칸을 꽉 채우는 기본), panX·panY 0~1 (0 = 왼쪽/위 끝, 0.5 = 가운데, 1 = 오른쪽/아래 끝)
+const cl01 = (v, d = 0.5) => v == null || v === '' || !Number.isFinite(+v) ? d : Math.min(1, Math.max(0, +v));
+export const cutFrameOf = c => ({ zoom: c && Number.isFinite(+c.zoom) ? Math.min(4, Math.max(1, +c.zoom)) : 1, panX: cl01(c && c.panX), panY: cl01(c && c.panY) });
 // 손으로 그린 듯한 타원: 한 바퀴 조금 넘게 돌고(끝이 살짝 겹침) 반지름이 조금씩 흔들려요
 const handEllipse = (rx, ry) => { const pts = [], a0 = -2.2, n = 44;
   for (let k = 0; k <= n; k++) { const t = a0 + (2 * Math.PI + 0.45) * k / n, w = 1 + 0.035 * Math.sin(3 * t + 0.6) + 0.02 * k / n;
@@ -1777,7 +1823,7 @@ function markDraw(add, a, b, f, X, Yp, L, col, glow) {
 const markStyle = (S, size = 66) => S('MarkT', size, '&H00FFFFFF&', 6);
 // 동그라미 자리: 작업판에서 내가 옮겼으면(px, py = 완성 화면 좌표) 그 자리, 아니면 Claude 가 본 원본 프레임 x,y 를 틀 좌표로
 const hasPx = f => f.px != null && f.px !== '' && Number.isFinite(+f.px) && Number.isFinite(+f.py);
-const ringAt = (f, conv) => hasPx(f) ? [Math.round(Math.min(W, Math.max(0, +f.px))), Math.round(Math.min(H, Math.max(0, +f.py)))] : conv(+f.x, +f.y);
+const ringAt = (f, conv, t) => hasPx(f) ? [Math.round(Math.min(W, Math.max(0, +f.px))), Math.round(Math.min(H, Math.max(0, +f.py)))] : conv(+f.x, +f.y, undefined, t);
 const ringR = f => Math.round(Math.min(260, Math.max(70, (+f.r || 0.11) * W)));
 // 동그라미 멈춤: 동그라미와 이름표가 다 그려진 순간(나오고 0.45초 뒤) 영상을 그 장면에서 h초 멈춰요 (시청자가 글을 다 읽게).
 // f.hold = 멈출 초 (0 = 안 멈춤). 안 정했으면 동그라미는 HOLD0초, 스포트라이트(하이라이트)는 안 멈춤. 인트로(처음 IN_D초)·맨 끝 0.3초 안은 멈추지 않아요
@@ -1837,7 +1883,7 @@ export function buildAss(fin, plan, st, src) {
   }
   const cs = CAP_STYLES[fin.capStyle] && fin.capStyle !== 'mat' ? CAP_STYLES[fin.capStyle] : null;
   const Y = bgr(st.yellow), R = bgr(st.red), capC = cs ? bgr(cs.cap.c) : '&H00FFFFFF&', capA = cs && cs.cap.acc ? bgr(cs.cap.acc) : Y, hi = (s, base = capC, acc = capA) => esc(s).replace(/\[\[(.+?)\]\]/g, `{\\c${acc}}$1{\\c${base}}`);
-  const end = plan.duration, ev = [], mxy = vxy(src || { w: 1920, h: 1080, cb: 0 }, LAY.mat);
+  const end = plan.duration, ev = [], mxy = vxy(src || { w: 1920, h: 1080, cb: 0 }, LAY.mat, plan);
   const add = (a, b, layer, style, text) => ev.push(`Dialogue: ${layer},${ts(a)},${ts(b)},${style},,0,0,0,,${text}`);
   // BREAKDOWN 필름룸 (yt-mat 기본): 빨간 꼬리표 + 왼쪽 정렬 굵은 제목(강조어 빨강) + 작은 회색 둘째 줄 + 슬로우 단계 번호 + 검은 띠 자막(빨간 막대)
   const bd = st.skin === 'breakdown', RD = bgr(BRAND_C.breakdown), Wh = '&H00FFFFFF&';
@@ -1869,7 +1915,7 @@ export function buildAss(fin, plan, st, src) {
       add(a, b, 7, 'Pop', `{\\an8\\pos(540,${y})\\frz6\\fscx130\\fscy130\\t(0,160,\\fscx100\\fscy100)\\c${Y}}${esc(f.text)}`);
       if (f.sub) add(a, b, 7, 'PopSub', `{\\an8\\pos(540,${y + 215})\\frz6}${esc(f.sub)}`);
     } else if (f.type === 'badge') add(a, b, 6, 'Badge', `{\\an9\\pos(1040,500)}${esc(f.text)}`);
-    else if (f.type === 'ring') { const [X, Yp] = ringAt(f, mxy); markDraw(add, a, b, f, X, Yp, LAY.mat, st.ring ? bgr(st.ring) : Y, !!st.glow); }
+    else if (f.type === 'ring') { const [X, Yp] = ringAt(f, mxy, a); markDraw(add, a, b, f, X, Yp, LAY.mat, st.ring ? bgr(st.ring) : Y, !!st.glow); }
   }
   if (!(fin.fx || []).some(([, , f]) => f.type === 'badge'))   // 슬로우 컷에는 SLOW 배지 자동
     for (const c of plan.cuts) if ((+c.speed || 1) < 1) add(c.out[0], c.out[1], 6, 'Badge', `{\\an9\\pos(1040,500)${bd ? '\\fnImpact' : ''}}SLOW ${+(+c.speed).toFixed(2)}x`);
@@ -1917,12 +1963,12 @@ function buildAssLay(fin, plan, st, src) {
   const L = layOf(st), Y = bgr(st.yellow), R = bgr(st.red), end = plan.duration, ev = [], white = st.lay === 'post';
   const hi = (s, c = Y, back = '&HFFFFFF&') => esc(s).replace(/\[\[(.+?)\]\]/g, `{\\c${c}}$1{\\c${back}}`);
   const add = (a, b, layer, style, text) => ev.push(`Dialogue: ${layer},${ts(a)},${ts(b)},${style},,0,0,0,,${text}`);
-  const xy = vxy(src, L);
+  const xy = vxy(src, L, plan);
   const intro = plan.cuts[0]?.out || [0, 2];
   // 링 = 기술 동그라미 (markDraw: 손그림 타원 + 화살표 + 이름표)
-  const ring = (a, b, f, col, glow) => { const [X, Yp] = ringAt(f, xy); markDraw(add, a, b, f, X, Yp, L, col, glow); };
+  const ring = (a, b, f, col, glow) => { const [X, Yp] = ringAt(f, xy, a); markDraw(add, a, b, f, X, Yp, L, col, glow); };
   // 화살표: 끝이 (x,y) 를 가리켜요. 오른쪽 위에서 왼쪽 아래로.
-  const arrow = (a, b, f, col) => { const [X, Yp] = xy(+f.x, +f.y);
+  const arrow = (a, b, f, col) => { const [X, Yp] = xy(+f.x, +f.y, undefined, a);
     add(a, b, 9, 'Draw', `{\\an7\\pos(${X - 60},${Yp - 180})\\org(${X},${Yp})\\frz-35\\1c${col}\\3c&H000000&\\bord3\\fscx70\\fscy70\\t(0,160,\\fscx100\\fscy100)\\p1}m 60 180 l 0 105 l 38 105 l 38 0 l 82 0 l 82 105 l 120 105 l 60 180`); };
   const fxs = (fin.fx || []).filter(x => x && x[2] && x[2].type !== 'pop');   // 점수 팝업은 그리지 않아요
   for (const [a, b, f] of fxs) {

@@ -163,3 +163,21 @@ assert.ok(checkMemoCaptions(memo,rows,[[1,'넘기기','알비나']],5));
 assert.ok(checkMemoCaptions(memo,rows,[[1,'국가대표','기술']],5));
 assert.ok(checkMemoCaptions(memo,[[0,3,'알비나'],rows[1]],citations,5));
 console.log('Memo caption prompt, source excerpts and timing passed.');
+
+// 1차 컷 장면 편집기 (api 110): 컷 고치기 검사 · 화면 잡기 기본값
+{
+  const { cutEdits, cutFrameOf } = await import('../runner/ai.mjs');
+  assert.deepEqual(cutFrameOf({}), { zoom: 1, panX: 0.5, panY: 0.5 });
+  assert.deepEqual(cutFrameOf({ zoom: 9, panX: -1, panY: 2 }), { zoom: 4, panX: 0, panY: 1 });
+  const plan = { cuts: [{ a: 1, b: 3, role: 'intro', speed: 1 }, { a: 5, b: 8, role: 'main', speed: 0.5 }] };
+  const same = cutEdits(plan, [{ a: 1, b: 3, zoom: 2, panX: 0.2, panY: 0.7 }, { a: 5, b: 8 }]);
+  assert.equal(same.timing, false, 'framing only → timing unchanged');
+  assert.deepEqual([same.cuts[0].zoom, same.cuts[0].panX, same.cuts[0].panY, same.cuts[0].role], [2, 0.2, 0.7, 'intro']);
+  assert.equal(same.cuts[1].speed, 0.5, 'speed and other fields are kept');
+  assert.equal(cutEdits(plan, [{ a: 1, b: 2.5 }, { a: 5, b: 8 }]).timing, true);
+  const dropped = cutEdits(plan, [{ del: true }, { a: 5, b: 8 }]); assert.equal(dropped.cuts.length, 1); assert.equal(dropped.timing, true);
+  assert.throws(() => cutEdits(plan, [{ a: 1, b: 3 }]), /컷 수/);
+  assert.throws(() => cutEdits(plan, [{ a: 1, b: 1.1 }, { a: 5, b: 8 }]), /짧아요/);
+  assert.throws(() => cutEdits(plan, [{ del: true }, { del: true }]), /하나 이상/);
+  console.log('Cut editor edits and framing defaults passed.');
+}
