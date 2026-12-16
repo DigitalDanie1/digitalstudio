@@ -181,3 +181,25 @@ console.log('Memo caption prompt, source excerpts and timing passed.');
   assert.throws(() => cutEdits(plan, [{ del: true }, { del: true }]), /하나 이상/);
   console.log('Cut editor edits and framing defaults passed.');
 }
+
+// 레퍼런스 반영 (api 112): 자막 줄 모양·자리 + 글꼴 · 제목 띠 틀 · 효과음 검사
+{
+  const { buildAss, CAP_LOOKS, sfxClean, SFX_BUILTIN, BAND_TY, AI_STYLES } = await import('../runner/ai.mjs');
+  const plan = { duration: 10, cuts: [{ a: 0, b: 10, speed: 1, out: [0, 10] }] };
+  const fin = { frame: { l1: '표면장력이 뭔지', l2: '몸으로 보여줌' }, capFont: 'dohyeon', captions: [[0, 2, '보통 자막', ''], [2, 4, '???', '', { look: 'react', pos: 'mid' }], [4, 6, '반전 [[등장]]', '', { look: 'twist', pos: '' }]] };
+  const st = { ...AI_STYLES['yt-mat-c'], band: true };
+  const ass = buildAss(fin, plan, st, { w: 720, h: 1280, cb: 0 });
+  for (const k of Object.values(CAP_LOOKS)) assert.match(ass, new RegExp(`^Style: ${k.style},BM Dohyeon,`, 'm'), 'look styles use the chosen font');
+  assert.match(ass, /^Style: Cap,BM Dohyeon,/m, 'plain captions use the chosen font');
+  assert.match(ass, /LkReact,,0,0,0,,\{\\an5\\pos\(540,\d+\)[^}]*\}\?\?\?/, 'reaction line is centred and keeps its size');
+  assert.match(ass, /LkTwist,.*반전 \{\\c&H00FFFFFF&\}등장/, 'twist line keeps the accent');
+  assert.equal((ass.match(/보통 자막/g) || []).length, 1, 'plain caption drawn once');
+  assert.ok(ass.includes(`\\pos(540,${BAND_TY[0]})`) && ass.includes(`\\pos(540,${BAND_TY[1]})`), 'band titles sit in the band');
+  const noBand = buildAss({ ...fin, capFont: '' }, plan, { ...AI_STYLES['yt-mat-c'] }, { w: 720, h: 1280, cb: 0 });
+  assert.ok(noBand.includes('\\pos(540,262)'), 'middle-box layout keeps its title spot');
+  assert.doesNotMatch(noBand, /^Style: Cap,BM Dohyeon/m);
+  const sx = sfxClean([{ n: 'pang', t: 3.04, v: 9 }, { n: 'nope', t: 1 }, { n: '../../etc/passwd', t: 1 }, { n: 'ding', t: 99 }], 10, '/nonexistent');
+  assert.deepEqual(sx, [{ n: 'pang', t: 3, v: 2 }, { n: 'ding', t: 9.9, v: 1 }]);
+  assert.ok(Object.keys(SFX_BUILTIN).length >= 10);
+  console.log('Caption looks, title band and sound effects passed.');
+}

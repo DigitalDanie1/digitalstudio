@@ -1005,8 +1005,19 @@
   const ytRefLooks = ch => (typeof window.ytRefShorts === 'function' ? window.ytRefShorts(ch) : []).filter(r => !YT_AI_LOOKS.some(l => (l.ref || '').includes(r.id))).map(r => ({ id: 'ref-' + r.id, vid: r.id, title: r.title, from: r.from }));
   // 자막·썸네일 입력 칸 초안 (화면이 다시 그려져도 남게): 에피소드별
   const YD = {};
-  function ytSubDraft(ep) { const k = 's:' + (ep ? ep.ep : ''); if (!YD[k]) { const o = (ep && ep.subsOpt) || {}; const chLang = (ep && typeof ytChTarget === 'function' && ytChTarget(ep.channel).lang) || 'both'; YD[k] = { tech: o.tech != null ? !!o.tech : true, techLang: o.techLang || chLang, speech: o.speech != null ? !!o.speech : true, speechLang: o.speechLang || chLang, srcLang: o.srcLang || '', capStyle: o.capStyle || 'mat', top1: o.top1 || '', top2: o.top2 || '', nobottom: !!o.nobottom, mine: '' }; } return YD[k]; }
+  function ytSubDraft(ep) { const k = 's:' + (ep ? ep.ep : ''); if (!YD[k]) { const o = (ep && ep.subsOpt) || {}; const chLang = (ep && typeof ytChTarget === 'function' && ytChTarget(ep.channel).lang) || 'both'; YD[k] = { tech: o.tech != null ? !!o.tech : true, techLang: o.techLang || chLang, speech: o.speech != null ? !!o.speech : true, speechLang: o.speechLang || chLang, srcLang: o.srcLang || '', capStyle: o.capStyle || 'mat', capFont: o.capFont || '', top1: o.top1 || '', top2: o.top2 || '', nobottom: !!o.nobottom, mine: '' }; } return YD[k]; }
   function ytThumbDraft(ep) { const k = 't:' + (ep ? ep.ep : ''); if (!YD[k]) { const o = (ep && ep.thumbText) || {}; YD[k] = { left: o.left || null, right: o.right || null, img: !!o.img, imgX: o.imgX, imgY: o.imgY, top: o.top || '', bot: o.bot || '', font: TF_KO[o.font] ? o.font : TF_KO[db.ytThumbFont] ? db.ytThumbFont : 'paperlogy', fontEn: TF_EN[o.fontEn] ? o.fontEn : TF_EN[db.ytThumbFontEn] ? db.ytThumbFontEn : 'anton', accent: thHex(o.accent) || thHex(db.ytThumbAccent) || 'FFA41B', mark: TH_MARK[o.mark] ? o.mark : TH_MARK[db.ytThumbMark] ? db.ytThumbMark : 'under' }; } return YD[k]; }
+  // 자막·제목 글꼴 (실행기 ai.mjs CAP_FONTS 와 같은 값, api 112) · 맥에 깔린 글꼴이라 미리보기도 그 글꼴로
+  const CAP_FONTS = { '': ['산돌고딕 (기본)', "'Apple SD Gothic Neo'"], dohyeon: ['배민 도현 (굵고 각진)', "'BM Dohyeon'"], gmarket: ['G마켓 산스 (깔끔 굵게)', "'Gmarket Sans TTF'"], nanum: ['나눔고딕 ExtraBold', "'NanumGothic ExtraBold','Nanum Gothic'"],
+    kirang: ['기랑해랑 (손글씨 장난)', "'BM Kirang Haerang'"], yeonsung: ['연성 (손글씨 붓펜)', "'BM Yeonsung'"], pen: ['나눔 손글씨 펜', "'Nanum Pen Script'"] };
+  const capFam = k => (CAP_FONTS[k] || CAP_FONTS[''])[1] + ",'Apple SD Gothic Neo',sans-serif";
+  // 자막 줄마다 모양·자리 (실행기 CAP_LOOKS·CAP_POS)
+  const CAP_LOOKS = { '': '기본', desc: '설명 · 흰 굵은 테두리', twist: '반전 · 빨강 상자', punch: '펀치 · 노랑', react: '반응 · 빨강 크게' };
+  const CAP_POS = { '': '아래', mid: '가운데', top: '위' };
+  const capLookCss = (lk, sc = 1) => lk === 'desc' ? `color:#fff;-webkit-text-stroke:calc(${9 * sc}/1080*100cqw) #000;font-size:calc(${72 * sc}/1080*100cqw)`
+    : lk === 'twist' ? `color:#ff2b30;background:#000;padding:0 .25em;-webkit-text-stroke:0;font-size:calc(${66 * sc}/1080*100cqw)`
+    : lk === 'punch' ? `color:#ffe600;-webkit-text-stroke:calc(${9 * sc}/1080*100cqw) #000;font-size:calc(${78 * sc}/1080*100cqw)`
+    : lk === 'react' ? `color:#ff2d2d;-webkit-text-stroke:calc(${8 * sc}/1080*100cqw) #000;font-size:calc(${150 * sc}/1080*100cqw);display:inline-block;transform:rotate(-6deg)` : '';
   // 포스터 썸네일 글꼴 (실행기 ai.mjs THUMB_FONTS / THUMB_LATIN 와 같은 값)
   const TF_KO = {
     paperlogy: { name: '페이퍼로지 9 Black', family: "'FN Paperlogy'", weight: 900, ls: -5, lh: 1.04, file: 'https://fastly.jsdelivr.net/gh/projectnoonnu/2408-3@1.0/Paperlogy-9Black.woff2' },
@@ -1328,6 +1339,100 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
       go.disabled = true;
       runnerFetch('/run', { ep: epId, steps: ['aicut'], draft: { i: S.sel, keep }, vtype, target, ...(runnerApi >= 66 ? { brief: (idea && idea.ytBrief) || '' } : {}) }).then(() => { toast(`고른 가안(${S.sel + 1}번)으로 1차 컷을 만들어요 (몇 분).`); runnerRefresh(); }).catch(err => { go.disabled = false; toast(err.message); });
     }
+  });
+
+  // ===== 🔊 효과음 (실행기 api 112): 영상을 보면서 원하는 순간에 소리를 꽂아요 → Claude 없이 다시 그리기 =====
+  // 시각 = 사진·밈과 같은 본편 시각(1차 컷 기준). 기본 소리 12개 + ~/Desktop/유투브/소리/효과음 에 넣은(올린) 내 소리
+  const SFXS = {}; let SFX_LIB = null, SFX_AT = 0;
+  const sfxUrl = id => `${RUNNER}/sfxfile?name=${encodeURIComponent(id)}`;
+  const sfxName = id => ((SFX_LIB || []).find(x => x.id === id) || {}).name || String(id || '').replace(/\.[^.]+$/, '');
+  const sfxPlay = (id, v = 1) => { try { const a = new Audio(sfxUrl(id)); a.volume = Math.min(1, Math.max(0, v)); a.play().catch(() => {}); } catch {} };
+  const sfxLib = force => { if (!force && Date.now() - SFX_AT < 30000) return; SFX_AT = Date.now();
+    fetch(RUNNER + '/sfx').then(r => r.json()).then(j => { SFX_LIB = j.list || []; SFX_DIR = j.dir || ''; document.querySelectorAll('#plSfx').forEach(b => { b.dataset.k = ''; }); ytSfxMount(); }).catch(() => { SFX_LIB = SFX_LIB || []; }); };
+  let SFX_DIR = '';
+  function ytSfxMount() {
+    const box = document.getElementById('plSfx'); if (!box || !(runnerApi >= 112)) return;
+    const epId = box.dataset.ep, ep = (runnerData && runnerData.episodes || []).find(e => e.ep === epId); if (!ep) return;
+    const S = SFXS[epId] || (SFXS[epId] = { list: null, orig: '', sel: 'pang', d: null });
+    const saved = JSON.stringify(ep.sfx || []);
+    if (!S.list || (!S.dirty && saved !== S.orig)) { S.list = (ep.sfx || []).map(x => ({ n: x.n, t: +x.t, v: +x.v || 1 })); S.orig = saved; }
+    if (!S.d && !S.loading) { S.loading = true; runnerFetch(`/marks?ep=${encodeURIComponent(epId)}`).then(d => { S.d = { base: d.base || '편집/AI1차컷.mp4', dur: +d.dur || 0, at: d.at }; S.loading = false; box.dataset.k = ''; ytSfxMount(); })
+      .catch(e => { S.loading = false; box.innerHTML = `<p class="pl-error">효과음 편집기를 못 열었어요: ${esc(e.message || e)}</p>`; }); }
+    if (!SFX_LIB) sfxLib(true);
+    if (!S.d || !SFX_LIB) { if (!box.childElementCount) box.innerHTML = '<p class="small">효과음 불러오는 중…</p>'; return; }
+    const shellKey = `${S.d.base}|${S.d.at}`;
+    if (box.dataset.shell !== shellKey) { box.dataset.shell = shellKey;
+      box.innerHTML = `<section class="mk-box" style="margin-top:14px"><div class="mk-h"><b>🔊 효과음</b><span class="small"><b>①</b> 영상을 넣고 싶은 순간에 멈추고 <b>②</b> 오른쪽에서 소리를 골라 들어 본 뒤 <b>③</b> "＋ 지금 여기에" <b>④</b> "효과음 넣어 다시 그리기" (Claude 없이)</span></div>
+        <div class="mk-row"><div class="mk-col"><div style="position:relative;aspect-ratio:9/16;background:#000;border-radius:10px;overflow:hidden"><video id="plSfxVid" playsinline preload="auto" src="${esc(`${RUNNER}/file?ep=${encodeURIComponent(epId)}&path=${encodeURIComponent(S.d.base)}`)}" style="position:absolute;inset:0;width:100%;height:100%;object-fit:contain"></video></div>
+          <div class="mk-ctl"><button type="button" class="btn" data-sfx="play">▶ 재생</button><span class="small sfx-tc"></span></div>
+          <div class="sfx-tl" title="누르면 그 시각으로 · 빨간 점 = 효과음" style="position:relative;height:28px;border-radius:6px;background:rgba(255,255,255,.08);cursor:pointer;margin-top:6px"></div>
+          <label class="small" style="display:flex;gap:6px;align-items:center;margin-top:6px"><input type="checkbox" data-sfx-hear ${S.hear === false ? '' : 'checked'}> 재생할 때 효과음도 같이 듣기 (미리듣기)</label></div>
+        <div class="mk-side sfx-side"></div></div></section>`;
+      const v = box.querySelector('#plSfxVid');
+      let last = 0;
+      const loop = () => { const t = v.currentTime || 0;
+        if (!v.paused && S.hear !== false) for (const x of S.list) if (x.t > last && x.t <= t && t - x.t < 0.4) sfxPlay(x.n, x.v);
+        last = t; sfxTick(box, S); if (!v.paused && document.body.contains(v)) requestAnimationFrame(loop); };
+      v.addEventListener('play', () => { last = v.currentTime || 0; requestAnimationFrame(loop); });
+      v.addEventListener('pause', () => sfxTick(box, S)); v.addEventListener('seeked', () => { last = v.currentTime || 0; sfxTick(box, S); }); v.addEventListener('loadedmetadata', () => sfxTick(box, S));
+      box.dataset.k = '';
+    }
+    const key = JSON.stringify([S.list, S.sel, S.busy, !!ep.running, (SFX_LIB || []).length, S.msg || '']); if (box.dataset.k === key) return; box.dataset.k = key;
+    const side = box.querySelector('.sfx-side'), dirty = JSON.stringify(S.list) !== S.orig, mine = SFX_LIB.filter(x => x.kind === 'file');
+    const chip = x => `<button type="button" class="pl-chip ${S.sel === x.id ? 'on' : ''}" data-sfx-pick="${esc(x.id)}" aria-pressed="${S.sel === x.id}" title="누르면 들어 보고 골라요">🔈 ${esc(x.name)}</button>`;
+    side.innerHTML = `<div class="mk-time"><b>소리 고르기</b> <span class="small">누르면 바로 들려요</span>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">${SFX_LIB.filter(x => x.kind === 'builtin').map(chip).join('')}</div>
+        <p class="small" style="margin:8px 0 4px"><b>내 소리</b> ${mine.length ? '' : '— 아직 없어요. 밈 소리·유행어·효과음 파일(mp3·wav·m4a)을 올리면 다른 영상에서도 계속 써요.'}</p>
+        <div style="display:flex;gap:6px;flex-wrap:wrap">${mine.map(chip).join('')}<label class="pl-chip" style="cursor:pointer">＋ 내 소리 올리기<input type="file" accept="audio/*,.mp3,.wav,.m4a,.aac,.ogg" multiple data-sfx-file hidden></label></div>
+        ${SFX_DIR ? `<p class="small" style="margin:4px 0 0">폴더: ${esc(SFX_DIR)} (Finder 로 넣어도 돼요)</p>` : ''}
+        <p class="mk-ctl" style="margin-top:10px"><button type="button" class="btn primary" data-sfx="add" ${ep.running ? 'disabled' : ''}>＋ 지금 여기에 「${esc(sfxName(S.sel))}」</button></p></div>
+      <div class="mk-time"><b>넣은 효과음 ${S.list.length}개</b>
+        ${S.list.length ? `<div style="display:grid;gap:6px;margin-top:6px">${S.list.map((x, i) => `<div data-sfx-row="${i}" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;border:1px solid var(--line);border-radius:8px;padding:6px 8px">
+            <button type="button" class="btn ghost" data-sfx="hear" data-i="${i}" title="이 순간부터 영상과 같이 듣기" style="padding:2px 8px">▶</button>
+            <input class="pl-input" type="number" step="0.1" min="0" max="${S.d.dur}" value="${(+x.t).toFixed(1)}" data-sfx-t="${i}" aria-label="효과음 시각 (초)" style="width:72px;padding:3px 6px">초
+            <button type="button" class="btn ghost" data-sfx="now" data-i="${i}" title="지금 시각으로" style="padding:2px 6px">⏱</button>
+            <select class="pl-input" data-sfx-n="${i}" aria-label="소리" style="padding:3px 6px">${SFX_LIB.map(o => `<option value="${esc(o.id)}" ${o.id === x.n ? 'selected' : ''}>${esc(o.name)}</option>`).join('')}${SFX_LIB.some(o => o.id === x.n) ? '' : `<option value="${esc(x.n)}" selected>${esc(x.n)}</option>`}</select>
+            <label class="small" style="display:flex;gap:4px;align-items:center">크기<input type="range" min="0.2" max="2" step="0.1" value="${x.v}" data-sfx-v="${i}" aria-label="소리 크기"></label>
+            <button type="button" class="btn ghost" data-sfx="del" data-i="${i}" style="padding:2px 8px">빼기</button></div>`).join('')}</div>` : '<p class="small" style="margin:4px 0 0">아직 없어요. 영상을 멈추고 위에서 "＋ 지금 여기에"를 누르세요.</p>'}</div>
+      <div class="mk-go"><button type="button" class="btn primary" data-sfx="save" ${!dirty || S.busy || ep.running ? 'disabled' : ''}>효과음 넣어 다시 그리기</button><button type="button" class="btn" data-sfx="reset" ${dirty && !S.busy ? '' : 'disabled'}>되돌리기</button>
+        <span class="small" role="status">${esc(S.msg || (S.busy ? '다시 그리는 중…' : ep.running ? '다른 단계가 도는 중이에요.' : dirty ? '고친 게 있어요. 다시 그려야 영상에 들어가요.' : '영상과 같아요.'))}</span></div>
+      <p class="small">자막·인트로까지 만들었으면 그것도 같이 다시 붙여요 (글은 그대로).</p>`;
+    sfxTick(box, S);
+  }
+  function sfxTick(box, S) {
+    const v = box.querySelector('#plSfxVid'), tl = box.querySelector('.sfx-tl'), D = S.d; if (!v || !tl || !D) return;
+    const dur = D.dur || v.duration || 1, t = v.currentTime || 0, pct = x => (Math.max(0, Math.min(dur, x)) / dur * 100).toFixed(2) + '%';
+    const k = JSON.stringify(S.list.map(x => x.t)); if (tl.dataset.k !== k) { tl.dataset.k = k; tl.innerHTML = S.list.map((x, i) => `<i data-sfx-dot="${i}" title="${esc(sfxName(x.n))} ${(+x.t).toFixed(1)}초" style="position:absolute;top:6px;width:12px;height:16px;margin-left:-6px;border-radius:3px;background:#ff3b30;left:${pct(x.t)}"></i>`).join('') + '<i class="sfx-ph" style="position:absolute;top:0;bottom:0;width:2px;background:#fff"></i>'; }
+    const ph = tl.querySelector('.sfx-ph'); if (ph) ph.style.left = pct(t);
+    const tc = box.querySelector('.sfx-tc'); if (tc) tc.textContent = `${t.toFixed(1)} / ${(+dur).toFixed(1)}초`;
+    const pb = box.querySelector('[data-sfx="play"]'); if (pb) pb.textContent = v.paused ? '▶ 재생' : '⏸ 멈춤';
+  }
+  const sfxBox = e => { const box = e.target.closest && e.target.closest('#plSfx'); return box && SFXS[box.dataset.ep] && SFXS[box.dataset.ep].d ? [box, SFXS[box.dataset.ep]] : [null, null]; };
+  const sfxRe = (box, S) => { S.dirty = JSON.stringify(S.list) !== S.orig; S.msg = ''; box.dataset.k = ''; ytSfxMount(); };
+  document.addEventListener('click', e => {
+    const [box, S] = sfxBox(e); if (!box) return; const v = box.querySelector('#plSfxVid'), q = s => e.target.closest(s), now = () => Math.round((v ? v.currentTime : 0) * 10) / 10;
+    const tl = q('.sfx-tl'); if (tl && v) { const R = tl.getBoundingClientRect(); try { v.currentTime = Math.max(0, (e.clientX - R.left) / R.width * (S.d.dur || v.duration || 0)); } catch {} return; }
+    const pk = q('[data-sfx-pick]'); if (pk) { S.sel = pk.dataset.sfxPick; sfxPlay(S.sel); box.dataset.k = ''; ytSfxMount(); return; }
+    const b = q('[data-sfx]'); if (!b) return; const act = b.dataset.sfx, i = +b.dataset.i;
+    if (act === 'play' && v) { v.paused ? v.play().catch(() => {}) : v.pause(); return; }
+    if (act === 'add') { S.list.push({ n: S.sel, t: Math.min(now(), Math.max(0, S.d.dur - 0.1)), v: 1 }); S.list.sort((a, c) => a.t - c.t); sfxRe(box, S); return; }
+    if (act === 'now' && S.list[i]) { S.list[i].t = now(); S.list.sort((a, c) => a.t - c.t); sfxRe(box, S); return; }
+    if (act === 'del') { S.list.splice(i, 1); sfxRe(box, S); return; }
+    if (act === 'hear' && S.list[i] && v) { try { v.currentTime = Math.max(0, S.list[i].t - 0.8); } catch {} S.hear = true; const hb = box.querySelector('[data-sfx-hear]'); if (hb) hb.checked = true; v.play().catch(() => {}); return; }
+    if (act === 'reset') { S.list = JSON.parse(S.orig || '[]'); sfxRe(box, S); return; }
+    if (act === 'save') { const epId = box.dataset.ep; S.busy = true; S.msg = ''; box.dataset.k = ''; ytSfxMount();
+      runnerFetch('/run', { ep: epId, steps: ['aistyle'], marks: { edits: [], sfx: S.list } }).then(() => { S.dirty = false; S.orig = JSON.stringify(S.list); S.busy = false; toast('효과음 넣어 다시 그려요 (Claude 없이, 1분 안팎).'); return runnerRefresh(); })
+        .catch(err => { S.busy = false; S.msg = err.message; box.dataset.k = ''; ytSfxMount(); }); }
+  });
+  document.addEventListener('change', e => {
+    const [box, S] = sfxBox(e); if (!box) return; const d = e.target.dataset;
+    if (d.sfxHear != null) { S.hear = e.target.checked; return; }
+    if (d.sfxT != null && S.list[+d.sfxT]) { S.list[+d.sfxT].t = Math.round(Math.min(S.d.dur - 0.1, Math.max(0, +e.target.value || 0)) * 10) / 10; S.list.sort((a, c) => a.t - c.t); sfxRe(box, S); return; }
+    if (d.sfxN != null && S.list[+d.sfxN]) { S.list[+d.sfxN].n = e.target.value; sfxPlay(e.target.value, S.list[+d.sfxN].v); sfxRe(box, S); return; }
+    if (d.sfxV != null && S.list[+d.sfxV]) { S.list[+d.sfxV].v = +e.target.value; sfxPlay(S.list[+d.sfxV].n, S.list[+d.sfxV].v); sfxRe(box, S); return; }
+    if (d.sfxFile != null) { const files = [...(e.target.files || [])]; if (!files.length) return; S.msg = `내 소리 ${files.length}개 올리는 중…`; box.dataset.k = ''; ytSfxMount();
+      files.reduce((p, f) => p.then(() => fetch(`${RUNNER}/sfxup?name=${encodeURIComponent(f.name)}`, { method: 'POST', body: f }).then(r => r.json().then(j => { if (!r.ok) throw new Error(j.error || r.status); S.sel = j.id; }))), Promise.resolve())
+        .then(() => { S.msg = '올렸어요. 이제 골라서 넣으세요.'; sfxLib(true); }).catch(err => { S.msg = '못 올렸어요: ' + (err.message || err); box.dataset.k = ''; ytSfxMount(); }); }
   });
 
   // ===== 1차 컷 장면 편집기 (실행기 api 110): 장면마다 화면 위치(끌기)·확대·시작/끝·빼기를 내가 정해요 → 1차 컷만 다시 그리기 (Claude 없이) =====
@@ -2256,7 +2361,10 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
     const draw = () => {
       const t = vid.currentTime || 0, on = (st.rows || []).filter(r => t >= r.s && t < r.e);
       const c = on.find(r => r.kind !== 'my'), m = on.find(r => r.kind === 'my');
-      cap.innerHTML = c ? (c.ko ? fmt(c.ko) : '') + (c.en ? `<div style="font-size:calc(40/1080*100cqw);font-weight:500;color:#dcdcdc;-webkit-text-stroke:calc(4/1080*100cqw) #000;margin-top:.2em">${escH(c.en)}</div>` : '') : '';
+      const lk = c && c.look || '', ps = c && c.pos || '';   // 줄 모양·자리 (api 112)
+      cap.style.fontFamily = runnerApi >= 112 ? capFam(ytSubDraft(curEp).capFont || '') : '';
+      cap.style.top = ps === 'top' ? '25%' : ps === 'mid' ? '48%' : ''; cap.style.bottom = ps ? 'auto' : '29.9%';
+      cap.innerHTML = c ? (c.ko ? (lk ? `<span style="${capLookCss(lk)}">${fmt(c.ko)}</span>` : fmt(c.ko)) : '') + (c.en ? `<div style="font-size:calc(40/1080*100cqw);font-weight:500;color:#dcdcdc;-webkit-text-stroke:calc(4/1080*100cqw) #000;margin-top:.2em">${escH(c.en)}</div>` : '') : '';
       mineEl.innerHTML = m ? fmt(m.ko || m.en) : '';
       tEl.textContent = t1(t) + '초' + (duration() ? ' / ' + t1(duration()) + '초' : '');
       list.querySelectorAll('[data-row]').forEach(el => { const r = st.rows[+el.dataset.row]; el.style.borderColor = r && t >= r.s && t < r.e ? '#ff5a5a' : 'var(--line)'; });
@@ -2267,7 +2375,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
     const savedTxt = t => { const el = box.querySelector('#plSeSaved'); if (el) el.textContent = t; };
     let keepT = 0, track = false;
     const keep = now => { if (!track && !now) return; clearTimeout(keepT);
-      const go = () => { SK()[epId] = { rows: (st.rows || []).map(r => ({ s: r.s, e: r.e, kind: r.kind, ko: r.ko || '', en: r.en || '' })), at: Date.now(), srcM: st.srcM || '' }; persist(); savedTxt('✓ 저장됨 ' + hhmm(SK()[epId].at) + ' · 고치면 자동 저장'); };
+      const go = () => { SK()[epId] = { rows: (st.rows || []).map(r => ({ s: r.s, e: r.e, kind: r.kind, ko: r.ko || '', en: r.en || '', ...(r.look ? { look: r.look } : {}), ...(r.pos ? { pos: r.pos } : {}) })), at: Date.now(), srcM: st.srcM || '' }; persist(); savedTxt('✓ 저장됨 ' + hhmm(SK()[epId].at) + ' · 고치면 자동 저장'); };
       if (now) go(); else { savedTxt('저장 중…'); keepT = setTimeout(go, 800); } };
     const paint = () => {
       const rows = st.rows || [];
@@ -2275,7 +2383,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
         <button type="button" class="btn ghost" data-se="seek" data-i="${i}" title="여기로 가기" style="padding:2px 6px;font-size:12px">▶</button>
         <span style="display:flex;gap:3px;align-items:center;font-size:12px"><input class="pl-input" data-sef="s" data-i="${i}" type="number" step="0.1" min="0" value="${t1(r.s)}" style="width:62px;padding:3px 4px" aria-label="시작 초"><button type="button" class="btn ghost" data-se="now-s" data-i="${i}" title="지금 시각을 시작으로" style="padding:2px 4px;font-size:11px">⏱</button>~<input class="pl-input" data-sef="e" data-i="${i}" type="number" step="0.1" min="0" value="${t1(r.e)}" style="width:62px;padding:3px 4px" aria-label="끝 초"><button type="button" class="btn ghost" data-se="now-e" data-i="${i}" title="지금 시각을 끝으로" style="padding:2px 4px;font-size:11px">⏱</button></span>
         <span style="display:grid;gap:3px;grid-column:1/-1;order:9"><input class="pl-input" data-sef="ko" data-i="${i}" value="${escH(String(r.ko || '').replace(/\\n|\n/g, ' / '))}" placeholder="${r.kind === 'sp' ? '한국어 번역' : '자막 글'} ( / 로 줄바꿈, [[단어]] 강조)" style="padding:6px 8px;font-size:15px">${r.kind === 'sp' ? `<input class="pl-input" data-sef="en" data-i="${i}" value="${escH(r.en)}" placeholder="영어 원문" style="padding:3px 6px;font-size:12px;opacity:.85">` : ''}</span>
-        <span style="display:grid;gap:3px;justify-items:end"><select class="pl-input" data-sef="kind" data-i="${i}" style="padding:2px 4px;font-size:11px">${Object.entries(KIND).map(([k, v]) => `<option value="${k}" ${r.kind === k ? 'selected' : ''}>${v}</option>`).join('')}</select><button type="button" class="btn ghost" data-se="del" data-i="${i}" aria-label="이 자막 지우기" style="padding:2px 6px;font-size:11px">지우기</button></span></div>`).join('')
+        <span style="display:grid;gap:3px;justify-items:end"><select class="pl-input" data-sef="kind" data-i="${i}" style="padding:2px 4px;font-size:11px">${Object.entries(KIND).map(([k, v]) => `<option value="${k}" ${r.kind === k ? 'selected' : ''}>${v}</option>`).join('')}</select>${runnerApi >= 112 ? `<select class="pl-input" data-sef="look" data-i="${i}" aria-label="자막 모양" title="이 줄 모양" style="padding:2px 4px;font-size:11px">${Object.entries(CAP_LOOKS).map(([k, v]) => `<option value="${k}" ${(r.look || '') === k ? 'selected' : ''}>${v}</option>`).join('')}</select><select class="pl-input" data-sef="pos" data-i="${i}" aria-label="자막 자리" title="이 줄 자리" style="padding:2px 4px;font-size:11px">${Object.entries(CAP_POS).map(([k, v]) => `<option value="${k}" ${(r.pos || '') === k ? 'selected' : ''}>자리: ${v}</option>`).join('')}</select>` : ''}<button type="button" class="btn ghost" data-se="del" data-i="${i}" aria-label="이 자막 지우기" style="padding:2px 6px;font-size:11px">지우기</button></span></div>`).join('')
         : '<p class="small">자막이 없어요. 위에서 불러오거나, 영상을 멈추고 "＋ 지금 위치에 자막"을 누르세요.</p>';
       draw(); checkLength();
       keep();
@@ -2283,7 +2391,8 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
     const sort = () => st.rows.sort((a, b) => a.s - b.s);
     // 음성 인식 헛소리(아아아아… 같은 반복) 줄은 빼요
     const junk = t => { t = String(t || '').replace(/\s+/g, ''); return t.length > 120 || /(.{1,4})\1{7,}/.test(t); };
-    const fromJson = d => [...(d.speech || []).map(x => ({ s: x.s, e: x.e, kind: 'sp', ko: x.ko || '', en: x.en || '' })), ...(d.ai || []).map(q => ({ s: q[0], e: q[1], kind: 'ai', ko: String(q[2] || ''), en: '' })), ...(d.mine || []).map(q => ({ s: q[0], e: q[1], kind: 'my', ko: String(q[2] || ''), en: '' }))].filter(r => !junk(r.ko) && !junk(r.en) && (r.ko || r.en)).sort((a, b) => a.s - b.s);
+    const lp = m => m && typeof m === 'object' ? { ...(m.look ? { look: m.look } : {}), ...(m.pos ? { pos: m.pos } : {}) } : {};
+    const fromJson = d => [...(d.speech || []).map(x => ({ s: x.s, e: x.e, kind: 'sp', ko: x.ko || '', en: x.en || '', ...lp(x) })), ...(d.ai || []).map(q => ({ s: q[0], e: q[1], kind: 'ai', ko: String(q[2] || ''), en: '', ...lp(q[4]) })), ...(d.mine || []).map(q => ({ s: q[0], e: q[1], kind: 'my', ko: String(q[2] || ''), en: '' }))].filter(r => !junk(r.ko) && !junk(r.en) && (r.ko || r.en)).sort((a, b) => a.s - b.s);
     const loadAi = () => { const o = has('aisubs', '편집/AI자막.json'); if (!o) { msg.textContent = '자동 자막이 아직 없어요. 위에서 "자막 넣기"를 먼저 누르세요.'; return Promise.resolve(false); }
       const m = String(o.mtime || '');
       return fetch(fileUrl(o.path) + '&_=' + Date.now()).then(r => r.json()).then(d => { st.rows = fromJson(d); st.srcM = m; paint(); keep(true); msg.textContent = d.opt && d.opt.nobottom ? '하단 자막 안 함으로 만들어서 비어 있어요. 아래에서 켜고 "자막 넣기" 하거나, 여기서 직접 추가하세요.' : `만든 자막 ${st.rows.length}줄을 불러왔어요. 글은 바로 고치고, ⏱ 로 시각을 맞추세요.`; return true; }).catch(() => { msg.textContent = '자동 자막을 못 읽었어요.'; return false; }); };
@@ -2385,7 +2494,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
     // 글·시각 고치기: 입력할 때마다 미리보기에 바로 (한글 조합 중에도 끊기지 않게 다시 그리지 않아요)
     box.addEventListener('input', e => { const f = e.target.closest('[data-sef]'); if (!f) return; const r = st.rows[+f.dataset.i]; if (!r) return;
       const k = f.dataset.sef; if (k === 's' || k === 'e') r[k] = clamp(f.value); else if (k === 'ko') r.ko = f.value.replace(/\s*\/\s*/g, '\n'); else r[k] = f.value; draw(); if (k === "s" || k === "e") checkLength(); keep(); });
-    box.addEventListener('change', e => { const f = e.target.closest('[data-sef]'); if (!f) return; if (f.dataset.sef === 's' || f.dataset.sef === 'kind') { sort(); paint(); } });
+    box.addEventListener('change', e => { const f = e.target.closest('[data-sef]'); if (!f) return; if (f.dataset.sef === 's' || f.dataset.sef === 'kind') { sort(); paint(); } else if (f.dataset.sef === 'look' || f.dataset.sef === 'pos') { const r = st.rows[+f.dataset.i]; if (r && !r[f.dataset.sef]) delete r[f.dataset.sef]; draw(); keep(); } });
     vid.addEventListener('timeupdate', draw); vid.addEventListener('seeked', draw);
     vid.addEventListener('play', () => { const tick = () => { draw(); if (!vid.paused) requestAnimationFrame(tick); }; tick(); box.querySelector('[data-se="play"]').textContent = '❚❚ 멈춤'; });
     vid.addEventListener('pause', () => { box.querySelector('[data-se="play"]').textContent = '▶ 재생'; });
@@ -2410,7 +2519,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
     b.playbackRate = 1; if (a.paused !== b.paused) { if (a.paused) b.pause(); else if (t >= (+m > 0 ? +m : 0)) b.play().catch(() => {}); } };
   for (const ev of ['play', 'pause', 'seeked', 'timeupdate']) document.addEventListener(ev, e => { const a = e.target; if (a && a.dataset && a.dataset.baRole === 'a') baFollow(a); }, true);
   function ytAiCards(it, ep, off) {
-    const names = ['가안 (장면 고르기)', '1차 컷 (영상 종류)', '스타일 선택', '스타일 입히기', '동그라미 고치기', '자막', '사진·밈', '최종 효과', '인트로·아웃트로', '썸네일', '업로드 (제목·설명란)'];
+    const names = ['가안 (장면 고르기)', '1차 컷 (영상 종류)', '스타일 선택', '스타일 입히기', '동그라미 고치기', '자막', '사진·밈·효과음', '최종 효과', '인트로·아웃트로', '썸네일', '업로드 (제목·설명란)'];
     const chId = it.idea ? ytCh(it.idea) : ytTab(), sport = chId === 'yt-wrestling' || chId === 'yt-wrestling-kr', myLook = AI_CH[chId] || 'yt-mat';
     const st = id => (ep && (ep.steps || []).find(x => x.id === id)) || { status: 'todo', outputs: [] }, ok = id => st(id).status === 'done';
     const out = (id, p) => (st(id).outputs || []).find(o => o.path === p && o.exists);
@@ -2522,12 +2631,18 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
         const slowBox = () => { if (!ep || runnerApi < 80) return ''; const v = ep.slow || 'auto', dis = ep.running ? ' disabled' : '';
           const ch = (k, l) => `<button type="button" class="pl-chip ${v === k ? 'on' : ''}" data-ya-slow="${k}" aria-pressed="${v === k}" title="누르면 바로 1차 컷을 다시 그려요 (Claude 없이 1~2분). 그다음 스타일 입히기를 다시 해 주세요."${dis}>${l}</button>`;
           return `<div role="group" aria-label="슬로우모션" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:0 0 12px"><b style="margin-right:4px">슬로우</b>${ch('auto', '그대로')}${ch('on', '🐢 넣기')}${ch('off', '⚡ 빼기')}</div>`; };
+        // 📱 화면 틀 (실행기 api 112): 제목 띠 + 꽉 찬 영상 (레퍼런스 쇼츠) ↔ 예전 가운데 칸. 새로 스타일을 입히면 띠가 기본
+        const bandBox = () => { if (!ep || runnerApi < 112) return ''; const on = ep.band === true || (ep.band == null && !ok('aistyle')), dis = ep.running ? ' disabled' : '';
+          const ch = (k, l) => `<button type="button" class="pl-chip ${on === k ? 'on' : ''}" data-ya-band="${k ? 1 : 0}" aria-pressed="${on === k}"${dis}>${l}</button>`;
+          const mock = b => `<span aria-hidden="true" style="display:inline-block;width:27px;height:48px;border-radius:4px;background:#000;border:1px solid var(--line);position:relative;overflow:hidden;vertical-align:middle;margin-right:6px"><i style="position:absolute;left:0;right:0;top:${b ? '17%' : '24%'};bottom:${b ? 0 : '25%'};background:linear-gradient(160deg,#5b7da0,#2b3a48)"></i><i style="position:absolute;left:18%;right:18%;top:${b ? '5%' : '10%'};height:3px;background:#fff"></i><i style="position:absolute;left:22%;right:22%;top:${b ? '11%' : '16%'};height:3px;background:#ffe600"></i></span>`;
+          return `<div style="border:1px solid var(--line);border-radius:10px;padding:10px 14px;margin:0 0 12px"><b>📱 화면 틀</b> <span class="small">핸드폰 화면 기준. 제목 띠는 위 검은 칸을 제목 두 줄 자리만 남기고 그 아래를 전부 영상으로 채워요.${ok('aistyle') ? ' 바꾸면 Claude 없이 바로 다시 그려요 (1~2분).' : ''}</span>
+            <div role="group" aria-label="화면 틀" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;align-items:center">${ch(true, mock(true) + '제목 띠 + 꽉 찬 영상')}${ch(false, mock(false) + '가운데 칸 (예전)')}</div></div>`; };
         const grid = (label, list) => `<div class="pl-looks" role="radiogroup" aria-label="${esc(label)}">${list.map(lookCard).join('')}</div>`;
         const grp = (title, sub, list) => list.length ? `<h4 class="pl-lk-g">${title}${sub ? ` <span class="small">${sub}</span>` : ''}</h4>${grid(title, list)}` : '';
         const moreList = [...moreBase, ...olds, ...rest], moreOpen = RA.more || moreList.some(x => x.id === pick);
         const more = moreList.length ? `<details class="pl-peek" data-ya-lookmore${moreOpen ? ' open' : ''} style="margin-top:12px"><summary>다른 스타일 ${moreList.length}개 더 보기</summary>`
           + grp('만두귀 김대리 틀', '', moreBase) + grp('📼 예전 틀', '', olds) + grp('레퍼런스', '조회수 순', rest) + '</details>' : '';
-        return slowBox() + grp('스타일', '', main)
+        return bandBox() + slowBox() + grp('스타일', '', main)
           + grp('🔥 인기 레퍼런스', '구조만 따르고 겉은 내 틀', top)
           + more
           + ytMarkPv(pick, refLooks)
@@ -2587,6 +2702,9 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
       <p style="margin:12px 0 6px"><b>자막 모양</b> <span class="small">(만두귀 김대리 시리즈 색으로 만든 위 제목 + 아래 자막 조합. 아래 그림은 대략의 모양)</span></p>
       <div role="radiogroup" aria-label="자막 모양" style="display:flex;gap:10px;flex-wrap:wrap">${Object.entries(CAPS).map(([k, c]) => `<label style="cursor:pointer;width:118px;border:2px solid ${SO.capStyle === k ? 'var(--accent,#3b82f6)' : 'var(--line)'};border-radius:10px;padding:8px;display:flex;flex-direction:column;align-items:center;gap:6px" data-cap-card>
         <input type="radio" name="plSub_capStyle" data-pl-sub="capStyle" value="${k}" ${SO.capStyle === k ? 'checked' : ''} style="position:absolute;opacity:0">${capMock(k, c)}<span class="small" style="text-align:center;line-height:1.3">${esc(c.name)}</span></label>`).join('')}</div></div>` : '';
+    // 자막·제목 글꼴 (api 112): 고르면 아래 글씨가 그 글꼴로 보여요
+    const fontPick = runnerApi >= 112 ? `<div style="border:1px solid var(--line);border-radius:10px;padding:10px 14px;margin:0 0 10px"><b>자막 글꼴</b> <span class="small">(위 제목 + 아래 자막에 같이 써요. 줄마다 색·모양은 아래 "자막 편집기"에서 골라요)</span>
+      <div role="radiogroup" aria-label="자막 글꼴" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">${Object.entries(CAP_FONTS).map(([k, [nm]]) => `<label class="pl-chip ${(SO.capFont || '') === k ? 'on' : ''}" style="cursor:pointer;display:grid;gap:2px;padding:8px 12px"><input type="radio" name="plSub_capFont" data-pl-sub="capFont" value="${k}" ${(SO.capFont || '') === k ? 'checked' : ''} style="position:absolute;opacity:0"><span style="font-family:${capFam(k)};font-size:22px;font-weight:800;line-height:1.1;color:#fff;-webkit-text-stroke:3px #000;paint-order:stroke">물리법칙 이해함 ㄷㄷ</span><span class="small">${esc(nm)}</span></label>`).join('')}</div></div>` : '';
     const opt = (k, title, hint, lk) => `<div style="border:1px solid var(--line);border-radius:10px;padding:10px 14px;margin:0 0 10px">
       <div style="display:flex;gap:10px;align-items:baseline"><input type="checkbox" id="plSub_${k}" data-pl-sub="${k}" ${SO[k] ? 'checked' : ''} style="width:18px;height:18px;flex:none;position:relative;top:3px"><label for="plSub_${k}" style="cursor:pointer"><b>${title}</b> <span class="small">${hint}</span></label></div>
       <div role="radiogroup" aria-label="${title} 언어" style="display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 0 28px">${LANGS.map(([v, l]) => `<label class="pl-chip ${SO[lk] === v ? 'on' : ''}" style="cursor:pointer"><input type="radio" name="plSub_${lk}" data-pl-sub="${lk}" value="${v}" ${SO[lk] === v ? 'checked' : ''} style="margin-right:5px">${l}</label>`).join('')}</div></div>`;
@@ -2597,7 +2715,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
     const subForm = `${ep && !nb && runnerApi >= 21 ? `<div data-keep-id="subed-${esc(ep.ep)}" id="plSubEd" data-ep="${esc(ep.ep)}"></div>` : ''}${nbBox}<div ${nb ? 'style="opacity:.4;pointer-events:none" aria-disabled="true"' : ''}>${opt('tech', 'AI 해설 자막', '핵심 메모가 있으면 그 내용으로 처음부터 끝까지 이야기를 만들어요. 메모를 비우면 장면과 기술을 설명해요.', 'techLang')}
       ${opt('speech', '영상 음성 자막 (아래)', runnerApi >= 25 ? '자동. 맥에서 Whisper 가 영상 소리를 직접 받아 적어요 (한국어·영어 영상, 내 파일도). 말이 거의 없으면 AI 해설로 채워요. 처음 한 번은 Whisper 설치·모델(약 1GB) 받느라 몇 분 더 걸려요.' : '자동. 영상 속 말(중계·인터뷰)을 그대로, 말하는 시각에 맞춰요. 유튜브 자막이 있는 영상만 돼요.', 'speechLang')}
       ${runnerApi >= 25 ? `<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:-4px 0 12px 14px"><span class="small">영상 속 말 언어</span><select class="pl-input" style="width:auto" data-pl-sub="srcLang" aria-label="영상 속 말 언어">${(runnerApi >= 26 ? [['', '자동 (제목 글자로 짐작)'], ['english', '영어'], ['russian', '러시아어'], ['kazakh', '카자흐어'], ['japanese', '일본어'], ['turkish', '튀르키예어'], ['persian', '페르시아어 (이란)'], ['mongolian', '몽골어'], ['georgian', '조지아어'], ['azerbaijani', '아제르바이잔어'], ['ukrainian', '우크라이나어'], ['spanish', '스페인어'], ['french', '프랑스어'], ['hindi', '힌디어'], ['arabic', '아랍어'], ['chinese', '중국어'], ['korean', '한국어']] : [['', '자동 (제목 보고)'], ['korean', '한국어'], ['english', '영어']]).map(([v, l]) => `<option value="${v}" ${SO.srcLang === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div>` : ''}
-      </div>${capPick}
+      </div>${capPick}${fontPick}
       <p class="small">둘 다 켜면 메모 해설이 먼저 나오고 빈 구간에 영상 속 말이 들어가요. 메모가 없으면 영상 속 말을 우선해요. "한국어 + 영어"는 큰 한국어 아래 작은 영어 줄로 나와요. 자막이 필요 없으면 아래 "자막 없이 다음 단계로".</p>
       ${!subDone && !subSkip ? '<p><button type="button" class="pl-link" data-pl-subskip>자막 없이 다음 단계로 →</button></p>' : ''}`;
     // 핵심 메모: 강조할 포인트 + 내가 아는 정보 → 위 제목·자막·설명란이 먼저 따라요 (실행기 api 67, idea.ytKeyMemo · 자막·업로드 칸이 같은 메모)
@@ -2617,8 +2735,8 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
     const fxDone = subDone || subSkip || ok('aibrand');
     // ⑦ 사진·밈: 사진·짤·밈(GIF·영상)을 자막 줄에 맞춰 띄우기 (실행기 api 85·86). 최종 효과와 같은 편집기·같은 저장, 이 칸은 사진·밈만
     const cPic = card(6, {
-      body: () => fxDone && sport ? (runnerApi >= 85 ? '<div class="mk" id="plMk" data-mode="hl" data-only="pic" data-keep-id="mk-pic"></div>' : '<p class="small">맥 실행기를 업데이트하면 사진·밈을 넣을 수 있어요 (위 "실행기 업데이트" 버튼).</p>') : '',
-      desc: !fxDone ? '자막까지 끝나면 열려요.' : !sport ? '이 스타일에는 사진·밈을 넣을 수 없어요. 다음 단계로 넘어가세요.' : '선수 사진·기사 캡처·리액션 짤(GIF·mp4)을 올리고, 자막 줄을 눌러 그 말이 나오는 동안 띄워요. 안 넣어도 돼요 — 그냥 다음 단계로 넘어가세요.',
+      body: () => fxDone && sport ? (runnerApi >= 85 ? '<div class="mk" id="plMk" data-mode="hl" data-only="pic" data-keep-id="mk-pic"></div>' + (runnerApi >= 112 && ep ? `<div id="plSfx" data-keep-id="sfx-${esc(ep.ep)}" data-ep="${esc(ep.ep)}"></div>` : '') : '<p class="small">맥 실행기를 업데이트하면 사진·밈을 넣을 수 있어요 (위 "실행기 업데이트" 버튼).</p>') : '',
+      desc: !fxDone ? '자막까지 끝나면 열려요.' : !sport ? '이 스타일에는 사진·밈을 넣을 수 없어요. 다음 단계로 넘어가세요.' : '선수 사진·기사 캡처·리액션 짤(GIF·mp4)을 올리고, 자막 줄을 눌러 그 말이 나오는 동안 띄워요. 아래 🔊 효과음에서 원하는 순간에 소리도 꽂아요. 안 넣어도 돼요 — 그냥 다음 단계로 넘어가세요.',
       hideBtn: () => true,
       disabled: () => off || !fxDone,
       isDone: () => fxDone,
@@ -2814,7 +2932,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
       if (AI_CH[ytCh(i)]) {   // AI 작업판 9칸
         const subOk = ok('aisubs') || !!(db.ytSubSkip || {})[ep.ep] || ok('aibrand');
         const af = [true, ok('aidraft') || ok('aicut'), ok('aicut'), ok('aicut') && aiLookOk(ep.look), ok('aistyle'), ok('aistyle'), subOk, subOk, subOk, ok('aibrand'), ok('aithumb'), ok('aibrand') && ok('aithumb')], an = af.filter(Boolean).length, ak = af.findIndex(x => !x);
-        const AN = ['원본 링크', '가안', '1차 컷', '스타일 선택', '스타일 입히기', '동그라미 고치기', '자막', '사진·밈', '최종 효과', '인트로·아웃트로', '썸네일', '다운로드'], ab = [];
+        const AN = ['원본 링크', '가안', '1차 컷', '스타일 선택', '스타일 입히기', '동그라미 고치기', '자막', '사진·밈·효과음', '최종 효과', '인트로·아웃트로', '썸네일', '다운로드'], ab = [];
         if (ep.running) ab.push('<i class="b run">실행 중</i>');
         if ((ep.steps || []).some(x => ['research', 'download', 'aicut', 'aistyle', 'aibrand', 'aithumb'].includes(x.id) && x.status === 'failed')) ab.push('<i class="b fail">실패</i>');
         return `${an}/${af.length} 단계 · ${esc(ak < 0 ? '끝' : AN[ak])}${ab.length ? `<span class="pl-wbs">${ab.join('')}</span>` : ''}`;
@@ -3223,7 +3341,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
   window.ytGoScript = function () { const { steps } = evalSteps('youtube'), k = steps.findIndex(x => x.id === 'g-voice'); if (k >= 0) { T.view.youtube = k; repaint('youtube', true); } };
   window.ytRepaint = function () { repaint('youtube'); };
   function afterPaint(c) {
-    if (c === 'youtube') { ytDeskRefresh(); setTimeout(ytPrevSync, 0); setTimeout(ytUpTextHydrate, 0); setTimeout(ytSubEdMount, 0); setTimeout(ytThPrevMount, 0); setTimeout(ytBrPrevMount, 0); setTimeout(ytDraftMount, 0); setTimeout(ytCutEdMount, 0); setTimeout(ytStPrevMount, 0); setTimeout(ytMkMount, 0); }
+    if (c === 'youtube') { ytDeskRefresh(); setTimeout(ytPrevSync, 0); setTimeout(ytUpTextHydrate, 0); setTimeout(ytSubEdMount, 0); setTimeout(ytThPrevMount, 0); setTimeout(ytBrPrevMount, 0); setTimeout(ytDraftMount, 0); setTimeout(ytCutEdMount, 0); setTimeout(ytSfxMount, 0); setTimeout(ytStPrevMount, 0); setTimeout(ytMkMount, 0); }
     if (window.CodexImg) setTimeout(() => CodexImg.hydrate(), 0);
     if (c === 'insta') setTimeout(() => window.InstaToon && window.InstaToon.hydrateArt(), 0);
     if (c === 'youtube' && T.logOpen) { const el = document.getElementById('plLog'), ep = ytItem().ep; if (el && ep) runnerFetch(`/log?ep=${encodeURIComponent(ep.ep)}&step=${T.logOpen}&tail=6000`).then(t => { el.textContent = t || '(로그 없음)'; el.scrollTop = el.scrollHeight; }).catch(e => { el.textContent = '로그를 못 읽었어요: ' + e.message; }); }
@@ -3369,6 +3487,9 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
     if (t.dataset.yaVtype) { const { it } = ctx(); ytPipe.vtype = t.dataset.yaVtype; ytPipe.vtypeIdea = it.idea ? it.idea.id : ''; repaint('youtube', true); return; }
     if (t.dataset.yaTarget != null) { const { it } = ctx(); ytPipe.target = +t.dataset.yaTarget || 0; ytPipe.targetIdea = it.idea ? it.idea.id : ''; repaint('youtube', true); return; }
     if (t.dataset.plHlurl != null) { if (typeof window.ytHighlightSetUrl === 'function') window.ytHighlightSetUrl(t.dataset.plHlurl); return; }
+    if (t.dataset.yaBand) { const ep = ctx().it.ep; if (!ep) return; t.disabled = true;
+      runnerFetch('/band', { ep: ep.ep, band: t.dataset.yaBand === '1' }).then(r => { toast((r.band ? '제목 띠 + 꽉 찬 영상으로 바꿔요.' : '가운데 칸 틀로 바꿔요.') + (r.restyle ? ' Claude 없이 바로 다시 그려요 (1~2분).' : ' 스타일을 입힐 때 이 틀로 그려요.'));
+        return (r.restyle ? runnerFetch('/run', { ep: ep.ep, steps: ['aistyle'], marks: { edits: [] } }) : Promise.resolve()).then(() => runnerRefresh()); }).catch(err => { t.disabled = false; toast(err.message); }); return; }
     if (t.dataset.yaSlow) { const ep = ctx().it.ep; if (!ep) return; t.disabled = true; runnerFetch('/slow', { ep: ep.ep, slow: t.dataset.yaSlow }).then(r => { const now = r.reset && runnerApi >= 81; toast(!r.reset ? '그대로예요.' : (r.slow === 'off' ? '슬로우를 빼요.' : r.slow === 'on' ? '슬로우를 넣어요.' : '1차 컷 그대로 돌려요.') + (now ? ' 1차 컷을 바로 다시 그려요 (Claude 없이, 1~2분).' : ' 스타일 입히기를 다시 하면 반영돼요.')); return (now ? runnerFetch('/run', { ep: ep.ep, steps: ['aicut'], slowOnly: true }) : Promise.resolve()).then(() => runnerRefresh()); }).catch(err => { t.disabled = false; toast(err.message); }); return; }
     if (t.dataset.yaLookpick) { const { it } = ctx(); ytPipe.look = t.dataset.yaLookpick; ytPipe.lookIdea = it.idea ? it.idea.id : ''; if (isRef(ytPipe.look) && (RA.st[ytPipe.look.slice(4)] || {}).status === 'done') RA.open = ytPipe.look.slice(4); repaint('youtube', true); return; }
     if (t.dataset.yaRefopen) { RA.open = RA.open === t.dataset.yaRefopen ? '' : t.dataset.yaRefopen; repaint('youtube', true); return; }

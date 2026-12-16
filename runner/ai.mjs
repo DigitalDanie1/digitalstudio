@@ -281,7 +281,7 @@ const REF_FX = { 'yt-mat': 'label, badge, ring', 'yt-top5': 'ring', 'yt-post': '
 const styleOf = E => { const rs = isRefLook(E.s.look) && E.s.refStyle && E.s.refStyle.look === E.s.look ? E.s.refStyle : null;
   // 레퍼런스는 구조(컷 리듬·후크·자막 방식)만 따르고 겉(색·글꼴·틀)은 MAT STORY 브랜드 틀 그대로 (skin 이 있는 레슬링 틀)
   // 단 경기 화면은 늘 컬러 (바탕이 BREAKDOWN 이어도 흑백을 물려받지 않음, 레퍼런스 영상은 컬러)
-  const rb = rs && AI_STYLES[rs.base], st = rs ? { ...rb, ...rs.over, ...(rb && rb.skin ? { yellow: rb.yellow, red: rb.red } : {}), gray: false } : AI_STYLES[E.s.look || ''] || AI_STYLES[CH_STYLE[E.s.channel] || 'yt-mat']; const v = st.kind === 'sport' && VTYPES[E.s.vtype]; return v ? { ...st, ...v } : st; };
+  const rb = rs && AI_STYLES[rs.base], st = rs ? { ...rb, ...rs.over, ...(rb && rb.skin ? { yellow: rb.yellow, red: rb.red } : {}), gray: false } : AI_STYLES[E.s.look || ''] || AI_STYLES[CH_STYLE[E.s.channel] || 'yt-mat']; const v = st.kind === 'sport' && VTYPES[E.s.vtype], s2 = v ? { ...st, ...v } : st; return E.s.band === true && bandable(s2) ? { ...s2, band: true } : s2; };
 
 // 원본 여러 개를 한 영상으로 이어 붙인 합본의 구간 설명 (Claude 프롬프트의 "원본 제목"으로 들어가요)
 export const partsTitle = parts => `원본 ${parts.length}개 합본 — ` + parts.map((p, i) => `[${Math.round(p.offset)}~${Math.round(p.offset + p.dur)}초] 원본${i + 1} "${p.title || ''}" (${p.channel || ''})`).join(' / ');
@@ -1152,8 +1152,12 @@ export const CAP_Y_FULL = 1330;
 const MASCOT = { w: 270, x: W - 270 - 22, y: 1362, rise: 150 };   // 오른쪽 아래 채널 마스코트(+@핸들 띠) 자리 (mat 틀)
 // note = REACTS 노트 (post 틀의 레슬링 브랜드판): 크림 줄노트 위에 양옆 60px 여백을 둔 영상 카드 (vx·vw)
 const LAY = { mat: { vy: VY, vh: VH, bg: 'black' }, full: { vy: 0, vh: H, bg: 'black' }, rank: { vy: 430, vh: 608, bg: 'blur' }, post: { vy: 500, vh: 866, bg: 'white' },
-  note: { vy: 540, vh: 800, vx: 60, vw: 960, bg: 'cream', key: 'note' } };
-const layOf = st => st.skin === 'reacts' ? LAY.note : LAY[st.lay] || LAY.mat;
+  note: { vy: 540, vh: 800, vx: 60, vw: 960, bg: 'cream', key: 'note' },
+  // band = 제목 띠 + 꽉 찬 영상 (api 112, 레퍼런스 쇼츠 qJexHDcgxM8): 위 검은 띠는 제목 두 줄 자리만, 그 아래는 화면 끝까지 영상
+  band: { vy: 330, vh: 1590, bg: 'black', key: 'band' } };
+export const BAND_TY = [180, 272];   // 띠 안 제목 두 줄 가운데 y
+const bandable = st => st.skin !== 'reacts' && (!st.lay || st.lay === 'mat' || st.lay === 'full');
+const layOf = st => st.skin === 'reacts' ? LAY.note : st.band && bandable(st) ? LAY.band : LAY[st.lay] || LAY.mat;
 // 다른 틀의 1차 컷 파일 (틀마다 따로 그려 둬요)
 const layBase = st => { const L = layOf(st); return L === LAY.mat ? '편집/AI1차컷.mp4' : `편집/AI1차컷_${L.key || st.lay}.mp4`; };
 // 슬로우 넣기/빼기 (스타일 선택 단계 스위치, E.s.slow = auto | on | off). Claude 가 짠 원래 컷(cuts0)은 남겨 두고 거기서 다시 만들어요
@@ -1454,6 +1458,7 @@ export function applyMarks(fx, edits, d) {
 // 내가 스타일 단계에서 적은 위 제목 두 줄 (빈 줄은 Claude 것 그대로)
 const myTitle = (E, frame) => { const t = E.s.titleText || {}; return { ...(frame || {}), ...(t.l1 ? { l1: t.l1 } : {}), ...(t.l2 ? { l2: t.l2 } : {}) }; };
 async function aistyle(E, ctx) {
+  if (E.s.band === undefined && !E.s.subCleanOnly && !E.s.marksOnly && !E.s.titleOnly) E.s.band = true;   // 제목 띠 + 꽉 찬 영상이 새 기본 (api 112, 작업판에서 끌 수 있어요)
   if (E.s.subCleanOnly) {   // 원본 박힌 자막만 자연스럽게 없애고 다시 그리기 (Claude 없이)
     E.s.subCleanOnly = false;
     const prog = progOf(E, 'aistyle', [['render', '원본 자막 자연스럽게 없애고 다시 그리기'], ['done', '끝']]);
@@ -1590,7 +1595,7 @@ async function aisubs(E, ctx) {
   const o = { en: true, ko: true, ai: true, mine: [], ...(E.s.subsOpt || {}) };
   if (o.nobottom) {   // 하단 자막 안 함: 위 고정 제목만 그리고 아래 자막 자리는 비워요 (캡컷에서 직접 넣어요)
     const prog = progOf(E, 'aisubs', [['render', '위 제목만 그리기 (하단 비움)'], ['done', '끝']]);
-    const j = { frame: topOf(base, o), capStyle: CAP_STYLES[o.capStyle] ? o.capStyle : 'mat', fx: base.fx, credits: base.credits, captions: [], mine: [] };
+    const j = { frame: topOf(base, o), capStyle: CAP_STYLES[o.capStyle] ? o.capStyle : 'mat', capFont: CAP_FONTS[o.capFont] ? o.capFont : '', fx: base.fx, credits: base.credits, captions: [], mine: [] };
     if (base.ranks) j.ranks = base.ranks; if (base.note) j.note = base.note; if (base.player) j.player = base.player; if (base.moves) j.moves = base.moves;
     writeJson(E.p('편집/AI자막.json'), { opt: { en: false, ko: false, ai: false, nobottom: true }, speech: [], ai: [], mine: [] });
     if (E.s.steps.aibrand) E.s.steps.aibrand = { status: 'todo' };
@@ -1605,11 +1610,13 @@ async function aisubs(E, ctx) {
     const prog = progOf(E, 'aisubs', [['render', '내가 고친 자막 입혀 그리기'], ['done', '끝']]), d = plan.duration;
     if (o.edit.some(r => (r.ko || r.en) && (r.s >= d || r.e > d + 0.001))) throw new StepError(`영상 길이(${d}초)를 넘는 자막이 있어요. 자막 편집기에서 영상 길이에 맞춘 뒤 다시 그려 주세요.`);
     const rows = o.edit.filter(r => r.e > r.s && (r.ko || r.en)).sort((a, b) => a.s - b.s);
-    const speech = rows.filter(r => r.kind === 'sp').map(r => ({ s: r.s, e: r.e, en: r.en || '', ko: r.ko || '' }));
-    const ai = rows.filter(r => r.kind === 'ai').map(r => [r.s, r.e, r.ko || r.en]);
-    const mine = rows.filter(r => r.kind === 'my').map(r => [r.s, r.e, r.ko || r.en]);
-    const caps = [...speech.map(x => [x.s, x.e, x.ko || x.en, x.ko && x.en ? x.en : '']), ...ai.map(q => [q[0], q[1], q[2], q[3] || ''])].sort((a, b) => a[0] - b[0]);
-    const j = { frame: topOf(base, o), capStyle: CAP_STYLES[o.capStyle] ? o.capStyle : 'mat', fx: base.fx, credits: base.credits, captions: caps, mine };
+    // 모양·자리를 고른 줄(look·pos)은 그 값도 같이 (내 자막도 모양을 고르면 아래 자막 줄로 그려요)
+    const lk = r => { const m = capMeta(r); return m ? { look: m.look, pos: m.pos } : {}; };
+    const speech = rows.filter(r => r.kind === 'sp').map(r => ({ s: r.s, e: r.e, en: r.en || '', ko: r.ko || '', ...lk(r) }));
+    const ai = rows.filter(r => r.kind === 'ai' || (r.kind === 'my' && capMeta(r))).map(r => { const m = capMeta(r); return m ? [r.s, r.e, r.ko || r.en, '', m] : [r.s, r.e, r.ko || r.en]; });
+    const mine = rows.filter(r => r.kind === 'my' && !capMeta(r)).map(r => [r.s, r.e, r.ko || r.en]);
+    const caps = [...speech.map(x => [x.s, x.e, x.ko || x.en, x.ko && x.en ? x.en : '', capMeta(x)]), ...ai.map(q => [q[0], q[1], q[2], q[3] || '', q[4] || null])].sort((a, b) => a[0] - b[0]);
+    const j = { frame: topOf(base, o), capStyle: CAP_STYLES[o.capStyle] ? o.capStyle : 'mat', capFont: CAP_FONTS[o.capFont] ? o.capFont : '', fx: base.fx, credits: base.credits, captions: caps, mine };
     if (base.ranks) j.ranks = base.ranks; if (base.note) j.note = base.note; if (base.player) j.player = base.player; if (base.moves) j.moves = base.moves;
     writeJson(E.p('편집/AI자막.json'), { opt: { en: o.en, ko: o.ko, ai: o.ai }, speech, ai, mine, edited: true });
     if (E.s.steps.aibrand) E.s.steps.aibrand = { status: 'todo' };
@@ -1706,7 +1713,7 @@ JSON 하나만 답해라: {"captions":[[시작,끝,"${aiLang === 'en' ? '영어'
   // 3) 하나로: [시작, 끝, 큰 글(한국어 또는 영어), 작은 영어 줄]
   const caps = [...speech.filter(x => x.ko || x.en).map(x => [x.s, x.e, x.ko || x.en, x.ko && x.en ? x.en : '']), ...ai.map(q => [q[0], q[1], q[2], q[3] || ''])].sort((a, b) => a[0] - b[0]);
   for (const [k, c] of caps.entries()) { const nx = caps[k + 1]; if (c[1] - c[0] < 1.2) c[1] = r1(Math.min(c[0] + 1.2, nx ? nx[0] : c[0] + 1.2)); }
-  const j = { frame: topOf(base, o), capStyle: CAP_STYLES[o.capStyle] ? o.capStyle : 'mat', fx: base.fx, credits: base.credits, captions: caps, mine: o.mine.filter(m => m[0] < d) };
+  const j = { frame: topOf(base, o), capStyle: CAP_STYLES[o.capStyle] ? o.capStyle : 'mat', capFont: CAP_FONTS[o.capFont] ? o.capFont : '', fx: base.fx, credits: base.credits, captions: caps, mine: o.mine.filter(m => m[0] < d) };
   if (base.ranks) j.ranks = base.ranks; if (base.note) j.note = base.note; if (base.player) j.player = base.player; if (base.moves) j.moves = base.moves;
   writeJson(E.p('편집/AI자막.json'), { opt: { en: o.en, ko: o.ko, ai: o.ai, aiLang, lang }, speech, ai, mine: j.mine });
   if (E.s.steps.aibrand) E.s.steps.aibrand = { status: 'todo' };
@@ -1729,6 +1736,25 @@ export const CAP_STYLES = {
   noway: { name: 'NO WAY · 흰·노랑 제목 / 크고 굵은 흰 자막 + 노란 강조', top: 'black', l1: { c: 'FFFFFF', acc: 'FFD600' }, l2: { c: 'FFD600', acc: 'FFFFFF' }, cap: { c: 'FFFFFF', outline: '000000', size: 84, acc: 'FFD600' } },
   reacts: { name: 'REACTS · 크림 제목 + 파란 띠 / 크림 상자 자막', top: 'black', l1: { c: 'F3EAD6', acc: '2F6BFF' }, l2: { c: 'FFFFFF', box: '2F6BFF' }, cap: { c: '0B0B0C', box: 'F3EAD6', size: 60, acc: '2F6BFF' } },
 };
+// 자막 글꼴 (api 112): 맥에 깔린 한글 글꼴만 (libass 가 찾아요). 제목·자막에 같이 써요
+export const CAP_FONTS = {
+  '': { name: '산돌고딕 (기본)', family: '' },
+  dohyeon: { name: '배민 도현 (굵고 각진)', family: 'BM Dohyeon' },
+  gmarket: { name: 'G마켓 산스 (깔끔 굵게)', family: 'Gmarket Sans TTF Bold' },
+  nanum: { name: '나눔고딕 ExtraBold', family: 'NanumGothic ExtraBold' },
+  kirang: { name: '기랑해랑 (손글씨 장난)', family: 'BM Kirang Haerang' },
+  yeonsung: { name: '연성 (손글씨 붓펜)', family: 'BM Yeonsung' },
+  pen: { name: '나눔 손글씨 펜', family: 'Nanum Pen Script' },
+};
+// 자막 줄마다 모양 (레퍼런스 쇼츠: 설명 = 흰 글씨 굵은 테두리 · 반전 = 빨강 글씨 검은 상자 · 펀치 = 노랑 · 반응 = 빨강 크게 "???")
+export const CAP_LOOKS = {
+  desc: { name: '설명 · 흰 글씨 굵은 테두리', style: 'LkDesc', acc: '&H0000E6FF&' },
+  twist: { name: '반전 · 빨강 글씨 검은 상자', style: 'LkTwist', acc: '&H00FFFFFF&' },
+  punch: { name: '펀치 · 노랑 글씨', style: 'LkPunch', acc: '&H00FFFFFF&' },
+  react: { name: '반응 · 빨강 크게 (??? !!!)', style: 'LkReact', acc: '&H0000E6FF&' },
+};
+export const CAP_POS = ['', 'mid', 'top'];   // 아래(틀 기본) · 가운데 · 위 (영상 칸 안)
+const capMeta = r => { const look = CAP_LOOKS[r && r.look] ? r.look : '', pos = CAP_POS.includes(r && r.pos) ? r.pos : ''; return look || pos ? { look, pos } : null; };
 const capQ = (cs, t) => cs?.cap?.q ? cs.cap.q + t + cs.cap.q : t;
 
 // ---------- 그리기 (ASS) ----------
@@ -1880,7 +1906,7 @@ function capBand(add, a, b, t, en, yB, red, hi) {
   add(a, b, 2, 'CapBg', `{\\an7\\pos(0,0)\\1c${red}\\bord0\\shad0\\fad(80,0)\\p1}m ${x0} ${y0} l ${x0 + 12} ${y0} ${x0 + 12} ${y1} ${x0} ${y1}{\\p0}`);
   add(a, b, 3, 'CapB', `{\\an2\\pos(540,${yB})${ko ? '' : '\\fs54'}}${hi(wrapMain(t), '&H00FFFFFF&', red)}${en ? `\\N{\\fs40\\c&HDCDCDC&}${wrapEn(en)}` : ''}`);
 }
-export function buildAss(fin, plan, st, src) {
+function buildAssCore(fin, plan, st, src) {
   if (st.lay && st.lay !== 'mat') {   // 다른 틀: 아래 자막 색·박스·따옴표만 고른 모양으로
     const c2 = CAP_STYLES[fin.capStyle] && fin.capStyle !== 'mat' ? CAP_STYLES[fin.capStyle] : null;
     const ass = buildAssLay(c2 ? { ...fin, capOver: c2, captions: (fin.captions || []).map(q => [q[0], q[1], capQ(c2, q[2]), q[3]]) } : fin, plan, st, src || { w: 1920, h: 1080, cb: 0 });
@@ -1890,23 +1916,26 @@ export function buildAss(fin, plan, st, src) {
   }
   const cs = CAP_STYLES[fin.capStyle] && fin.capStyle !== 'mat' ? CAP_STYLES[fin.capStyle] : null;
   const Y = bgr(st.yellow), R = bgr(st.red), capC = cs ? bgr(cs.cap.c) : '&H00FFFFFF&', capA = cs && cs.cap.acc ? bgr(cs.cap.acc) : Y, hi = (s, base = capC, acc = capA) => esc(s).replace(/\[\[(.+?)\]\]/g, `{\\c${acc}}$1{\\c${base}}`);
-  const end = plan.duration, ev = [], mxy = vxy(src || { w: 1920, h: 1080, cb: 0 }, LAY.mat, plan);
+  const LM = st.band ? LAY.band : LAY.mat, TY = st.band ? BAND_TY : [262, 354];   // 띠 틀: 제목은 띠 안, 나머지는 영상 칸 기준
+  const end = plan.duration, ev = [], mxy = vxy(src || { w: 1920, h: 1080, cb: 0 }, LM, plan);
   const add = (a, b, layer, style, text) => ev.push(`Dialogue: ${layer},${ts(a)},${ts(b)},${style},,0,0,0,,${text}`);
   // BREAKDOWN 필름룸 (yt-mat 기본): 빨간 꼬리표 + 왼쪽 정렬 굵은 제목(강조어 빨강) + 작은 회색 둘째 줄 + 슬로우 단계 번호 + 검은 띠 자막(빨간 막대)
   const bd = st.skin === 'breakdown', RD = bgr(BRAND_C.breakdown), Wh = '&H00FFFFFF&';
   if (bd) {
-    add(0, end, 6, 'Tag', `{\\an7\\pos(60,92)\\fnImpact}BREAKDOWN${st.serNo ? ' #' + st.serNo : ''}`);
-    let k = 0; for (const c of plan.cuts) if ((+c.speed || 1) < 1 && c.out) add(c.out[0], c.out[1], 6, 'Step', `{\\an7\\pos(0,${VY})\\fnImpact\\fad(120,0)}${String(++k).padStart(2, '0')}`);
+    add(0, end, 6, 'Tag', `{\\an7\\pos(60,${st.band ? LM.vy + 24 : 92})\\fnImpact}BREAKDOWN${st.serNo ? ' #' + st.serNo : ''}`);
+    let k = 0; for (const c of plan.cuts) if ((+c.speed || 1) < 1 && c.out) add(c.out[0], c.out[1], 6, 'Step', `{\\an7\\pos(0,${LM.vy + (st.band ? 90 : 0)})\\fnImpact\\fad(120,0)}${String(++k).padStart(2, '0')}`);
   }
   if (!cs && bd) {
-    add(0, end, 5, 'Title', `{\\an4\\pos(60,262)\\fnImpact\\fs92\\c${Wh}}${hi(fin.frame?.l1, Wh, RD)}`);
-    add(0, end, 5, 'Title', `{\\an4\\pos(62,372)\\fs50\\c&H00C4C4C4&}${hi(fin.frame?.l2, '&H00C4C4C4&', RD)}`);
+    add(0, end, 5, 'Title', `{\\an4\\pos(60,${st.band ? TY[0] - 6 : 262})\\fnImpact\\fs${st.band ? 84 : 92}\\c${Wh}}${hi(fin.frame?.l1, Wh, RD)}`);
+    add(0, end, 5, 'Title', `{\\an4\\pos(62,${st.band ? TY[1] + 4 : 372})\\fs50\\c&H00C4C4C4&}${hi(fin.frame?.l2, '&H00C4C4C4&', RD)}`);
   } else if (!cs) {
-    add(0, end, 5, 'Title', `{\\an5\\pos(540,262)\\c${Y}}${hi(fin.frame?.l1, Y, '&H00FFFFFF&')}`);
-    add(0, end, 5, 'Title', `{\\an5\\pos(540,354)\\c${R}}${hi(fin.frame?.l2, R, Y)}`);
+    // 띠 틀: 레퍼런스처럼 첫 줄 흰색 + 둘째 줄 노랑 (강조어는 서로 반대 색)
+    const [c1, c2, a1, a2] = st.band ? ['&H00FFFFFF&', '&H0000E6FF&', '&H0000E6FF&', '&H00FFFFFF&'] : [Y, R, '&H00FFFFFF&', Y];
+    add(0, end, 5, 'Title', `{\\an5\\pos(540,${TY[0]})\\c${c1}${st.band ? '\\fs88' : ''}}${hi(fin.frame?.l1, c1, a1)}`);
+    add(0, end, 5, 'Title', `{\\an5\\pos(540,${TY[1]})\\c${c2}${st.band ? '\\fs88' : ''}}${hi(fin.frame?.l2, c2, a2)}`);
   } else if (!cs.noTitle) {
-    if (fin.frame?.l1) add(0, end, 5, cs.l1.box ? 'T1' : 'Title', `{\\an5\\pos(540,262)}${hi(fin.frame.l1, bgr(cs.l1.c), bgr(cs.l1.acc || 'FFD400'))}`);
-    if (fin.frame?.l2) add(0, end, 5, cs.l2.box ? 'T2' : 'Title2', `{\\an5\\pos(540,${cs.l2.box ? 364 : 354})}${hi(fin.frame.l2, bgr(cs.l2.c), bgr(cs.l2.acc || 'FFD400'))}`);
+    if (fin.frame?.l1) add(0, end, 5, cs.l1.box ? 'T1' : 'Title', `{\\an5\\pos(540,${TY[0]})}${hi(fin.frame.l1, bgr(cs.l1.c), bgr(cs.l1.acc || 'FFD400'))}`);
+    if (fin.frame?.l2) add(0, end, 5, cs.l2.box ? 'T2' : 'Title2', `{\\an5\\pos(540,${TY[1] + (cs.l2.box ? 10 : 0)})}${hi(fin.frame.l2, bgr(cs.l2.c), bgr(cs.l2.acc || 'FFD400'))}`);
   }
   if (st.watermark) add(0, end, 4, 'Mark', `{\\an3\\pos(1050,1424)}${st.watermark[0]} {\\c${Y}}${st.watermark[1]}`);
   for (const [a, b, t] of fin.credits || []) add(a, b, 4, 'Credit', `{\\an8\\pos(540,1466)}영상: ${esc(t)}`);
@@ -1914,18 +1943,18 @@ export function buildAss(fin, plan, st, src) {
     if (bd && !cs) { capBand(add, a, b, t, en, 1345, RD, hi); continue; }
     add(a, b, 3, 'Cap', `{\\an2\\pos(540,1345)}${cs ? (latin(t) && `{\\fs${Math.round(cs.cap.size * 0.75)}}`) : latin(t)}${hi(capQ(cs, wrapMain(t)))}${enTail(en)}`);
   }
-  mineEv(fin, add, VY + 40);
+  mineEv(fin, add, LM.vy + 40);
   for (const [a, b, f] of (fin.fx || []).filter(x => x && x[2] && x[2].type !== 'pop')) {
-    if (f.type === 'label') { const ly = bd ? 585 : 505; add(a, b, 6, 'Label', `{\\an7\\pos(44,${ly})}${esc(f.k)}`); if (f.s) add(a, b, 6, 'Sub', `{\\an7\\pos(44,${ly + 93})}${esc(f.s)}`); }
+    if (f.type === 'label') { const ly = LM.vy + (bd ? 115 : 35); add(a, b, 6, 'Label', `{\\an7\\pos(44,${ly})}${esc(f.k)}`); if (f.s) add(a, b, 6, 'Sub', `{\\an7\\pos(44,${ly + 93})}${esc(f.s)}`); }
     else if (f.type === 'pop') {
       const y = +f.y || 660;
       add(a, b, 7, 'Pop', `{\\an8\\pos(540,${y})\\frz6\\fscx130\\fscy130\\t(0,160,\\fscx100\\fscy100)\\c${Y}}${esc(f.text)}`);
       if (f.sub) add(a, b, 7, 'PopSub', `{\\an8\\pos(540,${y + 215})\\frz6}${esc(f.sub)}`);
-    } else if (f.type === 'badge') add(a, b, 6, 'Badge', `{\\an9\\pos(1040,500)}${esc(f.text)}`);
-    else if (f.type === 'ring') { const [X, Yp] = ringAt(f, mxy, a); markDraw(add, a, b, f, X, Yp, LAY.mat, st.ring ? bgr(st.ring) : Y, !!st.glow); }
+    } else if (f.type === 'badge') add(a, b, 6, 'Badge', `{\\an9\\pos(1040,${LM.vy + 30})}${esc(f.text)}`);
+    else if (f.type === 'ring') { const [X, Yp] = ringAt(f, mxy, a); markDraw(add, a, b, f, X, Yp, LM, st.ring ? bgr(st.ring) : Y, !!st.glow); }
   }
   if (!(fin.fx || []).some(([, , f]) => f.type === 'badge'))   // 슬로우 컷에는 SLOW 배지 자동
-    for (const c of plan.cuts) if ((+c.speed || 1) < 1) add(c.out[0], c.out[1], 6, 'Badge', `{\\an9\\pos(1040,500)${bd ? '\\fnImpact' : ''}}SLOW ${+(+c.speed).toFixed(2)}x`);
+    for (const c of plan.cuts) if ((+c.speed || 1) < 1) add(c.out[0], c.out[1], 6, 'Badge', `{\\an9\\pos(1040,${LM.vy + 30})${bd ? '\\fnImpact' : ''}}SLOW ${+(+c.speed).toFixed(2)}x`);
   const S = (n, size, col, outline, border = 1, back = '&H00000000&') => `Style: ${n},${FONT},${size},${col},&H000000FF&,${border === 3 ? back : '&H00000000&'},${back},-1,0,0,0,100,100,0,0,${border},${outline},0,5,0,0,0,1`;
   return `[Script Info]\nScriptType: v4.00+\nPlayResX: ${W}\nPlayResY: ${H}\nWrapStyle: 2\nScaledBorderAndShadow: yes\n\n[V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
@@ -1939,17 +1968,39 @@ ${ev.join('\n')}
 `;
 }
 
+// 그리기 바깥 틀: 모양·자리를 고른 자막 줄은 여기서 따로 그리고(LkDesc 등), 자막·제목 글꼴을 바꿔요
+export function buildAss(fin, plan, st, src) {
+  const caps = fin.captions || [], isL = c => !!(c && c[4] && (CAP_LOOKS[c[4].look] || c[4].pos));
+  const looked = caps.filter(isL);
+  let ass = buildAssCore(looked.length ? { ...fin, captions: caps.filter(c => !isL(c)) } : fin, plan, st, src);
+  const L = layOf(st), mat = !st.lay || st.lay === 'mat';
+  const yBot = mat ? 1345 : st.lay === 'full' ? (st.explain ? 1560 : CAP_Y_FULL) : L.vy + L.vh - 30;
+  const Y = bgr(st.yellow || 'FFD600'), ev = [];
+  for (const [a, b, t, en, m] of looked) {
+    const lk = CAP_LOOKS[m.look], an = m.pos === 'mid' ? 5 : m.pos === 'top' ? 8 : 2, y = m.pos === 'mid' ? Math.round(L.vy + L.vh * 0.55) : m.pos === 'top' ? L.vy + 150 : yBot;
+    const txt = esc(wrapMain(t)).replace(/\[\[(.+?)\]\]/g, `{\\c${lk ? lk.acc : Y}}$1{\\r}`), pop = m.look === 'react' ? '\\frz-6\\fscx140\\fscy140\\t(0,150,\\fscx100\\fscy100)' : lk ? '\\fscx110\\fscy110\\t(0,110,\\fscx100\\fscy100)' : '';
+    ev.push(`Dialogue: 3,${ts(a)},${ts(b)},${lk ? lk.style : 'Cap'},,0,0,0,,{\\an${an}\\pos(540,${y})${pop}}${m.look === 'react' ? '' : latin(t)}${txt}${enTail(en)}`);   // 반응(??? !!!)은 영어 줄여 쓰기 없이 크게
+  }
+  const S = (n, size, col, oc, outline, border = 1) => `Style: ${n},${FONT},${size},${col},&H000000FF&,${oc},&H00000000&,-1,0,0,0,100,100,0,0,${border},${outline},0,5,0,0,0,1`, K = '&H00000000&';
+  const sty = [S('LkDesc', 72, '&H00FFFFFF&', K, 9), S('LkTwist', 66, '&H00302BFF&', K, 12, 3), S('LkPunch', 78, '&H0000E6FF&', K, 9), S('LkReact', 150, '&H002D2DFF&', K, 8), S('BandT', 84, '&H00FFFFFF&', K, 0)].join('\n');
+  ass = ass.replace(/^(Format: Name, Fontname[^\n]*\n)/m, `$1${sty}\n`);
+  if (ev.length) ass = ass.replace(/\n*$/, '\n') + ev.join('\n') + '\n';
+  const fam = CAP_FONTS[fin.capFont] && CAP_FONTS[fin.capFont].family;
+  if (fam) ass = ass.replace(/^Style: (Cap\w*|Lk\w+|Title\w*|T1|T2|BandT|Word|PopSub),[^,]+,/gm, (x, n) => `Style: ${n},${fam},`);
+  return ass;
+}
+
 // 선수 소개 인사카드가 떠 있는 시간: 인트로 + 3.5초 (짧은 영상이면 끝 2초 전까지)
 const fileT = (intro, end) => +Math.max(2.5, Math.min((+intro[1] || 2) + 3.5, end - 2)).toFixed(2);
 // 선수 소개 인사기록카드 (크림 종이 + 먹 머리띠 + 민트 세로줄): 위 제목 2줄 → 카드 위, 이름·영문·국가·주특기·대표 성적·한 줄 평
-function fileCard(add, fin, intro, end, Y, hi, serNo) {
+function fileCard(add, fin, intro, end, Y, hi, serNo, noTitle) {
   const P = fin.player || {}, F = fin.frame || {}, t1 = fileT(intro, end), ink = bgr(BRAND_C.ink), paper = bgr(BRAND_C.paper), RD0 = bgr(BRAND_C.breakdown);
   const x0 = 72, x1 = 1008, y0 = 430, rows = [['국가 · 체급', P.from], ['주특기', P.sig], ['대표 성적', P.best]].filter(r => r[1]), y1 = y0 + 300 + rows.length * 74 + (P.line ? 96 : 20);
   const o = `\\org(540,${y0})\\frz-1.5`, inn = `\\fad(0,220)\\fscx92\\fscy92\\alpha&H80&\\t(0,200,\\fscx100\\fscy100\\alpha&H00&)`;
   const box = (a, b, c, d) => `m ${a} ${b} l ${c} ${b} ${c} ${d} ${a} ${d}`;
   // 위 제목 2줄 (후크, 카드 위)
-  if (F.l1) add(0, t1, 5, 'Title', `{\\an5\\pos(540,200)\\fnImpact\\fs96\\fad(0,220)}${hi(F.l1, Y, '&H00FFFFFF&')}`);
-  if (F.l2) add(0, t1, 5, 'Title', `{\\an5\\pos(540,312)\\fnImpact\\fs96\\c${Y}\\fad(0,220)}${hi(F.l2, '&H00FFFFFF&', Y)}`);
+  if (F.l1 && !noTitle) add(0, t1, 5, 'Title', `{\\an5\\pos(540,200)\\fnImpact\\fs96\\fad(0,220)}${hi(F.l1, Y, '&H00FFFFFF&')}`);
+  if (F.l2 && !noTitle) add(0, t1, 5, 'Title', `{\\an5\\pos(540,312)\\fnImpact\\fs96\\c${Y}\\fad(0,220)}${hi(F.l2, '&H00FFFFFF&', Y)}`);
   add(0, t1, 2, 'Draw', `{\\an7\\pos(0,0)${o}${inn}\\1c&H000000&\\1a&H70&\\bord0\\shad0\\blur18\\p1}${box(x0 + 14, y0 + 18, x1 + 14, y1 + 18)}{\\p0}`);
   add(0, t1, 3, 'Draw', `{\\an7\\pos(0,0)${o}${inn}\\1c${paper}\\bord0\\shad0\\p1}${box(x0, y0, x1, y1)}{\\p0}`);
   add(0, t1, 4, 'Draw', `{\\an7\\pos(0,0)${o}${inn}\\1c${ink}\\bord0\\shad0\\p1}${box(x0, y0, x1, y0 + 78)}{\\p0}`);
@@ -1989,10 +2040,10 @@ function buildAssLay(fin, plan, st, src) {
   // 자막 모양을 따로 골랐으면(fin.capOver) 브랜드 틀의 자막 칸도 그 모양 색으로 (Cap 스타일 줄은 buildAss 가 바꿔요)
   const co = fin.capOver, cHi = (t, c, back) => co ? hi(t, bgr(co.cap.acc || 'FFD600'), bgr(co.cap.c)) : hi(t, c, back);
   const sk = st.skin, B = BRAND_C, ink = bgr(B.ink), BL = bgr(B.reacts), RK = bgr(B.rank), Wh0 = '&H00FFFFFF&';
-  if (st.lay === 'full') for (const c of plan.cuts) if ((+c.speed || 1) < 1) add(c.out[0], c.out[1], 6, 'Badge', `{\\an9\\pos(1040,${st.words ? 150 : 120})${sk ? '\\fnImpact' : ''}}SLOW ${+(+c.speed).toFixed(2)}x`);
+  if (st.lay === 'full') for (const c of plan.cuts) if ((+c.speed || 1) < 1) add(c.out[0], c.out[1], 6, 'Badge', `{\\an9\\pos(1040,${st.band ? L.vy + 40 : st.words ? 150 : 120})${sk ? '\\fnImpact' : ''}}SLOW ${+(+c.speed).toFixed(2)}x`);
   const caps = fin.captions || [];
   // NO WAY 풀스크린: 왼쪽 위 노란 도장 (처음에 쾅 찍히고 영상 내내)
-  if (sk === 'noway' || sk === 'queen' || sk === 'beast') add(0, end, 6, 'Stamp', `{\\an7\\pos(56,${sk === 'queen' ? 120 : 96})\\org(200,140)\\frz${sk === 'queen' ? 0 : sk === 'beast' ? -3 : 5}${sk === 'beast' ? '\\c&HFFFFFF&' : ''}\\fnImpact\\fscx150\\fscy150\\alpha&H60&\\t(0,180,\\fscx100\\fscy100\\alpha&H00&)}${NW[sk]}${st.serNo ? ' #' + st.serNo : ''}`);
+  if (sk === 'noway' || sk === 'queen' || sk === 'beast') add(0, end, 6, 'Stamp', `{\\an7\\pos(56,${st.band ? L.vy + 30 : sk === 'queen' ? 120 : 96})\\org(200,140)\\frz${sk === 'queen' ? 0 : sk === 'beast' ? -3 : 5}${sk === 'beast' ? '\\c&HFFFFFF&' : ''}\\fnImpact\\fscx150\\fscy150\\alpha&H60&\\t(0,180,\\fscx100\\fscy100\\alpha&H00&)}${NW[sk]}${st.serNo ? ' #' + st.serNo : ''}`);
   if (sk === 'queen') {   // 패왕: 위아래 검은 띠 + 금색 가는 선 + 도장 위 왕관
     add(0, end, 1, 'Draw', `{\\an7\\pos(0,0)\\1c&H000000&\\1a&H50&\\bord0\\shad0\\blur30\\p1}m 0 0 l ${W} 0 ${W} 250 0 250 m 0 ${H - 300} l ${W} ${H - 300} ${W} ${H} 0 ${H}{\\p0}`);
     add(0, end, 2, 'Draw', `{\\an7\\pos(0,0)\\1c${Y}\\bord0\\shad0\\p1}m 56 212 l ${W - 56} 212 ${W - 56} 215 56 215 m 56 ${H - 250} l ${W - 56} ${H - 250} ${W - 56} ${H - 247} 56 ${H - 247}{\\p0}`);
@@ -2090,7 +2141,11 @@ function buildAssLay(fin, plan, st, src) {
     for (const [a, b, t] of fin.credits || []) add(a, b, 4, 'Credit', `{\\an2\\pos(540,1880)}영상: ${esc(t)}`);
   } else {   // full
     const lines = fin.frame && (fin.frame.l1 || fin.frame.l2);
-    if (lines && sk === 'file') fileCard(add, fin, intro, end, Y, hi, st.serNo);
+    if (st.band) {   // 제목 띠: 두 줄(흰 + 노랑)이 영상 내내 띠 안에 (선수 소개 카드는 제목 없이 카드만)
+      if (fin.frame?.l1) add(0, end, 5, 'BandT', `{\\an5\\pos(540,${BAND_TY[0]})}${hi(fin.frame.l1, Y, Wh0)}`);
+      if (fin.frame?.l2) add(0, end, 5, 'BandT', `{\\an5\\pos(540,${BAND_TY[1]})\\c${Y}}${hi(fin.frame.l2, Wh0, Y)}`);
+      if (lines && sk === 'file') fileCard(add, fin, intro, end, Y, hi, st.serNo, true);
+    } else if (lines && sk === 'file') fileCard(add, fin, intro, end, Y, hi, st.serNo);
     else if (lines && NW[sk]) { add(intro[0], intro[1], 5, 'Title', `{\\an5\\pos(540,330)\\fnImpact\\fs118\\fad(0,200)}${hi(fin.frame.l1, Y, Wh0)}`); add(intro[0], intro[1], 5, 'Title', `{\\an5\\pos(540,460)\\fnImpact\\fs118\\c${Y}\\fad(0,200)}${hi(fin.frame.l2, Wh0, Y)}`); }
     else if (lines) { add(intro[0], intro[1], 5, 'Title', `{\\an5\\pos(540,300)\\fad(0,200)}${esc(fin.frame.l1)}`); add(intro[0], intro[1], 5, 'Title', `{\\an5\\pos(540,400)\\c${Y}\\fad(0,200)}${esc(fin.frame.l2)}`); }
     if (st.words) {   // 한 단어씩: 자막 시간을 단어 길이대로 나눠요
@@ -2103,7 +2158,7 @@ function buildAssLay(fin, plan, st, src) {
     else if (NW[sk] && !co) for (const [a, b, t, en] of caps) add(a, b, 3, 'CapN', `{\\an2\\pos(540,1340)\\fnImpact${/[가-힣]/.test(t) ? '' : '\\fs92'}\\fscx112\\fscy112\\t(0,110,\\fscx100\\fscy100)}${hi(wrapMain(t), Y, Wh0)}${enTail(en)}`);
     else for (const [a, b, t, en] of caps) add(a, b, 3, 'Cap', `{\\an2\\pos(540,${st.explain ? 1560 : CAP_Y_FULL})}${latin(t)}${hi(t, st.explain ? Y : R)}${enTail(en)}`);
     if (st.name && !NW[sk]) add(0, end, 4, 'Mark', `{\\an5\\pos(540,1470)}${esc(st.name)}`);
-    for (const [a, b, t] of fin.credits || []) add(a, b, 4, 'Credit', NW[sk] ? `{\\an1\\pos(30,1890)}영상: ${esc(t)}` : `{\\an7\\pos(30,30)}영상: ${esc(t)}`);
+    for (const [a, b, t] of fin.credits || []) add(a, b, 4, 'Credit', NW[sk] ? `{\\an1\\pos(30,1890)}영상: ${esc(t)}` : `{\\an7\\pos(30,${st.band ? L.vy + 20 : 30})}영상: ${esc(t)}`);
   }
   const S = (n, size, col, outline, oc = '&H00000000&', border = 1, back = '&H00000000&', bold = -1) => `Style: ${n},${FONT},${size},${col},&H000000FF&,${oc},${back},${bold},0,0,0,100,100,0,0,${border},${outline},0,5,0,0,0,1`;
   const K = '&H00000000&', Wh = '&H00FFFFFF&';
@@ -2182,6 +2237,41 @@ export function picAudio(auds, afIn, out) {
   return `;[${afIn}]volume=0.35:enable='${duck}'[pmd]` + auds.map((m, k) => `;[${m.i}:a]atrim=0:${m.dur},asetpts=PTS-STARTPTS,aformat=sample_rates=48000:channel_layouts=stereo,afade=t=in:d=0.04,afade=t=out:st=${r1(Math.max(0, m.dur - 0.15))}:d=0.15,adelay=${Math.round(m.a * 1000)}:all=1[pma${k}]`).join('')
     + `;[pmd]${auds.map((m, k) => `[pma${k}]`).join('')}amix=inputs=${auds.length + 1}:duration=first:normalize=0[${out}]`;
 }
+// ---------- 효과음 (api 112, E.s.sfx = [{n, t, v}] 완성 화면 초) ----------
+// n = 기본 소리 id(SFX_BUILTIN, ffmpeg 로 만들어 ~/Desktop/유투브/소리/효과음/.기본 에 남겨 둬요) 또는 그 폴더에 넣은 내 소리 파일 이름
+export const SFX_BUILTIN = {
+  pang: { name: '팡 (때리기)', d: 0.45, src: "aevalsrc='0.9*sin(2*PI*(170-220*t)*t)*exp(-10*t)+0.5*(2*random(0)-1)*exp(-40*t)':d=0.45:s=48000" },
+  kwang: { name: '쾅 (큰 충격)', d: 1.2, src: "aevalsrc='0.95*sin(2*PI*(70-50*t)*t)*exp(-3.5*t)+0.55*(2*random(0)-1)*exp(-14*t)':d=1.2:s=48000" },
+  whoosh: { name: '휙 (지나가기)', d: 0.45, src: 'anoisesrc=d=0.45:c=pink:a=0.9:r=48000,bandpass=f=1400:width_type=h:w=1800,volume=5,afade=t=in:st=0:d=0.2,afade=t=out:st=0.2:d=0.25' },
+  ding: { name: '띵 (정답)', d: 0.9, src: "aevalsrc='0.5*sin(2*PI*1318*t)*exp(-4*t)+0.25*sin(2*PI*2637*t)*exp(-7*t)':d=0.9:s=48000" },
+  boing: { name: '뾰잉 (튕김)', d: 0.6, src: "aevalsrc='0.6*sin(2*PI*(220*t+40*sin(2*PI*14*t)/(2*PI*14))*(1+1.5*t))*exp(-4*t)':d=0.6:s=48000" },
+  dudung: { name: '두둥 (긴장)', d: 1.4, src: "aevalsrc='0.9*sin(2*PI*55*t)*exp(-6*t)+0.9*sin(2*PI*49*(t-0.45))*exp(-4*(t-0.45))*gte(t,0.45)':d=1.4:s=48000" },
+  beep: { name: '삐- (검열)', d: 0.6, src: "aevalsrc='0.35*sin(2*PI*1000*t)':d=0.6:s=48000,afade=t=in:d=0.01,afade=t=out:st=0.57:d=0.03" },
+  pop: { name: '뽁 (톡)', d: 0.2, src: "aevalsrc='0.7*sin(2*PI*(900-2400*t)*t)*exp(-28*t)':d=0.2:s=48000" },
+  spring: { name: '띠요옹 (황당)', d: 0.9, src: "aevalsrc='0.45*sin(2*PI*(300*t+180*t*t)+3*sin(2*PI*9*t))*exp(-1.6*t)':d=0.9:s=48000" },
+  tada: { name: '짠 (등장)', d: 1.1, src: "aevalsrc='0.22*(sin(2*PI*523*t)+sin(2*PI*659*t)+sin(2*PI*784*t)+0.6*sin(2*PI*1046*t))*exp(-2.6*t)':d=1.1:s=48000" },
+  thud: { name: '쿵 (떨어지기)', d: 0.7, src: "aevalsrc='1.0*sin(2*PI*(60-30*t)*t)*exp(-7*t)+0.25*(2*random(0)-1)*exp(-30*t)':d=0.7:s=48000" },
+  record: { name: '끼익 (멈춤)', d: 0.7, src: "aevalsrc='0.4*sin(2*PI*(900-1200*t)*t)*(0.6+0.4*sin(2*PI*40*t))*exp(-2*t)':d=0.7:s=48000" },
+};
+export const SFX_EXT = /\.(mp3|wav|m4a|aac|ogg|aif|aiff|caf)$/i;
+export const sfxDir = root => path.join(root || path.join(HOME, 'Desktop/유투브'), '소리/효과음');
+export function sfxList(root) {
+  const dir = sfxDir(root), mine = exists(dir) ? fs.readdirSync(dir).filter(f => !f.startsWith('.') && SFX_EXT.test(f)).sort() : [];
+  return [...Object.entries(SFX_BUILTIN).map(([id, x]) => ({ id, name: x.name, kind: 'builtin' })), ...mine.map(f => ({ id: f, name: f.replace(SFX_EXT, ''), kind: 'file' }))];
+}
+// 소리 파일 경로 (기본 소리는 처음 쓸 때 wav 로 만들어 둬요)
+export async function sfxFile(root, id, ctx = {}) {
+  const dir = sfxDir(root);
+  if (SFX_BUILTIN[id]) { const f = path.join(dir, '.기본', `${id}.wav`); if (!exists(f)) { fs.mkdirSync(path.dirname(f), { recursive: true });
+    await run(FFMPEG, ['-hide_banner', '-loglevel', 'error', '-y', '-f', 'lavfi', '-i', SFX_BUILTIN[id].src, '-t', String(SFX_BUILTIN[id].d), '-af', 'alimiter=limit=0.95', '-ac', '2', '-ar', '48000', f + '.part.wav'], ctx); fs.renameSync(f + '.part.wav', f); } return f; }
+  const f = path.join(dir, path.basename(String(id || ''))); return SFX_EXT.test(f) && exists(f) ? f : null;
+}
+export function sfxClean(list, d, root) {
+  const ok = id => !!SFX_BUILTIN[id] || (SFX_EXT.test(String(id || '')) && exists(path.join(sfxDir(root), path.basename(String(id)))));
+  return (Array.isArray(list) ? list : []).filter(x => x && ok(x.n) && Number.isFinite(+x.t)).slice(0, 60)
+    .map(x => ({ n: SFX_BUILTIN[x.n] ? x.n : path.basename(String(x.n)), t: r1(Math.min(Math.max(0, d - 0.1), Math.max(0, +x.t))), v: Math.round(Math.min(2, Math.max(0.1, Number.isFinite(+x.v) ? +x.v : 1)) * 100) / 100 }))
+    .sort((a, b) => a.t - b.t);
+}
 const picsOf = async (E, d) => { const L = picsClean(E.s.pics, d).map(p => ({ ...p, file: E.p(p.f) })).filter(p => exists(p.file));
   for (const p of L) if (p.snd) p.aud = (await probe(p.file).catch(() => ({}))).hasAudio === true;
   return L; };
@@ -2203,8 +2293,9 @@ async function render(E, ctx, st, plan, fin, outRel) {
   // 워터마크: 채널 애셋 PNG(배너 MAT/STORY + 빨간 막대)가 있으면 그림으로, 없으면 예전처럼 글자로
   // 채널 마스코트(빨간 원 캐릭터)가 있으면 그걸 오른쪽 아래 고정으로, 없으면 MAT/STORY 마크
   // NO WAY 풀스크린도 mat 틀처럼 오른쪽 아래 마스코트(+@핸들 띠), REACTS 노트는 말풍선 옆에 캐릭터만
-  const mascotPath = (lay === LAY.mat || NW[st.skin]) && !logo ? brandFile(root, st.brand?.corner, st.brand?.mascot) : null;
-  const markPath = lay === LAY.mat && !logo ? (mascotPath || brandFile(root, st.brand?.mark)) : mascotPath;
+  const matLike = lay === LAY.mat || lay === LAY.band;
+  const mascotPath = (matLike || NW[st.skin]) && !logo ? brandFile(root, st.brand?.corner, st.brand?.mascot) : null;
+  const markPath = matLike && !logo ? (mascotPath || brandFile(root, st.brand?.mark)) : mascotPath;
   const cutoutPath = st.skin === 'reacts' ? brandFile(root, '브랜드/matstory_mascot_cutout.png', st.brand?.mascot) : null;
   // 시리즈 번호: 인트로를 이 틀의 시리즈로 골랐을 때만 꼬리표에 #N
   const serNo = normalizeBrandStyle(E.s.brandStyle).intro === st.skin ? normalizeSeriesNo(E.s.seriesNo) : 0;
@@ -2213,7 +2304,7 @@ async function render(E, ctx, st, plan, fin, outRel) {
   const bgm = exists(bgmDir) ? fs.readdirSync(bgmDir).filter(f => /\.(mp3|m4a|wav|aac)$/i.test(f)).sort()[0] : null;
   const d = plan.duration, q = p => p.replace(/\\/g, '/').replace(/:/g, '\\:').replace(/'/g, "\\'");
   const sub = `subtitles=filename='${q(assF)}':fontsdir='${q(process.env.FIELDNOTE_AI_FONT_DIR || FONT_DIR)}'`, li = bgm ? 2 : 1;
-  const sub2 = lay === LAY.mat && CAP_STYLES[fin.capStyle]?.top === 'white' ? `drawbox=x=0:y=0:w=${W}:h=${VY}:color=white:t=fill,${sub}` : sub;   // 흰 위 칸 자막 모양
+  const sub2 = matLike && CAP_STYLES[fin.capStyle]?.top === 'white' ? `drawbox=x=0:y=0:w=${W}:h=${lay.vy}:color=white:t=fill,${sub}` : sub;   // 흰 위 칸 자막 모양
   // 워터마크 그림 (오른쪽 끝 1050, 아래 1428 = 경기 화면 오른쪽 아래). 로고(post 틀)와는 같이 쓰이지 않아요 (워터마크는 mat 틀만)
   // 마스코트(빨간 원 뺀 캐릭터 + @MATSTORYHQ 띠, 없으면 프로필 마스코트): 270px, 경기 화면 오른쪽 아래 모서리에 반쯤 걸치게(위 1365 = 자막 바닥 1345 아래), 처음 0.45초에 아래에서 올라와요
   // 덧그림: 로고(post 틀) · 마스코트 · REACTS 캐릭터. BREAKDOWN 은 경기 화면만 흑백 (그 위 캐릭터·글자는 컬러)
@@ -2265,14 +2356,22 @@ async function render(E, ctx, st, plan, fin, outRel) {
   // BGM 도 슬로우 구간에서는 꺼요
   const slowOff = plan.cuts.filter(c => (+c.speed || 1) < 1 && c.out).map(c => `volume=0:enable='between(t,${c.out[0]},${c.out[1]})'`).join(',');
   const af0 = bgm ? `;[1:a]volume=${E.s.resub ? 0.1 : 0.22},atrim=0:${d},${slowOff ? slowOff + ',' : ''}afade=t=out:st=${Math.max(0, d - 1.5)}:d=1.5[b];[0:a][b]amix=inputs=2:duration=first:normalize=0[${pf.auds.length ? 'am' : 'ao'}]` : pf.auds.length ? '' : ';[0:a]anull[ao]';
-  const af = af0 + (pf.auds.length ? picAudio(pf.auds, bgm ? 'am' : '0:a', 'ao') : '');
+  let af = af0 + (pf.auds.length ? picAudio(pf.auds, bgm ? 'am' : '0:a', 'ao') : '');
+  // 효과음: 고른 시각에 한 번씩 (다른 소리 위에 그대로 얹어요). 입력 번호는 사진·밈 다음
+  const SFX = sfxClean(E.s.sfx, d, E.homeRoot), sfxIn = [];
+  if (SFX.length) {
+    const i0 = li + ovs.length + pf.inputs.filter(x => x === '-i').length, lab = []; let sc = '';
+    for (const [k, x] of SFX.entries()) { const f = await sfxFile(E.homeRoot, x.n, ctx); if (!f) continue; const i = i0 + sfxIn.length / 2; sfxIn.push('-i', f);
+      sc += `;[${i}:a]aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo,atrim=0:4,asetpts=PTS-STARTPTS,volume=${x.v},adelay=${Math.round(x.t * 1000)}:all=1[sx${k}]`; lab.push(`[sx${k}]`); }
+    if (lab.length) { af = af.replace(/\[ao\]$/, '[ax]') + sc + `;[ax]${lab.join('')}amix=inputs=${lab.length + 1}:duration=first:normalize=0[ao]`; ctx.log(`효과음 ${lab.length}개: ${SFX.map(x => `${r1(x.t)}초 ${(SFX_BUILTIN[x.n] || {}).name || x.n}`).join(', ')}`); }
+  }
   // 동그라미가 다 그려진 순간마다 영상을 잠깐 멈춰요 (글을 다 읽게)
   const holds = holdsOf(fin.fx, d, IN_D), holdT = holds.reduce((t, x) => t + x.h, 0);
   const passOut = holds.length ? E.p(outRel).replace(/\.mp4$/, '_멈춤전.mp4') : E.p(outRel);
   if (holds.length) ctx.log(`동그라미 멈춤 ${holds.map(x => `${x.t}초 ${x.h}초`).join(', ')} → 본편 ${r1(d + holdT)}초`);
   ctx.log(`그리는 중 (${st.name}${bgm ? ' · BGM ' + bgm : ' · BGM 없음: ~/Desktop/유투브/소리/BGM 에 넣으면 깔려요'})…`);
   try {
-    await ff(['-i', E.p(base), ...(bgm ? ['-stream_loop', '-1', '-i', path.join(bgmDir, bgm)] : []), ...ovs.flatMap(o => ['-i', o.f]), ...pf.inputs, '-filter_complex', vf + af,
+    await ff(['-i', E.p(base), ...(bgm ? ['-stream_loop', '-1', '-i', path.join(bgmDir, bgm)] : []), ...ovs.flatMap(o => ['-i', o.f]), ...pf.inputs, ...sfxIn, '-filter_complex', vf + af,
       '-map', '[vo]', '-map', '[ao]', '-c:v', 'libx264', '-crf', '19', '-preset', 'veryfast', '-c:a', 'aac', '-b:a', '160k', '-t', String(r1(d)), '-movflags', '+faststart', passOut], ctx);
     if (holds.length) { ctx.log('동그라미 멈춤 붙이는 중…'); await applyHolds(passOut, holds, d, E.p(outRel), ctx); fs.rmSync(passOut, { force: true }); }
   } catch (e) {
