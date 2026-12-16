@@ -2169,6 +2169,37 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
   }
 
   window.fnAfterRunner = () => setTimeout(ytSubEdMount, 0);
+  // 내가 고친 자막 지키기 (12/16): 고친 자막이 영상에 안 들어간 채 인트로·아웃트로로 넘어가거나, "자막 다시 쓰기"(Claude)가 고친 걸 덮어쓰지 않게
+  const subSig = rows => JSON.stringify((rows || []).map(r => [Math.round(+r.s * 10), Math.round(+r.e * 10), r.kind || '', String(r.ko || '').trim(), String(r.en || '').trim(), r.look || '', r.pos || '']));
+  function ytSubPending(epId) {
+    const st = SED[epId], sv = (db.ytSubEdits || {})[epId], src = st && st.rows ? st : sv;
+    if (!src || !src.edited || !(src.rows || []).length) return null;
+    return { rows: src.rows, st, unrendered: subSig(src.rows) !== (src.renderedSig || '') };
+  }
+  function ytSubRenderEdits(ep, P) {
+    return runnerFetch('/run', { ep: ep.ep, steps: ['aisubs'], subs: { ...ytSubDraft(ep), edit: P.rows } }).then(() => {
+      if (P.st) { P.st.renderedSig = subSig(P.rows); if (P.st.keep) P.st.keep(); } else { const sv = (db.ytSubEdits || {})[ep.ep]; if (sv) { sv.renderedSig = subSig(P.rows); persist(); } }
+      toast('고친 자막으로 그려요 (Claude 없이). 끝나면 인트로·아웃트로를 다시 눌러 주세요.'); return runnerRefresh();
+    }).catch(err => toast('고친 자막을 못 그렸어요: ' + (err.message || err)));
+  }
+  window.addEventListener('click', e => {
+    const b = e.target.closest && e.target.closest('#plRoot [data-ya-steps]'); if (!b || b.disabled) return;
+    const steps = String(b.dataset.yaSteps || '').split(/[,\s]+/), isSubs = steps.includes('aisubs'), isBrand = steps.includes('aibrand');
+    if (!isSubs && !isBrand) return;
+    let ep; try { ep = evalSteps('youtube').it.ep; } catch (_) { return; } if (!ep) return;
+    const P = ytSubPending(ep.ep); if (!P) return;
+    const stop = () => { e.preventDefault(); e.stopImmediatePropagation(); };
+    if (isSubs) {
+      if (confirm(`자막 편집기에서 내가 고친 자막 ${P.rows.length}줄이 있어요.\n\n확인 = 고친 자막 그대로 영상에 그리기 (Claude 없이)\n취소 = 다른 선택`)) { stop(); ytSubRenderEdits(ep, P); return; }
+      if (!confirm('Claude가 자막을 처음부터 새로 쓸까요?\n내가 고친 자막은 사라져요.')) { stop(); return; }
+      if (P.st) P.st.edited = false; const sv = (db.ytSubEdits || {})[ep.ep]; if (sv) { sv.edited = false; persist(); }
+      return;
+    }
+    if (isBrand && P.unrendered && ok_aisubsRendered(ep)) {
+      if (confirm(`고친 자막 ${P.rows.length}줄이 아직 영상에 안 들어갔어요. 이대로면 처음 자막 영상에 인트로·아웃트로가 붙어요.\n\n확인 = 고친 자막부터 그리기 (끝나면 인트로·아웃트로를 다시 눌러 주세요)\n취소 = 그래도 이대로 진행`)) { stop(); ytSubRenderEdits(ep, P); }
+    }
+  }, true);
+  const ok_aisubsRendered = ep => ((ep.steps || []).find(x => x.id === 'aisubs') || {}).status === 'done';
   function ytSubEdMount() {
     const box = document.getElementById('plSubEd'); if (!box) return;
     const epId = box.dataset.ep, ep = (runnerData && runnerData.episodes || []).find(e => e.ep === epId); if (!ep) return;
@@ -2375,8 +2406,9 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
     const savedTxt = t => { const el = box.querySelector('#plSeSaved'); if (el) el.textContent = t; };
     let keepT = 0, track = false;
     const keep = now => { if (!track && !now) return; clearTimeout(keepT);
-      const go = () => { SK()[epId] = { rows: (st.rows || []).map(r => ({ s: r.s, e: r.e, kind: r.kind, ko: r.ko || '', en: r.en || '', ...(r.look ? { look: r.look } : {}), ...(r.pos ? { pos: r.pos } : {}) })), at: Date.now(), srcM: st.srcM || '' }; persist(); savedTxt('✓ 저장됨 ' + hhmm(SK()[epId].at) + ' · 고치면 자동 저장'); };
+      const go = () => { SK()[epId] = { rows: (st.rows || []).map(r => ({ s: r.s, e: r.e, kind: r.kind, ko: r.ko || '', en: r.en || '', ...(r.look ? { look: r.look } : {}), ...(r.pos ? { pos: r.pos } : {}) })), at: Date.now(), srcM: st.srcM || '', edited: !!st.edited, renderedSig: st.renderedSig || '' }; persist(); savedTxt('✓ 저장됨 ' + hhmm(SK()[epId].at) + ' · 고치면 자동 저장'); };
       if (now) go(); else { savedTxt('저장 중…'); keepT = setTimeout(go, 800); } };
+    st.keep = () => keep(true);
     const paint = () => {
       const rows = st.rows || [];
       list.innerHTML = rows.length ? rows.map((r, i) => `<div data-row="${i}" style="border:1px solid var(--line);border-radius:8px;padding:6px 8px;display:grid;grid-template-columns:auto 1fr auto;gap:6px;align-items:center">
@@ -2395,7 +2427,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
     const fromJson = d => [...(d.speech || []).map(x => ({ s: x.s, e: x.e, kind: 'sp', ko: x.ko || '', en: x.en || '', ...lp(x) })), ...(d.ai || []).map(q => ({ s: q[0], e: q[1], kind: 'ai', ko: String(q[2] || ''), en: '', ...lp(q[4]) })), ...(d.mine || []).map(q => ({ s: q[0], e: q[1], kind: 'my', ko: String(q[2] || ''), en: '' }))].filter(r => !junk(r.ko) && !junk(r.en) && (r.ko || r.en)).sort((a, b) => a.s - b.s);
     const loadAi = () => { const o = has('aisubs', '편집/AI자막.json'); if (!o) { msg.textContent = '자동 자막이 아직 없어요. 위에서 "자막 넣기"를 먼저 누르세요.'; return Promise.resolve(false); }
       const m = String(o.mtime || '');
-      return fetch(fileUrl(o.path) + '&_=' + Date.now()).then(r => r.json()).then(d => { st.rows = fromJson(d); st.srcM = m; paint(); keep(true); msg.textContent = d.opt && d.opt.nobottom ? '하단 자막 안 함으로 만들어서 비어 있어요. 아래에서 켜고 "자막 넣기" 하거나, 여기서 직접 추가하세요.' : `만든 자막 ${st.rows.length}줄을 불러왔어요. 글은 바로 고치고, ⏱ 로 시각을 맞추세요.`; return true; }).catch(() => { msg.textContent = '자동 자막을 못 읽었어요.'; return false; }); };
+      return fetch(fileUrl(o.path) + '&_=' + Date.now()).then(r => r.json()).then(d => { st.rows = fromJson(d); st.srcM = m; st.edited = false; st.renderedSig = ''; paint(); keep(true); msg.textContent = d.opt && d.opt.nobottom ? '하단 자막 안 함으로 만들어서 비어 있어요. 아래에서 켜고 "자막 넣기" 하거나, 여기서 직접 추가하세요.' : `만든 자막 ${st.rows.length}줄을 불러왔어요. 글은 바로 고치고, ⏱ 로 시각을 맞추세요.`; return true; }).catch(() => { msg.textContent = '자동 자막을 못 읽었어요.'; return false; }); };
     const loadSrc = () => runnerFetch('/segs?ep=' + encodeURIComponent(epId)).then(d => { st.rows = (d.segs || []).map(g => ({ s: g.s, e: g.e, kind: 'sp', ko: '', en: g.t })); paint(); msg.textContent = d.segs && d.segs.length ? `영어 원문 ${d.segs.length}줄을 불러왔어요. 한국어 칸을 채우세요.` : '이 영상은 원문 자막이 없어요.'; }).catch(e => { msg.textContent = e.message; });
     box.addEventListener('click', e => {
       const scDel = e.target.closest('[data-sc-del]');
@@ -2467,6 +2499,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
       }
       const b = e.target.closest('[data-se]'); if (!b) return; const i = +b.dataset.i, r = st.rows && st.rows[i], now = clamp(vid.currentTime);
       const a = b.dataset.se;
+      if (['del', 'add-ai', 'add-my', 'now-s', 'now-e', 'clear'].includes(a)) st.edited = true;   // 내가 손댄 자막 → 새 자동 자막이 와도 덮어쓰지 않아요
       if (a === 'play') { if (vid.paused) vid.play(); else vid.pause(); }
       else if (a === 'seek' && r) { vid.currentTime = r.s; draw(); vid.play().catch(() => { msg.textContent = '재생 버튼을 눌러 주세요.'; }); }
       else if (a === 'fit' && duration() && endTime() > duration()) {
@@ -2488,24 +2521,27 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
         if (!duration() || endTime() > duration()) { checkLength(); msg.textContent = duration() ? '영상 끝을 넘는 자막 시각을 먼저 맞춰 주세요.' : '영상 길이를 확인하고 있어요.'; return; }
         const bad = st.rows.findIndex(x => !(x.e > x.s)); if (bad >= 0) { msg.textContent = `${bad + 1}번째 줄: 끝 시각이 시작보다 뒤여야 해요.`; return; }
         b.disabled = true; msg.textContent = '보내는 중…';
-        runnerFetch('/run', { ep: epId, steps: ['aisubs'], subs: { ...ytSubDraft(ep), edit: st.rows } }).then(() => { msg.textContent = '그리는 중이에요. 끝나면 위 결과에 완성본이 나와요 (Claude 없이 바로).'; runnerRefresh(); }).catch(err => { msg.textContent = err.message; }).finally(() => { b.disabled = false; });
+        runnerFetch('/run', { ep: epId, steps: ['aisubs'], subs: { ...ytSubDraft(ep), edit: st.rows } }).then(() => { st.edited = true; st.renderedSig = subSig(st.rows); keep(true); msg.textContent = '그리는 중이에요. 끝나면 위 결과에 완성본이 나와요 (Claude 없이 바로).'; runnerRefresh(); }).catch(err => { msg.textContent = err.message; }).finally(() => { b.disabled = false; });
       }
     });
     // 글·시각 고치기: 입력할 때마다 미리보기에 바로 (한글 조합 중에도 끊기지 않게 다시 그리지 않아요)
-    box.addEventListener('input', e => { const f = e.target.closest('[data-sef]'); if (!f) return; const r = st.rows[+f.dataset.i]; if (!r) return;
+    box.addEventListener('input', e => { const f = e.target.closest('[data-sef]'); if (!f) return; const r = st.rows[+f.dataset.i]; if (!r) return; st.edited = true;
       const k = f.dataset.sef; if (k === 's' || k === 'e') r[k] = clamp(f.value); else if (k === 'ko') r.ko = f.value.replace(/\s*\/\s*/g, '\n'); else r[k] = f.value; draw(); if (k === "s" || k === "e") checkLength(); keep(); });
-    box.addEventListener('change', e => { const f = e.target.closest('[data-sef]'); if (!f) return; if (f.dataset.sef === 's' || f.dataset.sef === 'kind') { sort(); paint(); } else if (f.dataset.sef === 'look' || f.dataset.sef === 'pos') { const r = st.rows[+f.dataset.i]; if (r && !r[f.dataset.sef]) delete r[f.dataset.sef]; draw(); keep(); } });
+    box.addEventListener('change', e => { const f = e.target.closest('[data-sef]'); if (!f) return; st.edited = true; if (f.dataset.sef === 's' || f.dataset.sef === 'kind') { sort(); paint(); } else if (f.dataset.sef === 'look' || f.dataset.sef === 'pos') { const r = st.rows[+f.dataset.i]; if (r && !r[f.dataset.sef]) delete r[f.dataset.sef]; draw(); keep(); } });
     vid.addEventListener('timeupdate', draw); vid.addEventListener('seeked', draw);
     vid.addEventListener('play', () => { const tick = () => { draw(); if (!vid.paused) requestAnimationFrame(tick); }; tick(); box.querySelector('[data-se="play"]').textContent = '❚❚ 멈춤'; });
     vid.addEventListener('pause', () => { box.querySelector('[data-se="play"]').textContent = '▶ 재생'; });
     vid.addEventListener('click', () => { if (vid.paused) vid.play(); else vid.pause(); });
     const sv = SK()[epId], am = amOf(ep);
     // 새로 만든 자막이 있으면(저장한 작업이 그 전 자막 기준이면) 새 자막으로
-    st.sync = () => { const e2 = (runnerData && runnerData.episodes || []).find(e => e.ep === epId); if (!e2) return; st.srcM = amOf(e2); ep.steps = e2.steps; loadAi(); };
+    st.sync = () => { const e2 = (runnerData && runnerData.episodes || []).find(e => e.ep === epId); if (!e2) return; st.srcM = amOf(e2); ep.steps = e2.steps;
+      if (st.edited) { keep(true); msg.textContent = '자동 자막이 새로 만들어졌지만, 내가 고친 자막은 그대로 뒀어요. 새 자동 자막으로 바꾸려면 "자동 자막 불러오기"를 누르세요.'; return; }
+      loadAi(); };
     const svOld = sv && (sv.srcM ? sv.srcM !== am : +am > (+sv.at || 0));   // 저장한 작업이 지금 자막 파일보다 옛것
-    if (am && (st.rows ? st.srcM && st.srcM !== am : (!sv || !(sv.rows || []).length || svOld))) { st.rows = st.rows || []; track = true; loadAi(); }
+    const prot = st.rows ? !!st.edited : !!(sv && sv.edited && (sv.rows || []).length);   // 내가 고친 작업은 새 자동 자막이 와도 그대로
+    if (am && !prot && (st.rows ? st.srcM && st.srcM !== am : (!sv || !(sv.rows || []).length || svOld))) { st.rows = st.rows || []; track = true; loadAi(); }
     else if (st.rows) { st.srcM = st.srcM || am; paint(); track = true; if (sv) savedTxt('✓ 저장됨 ' + hhmm(sv.at) + ' · 고치면 자동 저장'); }
-    else if (sv && Array.isArray(sv.rows) && sv.rows.length) { st.rows = sv.rows.map(r => ({ ...r })); st.srcM = am; paint(); track = true; savedTxt('✓ 저장됨 ' + hhmm(sv.at) + ' · 고치면 자동 저장'); msg.textContent = `저장해 둔 작업 ${st.rows.length}줄을 이어서 열었어요. 자동 자막으로 새로 시작하려면 "자동 자막 불러오기".`; }
+    else if (sv && Array.isArray(sv.rows) && sv.rows.length) { st.rows = sv.rows.map(r => ({ ...r })); st.srcM = am; st.edited = !!sv.edited; st.renderedSig = sv.renderedSig || ''; paint(); track = true; savedTxt('✓ 저장됨 ' + hhmm(sv.at) + ' · 고치면 자동 저장'); msg.textContent = `저장해 둔 작업 ${st.rows.length}줄을 이어서 열었어요. 자동 자막으로 새로 시작하려면 "자동 자막 불러오기".`; }
     else { st.rows = []; st.srcM = am; loadAi().then(ok => { if (!ok) paint(); track = true; }); }
   }
   // 1차 컷 전/후: 컷 계획(편집/AI컷_진행.json)으로 "완성 시각 -> 원본 시각" 을 맞춰요
