@@ -1867,7 +1867,7 @@ export const holdOf = f => !f || f.type !== 'ring' ? 0 : f.hold != null && f.hol
 export function holdsOf(fx, d, t0 = 2.2) {
   const out = [];
   for (const x of fx || []) { const h = x && holdOf(x[2]); if (!(h >= 0.2)) continue;
-    const t = Math.round(Math.min(+x[1] - 0.05, +x[0] + 0.04) * 1000) / 1000;   // 동그라미가 뜨는 바로 그 프레임(30fps 1프레임)에서 멈춤 (동그라미·이름표는 그리는 효과 없이 바로 떠요) if (!(t >= t0 && t <= d - 0.3)) continue;
+    const t = Math.round(Math.min(+x[1] - 0.05, +x[0] + 0.01) * 1000) / 1000;   // 동그라미가 뜨는 첫 프레임에서 바로 멈춤 (동그라미·이름표는 그리는 효과 없이 바로 떠요) if (!(t >= t0 && t <= d - 0.3)) continue;
     const o = out.find(y => Math.abs(y.t - t) < 0.2); if (o) o.h = Math.max(o.h, h); else out.push({ t, h: r1(h) }); }
   return out.sort((p, q) => p.t - q.t);
 }
