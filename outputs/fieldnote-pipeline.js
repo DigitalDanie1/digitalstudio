@@ -2424,7 +2424,10 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
     // 음성 인식 헛소리(아아아아… 같은 반복) 줄은 빼요
     const junk = t => { t = String(t || '').replace(/\s+/g, ''); return t.length > 120 || /(.{1,4})\1{7,}/.test(t); };
     const lp = m => m && typeof m === 'object' ? { ...(m.look ? { look: m.look } : {}), ...(m.pos ? { pos: m.pos } : {}) } : {};
-    const fromJson = d => [...(d.speech || []).map(x => ({ s: x.s, e: x.e, kind: 'sp', ko: x.ko || '', en: x.en || '', ...lp(x) })), ...(d.ai || []).map(q => ({ s: q[0], e: q[1], kind: 'ai', ko: String(q[2] || ''), en: '', ...lp(q[4]) })), ...(d.mine || []).map(q => ({ s: q[0], e: q[1], kind: 'my', ko: String(q[2] || ''), en: '' }))].filter(r => !junk(r.ko) && !junk(r.en) && (r.ko || r.en)).sort((a, b) => a.s - b.s);
+    // 자동 자막(AI자막.json)은 멈춤 전 시각 → 편집기 영상(동그라미 멈춤 들어간 스타일본) 시각으로 (실행기 api 115 holds)
+    const postT = t => { let acc = 0; t = +t || 0; for (const x of ep.holds || []) { if (x.t < t) acc += x.h; else break; } return Math.round((t + acc) * 10) / 10; };
+    const fromJson = d0 => { const d = d0 && (d0.pre || !d0.edited) && (ep.holds || []).length ? { ...d0, speech: (d0.speech || []).map(x => ({ ...x, s: postT(x.s), e: postT(x.e) })), ai: (d0.ai || []).map(q => [postT(q[0]), postT(q[1]), ...q.slice(2)]), mine: (d0.mine || []).map(q => [postT(q[0]), postT(q[1]), ...q.slice(2)]) } : d0; return fromJson0(d); };
+    const fromJson0 = d => [...(d.speech || []).map(x => ({ s: x.s, e: x.e, kind: 'sp', ko: x.ko || '', en: x.en || '', ...lp(x) })), ...(d.ai || []).map(q => ({ s: q[0], e: q[1], kind: 'ai', ko: String(q[2] || ''), en: '', ...lp(q[4]) })), ...(d.mine || []).map(q => ({ s: q[0], e: q[1], kind: 'my', ko: String(q[2] || ''), en: '' }))].filter(r => !junk(r.ko) && !junk(r.en) && (r.ko || r.en)).sort((a, b) => a.s - b.s);
     const loadAi = () => { const o = has('aisubs', '편집/AI자막.json'); if (!o) { msg.textContent = '자동 자막이 아직 없어요. 위에서 "자막 넣기"를 먼저 누르세요.'; return Promise.resolve(false); }
       const m = String(o.mtime || '');
       return fetch(fileUrl(o.path) + '&_=' + Date.now()).then(r => r.json()).then(d => { st.rows = fromJson(d); st.srcM = m; st.edited = false; st.renderedSig = ''; paint(); keep(true); msg.textContent = d.opt && d.opt.nobottom ? '하단 자막 안 함으로 만들어서 비어 있어요. 아래에서 켜고 "자막 넣기" 하거나, 여기서 직접 추가하세요.' : `만든 자막 ${st.rows.length}줄을 불러왔어요. 글은 바로 고치고, ⏱ 로 시각을 맞추세요.`; return true; }).catch(() => { msg.textContent = '자동 자막을 못 읽었어요.'; return false; }); };
@@ -2534,7 +2537,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
     vid.addEventListener('click', () => { if (vid.paused) vid.play(); else vid.pause(); });
     const sv = SK()[epId], am = amOf(ep);
     // 새로 만든 자막이 있으면(저장한 작업이 그 전 자막 기준이면) 새 자막으로
-    st.sync = () => { const e2 = (runnerData && runnerData.episodes || []).find(e => e.ep === epId); if (!e2) return; st.srcM = amOf(e2); ep.steps = e2.steps;
+    st.sync = () => { const e2 = (runnerData && runnerData.episodes || []).find(e => e.ep === epId); if (!e2) return; st.srcM = amOf(e2); ep.steps = e2.steps; ep.holds = e2.holds;
       if (st.edited) { keep(true); msg.textContent = '자동 자막이 새로 만들어졌지만, 내가 고친 자막은 그대로 뒀어요. 새 자동 자막으로 바꾸려면 "자동 자막 불러오기"를 누르세요.'; return; }
       loadAi(); };
     const svOld = sv && (sv.srcM ? sv.srcM !== am : +am > (+sv.at || 0));   // 저장한 작업이 지금 자막 파일보다 옛것

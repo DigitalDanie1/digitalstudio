@@ -1608,8 +1608,11 @@ async function aisubs(E, ctx) {
   }
   if (Array.isArray(o.edit)) {   // 작업판 자막 편집기에서 내가 고친 그대로: Claude 없이 바로 그려요
     const prog = progOf(E, 'aisubs', [['render', '내가 고친 자막 입혀 그리기'], ['done', '끝']]), d = plan.duration;
-    if (o.edit.some(r => (r.ko || r.en) && (r.s >= d || r.e > d + 0.001))) throw new StepError(`영상 길이(${d}초)를 넘는 자막이 있어요. 자막 편집기에서 영상 길이에 맞춘 뒤 다시 그려 주세요.`);
-    const rows = o.edit.filter(r => r.e > r.s && (r.ko || r.en)).sort((a, b) => a.s - b.s);
+    // 편집기 시각은 동그라미 멈춤이 들어간 영상 기준 → 멈춤 전 시각으로 바꿔서 그려요 (멈춤 길이만큼 늦게 뜨거나 길이 넘침 오류 나던 것)
+    const holds = holdsFor(E), dPost = r1(d + holds.reduce((t, x) => t + x.h, 0));
+    if (o.edit.some(r => (r.ko || r.en) && (r.s >= dPost || r.e > dPost + 0.05))) throw new StepError(`영상 길이(${dPost}초)를 넘는 자막이 있어요. 자막 편집기에서 영상 길이에 맞춘 뒤 다시 그려 주세요.`);
+    const rows = o.edit.filter(r => r.e > r.s && (r.ko || r.en)).map(r => { const s = r1(toPreT(r.s, holds, true)); let e = Math.min(d, r1(toPreT(Math.min(r.e, dPost), holds, false))); if (!(e > s)) e = r1(Math.min(d, s + 0.3)); return { ...r, s, e }; }).filter(r => r.e > r.s).sort((a, b) => a.s - b.s);
+    if (holds.length) ctx.log(`편집기 시각(동그라미 멈춤 ${holds.length}번 포함 ${dPost}초)을 그리기 시각(${d}초)으로 맞췄어요.`);
     // 모양·자리를 고른 줄(look·pos)은 그 값도 같이 (내 자막도 모양을 고르면 아래 자막 줄로 그려요)
     const lk = r => { const m = capMeta(r); return m ? { look: m.look, pos: m.pos } : {}; };
     const speech = rows.filter(r => r.kind === 'sp').map(r => ({ s: r.s, e: r.e, en: r.en || '', ko: r.ko || '', ...lk(r) }));
@@ -1618,7 +1621,7 @@ async function aisubs(E, ctx) {
     const caps = [...speech.map(x => [x.s, x.e, x.ko || x.en, x.ko && x.en ? x.en : '', capMeta(x)]), ...ai.map(q => [q[0], q[1], q[2], q[3] || '', q[4] || null])].sort((a, b) => a[0] - b[0]);
     const j = { frame: topOf(base, o), capStyle: CAP_STYLES[o.capStyle] ? o.capStyle : 'mat', capFont: CAP_FONTS[o.capFont] ? o.capFont : '', fx: base.fx, credits: base.credits, captions: caps, mine };
     if (base.ranks) j.ranks = base.ranks; if (base.note) j.note = base.note; if (base.player) j.player = base.player; if (base.moves) j.moves = base.moves;
-    writeJson(E.p('편집/AI자막.json'), { opt: { en: o.en, ko: o.ko, ai: o.ai }, speech, ai, mine, edited: true });
+    writeJson(E.p('편집/AI자막.json'), { opt: { en: o.en, ko: o.ko, ai: o.ai }, speech, ai, mine, edited: true, pre: true });
     if (E.s.steps.aibrand) E.s.steps.aibrand = { status: 'todo' };
     writeJson(E.p('편집/AI완성.json'), j);
     ctx.log(`내가 고친 자막으로 그려요: 원문 ${speech.length}줄 · 해설/후크 ${ai.length}줄 · 내 자막 ${mine.length}줄`);
@@ -1871,6 +1874,19 @@ export function holdsOf(fx, d, t0 = 2.2) {
     const o = out.find(y => Math.abs(y.t - t) < 0.2); if (o) o.h = Math.max(o.h, h); else out.push({ t, h: r1(h) }); }
   return out.sort((p, q) => p.t - q.t);
 }
+// 자막 편집기는 멈춤이 들어간 스타일본(AI스타일본.mp4)을 보며 고쳐요 → 그 시각(멈춤 후)을 그리기 시각(멈춤 전)으로 바꿔요 (api 115)
+const HOLD_C = new Map();
+export function holdsFor(E) {
+  try { const a = E.p('편집/AI컷.json'), b = E.p('편집/AI스타일.json'); if (!exists(a) || !exists(b)) return [];
+    const k = `${fs.statSync(a).mtimeMs}|${fs.statSync(b).mtimeMs}`, c = HOLD_C.get(E.p('')); if (c && c.k === k) return c.v;
+    const plan = readJson(a), fx = readJson(b).fx || [], v = holdsOf(fx, r1(+plan.duration || 0), IN_D); HOLD_C.set(E.p(''), { k, v }); return v; } catch { return []; }
+}
+// 멈춤 후 시각 → 멈춤 전 시각. 멈춘 동안(정지 화면)의 시각은 그 멈춤 시각으로 (start 는 정지 화면에 보이게 살짝 앞)
+export function toPreT(t, holds, start) { let acc = 0; t = +t || 0;
+  for (const x of holds || []) { const a = x.t + acc; if (t <= a) break; if (t < a + x.h) return start ? Math.max(0, x.t - 0.05) : x.t; acc += x.h; }
+  return Math.max(0, t - acc); }
+// 멈춤 전 시각 → 멈춤 후 시각 (자동 자막을 편집기에 띄울 때)
+export function toPostT(t, holds) { let acc = 0; t = +t || 0; for (const x of holds || []) { if (x.t < t) acc += x.h; else break; } return t + acc; }
 // 멈춤 넣기 (filter_complex 조각): [vi][ai] 를 멈출 시각마다 잘라 그 마지막 장면을 h초 늘려요 (소리는 그동안 조용히) → [vo][ao]
 export function holdFilter(holds, d, vi, ai, vo, ao) {
   const cuts = [0, ...holds.map(x => x.t), d], n = cuts.length - 1, f = [];

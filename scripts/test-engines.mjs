@@ -203,3 +203,13 @@ console.log('Memo caption prompt, source excerpts and timing passed.');
   assert.ok(Object.keys(SFX_BUILTIN).length >= 10);
   console.log('Caption looks, title band and sound effects passed.');
 }
+
+// 자막 편집기 시각(동그라미 멈춤 들어간 영상) ↔ 그리기 시각(멈춤 전) (api 115)
+{
+  const { toPreT, toPostT } = await import('../runner/ai.mjs');
+  const h = [{ t: 5, h: 1.5 }, { t: 10, h: 1.5 }];
+  assert.equal(toPreT(3, h), 3); assert.equal(toPreT(8, h), 6.5); assert.equal(toPreT(14, h), 11);
+  assert.equal(toPreT(5.5, h, false), 5); assert.ok(Math.abs(toPreT(5.5, h, true) - 4.95) < 1e-9, 'start inside a freeze shows on the frozen frame');
+  for (const t of [1, 6.5, 9, 12]) assert.ok(Math.abs(toPreT(toPostT(t, h), h) - t) < 1e-9, 'round trip ' + t);
+  console.log('Caption times across ring freezes passed.');
+}
