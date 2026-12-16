@@ -1819,6 +1819,7 @@ export const areaOf = f => Array.isArray(f && f.area) ? f.area.filter(p => Array
 const polyArea = p => p.reduce((s, q, i) => { const r = p[(i + 1) % p.length]; return s + (+q[0]) * (+r[1]) - (+r[0]) * (+q[1]); }, 0);
 // dir = 1 정방향(네모와 같은 쪽), -1 반대 방향 = 네모 안의 구멍
 const polyPath = (p, dir = 1) => { const q = Math.sign(polyArea(p)) === dir ? p : [...p].reverse(); const pts = q.map(([x, y]) => `${Math.round(+x)} ${Math.round(+y)}`); return `m ${pts[0]} l ${pts.slice(1).join(' ')}`; };
+const INST = f => holdOf(f) >= 0.2;   // 멈춤 동그라미 = 즉시 뜨기
 function markDraw(add, a, b, f, X, Yp, L, col, glow) {
   let rx = ringR(f), ry = Math.round(rx * 0.8);
   let cy = Math.min(L.vy + L.vh - ry - 10, Math.max(L.vy + ry + 10, Yp));
@@ -1834,12 +1835,13 @@ function markDraw(add, a, b, f, X, Yp, L, col, glow) {
   } else {
     const x0 = X - rx, y0 = cy - ry, shape = handEllipse(rx, ry);
     if (f.look === 'spot') { const hx = Math.round(rx * 1.12), hy = Math.round(ry * 1.12); spotDraw(add, a, b, smoothEllipse(X, cy, hx, hy, -1), smoothEllipse(X, cy, hx, hy), L, col); glow = true; }
-    const wipe = `\\clip(${x0 - 30},${y0 - 30},${x0 - 30},${y0 + 2 * ry + 30})\\t(0,280,\\clip(${x0 - 30},${y0 - 30},${x0 + 2 * rx + 40},${y0 + 2 * ry + 30}))`;
+    // 멈춤이 있는 동그라미는 그리는 효과 없이 한 번에 떠요 → 나오자마자 영상이 멈춰도 동그라미·이름표가 다 보여요
+    const wipe = INST(f) ? '' : `\\clip(${x0 - 30},${y0 - 30},${x0 - 30},${y0 + 2 * ry + 30})\\t(0,280,\\clip(${x0 - 30},${y0 - 30},${x0 + 2 * rx + 40},${y0 + 2 * ry + 30}))`;
     add(a, b, 8, 'Draw', `{\\an7\\pos(${x0},${y0})\\1a&HFF&\\3c&H000000&\\3a&H90&\\bord${glow ? 18 : 13}\\blur${glow ? 12 : 5}${glow ? `\\3c${col}\\3a&H70&` : ''}${wipe}\\fad(0,160)\\p1}${shape}`);
     add(a, b, 9, 'Draw', `{\\an7\\pos(${x0},${y0})\\1a&HFF&\\3c${col}\\bord7\\blur0.8${wipe}\\fad(0,160)\\p1}${shape}`);
   }
   const t = String(f.t || '').replace(/[{}\\]/g, '').trim(); if (!t) return;
-  const fs = 66, tw = Math.round(textW(t) * fs), AL = 96, ay = cy - Math.round(ry * 0.35), late = '\\alpha&HFF&\\t(240,360,\\alpha&H00&)';
+  const fs = 66, tw = Math.round(textW(t) * fs), AL = 96, ay = cy - Math.round(ry * 0.35), late = INST(f) ? '' : '\\alpha&HFF&\\t(240,360,\\alpha&H00&)';
   const right = X + rx + 18 + AL + 14 + tw <= W - 24, left = X - rx - 18 - AL - 14 - tw >= 24;
   const side = f.side === 'right' ? 1 : f.side === 'left' ? -1 : f.side === 'top' ? 0 : right && (X <= W / 2 || !left) ? 1 : left ? -1 : 0;
   if (side) {   // 옆: ← 이름  /  이름 →  (화살표 끝이 동그라미 테두리를 가리켜요)
@@ -1865,7 +1867,7 @@ export const holdOf = f => !f || f.type !== 'ring' ? 0 : f.hold != null && f.hol
 export function holdsOf(fx, d, t0 = 2.2) {
   const out = [];
   for (const x of fx || []) { const h = x && holdOf(x[2]); if (!(h >= 0.2)) continue;
-    const t = r1(Math.min(+x[1] - 0.1, +x[0] + 0.45)); if (!(t >= t0 && t <= d - 0.3)) continue;
+    const t = r1(Math.min(+x[1] - 0.1, +x[0] + 0.1));   // 동그라미가 나오자마자 멈춤 (동그라미·이름표는 그리는 효과 없이 바로 떠요) if (!(t >= t0 && t <= d - 0.3)) continue;
     const o = out.find(y => Math.abs(y.t - t) < 0.2); if (o) o.h = Math.max(o.h, h); else out.push({ t, h: r1(h) }); }
   return out.sort((p, q) => p.t - q.t);
 }
