@@ -116,6 +116,13 @@ Object.assign(AI_STYLES, {
     fx: `인트로 직후 선수 라벨 하나 (type label, k=이름 (국가), s=대회 · 체급). 반전이 터지는 순간에 링 하나 (type ring, x, y) ${PT}.`,
     caps: `- 소녀 톤: 밝고 다정하게, 끝에 반전 (예: "표정은 해맑은데", "기술은 [[무자비]]", "웃으면서 넘김 ㅋㅋ"). 한 줄 12자 안팎. 반전 단어 하나는 [[단어]] 로 감싸면 핑크.\n${FEM}` },
 });
+// 💀 BEAST MODE (12/16): '개빡세다·개멋지다' 느낌. NO WAY 뼈대 + 어둡고 대비 센 화면·비네트 + 빨간 도장·할퀸 자국 + 슬로우 들어갈 때 빨간 섬광
+Object.assign(AI_STYLES, {
+  'yt-beast': { ...MAT, lay: 'full', skin: 'beast', ring: 'FF2A1F', glow: true, yellow: 'FF2A1F', grade: 'eq=contrast=1.25:saturation=0.72:brightness=-0.05,vignette=PI/4.5',
+    title: '위 제목 2줄 (l1, l2 각 10자 이내, 영어면 대문자): 보자마자 "와 개빡세다" 소리 나오는 한 줄. 예: "사람을" / "[[그냥 던짐]]", "이게 [[사람]] 힘이냐". 가장 센 단어 하나는 [[단어]] 로 감싸면 빨강.',
+    fx: `가장 무자비한 순간(들어 올림·메치기·제압)에 링 하나 (type ring, x, y) ${PT}. 라벨·팝업은 쓰지 않는다.`,
+    caps: '- BEAST 톤: 짧고 세게, 감탄이 터지듯 반말로. 설명하지 말고 때린다 (예: "그냥 [[들어버림]]", "상대 표정 봐", "이건 [[반칙]]이지", "숨도 못 쉼"). 한 줄 8~10자. 가장 센 단어 하나는 [[단어]] 로 감싸면 빨강. 욕설·비하 금지.' },
+});
 // 선수 소개 틀 (12/12): 한 선수를 소개하는 쇼츠. 처음에 크림 인사기록카드(PLAYER FILE)가 뜨고, 장면마다 MOVE 01·02 기술 이름표, 끝에 빨간 SCOUTED 도장.
 // MAT STORY 직장인 정체성: 선수를 신입 사원 인사카드처럼 소개해요. 카드 내용은 조사로 확인된 것만 (모르면 빈칸).
 Object.assign(AI_STYLES, {
@@ -144,7 +151,7 @@ AI_STYLES['yt-breakdown'] = { ...AI_STYLES['yt-mat'] };
 AI_STYLES['yt-wordpop'] = { ...AI_STYLES['yt-replay'] };
 // 브랜드 색 (영상 아이덴티티 v1): 시리즈 3색 + 브랜드 레드 · 먹 · 크림 종이 · 줄노트 파랑
 // NO WAY 뼈대를 같이 쓰는 틀: 왼쪽 위 도장 글자
-const NW = { noway: 'NO WAY', queen: 'QUEEN', girl: 'PRETTY & STRONG', file: 'PLAYER FILE' };
+const NW = { noway: 'NO WAY', beast: 'BEAST MODE', queen: 'QUEEN', girl: 'PRETTY & STRONG', file: 'PLAYER FILE' };
 export const BRAND_C = { breakdown: 'D3242E', noway: 'FFD600', reacts: '2F6BFF', rank: 'EE1F21', ink: '0B0B0C', paper: 'F3EAD6', rule: 'C9D6E6' };
 // 기술 동그라미: 모든 레슬링(sport) 스타일 공통. 스타일·레퍼런스의 fx 규칙 뒤에 늘 붙여요 (레퍼런스가 fx 없음이어도 동그라미는 넣어요).
 export const MARK_RULE = `[기술 동그라미 · 모든 스타일 공통, 위 fx 규칙보다 우선] 기술이 들어가는 순간(미끼, 손목·팔 잡기, 발 넣기, 레벨 체인지, 허리 감기, 엘보 핀치, 마무리)마다 그 부위에 동그라미 하나 (type ring, x, y = 원본 프레임에서 그 부위 중심 0~1 (0=왼쪽/위), r = 동그라미 반지름 0.07~0.16 (화면 폭 비율, 팔·어깨 하나면 0.1 안팎, 두 사람 몸통이면 0.15), t = 그 순간 이름 2~6자 예 "미끼", "손목 컨트롤", "엘보 핀치"). slow 컷마다 1개가 기본, 전체 2~5개, 한 번에 1개만, 하나에 1.2~2.5초. 부위가 거의 안 움직이는 순간을 골라 프레임 시트에서 위치를 정확히 본다. 인트로·아웃트로에는 두지 않는다.`;
@@ -1985,11 +1992,18 @@ function buildAssLay(fin, plan, st, src) {
   if (st.lay === 'full') for (const c of plan.cuts) if ((+c.speed || 1) < 1) add(c.out[0], c.out[1], 6, 'Badge', `{\\an9\\pos(1040,${st.words ? 150 : 120})${sk ? '\\fnImpact' : ''}}SLOW ${+(+c.speed).toFixed(2)}x`);
   const caps = fin.captions || [];
   // NO WAY 풀스크린: 왼쪽 위 노란 도장 (처음에 쾅 찍히고 영상 내내)
-  if (sk === 'noway' || sk === 'queen') add(0, end, 6, 'Stamp', `{\\an7\\pos(56,${sk === 'queen' ? 120 : 96})\\org(200,140)\\frz${sk === 'queen' ? 0 : 5}\\fnImpact\\fscx150\\fscy150\\alpha&H60&\\t(0,180,\\fscx100\\fscy100\\alpha&H00&)}${NW[sk]}${st.serNo ? ' #' + st.serNo : ''}`);
+  if (sk === 'noway' || sk === 'queen' || sk === 'beast') add(0, end, 6, 'Stamp', `{\\an7\\pos(56,${sk === 'queen' ? 120 : 96})\\org(200,140)\\frz${sk === 'queen' ? 0 : sk === 'beast' ? -3 : 5}${sk === 'beast' ? '\\c&HFFFFFF&' : ''}\\fnImpact\\fscx150\\fscy150\\alpha&H60&\\t(0,180,\\fscx100\\fscy100\\alpha&H00&)}${NW[sk]}${st.serNo ? ' #' + st.serNo : ''}`);
   if (sk === 'queen') {   // 패왕: 위아래 검은 띠 + 금색 가는 선 + 도장 위 왕관
     add(0, end, 1, 'Draw', `{\\an7\\pos(0,0)\\1c&H000000&\\1a&H50&\\bord0\\shad0\\blur30\\p1}m 0 0 l ${W} 0 ${W} 250 0 250 m 0 ${H - 300} l ${W} ${H - 300} ${W} ${H} 0 ${H}{\\p0}`);
     add(0, end, 2, 'Draw', `{\\an7\\pos(0,0)\\1c${Y}\\bord0\\shad0\\p1}m 56 212 l ${W - 56} 212 ${W - 56} 215 56 215 m 56 ${H - 250} l ${W - 56} ${H - 250} ${W - 56} ${H - 247} 56 ${H - 247}{\\p0}`);
     add(0, end, 7, 'Draw', `{\\an7\\pos(62,46)\\1c${Y}\\3c&H000000&\\bord3\\shad0\\fscx60\\fscy60\\alpha&HFF&\\t(120,300,\\alpha&H00&)\\p1}m 0 90 l 0 20 l 35 55 l 60 0 l 85 55 l 120 20 l 120 90{\\p0}`);
+  }
+  if (sk === 'beast') {   // BEAST MODE: 위아래 어두운 띠 + 빨간 가는 선 + 도장 옆 할퀸 자국 3줄 + 슬로우 컷 시작마다 빨간 섬광
+    add(0, end, 1, 'Draw', `{\\an7\\pos(0,0)\\1c&H000000&\\1a&H40&\\bord0\\shad0\\blur30\\p1}m 0 0 l ${W} 0 ${W} 240 0 240 m 0 ${H - 320} l ${W} ${H - 320} ${W} ${H} 0 ${H}{\\p0}`);
+    add(0, end, 2, 'Draw', `{\\an7\\pos(0,0)\\1c${Y}\\bord0\\shad0\\p1}m 56 212 l ${W - 56} 212 ${W - 56} 216 56 216{\\p0}`);
+    const cx = 56 + Math.round(textW(NW.beast) * 70) + 60;
+    for (let k = 0; k < 3; k++) add(0, end, 7, 'Draw', `{\\an7\\pos(${cx + k * 30},70)\\1c${Y}\\bord0\\shad0\\alpha&HFF&\\t(${180 + k * 60},${260 + k * 60},\\alpha&H00&)\\p1}m 30 0 l 38 0 l 8 110 l 0 110{\\p0}`);
+    for (const c of plan.cuts) if ((+c.speed || 1) < 1) add(c.out[0], Math.min(end, c.out[0] + 0.35), 8, 'Draw', `{\\an7\\pos(0,0)\\1c${Y}\\1a&H70&\\bord0\\shad0\\t(0,320,\\1a&HFF&)\\p1}m 0 0 l ${W} 0 ${W} ${H} 0 ${H}{\\p0}`);
   }
   if (sk === 'girl') {   // 소녀: 핑크 둥근 스티커 도장 + 반짝이 별
     const tw = Math.round(textW(NW.girl) * 48) + 70, pill = (x0, y0, w, h, r) => `m ${x0 + r} ${y0} l ${x0 + w - r} ${y0} b ${x0 + w} ${y0} ${x0 + w} ${y0 + h} ${x0 + w - r} ${y0 + h} l ${x0 + r} ${y0 + h} b ${x0} ${y0 + h} ${x0} ${y0} ${x0 + r} ${y0}`;
