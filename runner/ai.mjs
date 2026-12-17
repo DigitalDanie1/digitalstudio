@@ -1159,14 +1159,18 @@ async function autoSubCleanIfNeeded(E, ctx, st, plan) {
 // 전체화면 틀 아래 자막 바닥: 경기 화면 안에서 살짝 아래 (예전 1250). 1340 = 오른쪽 아래 마스코트(위 1362) 바로 위 (2026-12-15 사용자: "살짝 아래로, 화면 안에")
 export const CAP_Y_FULL = 1330;
 const MASCOT = { w: 270, x: W - 270 - 22, y: 1362, rise: 150 };   // 오른쪽 아래 채널 마스코트(+@핸들 띠) 자리 (mat 틀)
+// TOP 5 양식 (skin toplist) 화면 틀: 경기 영상을 꽉 차게 (2026-12-17 사용자: "실제 영상이 너무 작아, 꽉차게"). 위 제목·순위 배지 → 영상 1080x1120 → 아래 선수·기술 이름표
+const TOP_LAY = { vy: 290, vh: 1120, bg: 'blur', key: 'top' };
+const TOP_MASCOT_Y = TOP_LAY.vy + TOP_LAY.vh - 260;   // 김대리 구석 마스코트: mat 틀처럼 경기 화면 오른쪽 아래 모서리 (이름표와 안 겹치게 영상 안쪽)
 // note = REACTS 노트 (post 틀의 레슬링 브랜드판): 크림 줄노트 위에 양옆 60px 여백을 둔 영상 카드 (vx·vw)
 const LAY = { mat: { vy: VY, vh: VH, bg: 'black' }, full: { vy: 0, vh: H, bg: 'black' }, rank: { vy: 430, vh: 608, bg: 'blur' }, post: { vy: 500, vh: 866, bg: 'white' },
   note: { vy: 540, vh: 800, vx: 60, vw: 960, bg: 'cream', key: 'note' },
   // band = 제목 띠 + 꽉 찬 영상 (api 112, 레퍼런스 쇼츠 qJexHDcgxM8): 위 검은 띠는 제목 두 줄 자리만, 그 아래는 화면 끝까지 영상
   band: { vy: 330, vh: 1590, bg: 'black', key: 'band' } };
+LAY.top = TOP_LAY;
 export const BAND_TY = [180, 272];   // 띠 안 제목 두 줄 가운데 y
 const bandable = st => st.skin !== 'reacts' && (!st.lay || st.lay === 'mat' || st.lay === 'full');
-const layOf = st => st.skin === 'reacts' ? LAY.note : st.band && bandable(st) ? LAY.band : LAY[st.lay] || LAY.mat;
+const layOf = st => st.skin === 'toplist' ? LAY.top : st.skin === 'reacts' ? LAY.note : st.band && bandable(st) ? LAY.band : LAY[st.lay] || LAY.mat;
 // 다른 틀의 1차 컷 파일 (틀마다 따로 그려 둬요)
 const layBase = st => { const L = layOf(st); return L === LAY.mat ? '편집/AI1차컷.mp4' : `편집/AI1차컷_${L.key || st.lay}.mp4`; };
 // 슬로우 넣기/빼기 (스타일 선택 단계 스위치, E.s.slow = auto | on | off). Claude 가 짠 원래 컷(cuts0)은 남겨 두고 거기서 다시 만들어요
@@ -1511,6 +1515,23 @@ async function aistyle(E, ctx) {
     prog({ stage: 'done' });
     return;
   }
+  if (E.s.topOnly) {   // TOP 5 글자·글꼴만 바꿔 다시 그리기: AI 가 정한 순위·장면은 그대로, 내가 고친 선수·기술 이름과 글꼴로 Claude 없이
+    E.s.topOnly = false;
+    const prog = progOf(E, 'aistyle', [['render', '고친 순위 글자로 다시 그리기'], ['done', '끝']]);
+    const st = styleOf(E), plan = readJson(E.p('편집/AI컷.json')), j = readJson(E.p('편집/AI스타일.json'));
+    j.frame = myTitle(E, j.frame); j.captions = []; applyTop(E, j);
+    writeJson(E.p('편집/AI완성.json'), j); writeJson(E.p('편집/AI스타일.json'), j);
+    fs.rmSync(E.p('편집/AI완성.mp4'), { force: true });
+    for (const id of ['aisubs', 'aibrand']) if (E.s.steps[id]) E.s.steps[id] = { status: 'todo' };
+    const txt = (j.ranks || []).map((r, k, a) => `${a.length - k}위 ${[r[2], r[3]].filter(Boolean).join(' · ')}`).join(' / ');
+    ctx.log(`순위 글자·글꼴만 바꿔요: ${txt}${j.topFont ? ' · 글꼴 ' + (CAP_FONTS[j.topFont]?.name || j.topFont) : ''}`);
+    prog({ stage: 'render', info: [['순위', txt], ['글꼴', CAP_FONTS[j.topFont || '']?.name || '기본']] });
+    await render(E, liveCtx(ctx, E, 'aistyle', '순위 글자 바꿔 그리는 중', plan.duration, prog), st, plan, j, '편집/AI스타일본.mp4');
+    prog({ live: null });
+    await prog.snap(ctx, '편집/AI스타일본.mp4', Math.min(plan.duration - 0.1, 2.5), '2.5초');
+    prog({ stage: 'done' });
+    return;
+  }
   if (E.s.titleOnly) {   // 제목만 바꿔 다시 그리기: 조사·라벨·팝업은 그대로, Claude 없이
     E.s.titleOnly = false;
     const prog = progOf(E, 'aistyle', [['render', '바꾼 제목으로 다시 그리기'], ['done', '끝']]);
@@ -1547,7 +1568,7 @@ ${hookTitleOk(st) ? '- ' + HOOK_TITLE + ' 이 위 제목 두 줄이 0~1초 인�
 - credits: [[0, ${plan.duration}, "원본 채널명"]]
 JSON 하나만 답해라: {"frame":{"l1":"","l2":""},"fx":[[시작,끝,{"type":"label","k":"","s":""}]${st.kind === 'sport' ? ',[시작,끝,{"type":"ring","x":0.5,"y":0.5,"r":0.1,"t":"미끼"}]' : ''}${st.lay && st.lay !== 'mat' ? ',[시작,끝,{"type":"arrow","x":0.5,"y":0.5}]' : ''}]${st.extraJson || ''},"credits":[[0,${plan.duration},"${info.channel || ''}"]],"facts":["쓴 사실과 근거 한 줄씩"]}`, checkFinal(plan, false, st));
   j.captions = []; j.frame = myTitle(E, j.frame);   // 내가 적은 제목이 있으면 그걸로
-  if (st.skin === 'toplist') topCards(j, plan);   // TOP 5 양식: 순위 = 컷 구간, 순위마다 카드 멈춤
+  if (st.skin === 'toplist') { topCards(j, plan); if (E.s.topText) delete E.s.topText.ranks; applyTop(E, j); }   // TOP 5 양식: 순위 = 컷 구간, 순위마다 카드 멈춤 · AI 가 새로 정했으니 예전에 고친 이름은 버리고 글꼴만 그대로
   writeJson(E.p('편집/AI완성.json'), j); writeJson(E.p('편집/AI스타일.json'), j);   // 자막 단계는 늘 이 원본에서 시작
   fs.rmSync(E.p('편집/AI완성.mp4'), { force: true });
   for (const id of ['aisubs', 'aibrand']) if (E.s.steps[id]) E.s.steps[id] = { status: 'todo' };
@@ -1613,7 +1634,7 @@ async function aisubs(E, ctx) {
   if (o.nobottom) {   // 하단 자막 안 함: 위 고정 제목만 그리고 아래 자막 자리는 비워요 (캡컷에서 직접 넣어요)
     const prog = progOf(E, 'aisubs', [['render', '위 제목만 그리기 (하단 비움)'], ['done', '끝']]);
     const j = { frame: topOf(base, o), capStyle: CAP_STYLES[o.capStyle] ? o.capStyle : 'mat', capFont: CAP_FONTS[o.capFont] ? o.capFont : '', fx: base.fx, credits: base.credits, captions: [], mine: [] };
-    if (base.ranks) j.ranks = base.ranks; if (base.note) j.note = base.note; if (base.player) j.player = base.player; if (base.moves) j.moves = base.moves;
+    if (base.ranks) j.ranks = base.ranks; if (base.topFont) j.topFont = base.topFont; if (base.note) j.note = base.note; if (base.player) j.player = base.player; if (base.moves) j.moves = base.moves;
     writeJson(E.p('편집/AI자막.json'), { opt: { en: false, ko: false, ai: false, nobottom: true }, speech: [], ai: [], mine: [] });
     if (E.s.steps.aibrand) E.s.steps.aibrand = { status: 'todo' };
     writeJson(E.p('편집/AI완성.json'), j);
@@ -1637,7 +1658,7 @@ async function aisubs(E, ctx) {
     const mine = rows.filter(r => r.kind === 'my' && !capMeta(r)).map(r => [r.s, r.e, r.ko || r.en]);
     const caps = [...speech.map(x => [x.s, x.e, x.ko || x.en, x.ko && x.en ? x.en : '', capMeta(x)]), ...ai.map(q => [q[0], q[1], q[2], q[3] || '', q[4] || null])].sort((a, b) => a[0] - b[0]);
     const j = { frame: topOf(base, o), capStyle: CAP_STYLES[o.capStyle] ? o.capStyle : 'mat', capFont: CAP_FONTS[o.capFont] ? o.capFont : '', fx: base.fx, credits: base.credits, captions: caps, mine };
-    if (base.ranks) j.ranks = base.ranks; if (base.note) j.note = base.note; if (base.player) j.player = base.player; if (base.moves) j.moves = base.moves;
+    if (base.ranks) j.ranks = base.ranks; if (base.topFont) j.topFont = base.topFont; if (base.note) j.note = base.note; if (base.player) j.player = base.player; if (base.moves) j.moves = base.moves;
     writeJson(E.p('편집/AI자막.json'), { opt: { en: o.en, ko: o.ko, ai: o.ai }, speech, ai, mine, edited: true, pre: true });
     if (E.s.steps.aibrand) E.s.steps.aibrand = { status: 'todo' };
     writeJson(E.p('편집/AI완성.json'), j);
@@ -1734,7 +1755,7 @@ JSON 하나만 답해라: {"captions":[[시작,끝,"${aiLang === 'en' ? '영어'
   const caps = [...speech.filter(x => x.ko || x.en).map(x => [x.s, x.e, x.ko || x.en, x.ko && x.en ? x.en : '']), ...ai.map(q => [q[0], q[1], q[2], q[3] || ''])].sort((a, b) => a[0] - b[0]);
   for (const [k, c] of caps.entries()) { const nx = caps[k + 1]; if (c[1] - c[0] < 1.2) c[1] = r1(Math.min(c[0] + 1.2, nx ? nx[0] : c[0] + 1.2)); }
   const j = { frame: topOf(base, o), capStyle: CAP_STYLES[o.capStyle] ? o.capStyle : 'mat', capFont: CAP_FONTS[o.capFont] ? o.capFont : '', fx: base.fx, credits: base.credits, captions: caps, mine: o.mine.filter(m => m[0] < d) };
-  if (base.ranks) j.ranks = base.ranks; if (base.note) j.note = base.note; if (base.player) j.player = base.player; if (base.moves) j.moves = base.moves;
+  if (base.ranks) j.ranks = base.ranks; if (base.topFont) j.topFont = base.topFont; if (base.note) j.note = base.note; if (base.player) j.player = base.player; if (base.moves) j.moves = base.moves;
   writeJson(E.p('편집/AI자막.json'), { opt: { en: o.en, ko: o.ko, ai: o.ai, aiLang, lang }, speech, ai, mine: j.mine });
   if (E.s.steps.aibrand) E.s.steps.aibrand = { status: 'todo' };
   writeJson(E.p('편집/AI완성.json'), j);
@@ -1896,6 +1917,14 @@ export function holdsOf(fx, d, t0 = 2.2) {
     const o = out.find(y => Math.abs(y.t - t) < 0.2); if (o) o.h = Math.max(o.h, h); else out.push({ t, h: r1(h) }); }
   return out.sort((p, q) => p.t - q.t);
 }
+// TOP 5 양식 내가 고치기 (E.s.topText = {ranks: [[선수, 기술, 선수 영문, 기술 영문]…] 5위부터, font: CAP_FONTS 키}): AI 가 정한 ranks 글자를 덮고 글꼴(j.topFont)을 정해요
+export function applyTop(E, j) {
+  const T = E.s.topText; if (!T) return j;
+  if (T.font != null) { if (CAP_FONTS[T.font] && T.font) j.topFont = T.font; else delete j.topFont; }
+  if (Array.isArray(T.ranks) && Array.isArray(j.ranks) && T.ranks.length === j.ranks.length)
+    j.ranks = j.ranks.map((r, k) => { const e = T.ranks[k] || []; return [r[0], r[1], ...[0, 1, 2, 3].map(i => e[i] != null ? String(e[i]).trim() : (r[i + 2] || ''))]; });
+  return j;
+}
 // TOP 5 양식: 순위 시각을 컷 출력 구간에 딱 맞추고(컷 하나 = 순위 하나), 순위마다 카드 멈춤 fx 를 붙여요. 첫 순위는 인트로 안이라 멈추지 않고 움직이는 장면 위에 카드만
 export function topCards(j, plan) {
   const r = j.ranks, c = plan.cuts || [], q = n => Math.round(n * 1000) / 1000;
@@ -2036,6 +2065,8 @@ export function buildAss(fin, plan, st, src) {
   if (ev.length) ass = ass.replace(/\n*$/, '\n') + ev.join('\n') + '\n';
   const fam = CAP_FONTS[fin.capFont] && CAP_FONTS[fin.capFont].family;
   if (fam) ass = ass.replace(/^Style: (Cap\w*|Lk\w+|Title\w*|T1|T2|BandT|Word|PopSub),[^,]+,/gm, (x, n) => `Style: ${n},${fam},`);
+  const tf = CAP_FONTS[fin.topFont] && CAP_FONTS[fin.topFont].family;   // TOP 5 양식 글꼴 (작업판에서 고름): 제목·순위·카드·선수·기술 글자 전부
+  if (tf) ass = ass.replace(/^Style: (Top\w*),[^,]+,/gm, (x, n) => `Style: ${n},${tf},`);
   return ass;
 }
 
@@ -2131,7 +2162,7 @@ function buildAssLay(fin, plan, st, src) {
   }
   if (st.lay === 'rank' && sk === 'toplist') {   // TOP 5 양식 (2026-12-17 사용자 확정): 위 제목 한 줄 · 순위 배지 · 영상 아래 선수(한/영)·기술(한/영) · 순위마다 색 · 순위 시작에 큰 "N위" 카드
     const l1 = fin.frame?.l1 || '', l2 = fin.frame?.l2 || '', gold = bgr(TOP_C[1]);
-    add(0, end, 5, 'TopH', `{\\an5\\pos(540,150)}${esc(l1)}${l1 && l2 ? ' ' : ''}{\\c${gold}}${esc(l2)}`);
+    add(0, end, 5, 'TopH', `{\\an5\\pos(540,${L.vy - 205})}${esc(l1)}${l1 && l2 ? ' ' : ''}{\\c${gold}}${esc(l2)}`);
     const ranks = fin.ranks || [], n = ranks.length, vb = L.vy + L.vh;
     ranks.forEach((r, k) => {
       const no = n - k, C = bgr(TOP_C[no] || 'FFFFFF'), a = +r[0], b = +r[1], [, , kr, tk, en, te] = r;
@@ -2144,15 +2175,15 @@ function buildAssLay(fin, plan, st, src) {
       if (en) add(a, c1, 9, 'TopEn', `{\\an8\\pos(540,${kr ? 1066 : 950})\\fs46}${esc(en)}`);
       if (tk) add(a, c1, 9, 'TopTe', `{\\an8\\pos(540,${kr ? 1146 : 1030})\\fs58\\c${C}}${esc(tk)}`);
       // 장면: 순위 배지 + 영상 아래 이름표
-      add(c1, b, 6, 'Draw', `{\\an7\\pos(0,0)\\1c${C}\\bord0\\shad0\\fad(120,0)\\p1}m 390 225 l 690 225 690 385 390 385{\\p0}`);
-      add(c1, b, 7, 'TopRank', `{\\an5\\pos(540,307)\\fad(120,0)}${no}위`);
-      let y = vb + 40;
+      add(c1, b, 6, 'Draw', `{\\an7\\pos(0,0)\\1c${C}\\bord0\\shad0\\fad(120,0)\\p1}m 400 ${L.vy - 140} l 680 ${L.vy - 140} 680 ${L.vy - 20} 400 ${L.vy - 20}{\\p0}`);
+      add(c1, b, 7, 'TopRank', `{\\an5\\pos(540,${L.vy - 78})\\fad(120,0)}${no}위`);
+      let y = vb + 22;
       if (kr) { add(c1, b, 6, 'TopName', `{\\an8\\pos(540,${y})\\fad(120,0)}${esc(kr)}`); y += 104; }
       if (en) { add(c1, b, 6, 'TopEn', `{\\an8\\pos(540,${y})\\fad(120,0)}${esc(en)}`); y += 92; }
       if (tk) { add(c1, b, 6, 'TopT', `{\\an8\\pos(540,${y + 22})\\3c${C}\\4c${C}\\fad(120,0)}${esc(tk)}`); y += 130; }
       if (te) add(c1, b, 6, 'TopTe', `{\\an8\\pos(540,${y})\\c${C}\\fad(120,0)}${esc(te)}`);
     });
-    for (const [a, b, t, en] of caps) add(a, b, 3, 'Cap', `{\\an8\\pos(540,1600)}${latin(t)}${cHi(t, gold, Wh0)}${enTail(en)}`);
+    for (const [a, b, t, en] of caps) add(a, b, 3, 'Cap', `{\\an2\\pos(540,${vb - 30})}${latin(t)}${cHi(t, gold, Wh0)}${enTail(en)}`);
     for (const [a, b, t] of fin.credits || []) add(a, b, 4, 'Credit', `{\\an2\\pos(540,1890)}영상: ${esc(t)}`);
   } else if (st.lay === 'rank' && sk === 'rank') {   // 출근부 랭킹: 위 TOP N(숫자 빨강) + 키워드, 아래 크림 출근부 카드에 순위가 찍혀요, 1위에 빨간 MVP 도장
     add(0, end, 5, 'Title', `{\\an7\\pos(60,60)\\fnImpact\\fs150}${esc(fin.frame?.l1).replace(/(\d+)/, `{\\c${RK}}$1{\\c${Wh0}}`)}`);
@@ -2240,7 +2271,7 @@ function buildAssLay(fin, plan, st, src) {
   const styles = sk === 'reacts'
     ? [S('Title', 82, ink, 0), S('Name', 46, ink, 0), S('RTag', 34, Wh, 9, BL, 3, BL), S('Cap', 56, ink, 14, '&H00FFFFFF&', 3, '&H00FFFFFF&'), S('Note', 50, ink, 0, K, 1, K), S('Credit', 30, '&H00807870&', 0), S('Draw', 10, Wh, 0), markStyle(S), S('Label', 46, Wh, 12, BL, 3, BL), S('Sub', 34, Wh, 10, '&H80303030&', 3, '&H80303030&')]
     : sk === 'toplist'
-      ? [S('TopH', 66, Wh, 5), S('TopBig', 320, Wh, 7), S('TopRank', 130, K, 0), S('TopName', 84, Wh, 5), S('TopEn', 42, '&H00DDDDDD&', 3), S('TopT', 62, K, 22, Wh, 3, Wh), S('TopTe', 38, Wh, 3),
+      ? [S('TopH', 66, Wh, 5), S('TopBig', 320, Wh, 7), S('TopRank', 96, K, 0), S('TopName', 84, Wh, 5), S('TopEn', 42, '&H00DDDDDD&', 3), S('TopT', 62, K, 22, Wh, 3, Wh), S('TopTe', 38, Wh, 3),
         S('Cap', 60, Wh, 5), S('Credit', 30, Wh, 2), S('Draw', 10, Wh, 0), markStyle(S)]
     : sk === 'rank'
       ? [S('Title', 110, Wh, 6), S('RankH', 38, ink, 0, K, 1, K), S('RankN', 84, ink, 0), S('RankT', 58, ink, 0), S('RankC', 44, '&H00808080&', 0),
@@ -2372,7 +2403,7 @@ async function render(E, ctx, st, plan, fin, outRel) {
   // 채널 마스코트(빨간 원 캐릭터)가 있으면 그걸 오른쪽 아래 고정으로, 없으면 MAT/STORY 마크
   // NO WAY 풀스크린도 mat 틀처럼 오른쪽 아래 마스코트(+@핸들 띠), REACTS 노트는 말풍선 옆에 캐릭터만
   const matLike = lay === LAY.mat || lay === LAY.band;
-  const mascotPath = (matLike || NW[st.skin]) && !logo ? brandFile(root, st.brand?.corner, st.brand?.mascot) : null;
+  const mascotPath = (matLike || NW[st.skin] || st.skin === 'toplist') && !logo ? brandFile(root, st.brand?.corner, st.brand?.mascot) : null;
   const markPath = matLike && !logo ? (mascotPath || brandFile(root, st.brand?.mark)) : mascotPath;
   const cutoutPath = st.skin === 'reacts' ? brandFile(root, '브랜드/matstory_mascot_cutout.png', st.brand?.mascot) : null;
   // 시리즈 번호: 인트로를 이 틀의 시리즈로 골랐을 때만 꼬리표에 #N
@@ -2388,7 +2419,7 @@ async function render(E, ctx, st, plan, fin, outRel) {
   // 덧그림: 로고(post 틀) · 마스코트 · REACTS 캐릭터. BREAKDOWN 은 경기 화면만 흑백 (그 위 캐릭터·글자는 컬러)
   const ovs = [];
   if (logo) ovs.push({ f: logoPath, pre: 'scale=110:-1,format=rgba', x: 70, y: 118 });
-  if (mascotPath) ovs.push({ f: mascotPath, pre: `scale=${MASCOT.w}:-1,format=rgba`, x: MASCOT.x, y: `'${MASCOT.y}+${MASCOT.rise}*pow(max(0,1-t/0.45),2)':eval=frame` });
+  if (mascotPath) ovs.push({ f: mascotPath, pre: `scale=${MASCOT.w}:-1,format=rgba`, x: MASCOT.x, y: `'${st.skin === 'toplist' ? TOP_MASCOT_Y : MASCOT.y}+${MASCOT.rise}*pow(max(0,1-t/0.45),2)':eval=frame` });
   else if (markPath) ovs.push({ f: markPath, pre: 'format=rgba,colorchannelmixer=aa=0.92', x: 908, y: 1326 });
   if (cutoutPath) ovs.push({ f: cutoutPath, pre: 'scale=250:-1,format=rgba', x: W - 250 - 40, y: `'1395+150*pow(max(0,1-t/0.45),2)':eval=frame` });
   // 순서: 원본 박힌 자막 제거 → 흑백 → 사진·밈 → 글자·동그라미(ASS) → 덧그림 (우리 자막은 깨끗하게 위에 올라가요)

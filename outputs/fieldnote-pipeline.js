@@ -1011,6 +1011,15 @@
   const CAP_FONTS = { '': ['산돌고딕 (기본)', "'Apple SD Gothic Neo'"], dohyeon: ['배민 도현 (굵고 각진)', "'BM Dohyeon'"], gmarket: ['G마켓 산스 (깔끔 굵게)', "'Gmarket Sans TTF'"], nanum: ['나눔고딕 ExtraBold', "'NanumGothic ExtraBold','Nanum Gothic'"],
     kirang: ['기랑해랑 (손글씨 장난)', "'BM Kirang Haerang'"], yeonsung: ['연성 (손글씨 붓펜)', "'BM Yeonsung'"], pen: ['나눔 손글씨 펜', "'Nanum Pen Script'"] };
   const capFam = k => (CAP_FONTS[k] || CAP_FONTS[''])[1] + ",'Apple SD Gothic Neo',sans-serif";
+  // TOP 5 양식 고치기 칸: 글꼴(스타일 입히기 전에도 골라 둘 수 있어요) + 스타일을 입힌 뒤엔 순위마다 선수·기술 이름 (한/영)
+  function ytTopForm(ep, done, busy) {
+    const d = ytTopDraft(ep), n = d.ranks.length, inp = (k, i, ph, v) => `<input class="pl-input" data-pl-top="${k}:${i}" maxlength="${i % 2 ? 24 : 30}" placeholder="${ph}" value="${esc(v)}" style="min-width:0">`;
+    const fonts = `<div role="radiogroup" aria-label="TOP 5 글꼴" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px">${Object.entries(CAP_FONTS).map(([k, [nm]]) => `<label class="pl-chip ${(d.font || '') === k ? 'on' : ''}" style="cursor:pointer;display:grid;gap:2px;padding:8px 12px"><input type="radio" name="plTopFont" data-pl-topfont value="${k}" ${(d.font || '') === k ? 'checked' : ''} style="position:absolute;opacity:0"><span style="font-family:${capFam(k)};font-size:22px;font-weight:800;line-height:1.1;color:#fff;-webkit-text-stroke:3px #000;paint-order:stroke">1위 함자트 치마예프</span><span class="small">${esc(nm)}</span></label>`).join('')}</div>`;
+    const rows = done && n ? d.ranks.map((r, k) => `<div style="display:grid;grid-template-columns:44px 1fr 1fr;gap:6px;align-items:center;margin-top:6px"><b>${n - k}위</b>${inp(k, 0, '선수 이름', r[0])}${inp(k, 1, '기술 이름', r[1])}<span></span>${inp(k, 2, 'PLAYER NAME', r[2])}${inp(k, 3, 'Technique', r[3])}</div>`).join('') : '';
+    return `<div class="pl-ya-form" style="margin-top:12px"><b>TOP 5 글자·글꼴 고치기</b> <span class="small">${done ? '(AI가 정한 선수·기술 이름 · 고치고 아래 버튼을 누르면 Claude 없이 바로 다시 그려요)' : '(글꼴은 지금 골라 두면 스타일 입힐 때 바로 써요 · 선수·기술 이름은 스타일을 입힌 뒤 고칠 수 있어요)'}</span>
+      ${rows}<div style="margin-top:10px"><span class="small">글꼴 (제목·순위 카드·배지·선수·기술 글자 전부)</span>${fonts}</div>
+      ${done ? `<p style="margin:8px 0 0"><button type="button" class="btn" data-pl-retop ${busy ? 'disabled' : ''}>글자·글꼴만 바꿔 다시 그리기</button> <span class="small">순위·장면은 그대로 (자막·인트로는 다시 만들어야 해요)</span></p>` : ''}</div>`;
+  }
   // 자막 줄마다 모양·자리 (실행기 CAP_LOOKS·CAP_POS)
   const CAP_LOOKS = { '': '기본', desc: '설명 · 흰 굵은 테두리', twist: '반전 · 빨강 상자', punch: '펀치 · 노랑', react: '반응 · 빨강 크게' };
   const CAP_POS = { '': '아래', mid: '가운데', top: '위' };
@@ -1050,10 +1059,13 @@
   const tfLoad = css => { if (!css || document.querySelector(`[data-tf="${css}"]`)) return; let l; if (/\.woff2?$/.test(css)) { const f = Object.values(TF_KO).find(x => x.file === css); l = document.createElement('style'); l.textContent = `@font-face{font-family:${f.family};src:url('${css}');font-weight:100 900;font-display:swap}`; } else { l = document.createElement('link'); l.rel = 'stylesheet'; l.href = css; } l.dataset.tf = css; document.head.appendChild(l); };
   const tfFamily = (ko, en) => `${en.family ? en.family + ',' : ''}${ko.family},'Apple SD Gothic Neo',sans-serif`;
   // 위 고정 제목 두 줄 (스타일 단계에서 내가 직접 · 비우면 AI가 써요)
+  // TOP 5 양식 내가 고치기 (실행기 api 120): 순위마다 [선수, 기술, 선수 영문, 기술 영문] (5위부터) + 글꼴. AI 가 다시 정하면(aiRanks 가 바뀌면) 새로 시작
+  function ytTopDraft(ep) { const ai = (ep && ep.aiRanks) || [], k = 'p:' + (ep ? ep.ep : '') + ':' + JSON.stringify(ai); if (!YD[k]) { const o = (ep && ep.topText) || {}, mine = Array.isArray(o.ranks) && o.ranks.length === ai.length ? o.ranks : null; YD[k] = { font: o.font || '', ranks: ai.map((r, i) => [0, 1, 2, 3].map(j => String(((mine && mine[i]) || r)[j] ?? ''))) }; } return YD[k]; }
+  const isTop5 = ep => !!ep && ep.vtype === 'top5' && runnerApi >= 120;
   function ytTitleDraft(ep) { const k = 'h:' + (ep ? ep.ep : ''); if (!YD[k]) { const o = (ep && ep.titleText) || {}; YD[k] = { l1: o.l1 || '', l2: o.l2 || '' }; } return YD[k]; }
   // 인트로·아웃트로 글 (내가 직접 · 비우면 전에 만든 글, 없으면 Claude)
   function ytBrandDraft(ep) { const k = 'b:' + (ep ? ep.ep : ''); if (!YD[k]) { const o = (ep && ep.brandText) || {}, i = o.intro || {}, u = o.outro || {}; YD[k] = { i1: i.l1 || '', i2: i.l2 || '', o1: u.l1 || '', o2: u.l2 || '', cta: u.cta || '', sno: ep?.seriesNo ? String(ep.seriesNo) : '', styles: { intro: 'legacy', outro: 'legacy' }, look: { tape: ep?.brandVar?.tape || '', text: ep?.brandVar?.text || '', font: ep?.brandVar?.font || 'sd' }, at: { intro: ep?.brandAt?.intro ?? null, outro: ep?.brandAt?.outro ?? null } }; } return YD[k]; }
-  window.ytAiExtra = (ep, ids) => { const x = {}; if (['aistyle', 'aisubs', 'aiupload'].some(k => ids.includes(k)) && runnerApi >= 67) { const i = ep && ep.ideaId ? db.ideas.find(d => d.id === ep.ideaId) : null; const box = document.getElementById('plKeyMemo_aisubs'); x.keyMemo = String((box && box.dataset.ep === ep?.ep ? box.value : null) ?? i?.ytKeyMemo ?? ep?.keyMemo ?? ''); } if (ids.includes('aibrand')) { const b = ytBrandDraft(ep); x.brand = { style: { intro: 'legacy', outro: 'legacy' }, look: { ...b.look }, seriesNo: 0, intro: { l1: b.i1, l2: b.i2 }, outro: { l1: b.o1, l2: b.o2, cta: b.cta } }; if (runnerApi >= 90) x.brand.at = { ...b.at }; } if (ids.includes('aistyle')) x.title = { ...ytTitleDraft(ep) }; if (ids.includes('aisubs')) x.subs = { ...ytSubDraft(ep) }; if (ids.includes('aithumb')) x.thumb = { ...ytThumbDraft(ep) }; return x; };
+  window.ytAiExtra = (ep, ids) => { const x = {}; if (['aistyle', 'aisubs', 'aiupload'].some(k => ids.includes(k)) && runnerApi >= 67) { const i = ep && ep.ideaId ? db.ideas.find(d => d.id === ep.ideaId) : null; const box = document.getElementById('plKeyMemo_aisubs'); x.keyMemo = String((box && box.dataset.ep === ep?.ep ? box.value : null) ?? i?.ytKeyMemo ?? ep?.keyMemo ?? ''); } if (ids.includes('aibrand')) { const b = ytBrandDraft(ep); x.brand = { style: { intro: 'legacy', outro: 'legacy' }, look: { ...b.look }, seriesNo: 0, intro: { l1: b.i1, l2: b.i2 }, outro: { l1: b.o1, l2: b.o2, cta: b.cta } }; if (runnerApi >= 90) x.brand.at = { ...b.at }; } if (ids.includes('aistyle')) x.title = { ...ytTitleDraft(ep) }; if (ids.includes('aistyle') && isTop5(ep)) x.top = { font: ytTopDraft(ep).font }; if (ids.includes('aisubs')) x.subs = { ...ytSubDraft(ep) }; if (ids.includes('aithumb')) x.thumb = { ...ytThumbDraft(ep) }; return x; };
   // 만든 자막 목록 (편집/AI자막.json) 은 실행기에서 받아 와서 기억해요
   const SJ = {};
   function ytSubJson(ep, o) { const k = ep.ep + ':' + (o.mtime || ''); if (SJ[k] !== undefined) return SJ[k]; SJ[k] = null;
@@ -2694,7 +2706,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
       body: () => lookOk && cutDone ? `<div class="pl-ya-form"><b>위 고정 제목 직접 쓰기</b> <span class="small">${tiOk ? '(영상 내내 위에 떠 있는 두 줄 · 비우면 AI가 써요 · [[단어]] 는 강조색)' : '(맥 실행기를 업데이트하면 쓸 수 있어요)'}</span>
         <label>첫째 줄 <span class="small">(노랑)</span><input class="pl-input" id="plTiL1" data-pl-ti="l1" maxlength="30" ${tiOk ? '' : 'disabled'} placeholder="${esc(FR0.l1 || '예: 키르기스 거한 슈플렉스')}" value="${esc(TI.l1)}"></label>
         <label>둘째 줄 <span class="small">(빨강)</span><input class="pl-input" id="plTiL2" data-pl-ti="l2" maxlength="30" ${tiOk ? '' : 'disabled'} placeholder="${esc(FR0.l2 || '예: 누구 붙어도 이기나 ㄷㄷ')}" value="${esc(TI.l2)}"></label>
-        ${tiOk && styDone ? '<p style="margin:2px 0 0"><button type="button" class="btn" data-pl-retitle ' + (runIn(ST) || busyElse(ST) ? 'disabled' : '') + '>제목만 바꿔 다시 그리기</button> <span class="small">조사·라벨은 그대로, Claude 없이 바로 (자막·인트로는 다시 만들어야 해요)</span></p>' : ''}</div>${ep ? `<div data-keep-id="stpv-${esc(ep.ep)}" id="plStPrev" data-ep="${esc(ep.ep)}"></div>` : ''}` : '',
+        ${tiOk && styDone ? '<p style="margin:2px 0 0"><button type="button" class="btn" data-pl-retitle ' + (runIn(ST) || busyElse(ST) ? 'disabled' : '') + '>제목만 바꿔 다시 그리기</button> <span class="small">조사·라벨은 그대로, Claude 없이 바로 (자막·인트로는 다시 만들어야 해요)</span></p>' : ''}</div>${isTop5(ep) ? ytTopForm(ep, styDone, runIn(ST) || busyElse(ST)) : ''}${ep ? `<div data-keep-id="stpv-${esc(ep.ep)}" id="plStPrev" data-ep="${esc(ep.ep)}"></div>` : ''}` : '',
       desc: !lookOk ? '스타일을 고르면 열려요.' : (sport ? 'AI가 경기·선수·기록을 조사하고(A·B 등급 사실만), 위 2줄 제목(인트로 후크)·선수 라벨·점수 팝업·기술 동그라미를 정해서 고른 스타일로 입혀요.' : 'AI가 화자·발언·배경을 조사하고(A·B 등급 사실만), 위 2줄 제목(인트로 후크)·화자 라벨을 정해서 고른 스타일로 입혀요.'),
       btn: () => runIn(ST) ? '실행 멈춤' : styDone ? '다시 입히기' : '스타일 입히기',
       attrs: stopOr(ST, 'data-ya-steps="aistyle"'), cls: runIn(ST) ? 'danger' : '',
@@ -3493,6 +3505,8 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
       }).catch(e => { t.disabled = false; t.textContent = '실행기 업데이트'; toast('업데이트 실패: ' + e.message); });
       return;
     }
+    if (t.hasAttribute('data-pl-retop')) { const { it } = evalSteps('youtube'); if (!it.ep) return; const d = ytTopDraft(it.ep); t.disabled = true;
+      runnerFetch('/run', { ep: it.ep.ep, steps: ['aistyle'], top: { font: d.font, ranks: d.ranks.map(r => r.slice()), only: true } }).then(() => { toast('순위 글자·글꼴만 바꿔 다시 그려요.'); runnerRefresh(); }).catch(err => { toast(err.message); t.disabled = false; }); return; }
     if (t.hasAttribute('data-pl-retitle')) { const { it } = evalSteps('youtube'); if (!it.ep) return; const d = ytTitleDraft(it.ep); if (!d.l1.trim() && !d.l2.trim()) { toast('제목을 한 줄 이상 써 주세요.'); return; } t.disabled = true;
       runnerFetch('/run', { ep: it.ep.ep, steps: ['aistyle'], title: { ...d, only: true } }).then(() => { toast('제목만 바꿔 다시 그려요.'); runnerRefresh(); }).catch(err => { toast(err.message); t.disabled = false; }); return; }
     if (t.hasAttribute('data-pl-thscenes')) { const ep = evalSteps('youtube').it.ep; if (!ep) return;
@@ -3601,6 +3615,8 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
     else if (t.dataset.plBrlook) { const { it } = evalSteps('youtube'), k = t.dataset.plBrlook; ytBrandDraft(it.ep).look[k] = k === 'font' ? t.value : String(t.value).replace('#', '').toUpperCase(); repaint('youtube', true); ytBrPrevMount(); }
     else if (t.dataset.plBrstyle) { const { it } = evalSteps('youtube'); ytBrandDraft(it.ep).styles[t.dataset.plBrstyle] = t.value; repaint('youtube', true); ytBrPrevMount(); }
     else if (t.dataset.plBr) { const { it } = evalSteps('youtube'); ytBrandDraft(it.ep)[t.dataset.plBr] = t.value; ytBrPrevMount(); }
+    else if (t.dataset.plTop) { const { it } = evalSteps('youtube'), [k, i] = t.dataset.plTop.split(':').map(Number), d = ytTopDraft(it.ep); if (d.ranks[k]) d.ranks[k][i] = t.value; }
+    else if (t.dataset.plTopfont != null) { const { it } = evalSteps('youtube'); ytTopDraft(it.ep).font = t.value; t.closest('[role=radiogroup]')?.querySelectorAll('label').forEach(l => l.classList.toggle('on', l.contains(t))); }
     else if (t.dataset.plTi) { const { it } = evalSteps('youtube'); ytTitleDraft(it.ep)[t.dataset.plTi] = t.value; ytStPrevMount(); }
     else if (t.dataset.yaKeymemo != null) { const { it } = evalSteps('youtube'); if (it.idea) { it.idea.ytKeyMemo = t.value.slice(0, 800); document.querySelectorAll('[data-ya-keymemo]').forEach(o => { if (o !== t) o.value = t.value; }); clearTimeout(ytBriefSave); ytBriefSave = setTimeout(() => persist(), 700); } }
     else if (t.dataset.yaBrief != null) { const { it } = evalSteps('youtube'); if (it.idea) { it.idea.ytBrief = t.value.slice(0, 1500); clearTimeout(ytBriefSave); ytBriefSave = setTimeout(() => persist(), 700); } }
