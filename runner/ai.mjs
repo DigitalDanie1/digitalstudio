@@ -191,8 +191,15 @@ export const VTYPES = {
 - 각 컷은 그 항목이 시작되는 순간부터 끝나는 순간까지 (기술이면 셋업 2초 + 성공 순간).
 전체 출력 길이는 20~45초.`,
     roles: 'intro|rank|outro',
-    fx: '첫 컷을 포함한 모든 순위 컷 시작에 순위 라벨 (type label, k="N위", s=기술 · 선수 이름). 점수 팝업 없음.',
-    caps: '- 순위 컷이 시작할 때마다 "N위 · 이름" + 이 기술·선수가 왜 이 순위인지 한 줄. 순위는 컷 순서와 같게. 다른 장면 이야기는 하지 않는다.' },
+    // 화면 양식 (2026-12-17 사용자 확정, 레퍼런스 영상 RXWe8W8Mq5Q 로 만든 TOP 5): 고른 룩과 상관없이 이 틀로 그려요 (skin toplist)
+    // 흐린 배경 + 가운데 영상 · 위 제목 한 줄 · 순위 배지 · 영상 아래 선수 이름(한/영) + 기술 이름(한/영) · 순위마다 다른 색
+    // 순위가 바뀔 때마다 그 장면 첫 프레임을 TOP_CARD 초 멈추고 큰 "N위" 카드를 띄워요
+    lay: 'rank', skin: 'toplist',
+    title: '위 제목 한 줄: l1 = 주제 (예 "MMA 테이크다운", 12자 이내), l2 = "TOP N" (N = ranks 개수). 화면에는 "l1 TOP N" 한 줄로 나와요.',
+    extra: `ranks: 순위 컷마다 하나씩, 5위(가장 낮은 순위)부터 1위 차례로 (컷 순서와 같게, 개수 = 컷 개수) [[시작, 끝, "선수 한글 이름", "기술 한글 이름", "선수 영문 이름", "기술 영문 이름"]]. 시작·끝 = 그 컷의 출력 구간. 선수 이름은 원본 챕터·자막·점수판·조사로 확인된 것만 (모르면 "" ), 기술 이름은 화면에 보이는 그 기술 (한글 12자 이내, 예 "바디락 테이크다운", "언더훅 니탭"). 영문은 선수 이름 대문자 (예 "KHABIB NURMAGOMEDOV"), 기술 영문 (예 "Underhook knee tap").`,
+    extraJson: ',"ranks":[[시작,끝,"선수","기술","PLAYER","Technique"]]',
+    fx: '라벨·팝업은 쓰지 않는다 (순위 카드와 선수·기술 이름표가 대신해요).',
+    caps: '- 순위·선수·기술 이름은 화면에 이미 크게 나온다. 자막은 이 기술·선수가 왜 이 순위인지 한 줄만 (이름 반복 금지). 다른 장면 이야기는 하지 않는다.' },
   info: { vname: '간단 정보',
     pick: '팁 하나·실수 하나·규칙 하나를 보여 주기 좋은 장면 (실수하는 순간, 규칙이 적용되는 순간, 위험한 습관)',
     cut: `정보 한 가지만 전한다 (예: "프로 선수들도 무심코 하는 최악의 습관"). 짧게.
@@ -1264,6 +1271,13 @@ function checkFinal(plan, needCaps, st = {}) {
     }
     if (!needCaps && st.lay === 'rank') {
       const r = j.ranks; if (!Array.isArray(r) || r.length < 2 || r.length > 5) return 'ranks 가 2~5개 있어야 해요.';
+      if (st.skin === 'toplist') {   // TOP 5 양식: 순위 = 컷 하나씩, 선수 이름은 모르면 비워도 되고 기술 이름은 꼭
+        if (r.length !== plan.cuts.length) return `ranks 는 컷 개수(${plan.cuts.length}개)와 같아야 해요 (컷 하나 = 순위 하나).`;
+        for (const [i, x] of r.entries()) { if (!inT(x[0], x[1])) return `ranks ${i + 1}번 시각이 0~${d}초 밖이에요.`;
+          if ([...String(x[2] || '')].length > 14) return `ranks ${i + 1}번 선수 이름이 길어요 (12자 이내).`;
+          if (!x[3] || [...String(x[3])].length > 14) return `ranks ${i + 1}번 기술 이름이 없거나 길어요 (12자 이내).`;
+          if (!x[2] && !x[3]) return `ranks ${i + 1}번에 선수나 기술 이름이 있어야 해요.`; }
+      } else
       for (const [i, x] of r.entries()) { if (!inT(x[0], x[1])) return `ranks ${i + 1}번 시각이 0~${d}초 밖이에요.`; if (!x[2] || String(x[2]).length > 14) return `ranks ${i + 1}번 이름이 없거나 길어요 (12자 이내).`; }
     }
     if (!needCaps && st.skin === 'file') {
@@ -1533,6 +1547,7 @@ ${hookTitleOk(st) ? '- ' + HOOK_TITLE + ' 이 위 제목 두 줄이 0~1초 인�
 - credits: [[0, ${plan.duration}, "원본 채널명"]]
 JSON 하나만 답해라: {"frame":{"l1":"","l2":""},"fx":[[시작,끝,{"type":"label","k":"","s":""}]${st.kind === 'sport' ? ',[시작,끝,{"type":"ring","x":0.5,"y":0.5,"r":0.1,"t":"미끼"}]' : ''}${st.lay && st.lay !== 'mat' ? ',[시작,끝,{"type":"arrow","x":0.5,"y":0.5}]' : ''}]${st.extraJson || ''},"credits":[[0,${plan.duration},"${info.channel || ''}"]],"facts":["쓴 사실과 근거 한 줄씩"]}`, checkFinal(plan, false, st));
   j.captions = []; j.frame = myTitle(E, j.frame);   // 내가 적은 제목이 있으면 그걸로
+  if (st.skin === 'toplist') topCards(j, plan);   // TOP 5 양식: 순위 = 컷 구간, 순위마다 카드 멈춤
   writeJson(E.p('편집/AI완성.json'), j); writeJson(E.p('편집/AI스타일.json'), j);   // 자막 단계는 늘 이 원본에서 시작
   fs.rmSync(E.p('편집/AI완성.mp4'), { force: true });
   for (const id of ['aisubs', 'aibrand']) if (E.s.steps[id]) E.s.steps[id] = { status: 'todo' };
@@ -1868,13 +1883,27 @@ const ringR = f => Math.round(Math.min(260, Math.max(70, (+f.r || 0.11) * W)));
 // 동그라미 멈춤: 동그라미와 이름표가 뜨는 바로 그 프레임 영상을 그 장면에서 h초 멈춰요 (시청자가 글을 다 읽게).
 // f.hold = 멈출 초 (0 = 안 멈춤). 안 정했으면 동그라미는 HOLD0초, 스포트라이트(하이라이트)는 안 멈춤. 인트로(처음 IN_D초)·맨 끝 0.3초 안은 멈추지 않아요
 export const HOLD0 = 1.5;
-export const holdOf = f => !f || f.type !== 'ring' ? 0 : f.hold != null && f.hold !== '' && Number.isFinite(+f.hold) ? Math.min(4, Math.max(0, +f.hold)) : f.look === 'spot' ? 0 : HOLD0;
+// TOP 5 순위 카드(type card): 순위가 바뀌는 첫 프레임을 TOP_CARD 초 멈추고 그 위에 큰 "N위" 카드 (fx [a, a+0.05, {type:'card', hold}])
+export const TOP_CARD = 1.3;
+export const TOP_C = { 5: '4FC3F7', 4: '81C784', 3: 'FF8A65', 2: 'CFD8DC', 1: 'FFD54F' };   // 순위 색: 5위 하늘 · 4위 초록 · 3위 주황 · 2위 은 · 1위 금
+export const holdOf = f => !f ? 0 : f.type === 'card' ? Math.min(4, Math.max(0, +f.hold || TOP_CARD)) : f.type !== 'ring' ? 0 : f.hold != null && f.hold !== '' && Number.isFinite(+f.hold) ? Math.min(4, Math.max(0, +f.hold)) : f.look === 'spot' ? 0 : HOLD0;
 export function holdsOf(fx, d, t0 = 2.2) {
   const out = [];
   for (const x of fx || []) { const h = x && holdOf(x[2]); if (!(h >= 0.2)) continue;
-    const t = Math.round(Math.min(+x[1] - 0.05, +x[0] + 0.01) * 1000) / 1000;   // 동그라미가 뜨는 첫 프레임에서 바로 멈춤 (동그라미·이름표는 그리는 효과 없이 바로 떠요) if (!(t >= t0 && t <= d - 0.3)) continue;
+    // 동그라미가 뜨는 첫 프레임에서 바로 멈춤 (동그라미·이름표는 그리는 효과 없이 바로 떠요). 카드는 카드가 보이는 마지막 프레임(끝 시각)에서
+    const t = Math.round((x[2].type === 'card' ? +x[1] : Math.min(+x[1] - 0.05, +x[0] + 0.01)) * 1000) / 1000;
+    if (!(t >= t0 && t <= d - 0.3)) continue;   // 인트로(브랜드 단계가 처음 IN_D 초를 훅 글자 장면으로 바꿔요)·맨 끝은 멈추지 않아요
     const o = out.find(y => Math.abs(y.t - t) < 0.2); if (o) o.h = Math.max(o.h, h); else out.push({ t, h: r1(h) }); }
   return out.sort((p, q) => p.t - q.t);
+}
+// TOP 5 양식: 순위 시각을 컷 출력 구간에 딱 맞추고(컷 하나 = 순위 하나), 순위마다 카드 멈춤 fx 를 붙여요. 첫 순위는 인트로 안이라 멈추지 않고 움직이는 장면 위에 카드만
+export function topCards(j, plan) {
+  const r = j.ranks, c = plan.cuts || [], q = n => Math.round(n * 1000) / 1000;
+  if (!Array.isArray(r) || r.length !== c.length || c.some(x => !x.out)) return j;
+  j.ranks = r.map((x, k) => [q(+c[k].out[0]), q(+c[k].out[1]), ...x.slice(2)]);
+  j.fx = (j.fx || []).filter(f => !(f && f[2] && f[2].type === 'card'));
+  for (const x of j.ranks) j.fx.push([x[0], q(x[0] + 0.05), { type: 'card', hold: TOP_CARD }]);
+  return j;
 }
 // 자막 편집기는 멈춤이 들어간 스타일본(AI스타일본.mp4)을 보며 고쳐요 → 그 시각(멈춤 후)을 그리기 시각(멈춤 전)으로 바꿔요 (api 115)
 const HOLD_C = new Map();
@@ -2100,7 +2129,32 @@ function buildAssLay(fin, plan, st, src) {
     add(s0, end, 8, 'Draw', `{\\an7\\pos(0,0)${slam}\\1c${RD0}\\bord0\\shad0\\p1}${frame}{\\p0}`);
     add(s0, end, 8, 'FStamp', `{\\fnImpact\\an5\\pos(${bx + bw / 2},${by + bh / 2 + 4})${slam}}SCOUTED`);
   }
-  if (st.lay === 'rank' && sk === 'rank') {   // 출근부 랭킹: 위 TOP N(숫자 빨강) + 키워드, 아래 크림 출근부 카드에 순위가 찍혀요, 1위에 빨간 MVP 도장
+  if (st.lay === 'rank' && sk === 'toplist') {   // TOP 5 양식 (2026-12-17 사용자 확정): 위 제목 한 줄 · 순위 배지 · 영상 아래 선수(한/영)·기술(한/영) · 순위마다 색 · 순위 시작에 큰 "N위" 카드
+    const l1 = fin.frame?.l1 || '', l2 = fin.frame?.l2 || '', gold = bgr(TOP_C[1]);
+    add(0, end, 5, 'TopH', `{\\an5\\pos(540,150)}${esc(l1)}${l1 && l2 ? ' ' : ''}{\\c${gold}}${esc(l2)}`);
+    const ranks = fin.ranks || [], n = ranks.length, vb = L.vy + L.vh;
+    ranks.forEach((r, k) => {
+      const no = n - k, C = bgr(TOP_C[no] || 'FFFFFF'), a = +r[0], b = +r[1], [, , kr, tk, en, te] = r;
+      // 카드: 인트로 뒤 순위는 카드 첫 프레임에서 멈춰요(fx card, TOP_CARD 초). 인트로 안(첫 순위)은 안 멈추니 움직이는 장면 위에 TOP_CARD 초
+      const c1 = a >= IN_D ? Math.min(b, a + 0.05) : Math.min(b, a + TOP_CARD);
+      add(a, c1, 8, 'Draw', `{\\an7\\pos(0,0)\\1c&H000000&\\1a&H50&\\bord0\\shad0\\p1}m 0 0 l ${W} 0 ${W} ${H} 0 ${H}{\\p0}`);
+      add(a, c1, 9, 'Draw', `{\\an7\\pos(0,0)\\1c${C}\\bord0\\shad0\\p1}m 0 880 l ${W} 880 ${W} 892 0 892{\\p0}`);
+      add(a, c1, 9, 'TopBig', `{\\an2\\pos(540,860)\\c${C}}${no}위`);
+      if (kr) add(a, c1, 9, 'TopName', `{\\an8\\pos(540,950)\\fs92}${esc(kr)}`);
+      if (en) add(a, c1, 9, 'TopEn', `{\\an8\\pos(540,${kr ? 1066 : 950})\\fs46}${esc(en)}`);
+      if (tk) add(a, c1, 9, 'TopTe', `{\\an8\\pos(540,${kr ? 1146 : 1030})\\fs58\\c${C}}${esc(tk)}`);
+      // 장면: 순위 배지 + 영상 아래 이름표
+      add(c1, b, 6, 'Draw', `{\\an7\\pos(0,0)\\1c${C}\\bord0\\shad0\\fad(120,0)\\p1}m 390 225 l 690 225 690 385 390 385{\\p0}`);
+      add(c1, b, 7, 'TopRank', `{\\an5\\pos(540,307)\\fad(120,0)}${no}위`);
+      let y = vb + 40;
+      if (kr) { add(c1, b, 6, 'TopName', `{\\an8\\pos(540,${y})\\fad(120,0)}${esc(kr)}`); y += 104; }
+      if (en) { add(c1, b, 6, 'TopEn', `{\\an8\\pos(540,${y})\\fad(120,0)}${esc(en)}`); y += 92; }
+      if (tk) { add(c1, b, 6, 'TopT', `{\\an8\\pos(540,${y + 22})\\3c${C}\\4c${C}\\fad(120,0)}${esc(tk)}`); y += 130; }
+      if (te) add(c1, b, 6, 'TopTe', `{\\an8\\pos(540,${y})\\c${C}\\fad(120,0)}${esc(te)}`);
+    });
+    for (const [a, b, t, en] of caps) add(a, b, 3, 'Cap', `{\\an8\\pos(540,1600)}${latin(t)}${cHi(t, gold, Wh0)}${enTail(en)}`);
+    for (const [a, b, t] of fin.credits || []) add(a, b, 4, 'Credit', `{\\an2\\pos(540,1890)}영상: ${esc(t)}`);
+  } else if (st.lay === 'rank' && sk === 'rank') {   // 출근부 랭킹: 위 TOP N(숫자 빨강) + 키워드, 아래 크림 출근부 카드에 순위가 찍혀요, 1위에 빨간 MVP 도장
     add(0, end, 5, 'Title', `{\\an7\\pos(60,60)\\fnImpact\\fs150}${esc(fin.frame?.l1).replace(/(\d+)/, `{\\c${RK}}$1{\\c${Wh0}}`)}`);
     add(0, end, 5, 'Title', `{\\an7\\pos(64,262)\\fs62\\bord0\\c&H00D6EAF3&}${esc(fin.frame?.l2)}`);
     const ranks = fin.ranks || [], n = ranks.length, rh = n > 3 ? 112 : 138, cy0 = 1090, cy1 = cy0 + 120 + n * rh + 30;
@@ -2185,6 +2239,9 @@ function buildAssLay(fin, plan, st, src) {
   mineEv(fin, add, L.vy + 40);
   const styles = sk === 'reacts'
     ? [S('Title', 82, ink, 0), S('Name', 46, ink, 0), S('RTag', 34, Wh, 9, BL, 3, BL), S('Cap', 56, ink, 14, '&H00FFFFFF&', 3, '&H00FFFFFF&'), S('Note', 50, ink, 0, K, 1, K), S('Credit', 30, '&H00807870&', 0), S('Draw', 10, Wh, 0), markStyle(S), S('Label', 46, Wh, 12, BL, 3, BL), S('Sub', 34, Wh, 10, '&H80303030&', 3, '&H80303030&')]
+    : sk === 'toplist'
+      ? [S('TopH', 66, Wh, 5), S('TopBig', 320, Wh, 7), S('TopRank', 130, K, 0), S('TopName', 84, Wh, 5), S('TopEn', 42, '&H00DDDDDD&', 3), S('TopT', 62, K, 22, Wh, 3, Wh), S('TopTe', 38, Wh, 3),
+        S('Cap', 60, Wh, 5), S('Credit', 30, Wh, 2), S('Draw', 10, Wh, 0), markStyle(S)]
     : sk === 'rank'
       ? [S('Title', 110, Wh, 6), S('RankH', 38, ink, 0, K, 1, K), S('RankN', 84, ink, 0), S('RankT', 58, ink, 0), S('RankC', 44, '&H00808080&', 0),
         S('MVP', 64, RK, 0), S('Cap', 60, Wh, 5), S('Credit', 30, Wh, 2), S('Draw', 10, Wh, 0), markStyle(S), S('Label', 46, Wh, 12, RK, 3, RK), S('Sub', 34, Wh, 10, '&H80303030&', 3, '&H80303030&')]
@@ -2297,6 +2354,7 @@ const picsOf = async (E, d) => { const L = picsClean(E.s.pics, d).map(p => ({ ..
   return L; };
 
 async function render(E, ctx, st, plan, fin, outRel) {
+  if (st.skin === 'toplist') fin = topCards({ ...fin }, plan);   // TOP 5 양식: 순위 카드 멈춤이 빠졌으면(동그라미만 고친 경우 등) 다시 붙여요
   const info = source(E), lay = layOf(st);
   let base = '편집/AI1차컷.mp4';
   if (lay !== LAY.mat) {   // 다른 틀: 같은 컷을 그 틀로 다시 그려요 (컷이 바뀌었을 때만)
