@@ -196,8 +196,8 @@ export const VTYPES = {
     // 순위가 바뀔 때마다 그 장면 첫 프레임을 TOP_CARD 초 멈추고 큰 "N위" 카드를 띄워요
     lay: 'rank', skin: 'toplist',
     title: '위 제목 한 줄: l1 = 주제 (예 "MMA 테이크다운", 12자 이내), l2 = "TOP N" (N = ranks 개수). 화면에는 "l1 TOP N" 한 줄로 나와요.',
-    extra: `ranks: 순위 컷마다 하나씩, 5위(가장 낮은 순위)부터 1위 차례로 (컷 순서와 같게, 개수 = 컷 개수) [[시작, 끝, "선수 한글 이름", "기술 한글 이름", "선수 영문 이름", "기술 영문 이름"]]. 시작·끝 = 그 컷의 출력 구간. 선수 이름은 원본 챕터·자막·점수판·조사로 확인된 것만 (모르면 "" ), 기술 이름은 화면에 보이는 그 기술 (한글 12자 이내, 예 "바디락 테이크다운", "언더훅 니탭"). 영문은 선수 이름 대문자 (예 "KHABIB NURMAGOMEDOV"), 기술 영문 (예 "Underhook knee tap").`,
-    extraJson: ',"ranks":[[시작,끝,"선수","기술","PLAYER","Technique"]]',
+    extra: `ranks: 순위 컷마다 하나씩, 5위(가장 낮은 순위)부터 1위 차례로 (컷 순서와 같게, 개수 = 컷 개수) [[시작, 끝, "선수 한글 이름", "기술 한글 이름", "선수 영문 이름", "기술 영문 이름"]]. 시작·끝 = 그 컷의 출력 구간. 선수 이름은 원본 챕터·자막·점수판·조사로 확인된 것만 (모르면 "" ), 기술 이름은 화면에 보이는 그 기술 (한글 12자 이내, 예 "바디락 테이크다운", "언더훅 니탭"). 영문은 선수 이름 대문자 (예 "KHABIB NURMAGOMEDOV"), 기술 영문 (예 "Underhook knee tap"). 마지막 칸 = 근거: 선수 이름과 기술 이름을 어디서 확인했는지 (예 "점수판 'CHIMAEV' r2_1.jpg · UFC 267 UFCStats A / 기술: 원본 라벨 'rear body locks'").`,
+    extraJson: ',"ranks":[[시작,끝,"선수","기술","PLAYER","Technique","근거"]]',
     fx: '라벨·팝업은 쓰지 않는다 (순위 카드와 선수·기술 이름표가 대신해요).',
     caps: '- 순위·선수·기술 이름은 화면에 이미 크게 나온다. 자막은 이 기술·선수가 왜 이 순위인지 한 줄만 (이름 반복 금지). 다른 장면 이야기는 하지 않는다.' },
   info: { vname: '간단 정보',
@@ -1285,6 +1285,15 @@ export function fixFxXY(fx) {
   });
 }
 const fineList = E => { try { return fs.readdirSync(E.p(AN)).filter(f => f.startsWith('fine_')).sort().map(f => E.p(AN, f)).join(', '); } catch { return ''; } };
+// TOP 5 정확도 (2026-12-17 사용자: "정확한 순위와 기술 및 이름이 제일 중요, TOP 5 는 무조건"): 순위마다 근거(7번째 칸)가 있어야 하고,
+// 선수 이름을 적었으면 근거에 그 선수 이름(영문 성이나 한글 이름)이 나와야 해요 = 점수판·자막·조사 어디서 봤는지. 못 대면 이름은 비워요 (작업판에 "확인 안 됨"으로 떠요)
+export function topProof(x) {
+  const pf = String(x[6] || '').trim(), kr = String(x[2] || '').trim(), en = String(x[4] || '').trim();
+  if (pf.length < 6) return '근거(마지막 칸)가 없어요. 선수·기술 이름을 어디서 확인했는지 적어라 (점수판·이름 자막·원본 라벨·조사 A·B). 확인 못 한 선수 이름은 "" 로 비운다.';
+  if (kr || en) { const low = pf.toLowerCase(), sur = en.split(/\s+/).filter(w => w.length >= 3).pop() || '', kp = kr.split(/\s+/).filter(w => w.length >= 2);
+    if (!((sur && low.includes(sur.toLowerCase())) || kp.some(w => pf.includes(w)))) return `선수 "${kr || en}" 를 근거에서 확인할 수 없어요. 근거에 그 이름이 보인 곳(점수판 글자·이름 자막·조사 A·B 의 대회·상대)을 적거나, 확인 못 했으면 선수 이름을 "" 로 비운다.`; }
+  return '';
+}
 function checkFinal(plan, needCaps, st = {}) {
   const d = plan.duration, inT = (a, b) => a >= 0 && b > a && b <= d + 0.6, in01 = v => +v >= 0 && +v <= 1;
   return j => {
@@ -1301,7 +1310,8 @@ function checkFinal(plan, needCaps, st = {}) {
         for (const [i, x] of r.entries()) { if (!inT(x[0], x[1])) return `ranks ${i + 1}번 시각이 0~${d}초 밖이에요.`;
           if ([...String(x[2] || '')].length > 14) return `ranks ${i + 1}번 선수 이름이 길어요 (12자 이내).`;
           if (!x[3] || [...String(x[3])].length > 14) return `ranks ${i + 1}번 기술 이름이 없거나 길어요 (12자 이내).`;
-          if (!x[2] && !x[3]) return `ranks ${i + 1}번에 선수나 기술 이름이 있어야 해요.`; }
+          if (!x[2] && !x[3]) return `ranks ${i + 1}번에 선수나 기술 이름이 있어야 해요.`;
+          const bad = topProof(x); if (bad) return `ranks ${i + 1}번(${r.length - i}위): ${bad}`; }
       } else
       for (const [i, x] of r.entries()) { if (!inT(x[0], x[1])) return `ranks ${i + 1}번 시각이 0~${d}초 밖이에요.`; if (!x[2] || String(x[2]).length > 14) return `ranks ${i + 1}번 이름이 없거나 길어요 (12자 이내).`; }
     }
@@ -1577,8 +1587,9 @@ async function aistyle(E, ctx) {
   prog({ stage: 'research', info: [['스타일', E.s.refStyle && E.s.refStyle.look === E.s.look ? E.s.refStyle.name + ' (레퍼런스)' : (st.name || E.s.look || '기본')]] });
   ctx.log('Claude 가 사실을 조사하고(source-check-research) 위 제목·선수 라벨·점수 팝업·기술 동그라미를 정해요…');
   fs.mkdirSync(E.p('조사'), { recursive: true });
+  const topF = st.skin === 'toplist' ? await topFrames(E, ctx, info, plan) : '';
   const j = await askClaude(E, ctx, `${skills(ctx, ['source-check-research', 'shorts-blueprint'])}${common(E, st, info, plan)}
-
+${topF}
 주의: ${st.check} 다르면 조사와 화면을 따른다.
 먼저 할 일: 이 경기·선수·대회·기록을 source-check-research 방식(한·영 검색, A/B/C 등급, 교차 확인, 확인 못 한 것 표시)으로 조사해서 Write 도구로 ${E.p('조사/research.md')} 에 저장한다.
 
@@ -1945,7 +1956,7 @@ export function applyTop(E, j) {
   const T = E.s.topText; if (!T) return j;
   if (T.font != null) { if (CAP_FONTS[T.font] && T.font) j.topFont = T.font; else delete j.topFont; }
   if (Array.isArray(T.ranks) && Array.isArray(j.ranks) && T.ranks.length === j.ranks.length)
-    j.ranks = j.ranks.map((r, k) => { const e = T.ranks[k] || []; return [r[0], r[1], ...[0, 1, 2, 3].map(i => e[i] != null ? String(e[i]).trim() : (r[i + 2] || ''))]; });
+    j.ranks = j.ranks.map((r, k) => { const e = T.ranks[k] || []; return [r[0], r[1], ...[0, 1, 2, 3].map(i => e[i] != null ? String(e[i]).trim() : (r[i + 2] || '')), ...r.slice(6)]; });
   return j;
 }
 // TOP 5 양식: 순위 시각을 컷 출력 구간에 딱 맞추고(컷 하나 = 순위 하나), 순위마다 카드 멈춤 fx 를 붙여요. 첫 순위는 인트로 안이라 멈추지 않고 움직이는 장면 위에 카드만
@@ -1957,6 +1968,26 @@ export function topCards(j, plan) {
   j.fx = (j.fx || []).filter(f => !(f && f[2] && (f[2].type === 'card' || f[2].type === 'ring')));
   for (const x of j.ranks) j.fx.push([x[0], q(Math.min(x[1], x[0] + TOP_CARD_ON)), { type: 'card', hold: TOP_CARD }]);
   return j;
+}
+// TOP 5 정확도: 순위 컷마다 원본 프레임 3장을 크게(1600px) 뽑아 점수판·이름 자막 글자를 직접 읽게 해요 (5x5 시트 칸은 384px 라 점수판 글자를 못 읽어요)
+async function topFrames(E, ctx, info, plan) {
+  const dir = E.p('편집/순위프레임'), n = (plan.cuts || []).length, out = [];
+  fs.rmSync(dir, { recursive: true, force: true }); fs.mkdirSync(dir, { recursive: true });
+  for (const [k, c] of (plan.cuts || []).entries()) { const a = +c.a, b = +c.b, ts = [a + Math.min(0.3, (b - a) / 4), (a + b) / 2, b - Math.min(0.3, (b - a) / 4)], fs3 = [];
+    for (const [i, t] of ts.entries()) { const f = path.join(dir, `r${k + 1}_${i + 1}.jpg`);
+      try { await ff(['-ss', String(r1(t)), '-i', info.file, '-frames:v', '1', '-vf', 'scale=1600:-2', '-q:v', '3', f], { ...ctx, onTime: null, liveJpg: null }); if (exists(f)) fs3.push(f); }
+      catch (e) { if (e instanceof StopError) throw e; } }
+    out.push(`- ${n - k}위 (ranks ${k + 1}번, 원본 ${r1(a)}~${r1(b)}초): ${fs3.join(' , ')}`); }
+  ctx.log(`순위마다 원본 프레임을 크게 뽑았어요 (${n}개 순위 × 3장) → 점수판·이름 자막으로 선수를 확인해요`);
+  return `
+[TOP 5 정확도 — 이 쇼츠에서 가장 중요하다. 틀린 선수 이름·틀린 기술 이름은 절대 안 된다]
+순위마다 원본 프레임을 크게 뽑았다. Read 로 한 장도 빼지 말고 보고, 점수판·이름 자막·원본 라벨 글자를 직접 읽는다:
+${out.join('\n')}
+- 선수 이름: (1) 그 순위 프레임의 점수판·이름 자막에 그 선수 이름이 보이거나, (2) 프레임의 대회 표시·상대 이름·경기 시각으로 그 경기를 특정하고 조사(UFCStats·UFC.com·Sherdog 등)에서 A·B 등급으로 확인한 경우만 쓴다. 점수판에 두 선수가 있으면 기술을 거는 쪽이 누구인지(트렁크 색·점수판 색 표시)까지 확인한다. 하나라도 불확실하면 "" 로 비운다 (사람이 작업판에서 채운다). 짐작·비슷해 보임·유명해서는 근거가 아니다.
+- 기술 이름: 원본 화면 라벨(예 "rear body locks")이 있으면 그것을 한글로, 없으면 프레임에 실제로 보이는 동작 그대로. 다른 순위와 이름이 겹치면 차이가 드러나게 (예 "리어 바디락 리프트" / "리어 바디락 트립").
+- 근거(ranks 마지막 칸): 선수 이름을 본 곳(파일 이름 + 읽은 글자, 또는 조사 출처·등급)과 기술 이름을 본 곳을 적는다.
+- 같은 선수가 두 순위에 나오면 정말 같은 선수인지 다시 확인한다.
+`;
 }
 // 자막 편집기는 멈춤이 들어간 스타일본(AI스타일본.mp4)을 보며 고쳐요 → 그 시각(멈춤 후)을 그리기 시각(멈춤 전)으로 바꿔요 (api 115)
 const HOLD_C = new Map();
