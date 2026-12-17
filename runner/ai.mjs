@@ -155,7 +155,7 @@ const NW = { noway: 'NO WAY', beast: 'BEAST MODE', queen: 'QUEEN', girl: 'PRETTY
 export const BRAND_C = { breakdown: 'D3242E', noway: 'FFD600', reacts: '2F6BFF', rank: 'EE1F21', ink: '0B0B0C', paper: 'F3EAD6', rule: 'C9D6E6' };
 // 기술 동그라미: 모든 레슬링(sport) 스타일 공통. 스타일·레퍼런스의 fx 규칙 뒤에 늘 붙여요 (레퍼런스가 fx 없음이어도 동그라미는 넣어요).
 export const MARK_RULE = `[기술 동그라미 · 모든 스타일 공통, 위 fx 규칙보다 우선] 기술이 들어가는 순간(미끼, 손목·팔 잡기, 발 넣기, 레벨 체인지, 허리 감기, 엘보 핀치, 마무리)마다 그 부위에 동그라미 하나 (type ring, x, y = 원본 프레임에서 그 부위 중심 0~1 (0=왼쪽/위), r = 동그라미 반지름 0.07~0.16 (화면 폭 비율, 팔·어깨 하나면 0.1 안팎, 두 사람 몸통이면 0.15), t = 그 순간 이름 2~6자 예 "미끼", "손목 컨트롤", "엘보 핀치"). slow 컷마다 1개가 기본, 전체 2~5개, 한 번에 1개만, 하나에 1.2~2.5초. 부위가 거의 안 움직이는 순간을 골라 프레임 시트에서 위치를 정확히 본다. 인트로·아웃트로에는 두지 않는다.`;
-export const AI_OUT = { aidraft: ['편집/AI가안.json'], aicut: ['편집/AI컷.json', '편집/AI1차컷.mp4'], aistyle: ['조사/research.md', '편집/AI완성.json', '편집/AI스타일본.mp4'], aisubs: ['편집/AI자막.json', '편집/AI완성.mp4'], aibrand: ['편집/AI인트로.mp4', '편집/AI아웃트로.mp4', '편집/AI최종.mp4'], aithumb: ['편집/AI썸네일.jpg', '편집/AI썸네일.json', '편집/AI썸네일_장면.jpg'], aiupload: ['업로드/업로드.txt', '업로드/업로드.json', '업로드/영상.mp4', '업로드/썸네일.jpg'] };
+export const AI_OUT = { aidraft: ['편집/AI가안.json'], aicut: ['편집/AI컷.json', '편집/AI1차컷.mp4'], aistyle: ['조사/research.md', '편집/AI완성.json', '편집/AI스타일본.mp4'], aisubs: ['편집/AI자막.json', '편집/AI완성.mp4'], aibrand: ['편집/AI인트로.mp4', '편집/AI아웃트로.mp4', '편집/AI최종.mp4'], aien: ['영어판/AI최종_EN.mp4', '영어판/업로드_EN.txt', '영어판/영어판.json'], aithumb: ['편집/AI썸네일.jpg', '편집/AI썸네일.json', '편집/AI썸네일_장면.jpg'], aiupload: ['업로드/업로드.txt', '업로드/업로드.json', '업로드/영상.mp4', '업로드/썸네일.jpg'] };
 
 // 맥의 Claude Code 스킬(~/.claude/skills). 단계마다 해당 스킬 규칙을 먼저 읽고 따르게 해요. 없으면 건너뛰어요.
 const SKILL_DIR = path.join(HOME, '.claude/skills');
@@ -3321,8 +3321,87 @@ async function toSdr(src, dst, ctx) {
     '-c:v', 'libx264', '-crf', '16', '-preset', 'veryfast', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709',
     '-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart', dst], ctx);
 }
+// ---------- AI 영어판 (api 123) ----------
+// 한국어 최종본(AI최종.mp4)과 똑같은 영상을 영어 채널용으로 하나 더: 화면 글자(위 제목·자막·라벨·이름표·인트로·아웃트로)만 영어로 바꿔 같은 틀로 다시 그려요.
+// 한국어 파일은 하나도 안 바꿔요. 영어판 결과는 에피소드 안 영어판/ 폴더 (그리는 중간 파일도 거기).
+const EN_DIR = '영어판';
+const EN_OWN = /^(AI완성|AI최종|AI인트로|AI아웃트로|AI로고|AI흑백마스크|진행_)/;
+const HANGUL = /[가-힣ㄱ-ㅎ]/;
+const EN_SKIP_KEY = /font|style|look|pos|type|file|path|src|color|col$|^f$|^id$|side|area|snd|mode|url|handle/i;
+// 그리기 함수(render·aibrand)는 E.p 로만 파일을 찾아요 → 영어판이 새로 쓰는 파일만 영어판/ 으로 돌리고, 나머지(1차 컷·원본·조사)는 한국어판 것을 그대로 읽어요
+export function enEpisode(E) {
+  const dir = E.p(EN_DIR);
+  const p = (...a) => {
+    const rel = path.join(...a.map(String)), parts = rel.split(path.sep);
+    if (parts[0] === '편집' && parts.length === 2 && EN_OWN.test(parts[1])) return path.join(dir, rel);
+    return E.p(rel);
+  };
+  return { ...E, p, s: { ...E.s, steps: JSON.parse(JSON.stringify(E.s.steps || {})), brandReuse: false } };
+}
+// 글자 모으기: 한글이 들어간 글만 (글꼴·색·파일 이름 같은 설정 값은 건너뛰어요)
+export function enCollect(o, out = [], key = '') {
+  if (typeof o === 'string') { if (HANGUL.test(o) && !EN_SKIP_KEY.test(key) && !/\.(mp4|jpg|jpeg|png|mp3|wav|m4a|ttf|otf)$/i.test(o)) out.push(o); return out; }
+  if (Array.isArray(o)) { o.forEach(x => enCollect(x, out, key)); return out; }
+  if (o && typeof o === 'object') for (const [k, v] of Object.entries(o)) enCollect(v, out, k);
+  return out;
+}
+export function enReplace(o, map, key = '') {
+  if (typeof o === 'string') return map.has(o) && !EN_SKIP_KEY.test(key) ? map.get(o) : o;
+  if (Array.isArray(o)) return o.map(x => enReplace(x, map, key));
+  if (o && typeof o === 'object') return Object.fromEntries(Object.entries(o).map(([k, v]) => [k, enReplace(v, map, k)]));
+  return o;
+}
+// 자막 줄 [시작, 끝, 본 줄, 아래 영어 줄, 모양]: 원래 영어 말(아래 줄)이 있으면 그걸 본 줄로, 아래 줄은 비워요 (영어판은 한 줄)
+export function enCaptions(caps) {
+  return (caps || []).map(c => Array.isArray(c) && HANGUL.test(String(c[2] || '')) && String(c[3] || '').trim() && !HANGUL.test(String(c[3])) ? [c[0], c[1], String(c[3]), '', ...c.slice(4)] : Array.isArray(c) && String(c[3] || '').trim() && !HANGUL.test(String(c[2] || '')) ? [c[0], c[1], c[2], '', ...c.slice(4)] : c);
+}
+async function aien(E, ctx) {
+  const st = styleOf(E), plan = readJson(E.p('편집/AI컷.json'));
+  if (!exists(E.p('편집/AI최종.mp4'))) throw new StepError('한국어 최종본(인트로·아웃트로)을 먼저 만들어 주세요.');
+  let fin; try { fin = readJson(E.p('편집/AI완성.json')); } catch { throw new StepError('한국어 본편 글자(AI완성.json)가 없어요. 스타일 입히기부터 다시 해 주세요.'); }
+  let brand = null; try { brand = readJson(E.p('편집/AI인트로아웃트로.json')); } catch {}
+  const prog = progOf(E, 'aien', [['tr', '영어로 옮기기'], ['main', '영어 본편 그리기'], ['brand', '영어 인트로·아웃트로 붙이기'], ['done', '끝']]);
+  fs.mkdirSync(E.p(EN_DIR, '편집'), { recursive: true });
+  const finC = { ...fin, captions: enCaptions(fin.captions) };
+  const bIn = brand ? { intro: brand.intro || {}, outro: brand.outro || {} } : { intro: {}, outro: {} };
+  const texts = [...new Set([...enCollect(finC), ...enCollect(bIn)])];
+  let up0 = null; try { up0 = readJson(E.p('업로드/업로드.json')); } catch {}
+  ctx.log(`영어로 옮길 화면 글자 ${texts.length}개`);
+  prog({ info: [['옮길 글자', texts.length + '개']] });
+  const j = await askClaude(E, ctx, `너는 미국·영어권 ${st.genre || '레슬링'} 쇼츠 채널의 편집 작가다. 한국어 채널에 올린 쇼츠와 똑같은 영상을 영어 채널에도 올린다.
+영상 위에 박히는 한국어 글자를 영어로 옮긴다. 직역하지 말고, 영어권 팬이 실제로 쓰는 말로 짧고 세게.
+규칙
+- texts 의 순서·개수를 그대로 (${texts.length}개). 각 칸은 같은 자리에 들어가니 한국어 길이와 비슷하게 짧게 (한국어 n자 → 영어 대략 n*1.6자 이내).
+- [[ ]] 로 감싼 강조어는 영어에서도 해당 단어를 [[ ]] 로 감싼다. " / " 나 줄바꿈이 있으면 같은 자리에 둔다.
+- 선수 이름은 공식 영어 표기, 기술은 영어권 표준 용어 (double leg, single leg, body lock, ankle pick, snap-down, gut wrench 등). 숫자·점수는 그대로.
+- 한국어 말장난·밈은 같은 느낌의 영어 표현으로.
+- 업로드용 영어 제목(title, 70자 이내, 끝에 #shorts), 설명(desc, 첫 두 줄에 핵심 + 해시태그 3개), 태그(tags, 쉼표로 15개 안팎)도 같이 쓴다.
+JSON 하나만 답해라: {"texts":["..."],"title":"","desc":"","tags":""}
+
+본편 정보: ${JSON.stringify({ who: plan.who, moments: plan.moments })}
+${up0 ? `한국어 업로드 글: ${JSON.stringify({ title: up0.title, desc: String(up0.desc || up0.description || '').slice(0, 600) })}\n` : ''}texts:
+${JSON.stringify(texts)}`, x => !Array.isArray(x.texts) ? 'texts 배열이 있어야 해요.' : x.texts.length !== texts.length ? `texts 는 ${texts.length}개여야 해요 (지금 ${x.texts.length}개).` : x.texts.some(t => typeof t !== 'string' || !t.trim()) ? '빈 칸이 있어요.' : x.texts.filter(t => HANGUL.test(t)).length > 0 ? '아직 한글이 남은 칸이 있어요.' : '');
+  const map = new Map(texts.map((t, i) => [t, String(j.texts[i]).trim()]));
+  const finEn = enReplace(finC, map), bEn = enReplace(bIn, map);
+  writeJson(E.p(EN_DIR, '영어판.json'), { at: Date.now(), texts: texts.map((t, i) => ({ ko: t, en: map.get(t) })), title: j.title || '', desc: j.desc || '', tags: j.tags || '' });
+  fs.writeFileSync(E.p(EN_DIR, '업로드_EN.txt'), `${j.title || ''}\n\n${j.desc || ''}\n\n태그: ${j.tags || ''}\n`);
+  prog({ stage: 'main', info: [['영어 제목', j.title || '']] });
+  const E2 = enEpisode(E);
+  writeJson(E2.p('편집/AI완성.json'), finEn);
+  await render(E2, liveCtx(ctx, E, 'aien', '영어 본편 그리는 중', plan.duration, prog), st, plan, finEn, '편집/AI완성.mp4');
+  prog({ live: null, stage: 'brand' });
+  // 인트로·아웃트로: 영어로 옮긴 글을 '내가 쓴 글'로 넘겨서 Claude 없이 같은 틀로 그려요
+  const fill = (o, k, alt) => String(o[k] || '').trim() || alt;
+  E2.s.brandText = { intro: { l1: fill(bEn.intro, 'l1', 'WATCH THIS'), l2: fill(bEn.intro, 'l2', String(finEn.frame?.l1 || 'WRESTLING').replace(/\[\[|\]\]/g, '')) },
+    outro: { l1: fill(bEn.outro, 'l1', 'What do you think?'), l2: fill(bEn.outro, 'l2', 'More every week'), cta: fill(bEn.outro, 'cta', 'FOLLOW FOR MORE') } };
+  await aibrand(E2, ctx);
+  fs.copyFileSync(E2.p('편집/AI최종.mp4'), E.p(EN_DIR, 'AI최종_EN.mp4'));
+  await prog.snap(ctx, EN_DIR + '/AI최종_EN.mp4', Math.min(3, plan.duration * 0.3), '영어판');
+  prog({ stage: 'done' });
+  ctx.log(`완성: ${EN_DIR}/AI최종_EN.mp4 · 영어 업로드 글: ${EN_DIR}/업로드_EN.txt`);
+}
 const withSdr = fn => async (E, ctx) => { await ensureSdr(E, ctx); return fn(E, ctx); };
-export const AI_FN = { aidraft: withSdr(aidraft), aicut: withSdr(aicut), aistyle: withSdr(aistyle), aisubs: withSdr(aisubs), aibrand: withSdr(aibrand), aithumb: withSdr(aithumb), aiupload };
+export const AI_FN = { aidraft: withSdr(aidraft), aicut: withSdr(aicut), aistyle: withSdr(aistyle), aisubs: withSdr(aisubs), aibrand: withSdr(aibrand), aien: withSdr(aien), aithumb: withSdr(aithumb), aiupload };
 
 // ---------- 테마별 소스 링크 -> 주제 뽑기 (작업판 'AI 주제 발굴') ----------
 // 링크(채널·영상·재생목록)에서 영상 목록을 yt-dlp 로 모으고, Claude 가 테마에 맞는 영상을 골라 주제(한국어 제목·각도·후크)로 만들어요.

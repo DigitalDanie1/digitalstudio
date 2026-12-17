@@ -2812,6 +2812,18 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
       <video controls playsinline preload="none" aria-label="만두귀 김대리 채널 모션" src="/assets/mandu-ear-intro-v1.mp4" style="width:min(240px,100%);aspect-ratio:9/16;background:#100c0e;border-radius:8px"></video>
       ${runnerApi && runnerApi < 96 ? '<p class="small">실행기를 업데이트하면 이 모션으로 영상을 만들어요.</p>' : ''}</details>` : '';
 
+    // 🇺🇸 영어판 (실행기 api 123): 인트로·아웃트로를 만들면 실행기가 바로 이어서 같은 영상의 영어판을 만들어요 (화면 글자만 영어로)
+    const EN = ['aien'], enDone = ok('aien'), enV = out('aien', '영어판/AI최종_EN.mp4');
+    const enBox = () => {
+      if (!ep || !brDone && !runIn(EN) && !enDone) return '';
+      const head = '<b style="font-size:15px">🇺🇸 영어판</b> <span class="small">같은 영상 · 화면 글자(제목·자막·라벨·인트로·아웃트로)만 영어로</span>';
+      if (runnerApi < 123) return `<div class="pl-en" style="margin-top:14px;border-top:1px solid var(--line);padding-top:12px">${head}<p class="small">맥 실행기를 업데이트하면 한국어판과 영어판이 같이 만들어져요.</p></div>`;
+      const body = runIn(EN) ? '<p class="small">영어판 만드는 중… (글자 옮기기 → 같은 틀로 다시 그리기, 3~5분)</p>' + ytStepLive(ep, 'aien', true)
+        : enDone && enV ? vid('aien', '영어판/AI최종_EN.mp4', '영어판 최종본') + getf('aien', [['영어판/AI최종_EN.mp4', '영어판 최종본'], ['영어판/업로드_EN.txt', '영어 제목·설명']])
+        : errOf(EN) + '<p class="small">한국어판 인트로·아웃트로를 만들면 자동으로 이어서 만들어요. 지금 바로 만들려면 아래 버튼.</p>';
+      const btn = runIn(EN) ? '' : `<button type="button" class="btn ghost" data-ya-steps="aien" ${off || busyElse(EN) ? 'disabled' : ''}>${enDone ? '영어판 다시 만들기' : '영어판 만들기'}</button>`;
+      return `<div class="pl-en" style="margin-top:14px;border-top:1px solid var(--line);padding-top:12px;display:grid;gap:8px">${head}${body}<div>${btn}</div>${enDone || st('aien').status === 'failed' ? logs(EN) : ''}</div>`;
+    };
     const brIn = (k, lab, ph) => `<label>${lab}<input class="pl-input" data-pl-br="${k}" maxlength="30" placeholder="${esc(ph)}" value="${esc(BT[k])}" ${brOk ? '' : 'disabled'}></label>`;
     const c5 = card(8, {
       body: () => brandMotion + (styDone ? `${ytBrandStyles(ep, off || busyElse(BR) || runIn(BR))}<div class="pl-ya-form">${brIn('i1', '인트로 첫 줄 <span class="small">(짧은 도발 · 10자 안팎)</span>', '예: 이 아저씨 누군데')}${brIn('i2', '인트로 둘째 줄 <span class="small">(크게 · [[단어]] 는 강조)</span>', '예: 아무도 [[못 버텨]]')}
@@ -2825,7 +2837,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
       attrs: stopOr(BR, 'data-ya-steps="aibrand"'), cls: runIn(BR) ? 'danger' : '',
       disabled: () => off || !styDone || busyElse(BR) || (runnerApi < 55 && Object.values(BT.styles).some(v => v !== 'legacy')) || (runnerApi < 64 && !!serOf(BT.styles.intro)),
       isDone: () => brDone, statusLine: runLine(BR),
-      result: () => ep ? errOf(BR) + (runnerApi >= 19 && (runIn(BR) || brDone) ? ytStepLive(ep, BR[0], runIn(BR)) : '') + (brDone ? ba(subDone ? 'aisubs' : 'aistyle', subDone ? '편집/AI완성.mp4' : '편집/AI스타일본.mp4', 'aibrand', '편집/AI최종.mp4', '완성본 (인트로·아웃트로 전)', '최종본 (인트로 + 본편 + 아웃트로)', 2.2) + getf('aibrand', [['편집/AI최종.mp4', '최종본'], ['편집/AI인트로.mp4', '인트로'], ['편집/AI아웃트로.mp4', '아웃트로']]) + `<div class="pl-files">${['편집/AI인트로.mp4', '편집/AI아웃트로.mp4'].filter(p => out('aibrand', p)).map(p => ytFileLink(ep.ep, { path: p })).join(' ')}</div>` : '') + logs(BR) : '',
+      result: () => ep ? errOf(BR) + (runnerApi >= 19 && (runIn(BR) || brDone) ? ytStepLive(ep, BR[0], runIn(BR)) : '') + (brDone ? ba(subDone ? 'aisubs' : 'aistyle', subDone ? '편집/AI완성.mp4' : '편집/AI스타일본.mp4', 'aibrand', '편집/AI최종.mp4', '완성본 (인트로·아웃트로 전)', '최종본 (인트로 + 본편 + 아웃트로)', 2.2) + getf('aibrand', [['편집/AI최종.mp4', '최종본'], ['편집/AI인트로.mp4', '인트로'], ['편집/AI아웃트로.mp4', '아웃트로']]) + `<div class="pl-files">${['편집/AI인트로.mp4', '편집/AI아웃트로.mp4'].filter(p => out('aibrand', p)).map(p => ytFileLink(ep.ep, { path: p })).join(' ')}</div>` : '') + logs(BR) + enBox() : '',
     });
     const TH = ['aithumb'], thDone = ok('aithumb'), thImg = out('aithumb', '편집/AI썸네일.jpg');
     const TT = ytThumbDraft(ep);

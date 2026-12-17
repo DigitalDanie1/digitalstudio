@@ -27,6 +27,7 @@ export const STEP_DEFS = [
   { id: 'aistyle', name: 'AI 스타일 입히기' },
   { id: 'aisubs', name: 'AI 자막' },
   { id: 'aibrand', name: 'AI 인트로·아웃트로' },
+  { id: 'aien', name: 'AI 영어판' },
   { id: 'aithumb', name: 'AI 썸네일' },
   { id: 'aiupload', name: '업로드 글 (제목·설명란)' },
 ];

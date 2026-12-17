@@ -61,6 +61,23 @@ try {
   // ---- 채널별 설정 (네트워크·ffmpeg 필요 없음) ----
   const fakeE = (channel, extra = {}) => ({ s: { title: '제목', note: '', format: 'shorts', channel, ...extra } });
   const prompt = (E, info = [{ title: 'T', channel: 'C' }]) => promptFor(E, info, [{ duration: 12 }], 12);
+  await check('영어판: 한글 글자만 모으고 바꾸기 · 한국어 파일은 그대로 두고 영어판/ 으로만 쓰기', async () => {
+    const { enCollect, enReplace, enCaptions, enEpisode } = await import('./ai.mjs');
+    const fin = { frame: { l1: '[[더블렉]] 한 방', l2: 'WOW' }, capFont: '지마켓', captions: [[0, 1, '이게 진짜', 'This is real', null], [1, 2, '두 번째', '', { look: '노랑' }]], fx: [[0, 1, { type: 'label', t: '역전!', f: '편집/사진/a.jpg' }]] };
+    const caps = enCaptions(fin.captions);
+    assert.deepEqual(caps[0].slice(0, 4), [0, 1, 'This is real', '']);
+    const texts = enCollect({ ...fin, captions: caps });
+    assert.deepEqual(texts.sort(), ['[[더블렉]] 한 방', '두 번째', '역전!'].sort());
+    const out = enReplace({ ...fin, captions: caps }, new Map([['[[더블렉]] 한 방', '[[Double leg]] KO'], ['두 번째', 'Second'], ['역전!', 'COMEBACK!']]));
+    assert.equal(out.frame.l1, '[[Double leg]] KO'); assert.equal(out.capFont, '지마켓'); assert.equal(out.captions[1][2], 'Second');
+    assert.equal(out.captions[1][4].look, '노랑'); assert.equal(out.fx[0][2].t, 'COMEBACK!'); assert.equal(out.fx[0][2].f, '편집/사진/a.jpg');
+    const E = { dir: '/ep', p: (...a) => path.join('/ep', ...a), s: { steps: { aibrand: { status: 'done' } } } }, E2 = enEpisode(E);
+    assert.equal(E2.p('편집/AI완성.mp4'), '/ep/영어판/편집/AI완성.mp4'); assert.equal(E2.p('편집', 'AI최종.mp4'), '/ep/영어판/편집/AI최종.mp4');
+    assert.equal(E2.p('편집/진행_aibrand.json'), '/ep/영어판/편집/진행_aibrand.json');
+    assert.equal(E2.p('편집/AI1차컷.mp4'), '/ep/편집/AI1차컷.mp4'); assert.equal(E2.p('조사/research.md'), '/ep/조사/research.md');
+    E2.s.brandText = { x: 1 }; E2.s.steps.aibrand.status = 'todo';
+    assert.equal(E.s.brandText, undefined); assert.equal(E.s.steps.aibrand.status, 'done', '한국어 에피소드 상태는 그대로');
+  });
   await check('채널 설정: 채널이 없거나 모르면 레슬링', () => {
     assert.equal(profileOf(fakeE(undefined)), CHANNEL_PROFILES['yt-wrestling']);
     assert.equal(profileOf(fakeE('nope')), CHANNEL_PROFILES['yt-wrestling']);
@@ -210,7 +227,7 @@ try {
     const { r, d } = await J('/episodes', { title: '테스트: 그레코로만 던지기?', note: '허리 던지기 한 장면\n상대 균형을 먼저 무너뜨린다', url: src, ranges: '0:01-0:07, 0:03-0:08', ideaId: 'idea-1' });
     assert.equal(r.status, 200); E = d.ep; assert.ok(E);
     const e = await ep(); assert.equal(e.ideaId, 'idea-1'); assert.deepEqual(e.sources[0].ranges, ['0:01-0:07', '0:03-0:08']);
-    assert.deepEqual(e.steps.map(s => s.id), ['research', 'download', 'clip', 'plan', 'rough', 'subs', 'fx', 'script', 'mix', 'upload', 'aidraft', 'aicut', 'aistyle', 'aisubs', 'aibrand', 'aithumb', 'aiupload']);
+    assert.deepEqual(e.steps.map(s => s.id), ['research', 'download', 'clip', 'plan', 'rough', 'subs', 'fx', 'script', 'mix', 'upload', 'aidraft', 'aicut', 'aistyle', 'aisubs', 'aibrand', 'aien', 'aithumb', 'aiupload']);
     assert.equal(e.look, ''); assert.equal(e.lookUsed, 'yt-wrestling');
     assert.ok(step(e, 'script').gate); assert.equal(e.gate, false);
   });
