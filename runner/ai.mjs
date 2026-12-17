@@ -184,7 +184,7 @@ export const VTYPES = {
     fx: '인트로가 끝난 직후 선수 라벨 하나 (type label, k=이름 (팀/국가), s=대회 · 체급). 점수 팝업(type pop)은 쓰지 않는다.',
     caps: '- slow 컷마다 "① 단계 이름" 다음 줄에 왜 되는지 한 줄 (손·발·무게중심·타이밍 중 하나). 결과 자랑보다 원리 설명.' },
   top5: { vname: 'TOP 5', multi: true,
-    pick: '순위에 올릴 항목 3~5개 (기술 TOP 5면 서로 다른 기술, 선수 TOP 5면 서로 다른 선수). 항목마다 그 기술·선수가 한 번에 딱 보이는 장면 하나. 같은 항목 중복 금지',
+    pick: '순위에 올릴 항목 3~5개 (기술 TOP 5면 서로 다른 기술, 선수 TOP 5면 서로 다른 선수). 항목마다 그 기술·선수가 한 번에 딱 보이는 장면 하나 (모음 영상이면 다른 경기로 바뀌기 전까지의 한 장면만). 같은 항목 중복 금지, 같은 선수 두 번 금지. 점수판·자막으로 선수가 확인되는 장면을 먼저',
     cut: `기술·선수 TOP N 을 그냥 차례로 나열한다. 다른 장면을 섞지 않는다 (1위 미리 보기·티저·다시 보기·슬로우 반복 없음).
 - 컷 하나 = 순위 하나. 낮은 순위부터 1위까지 한 번씩만 (항목 5개면 5위→4위→3위→2위→1위, 컷도 정확히 5개). 각 컷 원속도 speed 1, 4~9초, step 에 "N위 · 기술/선수 이름".
 - 첫 컷(가장 낮은 순위)은 role intro, 마지막 컷(1위)은 role outro, 그 사이는 role rank. beat 는 hook → 기 → 승 → 전 → 결 차례로.
@@ -633,13 +633,15 @@ JSON 하나만 답해라: {"engine":"${eks.join('|')}","question":"이 쇼츠가
   if (picks) { try { for (const f of fs.readdirSync(E.p(AN))) if (f.startsWith('fine_')) fs.rmSync(E.p(AN, f)); } catch {} const parts = []; for (const [k, [a, b]] of picks.entries()) parts.push(await sheets(E, ctx, info.file, `fine_${k + 1}`, a, b - a, 5, 5, 5, 384)); fine = parts.join('\n'); }
   else fine = await sheets(E, ctx, info.file, 'fine', win[0], win[1] - win[0], win[1] - win[0] > 60 ? 2 : 5, 5, 5, 384);
   prog({ stage: 'plan', window: P.window || win, fine: shots('fine') });
+  const scn = st.multi ? await sceneTimes(ctx, info.file, picks || [win]) : [];
+  if (scn.length) ctx.log(`  원본에서 장면이 바뀌는 곳 ${scn.length}군데를 찾았어요 → 순위 컷 하나가 두 장면에 걸치지 않게 해요`);
   const plan = await askClaude(E, ctx, `${skills(ctx, ['shorts-blueprint', 'edit-plan-sheet'])}너는 ${st.genre} 쇼츠 편집자다. 아래는 "${info.title}" 의 ${picks ? `골라 둔 장면 ${picks.length}개(${picks.map(x => `${r1(x[0])}~${r1(x[1])}초`).join(', ')})` : `원본 ${r1(win[0])}~${r1(win[1])}초`}를 0.2초 간격으로 뽑은 프레임 시트다. Read 도구로 전부 봐라:
 ${fine}
 ${trTxt}
 
 할 일: 세로 쇼츠 1차 컷 편집안을 짠다. 인트로와 아웃트로가 제일 중요하다. 둘 다 후크여야 한다. 스크롤을 멈추게 하는 장면으로 시작한다.
 ${brainCut(st, T)}
-${BURN_WATCH}${E.s.resub ? '\n' + RESUB_CUT : ''}
+${BURN_WATCH}${E.s.resub ? '\n' + RESUB_CUT : ''}${scn.length ? `\n[장면 바뀜] 원본에서 화면이 다른 장면(다른 경기·다른 선수)으로 바뀌는 시각(초): ${scn.join(', ')}. 컷 하나(a~b)는 이 시각을 넘지 않는다. 한 컷 = 한 장면 = 한 선수. 순위마다 서로 다른 선수.` : ''}
 ${briefBlock(E, '이번에는 1차 컷 편집안을 기획대로 짠다. 아래 장르 규칙은 기획이 말하지 않은 부분에만 쓴다')}${story ? (dr.length ? `사용자가 고른 가안 (이 장면들과 흐름을 그대로 따른다. 장면을 바꾸거나 빼지 않는다): ${JSON.stringify(story)}\n` : `앞에서 정한 서사 (따르되, 프레임을 보고 더 맞는 게 있으면 바꿔도 된다${BR ? ' — 단 기획에서 벗어나지 않게' : ''}): ${JSON.stringify(story)}\n`) : ''}장르 규칙 (MONEY 를 보여 주는 방법):
 ${st.cut}
 ${E.s.slow === 'off' ? '[슬로우 빼기] 이번 쇼츠는 슬로우를 쓰지 않는다. 위 규칙에 slow·speed 가 있어도 모든 컷은 speed 1, 같은 장면 다시 보기 컷도 넣지 않는다.\n' : ''}${T ? `목표 출력 길이: ${T}초 (${T - tol}~${T + tol}초). 위 설명에 적힌 전체 길이보다 이 목표를 따른다. 원속도 컷을 늘리거나 줄여서 맞춘다.\n` : ''}각 컷의 출력 길이는 (b-a)/speed. 첫 컷은 반드시 intro, 마지막 컷은 반드시 outro.
@@ -672,6 +674,9 @@ JSON 하나만 답해라:
         if (!(+x.b > +x.a)) return `${i + 1}번째 컷의 b 가 a 보다 커야 해요.`;
         if (x.a < 0 || x.b > dur + 0.5) return `${i + 1}번째 컷이 영상 길이(0~${r1(dur)}초)를 벗어나요.`;
         if (!(+x.speed >= 0.1 && +x.speed <= 1)) return `${i + 1}번째 컷 speed 는 0.1~1 이어야 해요.`;
+        if (scn.length) { const [p, q] = oneShot(+x.a, +x.b, scn);
+          if (q - p < 2.5) return `${i + 1}번째 컷(${x.a}~${x.b}초)이 장면 바뀜(${scn.filter(t => t > +x.a && t < +x.b).join(', ')}초)에 걸쳐 있어요. 한 장면 안에서 2.5초 이상으로 다시 골라라.`;
+          if (p !== +x.a || q !== +x.b) { ctx.log(`  ${i + 1}번째 컷 ${x.a}~${x.b}초가 장면 바뀜에 걸쳐서 한 장면 ${p}~${q}초만 남겨요.`); x.a = p; x.b = q; } }
       }
       if (j.crop_bottom != null && !(+j.crop_bottom >= 0 && +j.crop_bottom <= 0.25)) return 'crop_bottom 은 0~0.25 여야 해요.';
       { const bad = burnedCheck(j); if (bad) return bad; }
@@ -699,6 +704,22 @@ JSON 하나만 답해라:
 // 박힌 자막은 지울 수 없어서, 그 가로 띠만 흐리게 덮어요. 올린 사람이 씌운 틀(위 제목 띠·종이 무늬·출처 칸)은 잘라내고 진짜 영상 칸만 써요. 원본 목소리는 그대로 둬요.
 // 목표 길이 맞추기: 슬로우를 끄면 같은 장면 다시 보기도 없어서 출력이 쓸 수 있는 장면 길이(mat)를 넘을 수 없어요 → 목표를 그 안으로
 // (예: 원본 35.4초 · 목표 45초(40~50) → 35초(30~40). 안 그러면 AI 가 몇 번을 다시 해도 검사를 못 넘어요)
+// TOP 5 처럼 여러 장면을 순위로 나열할 때: 컷 하나가 원본의 장면 바뀜(다른 선수·다른 경기)에 걸치면 그 안에서 가장 긴 한 장면만 남겨요
+// (모음 영상은 3~4초마다 다른 경기로 바뀌어서, 6초 컷이면 한 순위에 선수 2~3명이 섞였어요 · 2026-12-17)
+export function oneShot(a, b, scn) {
+  const ins = (scn || []).filter(t => t > a + 0.15 && t < b - 0.15); if (!ins.length) return [a, b];
+  const pts = [a, ...ins, b]; let best = [a, a];
+  for (let i = 0; i < pts.length - 1; i++) { const p = [i ? pts[i] + 0.05 : pts[i], i < pts.length - 2 ? pts[i + 1] - 0.05 : pts[i + 1]]; if (p[1] - p[0] > best[1] - best[0]) best = p; }
+  return [Math.ceil(best[0] * 10 - 1e-6) / 10, Math.floor(best[1] * 10 + 1e-6) / 10];
+}
+async function sceneTimes(ctx, file, wins) {
+  const out = [];
+  for (const [a, b] of wins) { if (!(b > a)) continue;
+    try { const r = await run(FFMPEG, ['-hide_banner', '-nostdin', '-ss', String(Math.max(0, a - 1)), '-t', String(r1(b - a + 2)), '-i', file, '-an', '-vf', "select='gt(scene,0.3)',showinfo", '-f', 'null', '-'], ctx);
+      for (const m of r.err.matchAll(/pts_time:([\d.]+)/g)) out.push(Math.round((Math.max(0, a - 1) + +m[1]) * 100) / 100); }
+    catch (e) { if (e instanceof StopError) throw e; } }
+  return [...new Set(out)].sort((p, q) => p - q);
+}
 export function fitTarget(T, tol, mat, slow) {
   if (!T || slow !== 'off' || !(mat > 0) || T - tol <= mat - 0.5) return { T, tol };
   const nT = Math.max(10, Math.floor(mat)), nTol = Math.max(3, Math.round(nT * 0.1));
@@ -1904,15 +1925,17 @@ const ringR = f => Math.round(Math.min(260, Math.max(70, (+f.r || 0.11) * W)));
 // 동그라미 멈춤: 동그라미와 이름표가 뜨는 바로 그 프레임 영상을 그 장면에서 h초 멈춰요 (시청자가 글을 다 읽게).
 // f.hold = 멈출 초 (0 = 안 멈춤). 안 정했으면 동그라미는 HOLD0초, 스포트라이트(하이라이트)는 안 멈춤. 인트로(처음 IN_D초)·맨 끝 0.3초 안은 멈추지 않아요
 export const HOLD0 = 1.5;
-// TOP 5 순위 카드(type card): 순위가 바뀌는 첫 프레임을 TOP_CARD 초 멈추고 그 위에 큰 "N위" 카드 (fx [a, a+0.05, {type:'card', hold}])
+// TOP 5 순위 카드(type card): 순위가 바뀌는 첫 장면을 TOP_CARD 초 멈추고 그 위에 큰 "N위" 카드 (fx [a, a+TOP_CARD_ON, {type:'card', hold}])
+// 카드는 TOP_CARD_ON 초(6프레임) 그리고 그 한가운데서 멈춰요. 0.05초(1~2프레임)만 그리면 프레임이 하나만 어긋나도 카드 없는 빈 화면이 멈췄어요 (2026-12-17)
+export const TOP_CARD_ON = 0.2;
 export const TOP_CARD = 1.3;
 export const TOP_C = { 5: '4FC3F7', 4: '81C784', 3: 'FF8A65', 2: 'CFD8DC', 1: 'FFD54F' };   // 순위 색: 5위 하늘 · 4위 초록 · 3위 주황 · 2위 은 · 1위 금
 export const holdOf = f => !f ? 0 : f.type === 'card' ? Math.min(4, Math.max(0, +f.hold || TOP_CARD)) : f.type !== 'ring' ? 0 : f.hold != null && f.hold !== '' && Number.isFinite(+f.hold) ? Math.min(4, Math.max(0, +f.hold)) : f.look === 'spot' ? 0 : HOLD0;
 export function holdsOf(fx, d, t0 = 2.2) {
   const out = [];
   for (const x of fx || []) { const h = x && holdOf(x[2]); if (!(h >= 0.2)) continue;
-    // 동그라미가 뜨는 첫 프레임에서 바로 멈춤 (동그라미·이름표는 그리는 효과 없이 바로 떠요). 카드는 카드가 보이는 마지막 프레임(끝 시각)에서
-    const t = Math.round((x[2].type === 'card' ? +x[1] : Math.min(+x[1] - 0.05, +x[0] + 0.01)) * 1000) / 1000;
+    // 동그라미가 뜨는 첫 프레임에서 바로 멈춤 (동그라미·이름표는 그리는 효과 없이 바로 떠요). 카드는 카드가 보이는 구간 한가운데서
+    const t = Math.round((x[2].type === 'card' ? (+x[0] + +x[1]) / 2 : Math.min(+x[1] - 0.05, +x[0] + 0.01)) * 1000) / 1000;
     if (!(t >= t0 && t <= d - 0.3)) continue;   // 인트로(브랜드 단계가 처음 IN_D 초를 훅 글자 장면으로 바꿔요)·맨 끝은 멈추지 않아요
     const o = out.find(y => Math.abs(y.t - t) < 0.2); if (o) o.h = Math.max(o.h, h); else out.push({ t, h: r1(h) }); }
   return out.sort((p, q) => p.t - q.t);
@@ -1930,8 +1953,9 @@ export function topCards(j, plan) {
   const r = j.ranks, c = plan.cuts || [], q = n => Math.round(n * 1000) / 1000;
   if (!Array.isArray(r) || r.length !== c.length || c.some(x => !x.out)) return j;
   j.ranks = r.map((x, k) => [q(+c[k].out[0]), q(+c[k].out[1]), ...x.slice(2)]);
-  j.fx = (j.fx || []).filter(f => !(f && f[2] && f[2].type === 'card'));
-  for (const x of j.ranks) j.fx.push([x[0], q(x[0] + 0.05), { type: 'card', hold: TOP_CARD }]);
+  // 확정 양식에는 동그라미·이름표가 없어요 (순위마다 1.5초씩 더 멈춰 순위 흐름이 끊겼어요) → 카드만
+  j.fx = (j.fx || []).filter(f => !(f && f[2] && (f[2].type === 'card' || f[2].type === 'ring')));
+  for (const x of j.ranks) j.fx.push([x[0], q(Math.min(x[1], x[0] + TOP_CARD_ON)), { type: 'card', hold: TOP_CARD }]);
   return j;
 }
 // 자막 편집기는 멈춤이 들어간 스타일본(AI스타일본.mp4)을 보며 고쳐요 → 그 시각(멈춤 후)을 그리기 시각(멈춤 전)으로 바꿔요 (api 115)
@@ -2167,7 +2191,7 @@ function buildAssLay(fin, plan, st, src) {
     ranks.forEach((r, k) => {
       const no = n - k, C = bgr(TOP_C[no] || 'FFFFFF'), a = +r[0], b = +r[1], [, , kr, tk, en, te] = r;
       // 카드: 인트로 뒤 순위는 카드 첫 프레임에서 멈춰요(fx card, TOP_CARD 초). 인트로 안(첫 순위)은 안 멈추니 움직이는 장면 위에 TOP_CARD 초
-      const c1 = a >= IN_D ? Math.min(b, a + 0.05) : Math.min(b, a + TOP_CARD);
+      const c1 = a >= IN_D ? Math.min(b, a + TOP_CARD_ON) : Math.min(b, a + TOP_CARD);
       add(a, c1, 8, 'Draw', `{\\an7\\pos(0,0)\\1c&H000000&\\1a&H50&\\bord0\\shad0\\p1}m 0 0 l ${W} 0 ${W} ${H} 0 ${H}{\\p0}`);
       add(a, c1, 9, 'Draw', `{\\an7\\pos(0,0)\\1c${C}\\bord0\\shad0\\p1}m 0 880 l ${W} 880 ${W} 892 0 892{\\p0}`);
       add(a, c1, 9, 'TopBig', `{\\an2\\pos(540,860)\\c${C}}${no}위`);
