@@ -61,6 +61,19 @@ try {
   // ---- 채널별 설정 (네트워크·ffmpeg 필요 없음) ----
   const fakeE = (channel, extra = {}) => ({ s: { title: '제목', note: '', format: 'shorts', channel, ...extra } });
   const prompt = (E, info = [{ title: 'T', channel: 'C' }]) => promptFor(E, info, [{ duration: 12 }], 12);
+  await check('내 동그라미: 원본 시각으로 저장 → 슬로우를 빼서 컷 시간이 바뀌어도 같은 장면으로 옮겨요', async () => {
+    const { ringsToSrc, ringsFromSrc } = await import('./ai.mjs');
+    const withSlow = { duration: 12, cuts: [{ a: 10, b: 11, speed: 1, role: 'intro', out: [0, 1] }, { a: 2, b: 6, speed: 1, role: 'main', out: [1, 5] }, { a: 4, b: 6, speed: 0.5, role: 'slow', out: [5, 9] }, { a: 8, b: 11, speed: 1, role: 'outro', out: [9, 12] }] };
+    const fx = [[0.2, 0.8, { type: 'label', k: 'x' }], [3, 4.5, { type: 'ring', px: 500, py: 900, r: 0.12, t: '허리 감기' }], [6, 7, { type: 'ring', x: 0.4, y: 0.4, r: 0.1, t: '슬로우 속' }]];
+    const saved = ringsToSrc(fx, withSlow);
+    assert.equal(saved.length, 2); assert.equal(saved[0].sa, 4); assert.equal(saved[1].sa, 4.5); assert.equal(saved[1].slow, true);
+    const noSlow = { duration: 8, cuts: [{ a: 10, b: 11, speed: 1, role: 'intro', out: [0, 1] }, { a: 2, b: 6, speed: 1, role: 'main', out: [1, 5] }, { a: 8, b: 11, speed: 1, role: 'outro', out: [5, 8] }] };
+    const back = ringsFromSrc(saved, noSlow);
+    assert.equal(back.length, 2); assert.deepEqual(back[0].slice(0, 2), [3, 4.5]); assert.equal(back[0][2].t, '허리 감기'); assert.equal(back[0][2].px, 500);
+    assert.deepEqual(back[1].slice(0, 2), [3.5, 4.5], '슬로우가 없어지면 본 장면의 같은 순간으로');
+    assert.deepEqual(ringsFromSrc(saved, withSlow).map(x => x.slice(0, 2)), [[3, 4.5], [6, 7]], '컷이 그대로면 시간도 그대로');
+    assert.deepEqual(ringsFromSrc([{ sa: 30, sb: 31, len: 1, role: 'main', f: { type: 'ring' } }], noSlow), [], '새 컷에 없는 장면은 빼요');
+  });
   await check('영어판: 한글 글자만 모으고 바꾸기 · 한국어 파일은 그대로 두고 영어판/ 으로만 쓰기', async () => {
     const { enCollect, enReplace, enCaptions, enEpisode } = await import('./ai.mjs');
     const fin = { frame: { l1: '[[더블렉]] 한 방', l2: 'WOW' }, capFont: '지마켓', captions: [[0, 1, '이게 진짜', 'This is real', null], [1, 2, '두 번째', '', { look: '노랑' }]], fx: [[0, 1, { type: 'label', t: '역전!', f: '편집/사진/a.jpg' }]] };

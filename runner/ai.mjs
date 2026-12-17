@@ -1508,6 +1508,38 @@ export function applyMarks(fx, edits, d) {
 
 // 내가 스타일 단계에서 적은 위 제목 두 줄 (빈 줄은 Claude 것 그대로)
 const myTitle = (E, frame) => { const t = E.s.titleText || {}; return { ...(frame || {}), ...(t.l1 ? { l1: t.l1 } : {}), ...(t.l2 ? { l2: t.l2 } : {}) }; };
+// ---------- 내가 고친 동그라미 지키기 (api 124) ----------
+// 동그라미 편집기로 고친 동그라미는 편집/내동그라미.json 에 '원본 영상 몇 초' 기준으로 따로 저장해요.
+// 스타일을 바꾸거나(AI 가 동그라미를 새로 정함) 슬로우를 넣고 빼서 컷 시간이 바뀌어도, 새 컷 시간으로 옮겨서 그대로 다시 써요.
+export const MY_RINGS = '편집/내동그라미.json';
+const isRing = x => !!(x && x[2] && x[2].type === 'ring');
+const cutAt = (cuts, t) => (cuts || []).find(c => Array.isArray(c.out) && t >= +c.out[0] - 1e-6 && t < +c.out[1] - 1e-6) || (cuts || []).filter(c => Array.isArray(c.out)).slice(-1)[0];
+export function ringsToSrc(fx, plan) {
+  return (fx || []).filter(isRing).map(x => { const c = cutAt(plan.cuts, +x[0]); if (!c) return null; const sp = +c.speed || 1;
+    const sa = +c.a + (+x[0] - +c.out[0]) * sp, sb = +c.a + (Math.min(+x[1], +c.out[1]) - +c.out[0]) * sp;
+    return { sa: Math.round(sa * 100) / 100, sb: Math.round(sb * 100) / 100, len: r1(+x[1] - +x[0]), role: c.role || '', slow: sp < 1, f: x[2] }; }).filter(Boolean);
+}
+export function ringsFromSrc(saved, plan) {
+  const cuts = (plan.cuts || []).filter(c => Array.isArray(c.out)), d = +plan.duration || 0, out = [];
+  for (const r of saved || []) {
+    const has = c => +r.sa >= +c.a - 0.05 && +r.sa <= +c.b + 0.05;
+    const c = cuts.find(c => has(c) && c.role === r.role && ((+c.speed || 1) < 1) === !!r.slow) || cuts.find(c => has(c) && !['intro', 'outro'].includes(c.role)) || cuts.find(has);
+    if (!c) continue;   // 그 장면이 새 컷에 없으면 빼요
+    const sp = +c.speed || 1, t0 = r1(+c.out[0] + (Math.max(+r.sa, +c.a) - +c.a) / sp);
+    const t1 = r1(Math.min(+c.out[1], d || Infinity, t0 + Math.max(0.3, +r.len || ((+r.sb - +r.sa) / sp))));
+    if (t1 - t0 >= 0.3) out.push([t0, t1, { ...r.f, type: 'ring' }]);
+  }
+  return out;
+}
+function saveMyRings(E, fx, plan) { try { writeJson(E.p(MY_RINGS), { at: Date.now(), rings: ringsToSrc(fx, plan) }); } catch {} }
+function myRingsFor(E, plan) { try { const j = readJson(E.p(MY_RINGS)); return Array.isArray(j.rings) ? ringsFromSrc(j.rings, plan) : null; } catch { return null; } }
+// 스타일 파일을 새로 덮어쓰기 전에 편집/이전/ 에 남겨요 (최근 10개)
+function keepPrevStyle(E) {
+  try { if (!exists(E.p('편집/AI스타일.json'))) return; const dir = E.p('편집/이전'); fs.mkdirSync(dir, { recursive: true });
+    const ts = new Date().toISOString().replace(/[-:]/g, '').replace('T', '-').slice(0, 15); fs.copyFileSync(E.p('편집/AI스타일.json'), path.join(dir, `AI스타일_${ts}.json`));
+    const old = fs.readdirSync(dir).filter(f => /^AI스타일_.*\.json$/.test(f)).sort(); for (const f of old.slice(0, Math.max(0, old.length - 10))) fs.rmSync(path.join(dir, f), { force: true }); } catch {}
+}
+
 async function aistyle(E, ctx) {
   if (E.s.band === undefined && !E.s.subCleanOnly && !E.s.marksOnly && !E.s.titleOnly) E.s.band = true;   // 제목 띠 + 꽉 찬 영상이 새 기본 (api 112, 작업판에서 끌 수 있어요)
   if (E.s.subCleanOnly) {   // 원본 박힌 자막만 자연스럽게 없애고 다시 그리기 (Claude 없이)
@@ -1531,8 +1563,9 @@ async function aistyle(E, ctx) {
     E.s.marksOnly = false;
     const prog = progOf(E, 'aistyle', [['render', '고친 동그라미로 다시 그리기'], ['done', '끝']]);
     const st = styleOf(E), plan = readJson(E.p('편집/AI컷.json')), j = readJson(E.p('편집/AI스타일.json'));
+    keepPrevStyle(E);
     j.fx = applyMarks(j.fx, E.s.marksEdit || [], plan.duration); E.s.marksEdit = null;
-    writeJson(E.p('편집/AI스타일.json'), j);
+    writeJson(E.p('편집/AI스타일.json'), j); saveMyRings(E, j.fx, plan);   // 내가 고친 동그라미 따로 저장 (스타일을 바꿔도 지켜요)
     const hadMain = exists(E.p('편집/AI완성.mp4'));
     let fin = j; try { fin = { ...readJson(E.p('편집/AI완성.json')), fx: j.fx }; } catch {}
     writeJson(E.p('편집/AI완성.json'), fin);
@@ -1600,6 +1633,9 @@ ${hookTitleOk(st) ? '- ' + HOOK_TITLE + ' 이 위 제목 두 줄이 0~1초 인�
 - credits: [[0, ${plan.duration}, "원본 채널명"]]
 JSON 하나만 답해라: {"frame":{"l1":"","l2":""},"fx":[[시작,끝,{"type":"label","k":"","s":""}]${st.kind === 'sport' ? ',[시작,끝,{"type":"ring","x":0.5,"y":0.5,"r":0.1,"t":"미끼"}]' : ''}${st.lay && st.lay !== 'mat' ? ',[시작,끝,{"type":"arrow","x":0.5,"y":0.5}]' : ''}]${st.extraJson || ''},"credits":[[0,${plan.duration},"${info.channel || ''}"]],"facts":["쓴 사실과 근거 한 줄씩"]}`, checkFinal(plan, false, st));
   j.captions = []; j.frame = myTitle(E, j.frame);   // 내가 적은 제목이 있으면 그걸로
+  { const mine = st.skin === 'toplist' ? null : myRingsFor(E, plan);   // 내가 고친 동그라미가 있으면 AI 가 새로 정한 동그라미 대신 그걸 (새 컷 시간으로 옮겨서)
+    if (mine) { const ai = (j.fx || []).filter(isRing).length; j.fx = [...(j.fx || []).filter(x => !isRing(x)), ...mine].sort((p, q) => (+p[0]) - (+q[0])); ctx.log(`내가 고친 동그라미 ${mine.length}개를 그대로 써요 (AI 가 새로 정한 동그라미 ${ai}개는 안 씀)`); } }
+  keepPrevStyle(E);
   if (st.skin === 'toplist') { topCards(j, plan); if (E.s.topText) delete E.s.topText.ranks; applyTop(E, j); }   // TOP 5 양식: 순위 = 컷 구간, 순위마다 카드 멈춤 · AI 가 새로 정했으니 예전에 고친 이름은 버리고 글꼴만 그대로
   writeJson(E.p('편집/AI완성.json'), j); writeJson(E.p('편집/AI스타일.json'), j);   // 자막 단계는 늘 이 원본에서 시작
   fs.rmSync(E.p('편집/AI완성.mp4'), { force: true });
