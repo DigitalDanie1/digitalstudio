@@ -184,15 +184,15 @@ export const VTYPES = {
     fx: '인트로가 끝난 직후 선수 라벨 하나 (type label, k=이름 (팀/국가), s=대회 · 체급). 점수 팝업(type pop)은 쓰지 않는다.',
     caps: '- slow 컷마다 "① 단계 이름" 다음 줄에 왜 되는지 한 줄 (손·발·무게중심·타이밍 중 하나). 결과 자랑보다 원리 설명.' },
   top5: { vname: 'TOP 5', multi: true,
-    pick: '서로 다른 장면 3~5개: 각각 한 번에 보이는 결정적 기술·역전·명장면. 비슷한 장면 중복 금지',
-    cut: `골라 둔 장면들로 카운트다운 랭킹을 만든다.
-1) intro (1.5~2.5초): 1위 장면의 가장 센 순간을 먼저 살짝.
-2) rank 컷: 낮은 순위부터 1위까지 (장면 5개면 5위→1위, 3개면 3위→1위). 순위마다 원속도 3~8초 (role rank, step 에 "N위 · 기술/선수 이름"). 1위는 슬로우 컷 하나 더 가능 (role slow).
-3) outro (2~3초): 1위 장면을 다시.
-전체 출력 길이는 30~58초.`,
-    roles: 'intro|rank|slow|outro',
-    fx: '각 rank 컷 시작에 순위 라벨 (type label, k="N위", s=기술 · 선수 이름). 점수 팝업 없음.',
-    caps: '- rank 컷이 시작할 때마다 "N위" + 왜 이 순위인지 한 줄. 순위는 컷 순서와 같게.' },
+    pick: '순위에 올릴 항목 3~5개 (기술 TOP 5면 서로 다른 기술, 선수 TOP 5면 서로 다른 선수). 항목마다 그 기술·선수가 한 번에 딱 보이는 장면 하나. 같은 항목 중복 금지',
+    cut: `기술·선수 TOP N 을 그냥 차례로 나열한다. 다른 장면을 섞지 않는다 (1위 미리 보기·티저·다시 보기·슬로우 반복 없음).
+- 컷 하나 = 순위 하나. 낮은 순위부터 1위까지 한 번씩만 (항목 5개면 5위→4위→3위→2위→1위, 컷도 정확히 5개). 각 컷 원속도 speed 1, 4~9초, step 에 "N위 · 기술/선수 이름".
+- 첫 컷(가장 낮은 순위)은 role intro, 마지막 컷(1위)은 role outro, 그 사이는 role rank. beat 는 hook → 기 → 승 → 전 → 결 차례로.
+- 각 컷은 그 항목이 시작되는 순간부터 끝나는 순간까지 (기술이면 셋업 2초 + 성공 순간).
+전체 출력 길이는 20~45초.`,
+    roles: 'intro|rank|outro',
+    fx: '첫 컷을 포함한 모든 순위 컷 시작에 순위 라벨 (type label, k="N위", s=기술 · 선수 이름). 점수 팝업 없음.',
+    caps: '- 순위 컷이 시작할 때마다 "N위 · 이름" + 이 기술·선수가 왜 이 순위인지 한 줄. 순위는 컷 순서와 같게. 다른 장면 이야기는 하지 않는다.' },
   info: { vname: '간단 정보',
     pick: '팁 하나·실수 하나·규칙 하나를 보여 주기 좋은 장면 (실수하는 순간, 규칙이 적용되는 순간, 위험한 습관)',
     cut: `정보 한 가지만 전한다 (예: "프로 선수들도 무심코 하는 최악의 습관"). 짧게.
@@ -238,6 +238,8 @@ ${engList(st)}
 ${st.voice ? AJAE_PICK + '\n' : ''}재료는 원본 여기저기 흩어져 있어도 된다 (예: 12분의 도발 대사 + 20분의 스파링 + 28분의 소감). MONEY 가 없으면 그 영상은 약하다고 why 에 적는다.`;
 // 2) 컷 짤 때: 비트 배분·컷 규칙·셀프체크
 const brainCut = (st, T) => {
+  // TOP N 은 서사 재조립이 아니라 순위 나열: 콜드오픈·리액션 컷·2.5초 제한을 쓰지 않아요 (다른 장면을 섞지 않게)
+  if (st.multi) return `[편집 뇌 · 순위 나열] 서사를 새로 짜지 않는다. 순위 항목을 낮은 순위부터 1위까지 한 컷씩 차례로 보여 준다. 콜드오픈·1위 미리 보기·리액션 컷·같은 장면 다시 보기·슬로우를 넣지 않는다. 컷 수 = 순위 수. story.engine 은 ladder, question 은 "1위는 뭘까?" 같은 한 문장.`;
   const L = T || (st.kind === 'sport' ? SPORT_LEN : 45), sec = p => Math.max(1, Math.round(L * p));
   return `[편집 뇌] 원본 시간순으로 줄이지 마라. 서사 질문 하나를 세우고 그 답으로 닫히게 재조립한다. 엔진 (하나만, 섞지 않는다):
 ${engList(st)}
@@ -657,8 +659,8 @@ JSON 하나만 답해라:
       if (BR) { const bad = briefCheck(j); if (bad) return bad; }
       if (!BR) for (let i = 1; i < c.length; i++) if (BEATS.indexOf(c[i].beat) < BEATS.indexOf(c[i - 1].beat)) return `${i + 1}번째 컷 beat 순서가 거꾸로예요 (hook → 기 → 승 → 전 → 결).`;
       if (!BR && c.length >= 5 && !c.some(x => x.beat === '전')) return '전(판이 커지는 구간) 컷이 없어요.';
-      if (!BR && !dr.length && c.length >= 4 && c.every((x, i) => !i || +x.a >= +c[i - 1].a)) return '원본 시간순 그대로예요. hook 은 뒤쪽 장면을 앞으로 당겨야 해요.';
-      if (!BR && st.kind === 'sport' && !/MONEY/i.test(String(c[0].tag || ''))) return '첫 컷(hook)은 가장 센 MONEY(넘기는·들어올리는 순간)여야 해요. 결말 먼저 보여 주고 셋업은 뒤로 (콜드오픈 → 되감기).';
+      if (!BR && !st.multi && !dr.length && c.length >= 4 && c.every((x, i) => !i || +x.a >= +c[i - 1].a)) return '원본 시간순 그대로예요. hook 은 뒤쪽 장면을 앞으로 당겨야 해요.';
+      if (!BR && !st.multi && st.kind === 'sport' && !/MONEY/i.test(String(c[0].tag || ''))) return '첫 컷(hook)은 가장 센 MONEY(넘기는·들어올리는 순간)여야 해요. 결말 먼저 보여 주고 셋업은 뒤로 (콜드오픈 → 되감기).';
       for (const [i, x] of c.entries()) {
         if (!(+x.b > +x.a)) return `${i + 1}번째 컷의 b 가 a 보다 커야 해요.`;
         if (x.a < 0 || x.b > dur + 0.5) return `${i + 1}번째 컷이 영상 길이(0~${r1(dur)}초)를 벗어나요.`;

@@ -2588,7 +2588,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
     const VT = [
       { id: 'highlight', name: '하이라이트 중심', desc: '결정적 기술 하나 · 원속도 → 단계별 슬로우 → 원속도 (지금까지 만든 것)' },
       { id: 'analysis', name: '분석 중심', desc: '기술 하나를 해부 · 준비 자세 → 3~4단계 슬로우 + 왜 되는지 설명', ref: 'https://www.youtube.com/@officialfightlab/shorts' },
-      { id: 'top5', name: 'TOP 5', desc: '서로 다른 장면 3~5개를 낮은 순위부터 1위까지 카운트다운', ref: 'https://www.youtube.com/shorts/sShsZ2ZUUZM' },
+      { id: 'top5', name: 'TOP 5', desc: '기술·선수 3~5개를 5위부터 1위까지 한 컷씩 차례로 나열 (다른 장면 안 섞음)', ref: 'https://www.youtube.com/watch?v=RXWe8W8Mq5Q' },
       { id: 'info', name: '간단한 정보', desc: '팁·실수·규칙 하나만 · 질문 → 이유 → 답 · 15~30초', ref: 'https://www.youtube.com/shorts/WHy8SK2vi3s' },
     ];
     const vpick = (it.idea && ytPipe.vtypeIdea === it.idea.id && ytPipe.vtype) || (ep && ep.vtype) || 'highlight';
