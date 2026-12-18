@@ -223,7 +223,8 @@ try {
     const P = { width: 1080, height: 1920, total: 10, look: resolveLook(CHANNEL_PROFILES['yt-mat'].look), banner: { small: '위 줄', big: '아랫줄 ㄷㄷ' }, credit: 'UWW',
       clips: [{ start: 0, duration: 4 }, { start: 4, duration: 6, speed: 0.5 }], lines: [{ start: 0, end: 5, text: '첫 자막', ko: '첫 *자막*', tag: { main: '로페스', sub: '리우' } }, { start: 5, end: 10, text: '둘째', ko: '둘째', stamp: { main: 'FALL', sub: '폴승' } }] };
     const fx = buildAss(P, 'fx'), ln = buildAss(P, 'lines');
-    assert.match(fx, /위 줄/); assert.match(fx, /아랫줄 ㄷㄷ/); assert.match(fx, /영상: /); assert.match(fx, /SLOW 0\.5x/); assert.match(fx, /만두귀/); assert.doesNotMatch(fx, /첫 /);   // 워터마크 = 채널 이름 (MAT STORY → 만두귀 김대리)
+    { const src = fs.readFileSync(new URL('./ai.mjs', import.meta.url), 'utf8'); const cr = src.match(/'Credit', [^;]*영상:/g) || []; assert.ok(cr.length >= 5); for (const c of cr) assert.doesNotMatch(c.replace(/pos\(\d+,18[5-9]\d\)/g, ''), /pos\(/, '출처 줄은 모든 스타일에서 맨 아래(y≥1850): ' + c); }
+    assert.match(fx, /위 줄/); assert.match(fx, /아랫줄 ㄷㄷ/); assert.match(fx, /\\an2\\pos\(\d+,1890\)\}[^\n]*영상: /);   // 출처는 항상 맨 아래 assert.match(fx, /SLOW 0\.5x/); assert.match(fx, /만두귀/); assert.doesNotMatch(fx, /첫 /);   // 워터마크 = 채널 이름 (MAT STORY → 만두귀 김대리)
     assert.match(ln, /Cap,,0,0,0,,.*첫 /); assert.match(ln, /Tag,,.*로페스/); assert.match(ln, /Stamp,,.*FALL/); assert.doesNotMatch(ln, /SLOW/);
     assert.match(promptFor({ s: { title: 'T', note: '', format: 'shorts', channel: 'yt-wrestling', look: 'yt-mat' } }, [{ title: 'T', channel: 'C' }], [{ duration: 30 }], 30), /> 배너[\s\S]*\[태그\][\s\S]*\[점수\]/);
   });

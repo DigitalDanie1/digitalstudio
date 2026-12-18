@@ -146,7 +146,7 @@ export const PUNCH_DEFAULTS = { kind: 'punch', accent: '#FFD400', hookFs: 140, h
 export const MAT_DEFAULTS = { kind: 'mat', footY: 470, footH: 970, titleFs: 92, titleY1: 257, titleY2: 355, c1: '#FFE100', c2: '#FF2B2B',
   accent: '#FFE100', capFs: 78, capY: 1172, capBord: 7, capWrap: 15, tagX: 44, tagY: 500, tagH: 84, tagFs: 50, tagBg: '#F23A3A', tagSubFs: 36, tagSubH: 62, tagDur: 5,
   slowFs: 66, slowY: 500, slowH: 91, slowRight: 1040, stampY: 790, stampFs: 220, stampSubFs: 62, stampRot: 4, stampBord: 10,
-  creditY: 1486, creditFs: 38, watermark: '만두귀 김대리', wmFs: 46, wmX: 1050, wmY: 1420, audio: 'orig', origVol: 1.0, bgmVol: 0.22, font: '' };
+  creditY: 1890, creditFs: 38, watermark: '만두귀 김대리', wmFs: 46, wmX: 1050, wmY: 1420, audio: 'orig', origVol: 1.0, bgmVol: 0.22, font: '' };
 const LOOK_BASE = { punch: PUNCH_DEFAULTS, mat: MAT_DEFAULTS };
 export const resolveLook = look => (look ? { ...(LOOK_BASE[look.kind] || LOOK_DEFAULTS), ...look } : null);
 // 쇼츠일 때만 적용
@@ -990,7 +990,7 @@ function buildMatAss(P, part = 'all') {
     const fit = t => Math.max(40, Math.min(L.titleFs, Math.floor(L.titleFs * (W - 70) / Math.max(1, matW(t, L.titleFs)))));
     const ys = rows.length === 2 ? [L.titleY1, L.titleY2] : [Math.round((L.titleY1 + L.titleY2) / 2)], cols = rows.length === 2 ? [L.c1, L.c2] : [L.c1];
     rows.forEach((t, i) => ev.push(`Dialogue: 2,${assTime(0)},${end},Title,,0,0,0,,{\\an5\\pos(${C},${ys[i]})\\fs${fit(t)}\\1c&H${hexBgr(cols[i])}&${heavy}}${assEsc(t)}`));
-    if (P.credit) ev.push(`Dialogue: 2,${assTime(0)},${end},Credit,,0,0,0,,{\\an5\\pos(${C},${L.creditY})}{\\1c&HBBBBBB&\\b0}영상: {\\1c&HFFFFFF&\\b1}${assEsc(P.credit)}`);
+    if (P.credit) ev.push(`Dialogue: 2,${assTime(0)},${end},Credit,,0,0,0,,{\\an2\\pos(${C},${L.creditY})}{\\1c&HBBBBBB&\\b0}영상: {\\1c&HFFFFFF&\\b1}${assEsc(P.credit)}`);
     if (L.watermark) { const [w1, ...w2] = String(L.watermark).split(' ');
       ev.push(`Dialogue: 3,${assTime(0)},${end},WM,,0,0,0,,{\\an3\\pos(${L.wmX},${L.wmY})\\fscx78}${assEsc(w1)}${w2.length ? ` {\\1c&H${hexBgr(ac)}&}${assEsc(w2.join(' '))}` : ''}`); }
     for (const c of P.clips || []) {   // 슬로우 구간에는 오른쪽 위에 SLOW 0.5x

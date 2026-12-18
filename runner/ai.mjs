@@ -2115,7 +2115,7 @@ function buildAssCore(fin, plan, st, src) {
     if (fin.frame?.l2) add(0, end, 5, cs.l2.box ? 'T2' : 'Title2', `{\\an5\\pos(540,${TY[1] + (cs.l2.box ? 10 : 0)})}${hi(fin.frame.l2, bgr(cs.l2.c), bgr(cs.l2.acc || 'FFD400'))}`);
   }
   if (st.watermark) add(0, end, 4, 'Mark', `{\\an3\\pos(1050,1424)}${st.watermark[0]} {\\c${Y}}${st.watermark[1]}`);
-  for (const [a, b, t] of fin.credits || []) add(a, b, 4, 'Credit', `{\\an8\\pos(540,1466)}영상: ${esc(t)}`);
+  for (const [a, b, t] of fin.credits || []) add(a, b, 4, 'Credit', `{\\an2\\pos(540,1890)}영상: ${esc(t)}`);   // 출처는 어떤 스타일이든 항상 맨 아래
   for (const [a, b, t, en] of fin.captions || []) {
     if (bd && !cs) { capBand(add, a, b, t, en, 1345, RD, hi); continue; }
     add(a, b, 3, 'Cap', `{\\an2\\pos(540,1345)}${cs ? (latin(t) && `{\\fs${Math.round(cs.cap.size * 0.75)}}`) : latin(t)}${hi(capQ(cs, wrapMain(t)))}${enTail(en)}`);
@@ -2362,7 +2362,7 @@ function buildAssLay(fin, plan, st, src) {
     else if (NW[sk] && !co) for (const [a, b, t, en] of caps) add(a, b, 3, 'CapN', `{\\an2\\pos(540,1340)\\fnImpact${/[가-힣]/.test(t) ? '' : '\\fs92'}\\fscx112\\fscy112\\t(0,110,\\fscx100\\fscy100)}${hi(wrapMain(t), Y, Wh0)}${enTail(en)}`);
     else for (const [a, b, t, en] of caps) add(a, b, 3, 'Cap', `{\\an2\\pos(540,${st.explain ? 1560 : CAP_Y_FULL})}${latin(t)}${hi(t, st.explain ? Y : R)}${enTail(en)}`);
     if (st.name && !NW[sk]) add(0, end, 4, 'Mark', `{\\an5\\pos(540,1470)}${esc(st.name)}`);
-    for (const [a, b, t] of fin.credits || []) add(a, b, 4, 'Credit', NW[sk] ? `{\\an1\\pos(30,1890)}영상: ${esc(t)}` : `{\\an7\\pos(30,${st.band ? L.vy + 20 : 30})}영상: ${esc(t)}`);
+    for (const [a, b, t] of fin.credits || []) add(a, b, 4, 'Credit', NW[sk] ? `{\\an1\\pos(30,1890)}영상: ${esc(t)}` : `{\\an2\\pos(540,1890)}영상: ${esc(t)}`);   // 출처는 항상 맨 아래
   }
   const S = (n, size, col, outline, oc = '&H00000000&', border = 1, back = '&H00000000&', bold = -1) => `Style: ${n},${FONT},${size},${col},&H000000FF&,${oc},${back},${bold},0,0,0,100,100,0,0,${border},${outline},0,5,0,0,0,1`;
   const K = '&H00000000&', Wh = '&H00FFFFFF&';
