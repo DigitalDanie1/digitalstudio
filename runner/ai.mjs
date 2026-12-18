@@ -168,7 +168,7 @@ const readJson = f => JSON.parse(fs.readFileSync(f, 'utf8'));
 const writeJson = (f, o) => { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, JSON.stringify(o, null, 1)); };
 const r1 = n => Math.round(n * 10) / 10;
 // 채널의 AI 스타일: 고른 룩이 AI 스타일이면 그것, 아니면 채널 기본
-const CH_STYLE = { 'yt-wrestling': 'yt-mat', 'yt-wrestling-kr': 'yt-mat', 'yt-christian': 'yt-christian', 'yt-politics': 'yt-politics' };
+const CH_STYLE = { 'yt-wrestling': 'yt-mat', 'yt-wrestling-kr': 'yt-mat', 'yt-asia': 'yt-mat', 'yt-christian': 'yt-christian', 'yt-politics': 'yt-politics' };
 // 영상 종류 (레슬링): 처음에 고르면 1차 컷·자막·라벨이 그 틀로 짜여요. 없으면 하이라이트.
 export const VTYPES = {
   highlight: { vname: '하이라이트' },

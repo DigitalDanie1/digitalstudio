@@ -801,7 +801,7 @@ try {
     assert.equal(planErrors({ series: [{ title: 'A', format: 'f', episodes: [1, 2, 3, 4].map(n => ({ title: 'ep' + n })) }] }), '');
     const s = normSeries({ title: 'T', minutes: 99, episodes: [{ title: 'a' }, { title: '' }, { title: 'b', lfId: 'x' }] }, 'yt-wrestling');
     assert.equal(s.minutes, 6); assert.equal(s.episodes.length, 2); assert.deepEqual(s.episodes.map(e => e.n), [1, 2]); assert.equal(s.status, 'proposal');
-    const ch = (await J('/series/channels')).d; assert.equal(ch.items.length, 5); assert.ok(ch.items.find(c => c.id === 'yt-wrestling').brand === 'matstory');
+    const ch = (await J('/series/channels')).d; assert.equal(ch.items.length, 6); assert.ok(ch.items.find(c => c.id === 'yt-asia')); assert.ok(ch.items.find(c => c.id === 'yt-wrestling').brand === 'matstory');
     const l = (await J('/series/list?ch=yt-christian')).d; assert.deepEqual(l.items, []); assert.equal(l.run, null);
     assert.equal((await J('/series/list?ch=nope')).r.status, 400);
     assert.equal((await J('/series/save', { id: 'nope' })).r.status, 400);

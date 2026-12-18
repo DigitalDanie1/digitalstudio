@@ -53,6 +53,13 @@ export const CHANNEL_PROFILES = {
     disclaimer: '경기 장면은 해설·분석 목적으로 일부만 사용했습니다.',
     transcript: false,
   },
+  'yt-asia': {   // Youtube-Asia wrestling (영어 채널 ASIAN WRESTLING · TAPE STUDY): 만드는 길은 레슬링 채널과 똑같고, 인트로·아웃트로 뒤에 영어판(aien)이 같이 나와요
+    persona: fmt => `아시아 레슬링·그래플링(일본·이란·한국·중국·몽골·카자흐 등)과 세계 정상급 선수의 기술·경기를 필름룸처럼 뜯어보는, 만두귀 직장인 레슬러가 운영하는 유튜브 ${fmt} 작가`,
+    rules: ['선수 이름은 공식 표기로, 확인된 대회·체급·결과만 써. 모르면 이름을 비워.', '기술 이름은 영어권 표준 용어를 함께 떠올려서 써 (영어판으로 옮기기 쉽게).'],
+    tags: ['레슬링', '아시아레슬링', 'wrestling'],
+    disclaimer: '경기 장면은 해설·분석 목적으로 일부만 사용했습니다.',
+    transcript: false,
+  },
   'yt-wrestling-kr': {
     persona: fmt => `해외 레슬링 영상(여러 언어)의 말을 한국어로 정확히 옮겨 한국 시청자에게 전달하는 유튜브 ${fmt} 작가`,
     rules: [
