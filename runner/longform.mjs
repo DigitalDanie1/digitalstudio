@@ -158,7 +158,7 @@ export function createLongform({ root, homeRoot }) {
       maestro: exists(p(J, STYLE_META.maestro.file)) ? STYLE_META.maestro.file : '',
       baron: exists(p(J, STYLE_META.baron.file)) ? STYLE_META.baron.file : '',
     };
-    return { ok: true, id: J.id, ...J.s, style: st, styles: LF_STYLES, styleFiles: sf,
+    return { ok: true, id: J.id, ...J.s, style: st, styles: LF_STYLES, styleFiles: sf, noVoice: J.s.noVoice !== false,
       total: Math.round(total), voiced: J.s.scenes.filter(s => s.dur && s.vt === clean(s.say)).length,
       clipsReady: J.s.scenes.filter(s => s.show === 'clip' && s.clipFile && exists(p(J, s.clipFile))).length,
       bgReady: J.s.scenes.filter(s => (s.clipFile && exists(p(J, s.clipFile))) || (s.bgFile && exists(p(J, s.bgFile)))).length,
@@ -179,7 +179,7 @@ export function createLongform({ root, homeRoot }) {
     const J = { id, dir: path.join(root, id), s: {}, ctrl: {} };
     for (const d of ['조사', '목소리', '카드', '소스', '조각', '결과']) fs.mkdirSync(p(J, d), { recursive: true });
     J.s = { created: Date.now(), topic, angle: str(b.angle, 400), minutes: [3, 4, 5, 6, 7, 8].includes(+b.minutes) ? +b.minutes : 5, voice: LF_VOICES.includes(b.voice) ? b.voice : 'Eddy', rate: 205,
-      style: LF_STYLES.includes(b.style) ? b.style : 'maestro',
+      style: LF_STYLES.includes(b.style) ? b.style : 'maestro', noVoice: b.noVoice !== false,
       title: '', titles: [], thumb: { l1: '', l2: '' }, desc: '', tags: [], sources: [], scenes: [], done: {}, run: null, ctx: normCtx(b.ctx) };
     jobs.set(id, J); save(J); return detail(J);
   }
@@ -189,6 +189,7 @@ export function createLongform({ root, homeRoot }) {
     if ([3, 4, 5, 6, 7, 8].includes(+b.minutes)) J.s.minutes = +b.minutes;
     if (LF_VOICES.includes(b.voice)) J.s.voice = b.voice;
     if (LF_STYLES.includes(b.style)) J.s.style = b.style;
+    if (typeof b.noVoice === 'boolean') J.s.noVoice = b.noVoice;
     if (+b.rate >= 140 && +b.rate <= 240) J.s.rate = Math.round(+b.rate);
     if (b.thumb && typeof b.thumb === 'object') J.s.thumb = { l1: str(b.thumb.l1 ?? J.s.thumb.l1, 20), l2: str(b.thumb.l2 ?? J.s.thumb.l2, 20) };
     if (Array.isArray(b.scenes)) { const old = new Map(J.s.scenes.map(s => [s.id, s])); J.s.scenes = normScenes(b.scenes).map(s => { const o = old.get(s.id) || {}; return { ...s, dur: o.dur || 0, vt: o.vt || '', clipFile: o.clipFile && o.clipKey === clipKey(s, o) ? o.clipFile : '', clipKey: o.clipKey || '', bgFile: (o.bgFile && exists(p(J, o.bgFile))) ? o.bgFile : (s.bgFile || '') }; }); }
@@ -586,10 +587,15 @@ JSON 하나만 답해라:
     const meta = STYLE_META[style] || STYLE_META.classic;
     const outRel = opts.preview ? '결과/미리보기.mp4' : meta.file;
     const out = p(J, outRel);
-    const ins = ['-i', body, ...(mark ? ['-i', mark] : []), ...(bgm ? ['-stream_loop', '-1', '-i', path.join(bgmDir, bgm)] : [])], bi = mark ? 2 : 1;
+    const noVoice = typeof opts.noVoice === 'boolean' ? opts.noVoice : (J.s.noVoice !== false);
+    const ins = ['-i', body, ...(mark ? ['-i', mark] : []), ...(!noVoice && bgm ? ['-stream_loop', '-1', '-i', path.join(bgmDir, bgm)] : [])], bi = mark ? 2 : 1;
     const vf = `${mark ? '[1:v]scale=-1:60,format=rgba,colorchannelmixer=aa=0.85[lg];[0:v][lg]overlay=40:32[vl];[vl]' : '[0:v]'}subtitles=filename='${q(assF)}':fontsdir='${q(FONT_DIR)}'[v]`;
-    const af = bgm ? `;[${bi}:a]volume=0.07,atrim=0:${total.toFixed(2)},afade=t=out:st=${Math.max(0, total - 3).toFixed(2)}:d=3[bg];[0:a][bg]amix=inputs=2:duration=first:normalize=0[a]` : ';[0:a]anull[a]';
-    await ff(['-y', ...ins, '-filter_complex', vf + af, '-map', '[v]', '-map', '[a]', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20', '-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart', '-t', total.toFixed(2), out], ctx);
+    if (noVoice) {
+      await ff(['-y', ...ins, '-filter_complex', vf, '-map', '[v]', '-an', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20', '-movflags', '+faststart', '-t', total.toFixed(2), out], ctx);
+    } else {
+      const af = bgm ? `;[${bi}:a]volume=0.07,atrim=0:${total.toFixed(2)},afade=t=out:st=${Math.max(0, total - 3).toFixed(2)}:d=3[bg];[0:a][bg]amix=inputs=2:duration=first:normalize=0[a]` : ';[0:a]anull[a]';
+      await ff(['-y', ...ins, '-filter_complex', vf + af, '-map', '[v]', '-map', '[a]', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20', '-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart', '-t', total.toFixed(2), out], ctx);
+    }
     exportToDownloads(J, outRel, opts.preview ? '' : meta.dl);
     if (!opts.preview && outRel !== '결과/롱폼.mp4' && !opts.keepMain) {
       fs.copyFileSync(out, p(J, '결과/롱폼.mp4'));
@@ -670,7 +676,7 @@ JSON 하나만 답해라:
       const J = get(decodeURIComponent(m[1])), act = m[2] || '';
       if (!act && method === 'GET') return { json: detail(J) };
       if (act === 'save' && method === 'POST') return { json: update(J, body || {}) };
-      if (act === 'run' && method === 'POST') { const b = body || {}; if (Object.keys(b).some(k => !['step', 'preview', 'style', 'all'].includes(k))) update(J, b); else if (LF_STYLES.includes(b.style)) update(J, { style: b.style }); return { json: runStep(J, b.step, { preview: !!b.preview, style: b.style, all: b.all }) }; }
+      if (act === 'run' && method === 'POST') { const b = body || {}; if (Object.keys(b).some(k => !['step', 'preview', 'style', 'all', 'noVoice'].includes(k))) update(J, b); else { if (LF_STYLES.includes(b.style)) update(J, { style: b.style }); if (typeof b.noVoice === 'boolean') update(J, { noVoice: b.noVoice }); } return { json: runStep(J, b.step, { preview: !!b.preview, style: b.style, all: b.all, noVoice: b.noVoice }) }; }
       if (act === 'stop' && method === 'POST') { stop(J); return { json: { ok: true } }; }
       return null;
     } catch (e) { if (e instanceof StepError) { const x = new Error(e.message); x.code = 400; throw x; } throw e; }
