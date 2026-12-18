@@ -63,6 +63,10 @@
       "destination": "/outputs/fieldnote-highlight.js"
     },
     {
+      "source": "/fieldnote-entab.js",
+      "destination": "/outputs/fieldnote-entab.js"
+    },
+    {
       "source": "/fieldnote-playlist.js",
       "destination": "/outputs/fieldnote-playlist.js"
     },
