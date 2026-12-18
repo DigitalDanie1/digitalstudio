@@ -152,6 +152,13 @@ AI_STYLES['yt-wordpop'] = { ...AI_STYLES['yt-replay'] };
 // 브랜드 색 (영상 아이덴티티 v1): 시리즈 3색 + 브랜드 레드 · 먹 · 크림 종이 · 줄노트 파랑
 // NO WAY 뼈대를 같이 쓰는 틀: 왼쪽 위 도장 글자
 const NW = { noway: 'NO WAY', beast: 'BEAST MODE', queen: 'QUEEN', girl: 'PRETTY & STRONG', file: 'PLAYER FILE' };
+// 채널 고유 색 (12/18): Youtube-Asia wrestling(yt-asia) 은 채널 아트와 같은 3색만 써요 — 먹 111111 · 초록 2ED47A · 크림 F4F1EA.
+// 스타일이 무엇이든 화면 글자·도장·동그라미·인트로·아웃트로·썸네일 .ass 의 유채색은 전부 초록으로 바꿔요 (흰·검·회색·크림은 그대로).
+export const CH_PAL = { 'yt-asia': { accent: '2ED47A', ink: '111111', cream: 'F4F1EA' } };
+const palHex = (hex, acc) => { const r = parseInt(hex.slice(4, 6), 16), g = parseInt(hex.slice(2, 4), 16), b = parseInt(hex.slice(0, 2), 16);
+  return Math.max(r, g, b) - Math.min(r, g, b) > 40 ? acc.slice(4, 6) + acc.slice(2, 4) + acc.slice(0, 2) : hex; };   // ASS 색은 BBGGRR
+export const palAss = (txt, pal) => String(txt).replace(/&H([0-9A-Fa-f]{2})?([0-9A-Fa-f]{6})&/g, (m, a, h) => `&H${a || ''}${palHex(h.toUpperCase(), pal.accent)}&`);
+const chPal = (E, txt) => { const pal = CH_PAL[E?.s?.channel]; return pal ? palAss(txt, pal) : txt; };
 export const BRAND_C = { breakdown: 'D3242E', noway: 'FFD600', reacts: '2F6BFF', rank: 'EE1F21', ink: '0B0B0C', paper: 'F3EAD6', rule: 'C9D6E6' };
 // 기술 동그라미: 모든 레슬링(sport) 스타일 공통. 스타일·레퍼런스의 fx 규칙 뒤에 늘 붙여요 (레퍼런스가 fx 없음이어도 동그라미는 넣어요).
 export const MARK_RULE = `[기술 동그라미 · 모든 스타일 공통, 위 fx 규칙보다 우선] 기술이 들어가는 순간(미끼, 손목·팔 잡기, 발 넣기, 레벨 체인지, 허리 감기, 엘보 핀치, 마무리)마다 그 부위에 동그라미 하나 (type ring, x, y = 원본 프레임에서 그 부위 중심 0~1 (0=왼쪽/위), r = 동그라미 반지름 0.07~0.16 (화면 폭 비율, 팔·어깨 하나면 0.1 안팎, 두 사람 몸통이면 0.15), t = 그 순간 이름 2~6자 예 "미끼", "손목 컨트롤", "엘보 핀치"). slow 컷마다 1개가 기본, 전체 2~5개, 한 번에 1개만, 하나에 1.2~2.5초. 부위가 거의 안 움직이는 순간을 골라 프레임 시트에서 위치를 정확히 본다. 인트로·아웃트로에는 두지 않는다.`;
@@ -290,7 +297,8 @@ const REF_FX = { 'yt-mat': 'label, badge, ring', 'yt-top5': 'ring', 'yt-post': '
 const styleOf = E => { const rs = isRefLook(E.s.look) && E.s.refStyle && E.s.refStyle.look === E.s.look ? E.s.refStyle : null;
   // 레퍼런스는 구조(컷 리듬·후크·자막 방식)만 따르고 겉(색·글꼴·틀)은 MAT STORY 브랜드 틀 그대로 (skin 이 있는 레슬링 틀)
   // 단 경기 화면은 늘 컬러 (바탕이 BREAKDOWN 이어도 흑백을 물려받지 않음, 레퍼런스 영상은 컬러)
-  const rb = rs && AI_STYLES[rs.base], st = rs ? { ...rb, ...rs.over, ...(rb && rb.skin ? { yellow: rb.yellow, red: rb.red } : {}), gray: false } : AI_STYLES[E.s.look || ''] || AI_STYLES[CH_STYLE[E.s.channel] || 'yt-mat']; const v = st.kind === 'sport' && VTYPES[E.s.vtype], s2 = v ? { ...st, ...v } : st; return E.s.band === true && bandable(s2) ? { ...s2, band: true } : s2; };
+  const rb = rs && AI_STYLES[rs.base], st = rs ? { ...rb, ...rs.over, ...(rb && rb.skin ? { yellow: rb.yellow, red: rb.red } : {}), gray: false } : AI_STYLES[E.s.look || ''] || AI_STYLES[CH_STYLE[E.s.channel] || 'yt-mat']; const v = st.kind === 'sport' && VTYPES[E.s.vtype], s2 = v ? { ...st, ...v } : st; const s3 = E.s.band === true && bandable(s2) ? { ...s2, band: true } : s2, cp = CH_PAL[E.s.channel];
+  return cp ? { ...s3, yellow: cp.accent, red: cp.cream, ring: cp.accent, cta: cp.accent, brand: { ...(s3.brand || {}), tape: cp.accent, cream: cp.cream } } : s3; };
 
 // 원본 여러 개를 한 영상으로 이어 붙인 합본의 구간 설명 (Claude 프롬프트의 "원본 제목"으로 들어가요)
 export const partsTitle = parts => `원본 ${parts.length}개 합본 — ` + parts.map((p, i) => `[${Math.round(p.offset)}~${Math.round(p.offset + p.dur)}초] 원본${i + 1} "${p.title || ''}" (${p.channel || ''})`).join(' / ');
@@ -2499,7 +2507,7 @@ async function render(E, ctx, st, plan, fin, outRel) {
   const cutoutPath = st.skin === 'reacts' ? brandFile(root, '브랜드/matstory_mascot_cutout.png', st.brand?.mascot) : null;
   // 시리즈 번호: 인트로를 이 틀의 시리즈로 골랐을 때만 꼬리표에 #N
   const serNo = normalizeBrandStyle(E.s.brandStyle).intro === st.skin ? normalizeSeriesNo(E.s.seriesNo) : 0;
-  const assF = E.p('편집/AI완성.ass'); fs.writeFileSync(assF, buildAss(fin, plan, { ...st, serNo, ...(markPath ? { watermark: null } : {}) }, src));
+  const assF = E.p('편집/AI완성.ass'); fs.writeFileSync(assF, chPal(E, buildAss(fin, plan, { ...st, serNo, ...(markPath ? { watermark: null } : {}) }, src)));
   const bgmDir = path.join(E.homeRoot || path.join(HOME, 'Desktop/유투브'), '소리/BGM');
   const bgm = exists(bgmDir) ? fs.readdirSync(bgmDir).filter(f => /\.(mp3|m4a|wav|aac)$/i.test(f)).sort()[0] : null;
   const d = plan.duration, q = p => p.replace(/\\/g, '/').replace(/:/g, '\\:').replace(/'/g, "\\'");
@@ -2540,8 +2548,8 @@ async function render(E, ctx, st, plan, fin, outRel) {
     pre.push(`${vIn}${grade}split=${keep.length ? 3 : 2}[gs0][gs1]${keep.length ? '[gc]' : ''}`, `[gs1]crop=${vw}:${lay.vh}:${vx}:${lay.vy},hue=s=0[gg]`, `[gs0][gg]overlay=${vx}:${lay.vy}:enable='${en}'[${keep.length ? 'gb' : 'g0'}]`);
     if (keep.length) {   // 하이라이트 모양대로 흰 마스크 → 그 자리만 원래 컬러를 덮어요
       const maskF = E.p('편집/AI흑백마스크.ass');
-      fs.writeFileSync(maskF, `[Script Info]\nScriptType: v4.00+\nPlayResX: ${W}\nPlayResY: ${H}\nScaledBorderAndShadow: yes\n\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\nStyle: M,${FONT},10,&H00FFFFFF&,&H00FFFFFF&,&H00000000&,&H00000000&,0,0,0,0,100,100,0,0,1,0,0,7,0,0,0,1\n\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n`
-        + keep.map(([a, b, f]) => `Dialogue: 0,${ts(+a)},${ts(+b)},M,,0,0,0,,{\\an7\\pos(0,0)\\bord0\\shad0\\blur10\\p1}${areaOf(f).map(p => polyPath(p, 1)).join(' ')}`).join('\n') + '\n');
+      fs.writeFileSync(maskF, chPal(E, `[Script Info]\nScriptType: v4.00+\nPlayResX: ${W}\nPlayResY: ${H}\nScaledBorderAndShadow: yes\n\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\nStyle: M,${FONT},10,&H00FFFFFF&,&H00FFFFFF&,&H00000000&,&H00000000&,0,0,0,0,100,100,0,0,1,0,0,7,0,0,0,1\n\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n`
+        + keep.map(([a, b, f]) => `Dialogue: 0,${ts(+a)},${ts(+b)},M,,0,0,0,,{\\an7\\pos(0,0)\\bord0\\shad0\\blur10\\p1}${areaOf(f).map(p => polyPath(p, 1)).join(' ')}`).join('\n') + '\n'));
       pre.push(`color=c=black:s=${W}x${H}:r=30:d=${r1(d + 0.5)},subtitles=filename='${q(maskF)}',format=gray[gm]`, `[gc][gm]alphamerge[gk]`, `[gb][gk]overlay=0:0:shortest=1[g0]`);
     }
     g0 = '[g0]';
@@ -2752,7 +2760,7 @@ ${lines.filter(Boolean).map(([a, sty, txt, layer = 1, end = d]) => `Dialogue: ${
       : [line(isAnalysis ? 'REPLAY / BREAKDOWN' : '', 170, 34), line(text.l1, isAnalysis ? 260 : 230, 88), line(text.l2, isAnalysis ? 390 : 370, 102), line(name, 1530, 60), line(handle, 1620, 36)];
     if (!intro && text.cta) lines.push(line(text.cta, 1420, 44, false, isImpact));
     const assPath = E.p(intro ? '편집/AI인트로.ass' : '편집/AI아웃트로.ass');
-    fs.writeFileSync(assPath, ass(d, lines));
+    fs.writeFileSync(assPath, chPal(E, ass(d, lines)));
     const input = CUT;
     const offset = intro ? ['-ss', String(inAt)] : outAt != null ? ['-ss', String(Math.min(outAt, Math.max(0, cutDur - d)))] : ['-sseof', '-' + d];
     const bg = isAnalysis
@@ -2797,7 +2805,7 @@ ${lines.filter(Boolean).map(([a, sty, txt, layer = 1, end = d]) => `Dialogue: ${
     }
     if (OVER) { lines = lines.map(l => l && l[1] !== 'Small' ? [0, l[1], String(l[2]).replace(/\\fad\(\d+,0\)/g, ''), ...l.slice(3)] : l); vf = vf.replace(',fade=in:st=0:d=0.16:color=white', ''); }   // 0초 첫 프레임부터 훅 글자 + 동작 (흰 섬광 없이)
     const assPath = E.p('편집/AI인트로.ass');
-    fs.writeFileSync(assPath, ass(d, lines.filter(Boolean)));
+    fs.writeFileSync(assPath, chPal(E, ass(d, lines.filter(Boolean))));
     ctx.log(`시리즈 인트로 그리는 중… (${tag})`);
     await ff(['-ss', String(inAt), '-t', String(d), '-i', E.p('편집/AI1차컷.mp4'), ...extra, '-filter_complex',
       `${vf},tpad=stop_mode=clone:stop_duration=${d},trim=duration=${d},subtitles=filename='${q(assPath)}':fontsdir='${fd}',format=yuv420p[v];[0:a]asetpts=PTS-STARTPTS,aresample=48000,aformat=channel_layouts=stereo,apad,atrim=duration=${d},afade=t=out:st=${d - 0.3}:d=0.3[a]`,
@@ -2817,7 +2825,7 @@ ${lines.filter(Boolean).map(([a, sty, txt, layer = 1, end = d]) => `Dialogue: ${
     [0, 'Mid', pop(540, 850, j.intro.l1, 105) + hiR(j.intro.l1)],
     [0, 'Big', pop(540, 1000, j.intro.l2, 142) + hiR(j.intro.l2)],
   ] : null;
-  fs.writeFileSync(inAss, ass(IN_D, headline || inLines.filter(l => l && !/\\pos\(540,(1290|1500|1570)\)/.test(l[2])).map(l => [0, ...l.slice(1)])));
+  fs.writeFileSync(inAss, chPal(E, ass(IN_D, headline || inLines.filter(l => l && !/\\pos\(540,(1290|1500|1570)\)/.test(l[2])).map(l => [0, ...l.slice(1)]))));
   ctx.log('인트로 그리는 중…');
   const inHd = '[lv]';
   await ff(['-ss', String(inAt), '-t', String(IN_D), '-i', E.p('편집/AI1차컷.mp4'), ...logoIn(IN_D), '-filter_complex',
@@ -2860,10 +2868,10 @@ ${lines.filter(Boolean).map(([a, sty, txt, layer = 1, end = d]) => `Dialogue: ${
     };
     const stroke = String.raw`{\an7\move(406,1306,506,1306,90,240)\c${bgr('EF303A')}\bord0\shad0\p1}m 0 0 l 68 0 68 9 0 9`;
     const name = (text, y, delay) => [delay, 'Big', String.raw`{\an5\move(540,${y+65},540,${y},0,145)\c${CREAM}\3c${CREAM}\bord3\shad0\fs176\fscx110\fscy110\t(0,145,\fscx100\fscy100)}` + text, 2];
-    fs.writeFileSync(logoAss, ass(logoDuration, [
+    fs.writeFileSync(logoAss, chPal(E, ass(logoDuration, [
       pulse(372, bgr('70262B'), '65'), pulse(282, bgr('EF303A'), '23'),
       name('만두귀', 1040, 0.03), name('김대리', 1207, 0.10), [0.09, 'Mid', stroke, 2],
-    ]));
+    ])));
     await ff(['-i', introPath, ...stillIn(art, logoDuration),
       ...(sting ? ['-i', sting] : ['-f', 'lavfi', '-i', 'anullsrc=r=48000:cl=stereo']),
       '-filter_complex', `[0:v]setsar=1,format=yuv420p[hook];[0:a]aresample=48000,aformat=channel_layouts=stereo[hooka];` +
@@ -2883,7 +2891,7 @@ ${lines.filter(Boolean).map(([a, sty, txt, layer = 1, end = d]) => `Dialogue: ${
     const caption = (text, size) => String.raw`{\an5\pos(540,690)\fs${fit(text, size)}}` + hiR(text);
     const lines = [[0, 'Mid', caption(j.outro.l1, 94), 1, beat], [beat, 'Mid', caption(j.outro.l2, 108)]];
     if (j.outro.cta) lines.push([beat, 'Small', String.raw`{\an5\pos(540,830)}` + esc(j.outro.cta)]);
-    fs.writeFileSync(outAss, ass(OUT_D, lines));
+    fs.writeFileSync(outAss, chPal(E, ass(OUT_D, lines)));
     const input = CUT;
     const start = outAt == null ? inAt : Math.min(outAt, Math.max(0, cutDur - OUT_D));
     const crop = '';
@@ -2895,10 +2903,10 @@ ${lines.filter(Boolean).map(([a, sty, txt, layer = 1, end = d]) => `Dialogue: ${
     await renderBrandPart('outro', brandStyle.outro);
   } else {
   const outAss = E.p('편집/AI아웃트로.ass');
-  fs.writeFileSync(outAss, ass(OUT_D, TAPE ? [[0, 'Mid', pop(540, 300, j.outro.l1, 92) + hiR(j.outro.l1)], [0.15, 'Mid', pop(540, 420, j.outro.l2, 92) + hiR(j.outro.l2)],
+  fs.writeFileSync(outAss, chPal(E, ass(OUT_D, TAPE ? [[0, 'Mid', pop(540, 300, j.outro.l1, 92) + hiR(j.outro.l1)], [0.15, 'Mid', pop(540, 420, j.outro.l2, 92) + hiR(j.outro.l2)],
       j.outro.cta && [0.7, 'Tape', `{\\an5\\pos(540,1460)\\frz1.5\\fs${fit(j.outro.cta, 76)}}` + esc(j.outro.cta)], ...(st.handle && !handleImg ? [[0.7, 'Small', `{\\an5\\pos(540,1590)}${esc(st.handle)}`]] : []), ...(!hasLogo && st.name ? [[0.3, 'Big', `{\\an5\\pos(540,810)}${esc(st.name)}`]] : [])]
     : [[0, 'Mid', pop(540, 360, j.outro.l1, 100) + hi(j.outro.l1)], [0.15, 'Mid', pop(540, 470, j.outro.l2, 100) + `{\\c${Y}}` + hi(j.outro.l2)],
-    [0.7, 'Mid', `{\\an5\\pos(540,1420)\\3c${st.cta ? bgr(st.cta) : R}\\bord10}` + esc(j.outro.cta)], ...(st.handle ? [[0.7, 'Small', `{\\an5\\pos(540,1540)}${esc(st.handle)}`]] : []), ...(!hasLogo && st.name ? [[0.3, 'Big', `{\\an5\\pos(540,930)}${esc(st.name)}`]] : [])]));
+    [0.7, 'Mid', `{\\an5\\pos(540,1420)\\3c${st.cta ? bgr(st.cta) : R}\\bord10}` + esc(j.outro.cta)], ...(st.handle ? [[0.7, 'Small', `{\\an5\\pos(540,1540)}${esc(st.handle)}`]] : []), ...(!hasLogo && st.name ? [[0.3, 'Big', `{\\an5\\pos(540,930)}${esc(st.name)}`]] : [])])));
   ctx.log('아웃트로 그리는 중…');
   // 채널 애셋이 있으면: 프로필(가운데 위) + 배너 문구 MAT STORY · AFTER WORK. ON THE MAT. + 핸들 (입력 3·4번)
   const outX = TAPE ? [lockImg, handleImg].filter(Boolean) : [];
@@ -3100,7 +3108,7 @@ ${(st.brand || {}).thumb === 'poster' ? '이 채널 썸네일은 왼쪽(left) �
   prog({ stage: 'render', info: [['상단', j.top], ['하단', j.bot], ['색', j.color === 'blue' ? '파랑' : '빨강'], ['왼쪽 장면', useImg ? '내가 올린 이미지' : `${r1(j.left.t)}초 ${j.left.why || ''}`], ['오른쪽 장면', `${r1(j.right.t)}초 ${j.right.why || ''}`]] });
   const fitT = (t, base, w) => { const n = [...String(t)].reduce((a, c) => a + (c === ' ' ? 0.35 : /[ -~]/.test(c) ? 0.6 : 1), 0); return Math.min(base, Math.floor(w / Math.max(1, n))); };
   const assF = E.p('편집/AI썸네일.ass');
-  fs.writeFileSync(assF, `[Script Info]\nScriptType: v4.00+\nPlayResX: ${TW}\nPlayResY: ${TH}\nScaledBorderAndShadow: yes\n\n[V4+ Styles]
+  fs.writeFileSync(assF, chPal(E, `[Script Info]\nScriptType: v4.00+\nPlayResX: ${TW}\nPlayResY: ${TH}\nScaledBorderAndShadow: yes\n\n[V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
 Style: T,${FONT},96,&H0000E6FF&,&H000000FF&,&H00000000&,&H00000000&,-1,0,0,0,100,100,-2,0,1,6,0,5,0,0,0,1
 Style: B,${FONT},84,&H00FFFFFF&,&H000000FF&,&H00000000&,&H00000000&,-1,0,0,0,100,100,-2,0,1,5,3,5,0,0,0,1
@@ -3109,7 +3117,7 @@ Style: B,${FONT},84,&H00FFFFFF&,&H000000FF&,&H00000000&,&H00000000&,-1,0,0,0,100
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 Dialogue: 1,0:00:00.00,0:00:05.00,T,,0,0,0,,{\\an5\\pos(${TW / 2},${TY})\\fs${Math.min(250, Math.floor(1020 / Math.max(1, textW(String(j.top).replace(/\[\[|\]\]/g, '')))))}}${esc(j.top).replace(/\[\[(.+?)\]\]/g, '{\\c&H3A30FF&}$1{\\c&H0000E6FF&}')}
 Dialogue: 1,0:00:00.00,0:00:05.00,B,,0,0,0,,{\\an5\\pos(${TW / 2},${BB[0] + BB[1] / 2 + 2})\\fs${Math.min(130, Math.floor(960 / Math.max(1, textW(j.bot))))}}${esc(j.bot)}
-`);
+`));
   const q = p => p.replace(/\\/g, '/').replace(/:/g, '\\:').replace(/'/g, "\\'"), CW = TW / 2, CH = VB[1];
   const cb = srcArea(plan) ? 0 : Math.min(0.25, Math.max(0, +plan.crop_bottom || 0)), spr = await probe(info.file, ctx);
   const cell = (i, x) => `${srcPre(plan, spr, `[${i}:v]`, 't' + i)}trim=end_frame=1,setpts=PTS-STARTPTS,${cb ? `crop=iw:trunc(ih*${(1 - cb).toFixed(3)}/2)*2:0:0,` : ''}scale=w=${CW}:h=${CH}:force_original_aspect_ratio=increase,crop=${CW}:${CH}:x='(iw-${CW})*${(+x).toFixed(3)}':y='(ih-${CH})/2',setsar=1[c${i}]`;
