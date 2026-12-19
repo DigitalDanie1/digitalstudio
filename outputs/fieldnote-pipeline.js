@@ -972,7 +972,7 @@
   // ===== 레슬링 작업판 (AI 편집, 맥의 Claude Code): 링크 → 하이라이트 1차 컷 → 스타일 선택 → 스타일 입히기 → 자막 → 다운로드 =====
   // 인트로·아웃트로는 모든 단계에서 후크: 1차 컷(첫 컷 intro·마지막 컷 outro) / 스타일(위 제목) / 자막(0초 후크·마지막 줄 후크)
   // AI 편집 작업판을 쓰는 채널 → 그 채널의 AI 편집 스타일(룩). 실행기 runner/ai.mjs 의 CH_STYLE 과 같아요.
-  const AI_CH = { 'yt-wrestling': 'yt-mat', 'yt-wrestling-kr': 'yt-mat', 'yt-asia': 'yt-mat', 'yt-christian': 'yt-christian', 'yt-politics': 'yt-politics' };
+  const AI_CH = { 'yt-wrestling': 'yt-mat', 'yt-wrestling-kr': 'yt-mat', 'yt-asia': 'yt-asia', 'yt-christian': 'yt-christian', 'yt-politics': 'yt-politics' };
   // 레슬링 AI 편집의 MAT STORY 브랜드 틀 4개 (실행기 runner/ai.mjs 의 AI_STYLES skin 과 같아요). yt-mat 이 기본.
   // yt-breakdown · yt-wordpop 은 예전 영상용 별칭 (hidden): 고르는 판에는 안 나오고, 그 영상은 BREAKDOWN · NO WAY 로 그려져요.
   const YT_AI_LOOKS = [
@@ -983,6 +983,8 @@
     // 개빡센·개멋진 틀 (12/16, 실행기 api 111)
     { id: 'yt-beast', name: '💀 BEAST MODE', desc: '어둡고 대비 센 화면 + 빨간 BEAST MODE 도장 + 거대한 흰 자막(강조어 빨강) + 슬로우 들어갈 때 빨간 섬광 · 개빡세고 개멋진 한 방', slow: true, api: 111 },
     { id: 'yt-breakdown', name: '🔍 BREAKDOWN 필름룸', desc: '', hidden: true },
+    // ASIAN WRESTLING 영어 채널 전용 (12/19, 실행기 api 128): 수학 분석 노트. Asia 탭에서만 보여요 (hidden + 채널 기본)
+    { id: 'yt-asia', name: '📐 ANALYSIS 노트', desc: '해외 인기 쇼츠식: 꽉 찬 화면 + 흰 상자 먹색 굵은 자막 한 줄 + 초록 상자 기술 이름·결론 + 초록 동그라미 하나', slow: true, hidden: true, api: 128 },
     // 여자 레슬러 틀 2개 (12/12)
     { id: 'yt-queen', fem: true, name: '👑 QUEEN 패왕', desc: '대비 강한 컬러 화면 + 위아래 검은 띠·금색 선 + 왕관 QUEEN 도장 + 굵은 흰 자막(강조어 금색) · 압도적인 여자 레슬러', slow: false },
     { id: 'yt-girl', fem: true, name: '🎀 PRETTY & STRONG 소녀', desc: '밝은 컬러 화면 + 핑크 둥근 스티커 도장 + 반짝이 + 흰 둥근 상자 자막(강조어 핑크) · 해맑은데 실력은 반전', slow: false },
@@ -2678,7 +2680,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
         // 한 판: 가장 인기 있는 포맷(조회수 순 3개) → 슬로우 있음 → 슬로우 없음 → 아직 모름. 한 스타일은 한 번만 나와요
         // 한 판: MAT STORY 틀 4개 → 레퍼런스(조회수 순 인기 3개 → 슬로우 있음 → 없음 → 모름). 레퍼런스도 겉은 내 틀로 그려져요
         // 12/16 정리: 자주 쓰는 틀 4개(💀 BEAST MODE 포함) + 인기 레퍼런스 3개만 보이고, 나머지는 '더 보기' 안에 (고른 게 안에 있으면 열린 채로)
-        const MAIN = ['yt-mat-c', 'yt-mat', 'yt-replay', 'yt-beast'], mainIds = new Set(MAIN);
+        const MAIN = [...(myLook === 'yt-asia' ? ['yt-asia'] : []), 'yt-mat-c', 'yt-mat', 'yt-replay', 'yt-beast'], mainIds = new Set(MAIN);
         const main = MAIN.map(id => all.find(x => x.id === id)).filter(Boolean).map(x => x.id === 'yt-beast' && runnerApi < 111 ? { ...x, desc: x.desc + ' · 맥 실행기를 업데이트해야 그려져요 (api 111)' } : x);
         const moreBase = all.filter(x => x.base === true && !mainIds.has(x.id) && !/-c$/.test(x.id)), olds = all.filter(x => x.base === true && !mainIds.has(x.id) && /-c$/.test(x.id)), refs = all.filter(x => x.base !== true);
         const top = refs.filter(x => x.views > 0).sort((a, b) => b.views - a.views).slice(0, 3), topIds = new Set(top.map(x => x.id)), rest = refs.filter(x => !topIds.has(x.id)).sort((a, b) => b.views - a.views);
@@ -2691,12 +2693,17 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
           const mock = b => `<span aria-hidden="true" style="display:inline-block;width:27px;height:48px;border-radius:4px;background:#000;border:1px solid var(--line);position:relative;overflow:hidden;vertical-align:middle;margin-right:6px"><i style="position:absolute;left:0;right:0;top:${b ? '17%' : '24%'};bottom:${b ? 0 : '25%'};background:linear-gradient(160deg,#5b7da0,#2b3a48)"></i><i style="position:absolute;left:18%;right:18%;top:${b ? '5%' : '10%'};height:3px;background:#fff"></i><i style="position:absolute;left:22%;right:22%;top:${b ? '11%' : '16%'};height:3px;background:#ffe600"></i></span>`;
           return `<div style="border:1px solid var(--line);border-radius:10px;padding:10px 14px;margin:0 0 12px"><b>📱 화면 틀</b> <span class="small">핸드폰 화면 기준. 제목 띠는 위 검은 칸을 제목 두 줄 자리만 남기고 그 아래를 전부 영상으로 채워요.${ok('aistyle') ? ' 바꾸면 Claude 없이 바로 다시 그려요 (1~2분).' : ''}</span>
             <div role="group" aria-label="화면 틀" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;align-items:center">${ch(true, mock(true) + '제목 띠 + 꽉 찬 영상')}${ch(false, mock(false) + '가운데 칸 (예전)')}</div></div>`; };
+        // 📐 Asia 분석 노트 요소 넣기/빼기 (실행기 api 129): 칩을 누를 때마다 저장, 스타일을 입혔으면 Claude 없이 다시 그려요
+        const asiaBox = () => { if (!ep || runnerApi < 129 || pick !== 'yt-asia' || !ep.asiaParts) return ''; const off = new Set(ep.asiaOff || []), dis = ep.running ? ' disabled' : '';
+          const chips = Object.entries(ep.asiaParts).map(([k, l]) => `<button type="button" class="pl-chip ${off.has(k) ? '' : 'on'}" data-ya-asiapart="${esc(k)}" aria-pressed="${!off.has(k)}"${dis}>${off.has(k) ? '＋ ' : '✓ '}${esc(l)}</button>`).join('');
+          return `<div style="border:1px solid var(--line);border-radius:10px;padding:10px 14px;margin:0 0 12px"><b>📐 ANALYSIS 노트 요소</b> <span class="small">✓ 는 넣기, ＋ 는 빠진 것. 누르면 넣기/빼기가 바뀌어요.</span>
+            <div role="group" aria-label="분석 노트 요소" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">${chips}</div></div>`; };
         const grid = (label, list) => `<div class="pl-looks" role="radiogroup" aria-label="${esc(label)}">${list.map(lookCard).join('')}</div>`;
         const grp = (title, sub, list) => list.length ? `<h4 class="pl-lk-g">${title}${sub ? ` <span class="small">${sub}</span>` : ''}</h4>${grid(title, list)}` : '';
         const moreList = [...moreBase, ...olds, ...rest], moreOpen = RA.more || moreList.some(x => x.id === pick);
         const more = moreList.length ? `<details class="pl-peek" data-ya-lookmore${moreOpen ? ' open' : ''} style="margin-top:12px"><summary>다른 스타일 ${moreList.length}개 더 보기</summary>`
           + grp('만두귀 김대리 틀', '', moreBase) + grp('📼 예전 틀', '', olds) + grp('레퍼런스', '조회수 순', rest) + '</details>' : '';
-        return bandBox() + slowBox() + grp('스타일', '', main)
+        return bandBox() + slowBox() + asiaBox() + grp('스타일', '', main)
           + grp('🔥 인기 레퍼런스', '구조만 따르고 겉은 내 틀', top)
           + more
           + ytMarkPv(pick, refLooks)
@@ -3555,6 +3562,9 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
     if (t.dataset.yaVtype) { const { it } = ctx(); ytPipe.vtype = t.dataset.yaVtype; ytPipe.vtypeIdea = it.idea ? it.idea.id : ''; repaint('youtube', true); return; }
     if (t.dataset.yaTarget != null) { const { it } = ctx(); ytPipe.target = +t.dataset.yaTarget || 0; ytPipe.targetIdea = it.idea ? it.idea.id : ''; repaint('youtube', true); return; }
     if (t.dataset.plHlurl != null) { if (typeof window.ytHighlightSetUrl === 'function') window.ytHighlightSetUrl(t.dataset.plHlurl); return; }
+    if (t.dataset.yaAsiapart) { const ep = ctx().it.ep; if (!ep) return; const k = t.dataset.yaAsiapart, off = new Set(ep.asiaOff || []); off.has(k) ? off.delete(k) : off.add(k); t.disabled = true;
+      runnerFetch('/asiaparts', { ep: ep.ep, off: [...off] }).then(r => { toast((off.has(k) ? '뺐어요.' : '넣었어요.') + (r.restyle ? ' Claude 없이 바로 다시 그려요 (1~2분).' : ' 스타일을 입힐 때 반영돼요.'));
+        return (r.restyle ? runnerFetch('/run', { ep: ep.ep, steps: ['aistyle'], marks: { edits: [] } }) : Promise.resolve()).then(() => runnerRefresh()); }).catch(err => { t.disabled = false; toast(err.message); }); return; }
     if (t.dataset.yaBand) { const ep = ctx().it.ep; if (!ep) return; t.disabled = true;
       runnerFetch('/band', { ep: ep.ep, band: t.dataset.yaBand === '1' }).then(r => { toast((r.band ? '제목 띠 + 꽉 찬 영상으로 바꿔요.' : '가운데 칸 틀로 바꿔요.') + (r.restyle ? ' Claude 없이 바로 다시 그려요 (1~2분).' : ' 스타일을 입힐 때 이 틀로 그려요.'));
         return (r.restyle ? runnerFetch('/run', { ep: ep.ep, steps: ['aistyle'], marks: { edits: [] } }) : Promise.resolve()).then(() => runnerRefresh()); }).catch(err => { t.disabled = false; toast(err.message); }); return; }

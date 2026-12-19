@@ -30,3 +30,16 @@ try {
   }
   console.log('통과: yt-asia 채널 고유 색 (먹·초록·크림)');
 } finally { if (!process.env.KEEP) fs.rmSync(tmp, { recursive: true, force: true }); else console.log(tmp); }
+// 3) Asia 흰 상자 틀 요소 넣기/빼기: asiaOff 에 넣은 요소는 그리지 않아요
+{
+  const { styleOf, buildAss } = await import('../runner/ai.mjs');
+  const plan = { duration: 6, cuts: [{ out: [0, 3], speed: 1 }] };
+  const fin = { frame: { l1: 'A vs B', l2: 'Hook' }, captions: [[0, 3, 'Watch the left hand.'], [3, 6, 'Hand first.']], fx: [[0, 6, { type: 'label', k: 'Ankle pick', s: '+2' }], [0, 6, { type: 'ring', x: 0.5, y: 0.5 }]] };
+  const draw = off => buildAss(fin, plan, styleOf({ s: { channel: 'yt-asia', asiaOff: off } }), { w: 1920, h: 1080, cb: 0 });
+  const all = draw([]);
+  assert.ok(/TBoxG,.*∴\\hHand first\./.test(all) && /TBoxG,.*ANKLE PICK\\h\\h\+2/.test(all) && /TBox,.*Watch the left hand/.test(all) && /Style: TBox,Helvetica Neue/.test(all), '기본: 흰 상자 자막, 초록 상자 결론·기술');
+  const cut = draw(['proof', 'tag', 'data', 'nope']);
+  assert.ok(!cut.includes('∴') && !cut.includes('ANKLE') && /TBox,.*Hand first\./.test(cut), '뺀 요소만 빠짐');
+  assert.equal(styleOf({ s: { channel: 'yt-asia', asiaOff: ['gray'] } }).grade, '', '채도 낮춤 빼기');
+  console.log('통과: Asia 흰 상자 틀 요소 넣기/빼기');
+}
