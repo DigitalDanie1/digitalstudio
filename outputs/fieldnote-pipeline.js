@@ -1376,7 +1376,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
           </div></div>
         <div class="small" style="max-width:300px;display:grid;gap:6px">
           <b style="font-size:14px">스타일 입힌 모습 미리보기</b>
-          <span>스타일: <b>${esc(ep.look === 'yt-steps' && chId === 'yt-asia' ? '4-Step Breakdown' : aiLookName(ep.look))}</b>${lay === 'mat' ? '' : ' · 대략적인 모습'}</span>
+          <span>스타일: <b>${esc(ep.look === 'yt-steps' && ep.channel === 'yt-asia' ? '4-Step Breakdown' : aiLookName(ep.look))}</b>${lay === 'mat' ? '' : ' · 대략적인 모습'}</span>
           <span>위 두 줄은 <b>입력하는 대로 바로</b> 바뀌어요. <span data-sp="auto"></span></span>
           <span>선수 라벨·동그라미${ep.slow === 'off' ? '' : '·SLOW'}는 <b>예시 자리</b>예요. 실제 선수 이름·기술 이름·점수 도장은 AI가 조사하고 장면을 보고 정해요.</span>
           <span>아래 빈칸은 다음 단계(자막)에서 채워요.</span></div></div>`;
@@ -2751,7 +2751,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
       attrs: () => `data-ya-act="look" data-ya-look="${esc(pick)}"${lookOk && !same && ok('aistyle') ? ' data-ya-confirm="스타일을 바꾸면 스타일 입히기·자막·인트로·아웃트로를 다시 해야 해요. 1차 컷은 그대로예요. 계속할까요?"' : ''}`,
       disabled: () => off || !cutDone || same || (pick==='yt-steps' && runnerApi<137) || (pick==='yt-xray' && runnerApi<136) || !!ep.running || (isRef(pick) && refWait(pick)),
       isDone: () => cutDone && lookOk,
-      result: () => lookOk ? `<b>${esc(isRef(ep.look) && ep.refStyle ? ep.refStyle.name + ' (레퍼런스)' : ep.look === 'yt-steps' && chId === 'yt-asia' ? '4-Step Breakdown' : aiLookName(ep.look))}</b>로 정했어요.${isRef(ep.look) && !ep.refStyle ? ' <span class="small">스타일 입히기 때 이 쇼츠를 받아 보고 스타일을 정해요.</span>' : ''}${choices.length > 1 ? ' <span class="small">다른 스타일을 고르면 바꿀 수 있어요.</span>' : ''}` : '',
+      result: () => lookOk ? `<b>${esc(isRef(ep.look) && ep.refStyle ? ep.refStyle.name + ' (레퍼런스)' : ep.look === 'yt-steps' && ep.channel === 'yt-asia' ? '4-Step Breakdown' : aiLookName(ep.look))}</b>로 정했어요.${isRef(ep.look) && !ep.refStyle ? ' <span class="small">스타일 입히기 때 이 쇼츠를 받아 보고 스타일을 정해요.</span>' : ''}${choices.length > 1 ? ' <span class="small">다른 스타일을 고르면 바꿀 수 있어요.</span>' : ''}` : '',
       body: () => {
         if (!(cutDone || ((sport || refLooks.length) && it.idea))) return '';
         if (refLooks.length || sport) refPoll(chId, [...refLooks.map(r => r.vid), ...(sport ? baseVids : [])]);   // 기본 스타일 참고 쇼츠도 조회수만 받아요
