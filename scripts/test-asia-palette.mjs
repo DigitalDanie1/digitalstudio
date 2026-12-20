@@ -43,3 +43,37 @@ try {
   assert.equal(styleOf({ s: { channel: 'yt-asia', asiaOff: ['gray'] } }).grade, '', '채도 낮춤 빼기');
   console.log('통과: Asia 흰 상자 틀 요소 넣기/빼기');
 }
+// 4) 흰 상자 틀을 한국 채널에서 고르면 한국어 자막·한글 글꼴·한국 핸들·"영상:" 출처 + band:true 여도 꽉 찬 화면 유지 + 만두귀 브랜드 유지
+{
+  const { styleOf, buildAss } = await import('../runner/ai.mjs');
+  const st = styleOf({ s: { channel: 'yt-wrestling', look: 'yt-asia', band: true } });
+  assert.equal(st.handle, '@만두귀김대리'); assert.ok(/한국어/.test(st.caps)); assert.ok(/한글/.test(st.fx), '한국 채널 fx 규칙');
+  assert.ok(!st.band, 'yt-asia 는 band:true 여도 제목 띠로 바뀌지 않음');
+  assert.equal(st.brand.corner, '브랜드/matstory_corner.png', '한국 채널은 만두귀 캐릭터 유지');
+  const ass = buildAss({ frame: { l1: 'A vs B', l2: '후크' }, captions: [[0, 3, '왼손 봐.'], [3, 6, '손 먼저.']], credits: [[0, 6, 'UWW']], fx: [] }, { duration: 6, cuts: [{ out: [0, 6], speed: 1 }] }, st, { w: 1920, h: 1080, cb: 0 });
+  assert.ok(!/Style: TBox,Helvetica Neue/.test(ass) && ass.includes('영상: UWW') && !ass.includes('Footage'), '한국 채널 글꼴·출처');
+  assert.ok(ass.includes('TCtx') && ass.includes('TBox') && !ass.includes('Dialogue: 5,0:00:00.00,0:00:06.00,BandT'), 'band:true 여도 clean 제목 유지');
+  assert.equal(styleOf({ s: { channel: 'yt-asia', band: true } }).band, undefined, 'yt-asia 채널도 band 무시');
+  assert.equal(styleOf({ s: { channel: 'yt-asia' } }).handle, '@asianwrestlingfilm');
+  console.log('통과: 흰 상자 틀 한국 채널 + band 제외');
+}
+// 5) Youtube-Asia wrestling (@asianwrestlingfilm) 채널은 어떤 스타일이든 인트로·아웃트로·전반에 아시아 캐릭터·브랜드 애셋 적용
+{
+  const { styleOf, brandAssetOf, brandLookOf } = await import('../runner/ai.mjs');
+  for (const look of ['', 'yt-asia', 'yt-mat', 'yt-replay', 'yt-post', 'yt-beast']) {
+    const E = { s: { channel: 'yt-asia', look }, homeRoot: '/tmp/nonexistent-home-fallback-check' };
+    const st = styleOf(E);
+    assert.equal(st.handle, '@asianwrestlingfilm', `look=${look} 핸들`);
+    assert.equal(st.logo, '브랜드/asianwrestling_avatar.png', `look=${look} 아바타`);
+    assert.equal(st.brand.corner, '브랜드/asianwrestling_corner.png', `look=${look} 코너 캐릭터`);
+    assert.equal(st.brand.lockup, '브랜드/asianwrestling_lockup.png', `look=${look} 락업`);
+    assert.equal(st.brand.handle, '브랜드/asianwrestling_handle.png', `look=${look} 핸들 PNG`);
+    assert.equal(st.brand.tape, '2ED47A', `look=${look} 초록 테이프`);
+    assert.equal(st.brand.tapeText, '111111', `look=${look} 테이프 위 먹색 글씨`);
+    assert.ok(brandAssetOf(E, 'logo') && brandAssetOf(E, 'corner') && brandAssetOf(E, 'lockup') && brandAssetOf(E, 'handle'), `look=${look} 내장 애셋 폴백`);
+    const bl = brandLookOf(E);
+    assert.equal(bl.afterWork, false, `look=${look} 만두귀 한국 채널 컷 비활성`);
+    assert.equal(bl.logo, true); assert.equal(bl.corner, true); assert.equal(bl.lockup, true); assert.equal(bl.handleImg, true);
+  }
+  console.log('통과: @asianwrestlingfilm 인트로·아웃트로·전반 스타일 캐릭터 애셋');
+}

@@ -499,6 +499,8 @@
   YT_LOOK_MOCKS['yt-queen'] = `<i class="lm-v" style="filter:contrast(1.15) saturate(.8) brightness(.9)"></i><i class="lm-a" style="top:0;left:0;right:0;height:13%;background:linear-gradient(#000c,#0000)"></i><i class="lm-a" style="bottom:0;left:0;right:0;height:16%;background:linear-gradient(#0000,#000c)"></i><i class="lm-a" style="top:12%;left:6%;right:6%;height:1px;background:#E8B53A"></i><i class="lm-a" style="top:3%;left:6%;color:#E8B53A;font-size:6px">♛</i><i class="lm-a" style="top:6.5%;left:6%;padding:0 3px;background:#E8B53A;color:#000;font-size:6.5px;${IMP}">QUEEN</i><i class="lm-a" style="top:58%;left:0;right:0;font-size:10px;line-height:1;color:#fff;text-shadow:-.6px 0 #000,.6px 0 #000,0 .6px #000,0 -.6px #000;${IMP}">NOBODY<br><span style="color:#E8B53A">SURVIVES</span></i>`;
   // 💀 BEAST MODE (12/16): 어둡고 대비 센 화면 + 빨간 BEAST MODE 도장 + 할퀸 자국 + 거대한 흰 Impact 자막(강조어 빨강) · 슬로우 들어갈 때 빨간 섬광
   YT_LOOK_MOCKS['yt-beast'] = `<i class="lm-v" style="filter:contrast(1.3) saturate(.65) brightness(.85)"></i><i class="lm-a" style="inset:0;background:radial-gradient(ellipse at center,#0000 45%,#000d 100%)"></i><i class="lm-a" style="inset:0;background:#FF2A1F;opacity:.16"></i><i class="lm-a" style="top:5%;left:6%;padding:0 3px;background:#FF2A1F;color:#fff;font-size:6.5px;transform:skewX(-8deg);${IMP}">BEAST MODE</i><i class="lm-a" style="top:4%;left:66%;font-size:9px;color:#FF2A1F;transform:rotate(20deg);${IMP}">///</i><i class="lm-a" style="top:55%;left:0;right:0;font-size:11px;line-height:1;color:#fff;text-shadow:-.7px 0 #000,.7px 0 #000,0 .7px #000,0 -.7px #000;${IMP}">사람을<br><span style="color:#FF2A1F">그냥 던짐</span></i>`;
+  // ⬜ 해외 쇼츠 캡션 (yt-asia): 꽉 찬 화면 + 흰 상자 먹색 굵은 자막 + 초록 상자 기술 이름·결론 + 초록 동그라미
+  YT_LOOK_MOCKS['yt-asia'] = `<i class="lm-v" style="filter:saturate(.8) contrast(1.05)"></i><i class="lm-a" style="top:4%;left:5%;font-size:3.2px;font-weight:800;color:#fff;text-shadow:0 1px 2px #000">2026 WORLDS</i><i class="lm-a" style="top:13%;left:50%;transform:translateX(-50%);padding:1px 4px;background:#2ED47A;color:#111;font-size:4.2px;font-weight:900;white-space:nowrap">ANKLE PICK +4</i><i class="lm-a" style="top:72%;left:50%;transform:translateX(-50%);padding:1.5px 5px;background:#fff;color:#111;font-size:5px;font-weight:900;white-space:nowrap">손 먼저, 그다음 골반</i><i class="lm-a" style="top:81%;left:50%;transform:translateX(-50%);padding:1px 5px;background:#2ED47A;color:#111;font-size:4.2px;font-weight:900;white-space:nowrap">∴ 거리 싸움 끝</i>`;
   YT_LOOK_MOCKS['yt-girl'] = `<i class="lm-v" style="filter:saturate(1.15) brightness(1.05)"></i><i class="lm-a" style="top:5%;left:6%;padding:1px 4px;border-radius:6px;background:#FF5FA2;border:1px solid #fff;color:#fff;font-size:4.5px;font-weight:800;transform:rotate(-4deg)">PRETTY &amp; STRONG</i><i class="lm-a" style="top:4%;left:62%;color:#fff;font-size:7px;text-shadow:0 0 2px #FF5FA2">✦</i><i class="lm-a" style="top:30%;right:8%;color:#fff;font-size:8px;text-shadow:0 0 2px #FF5FA2">✦</i><i class="lm-a" style="top:66%;left:14%;right:14%;padding:2px 0;border-radius:4px;background:#fff;color:#0B0B0C;font-size:6px;font-weight:800">근데 <span style="color:#FF5FA2">실력</span>이 미침</i>`;
   // 선수 소개 미니 화면: 크림 인사카드 + 민트 꼬리표 + MOVE 01 이름표
   YT_LOOK_MOCKS['yt-player'] = `<i class="lm-v"></i><i class="lm-a" style="top:6%;left:0;right:0;font-size:6.5px;line-height:1.1;color:#fff;text-shadow:-.5px 0 #000,.5px 0 #000,0 .5px #000,0 -.5px #000;${IMP}">17살에 세계 1위<br><span style="color:#19D3A2">왜 못 이길까</span></i><i class="lm-a" style="top:23%;left:7%;right:7%;height:30%;background:#F3EAD6;transform:rotate(-1.5deg);box-shadow:1.5px 1.5px 0 #0006;border-left:2px solid #19D3A2"></i><i class="lm-a" style="top:23%;left:7%;right:7%;height:4.5%;background:#0B0B0C;transform:rotate(-1.5deg);color:#fff;font-size:3px;text-align:left;padding-left:4px;line-height:6px;${IMP}">PLAYER FILE</i><i class="lm-a" style="top:30%;left:13%;font-size:7px;font-weight:900;color:#0B0B0C">아미르 자레</i><i class="lm-a" style="top:37%;left:13%;font-size:3.5px;color:#D3242E;${IMP}">AMIR ZARE</i><i class="lm-a" style="top:42%;left:13%;font-size:3.2px;color:#0B0B0C;font-weight:700;text-align:left;line-height:1.5">주특기 싱글렉<br>2023 세계 금</i><i class="lm-a" style="top:76%;left:6%;padding:0 2px;background:#19D3A2;color:#0B0B0C;font-size:3.6px;${IMP}">MOVE 01</i><i class="lm-a" style="top:76%;left:28%;padding:0 2px;background:#000a;color:#fff;font-size:3.8px;font-weight:800">싱글렉</i>`;
@@ -514,7 +516,7 @@
   // 미니 화면(84x150) 좌표. 동그라미 자리 = 그 스타일의 영상 칸 가운데쯤. 리플레이·분석 룩은 흰 빛, 나머지는 노랑.
   const YT_MARK_AT = { 'yt-mat-c': [66, 80], 'yt-top5-c': [50, 56], 'yt-post-c': [50, 70], 'yt-mat': [60, 72], 'yt-top5': [50, 56], 'yt-post': [52, 63], ref: [46, 78] };
   const YT_MARK_GLOW = new Set(['yt-beast', 'yt-player', 'yt-queen', 'yt-girl', 'yt-replay', 'yt-wordpop', 'yt-replay-c', 'yt-breakdown-c']);
-  const YT_MARK_COL = { 'yt-beast': '#FF2A1F', 'yt-player': '#19D3A2', 'yt-queen': '#E8B53A', 'yt-girl': '#FF5FA2', 'yt-replay-c': '#fff', 'yt-breakdown-c': '#fff', 'yt-mat': '#D3242E', 'yt-breakdown': '#D3242E', 'yt-replay': '#FFD600', 'yt-wordpop': '#FFD600', 'yt-post': '#2F6BFF', 'yt-top5': '#EE1F21' };
+  const YT_MARK_COL = { 'yt-asia': '#2ED47A', 'yt-beast': '#FF2A1F', 'yt-player': '#19D3A2', 'yt-queen': '#E8B53A', 'yt-girl': '#FF5FA2', 'yt-replay-c': '#fff', 'yt-breakdown-c': '#fff', 'yt-mat': '#D3242E', 'yt-breakdown': '#D3242E', 'yt-replay': '#FFD600', 'yt-wordpop': '#FFD600', 'yt-post': '#2F6BFF', 'yt-top5': '#EE1F21' };
   function ytMarkSvg(id, label = '미끼') {
     const [cx, cy] = YT_MARK_AT[id] || [50, 74], rx = 12, ry = 9.5, n = 36, a0 = -2.2, pts = [];
     for (let k = 0; k <= n; k++) { const t = a0 + (2 * Math.PI + 0.45) * k / n, w = 1 + 0.035 * Math.sin(3 * t + 0.6) + 0.02 * k / n; pts.push(`${(cx + rx * w * Math.cos(t)).toFixed(1)} ${(cy + ry * w * Math.sin(t)).toFixed(1)}`); }
@@ -526,7 +528,7 @@
   function ytMarkPv(pick, refLooks) {
     const r = isRef(pick) ? refLooks.find(x => x.id === pick) : null;
     const scr = r ? `<span class="lm" aria-hidden="true"><img src="https://i.ytimg.com/vi/${esc(r.vid)}/oar2.jpg" alt="" loading="lazy" style="width:100%;height:100%;object-fit:cover">${ytMarkSvg('ref')}</span>` : ytLookMockMk(pick);
-    const col = r ? '가장 가까운 만두귀 김대리 틀의 색' : { 'yt-mat': '빨간 선', 'yt-replay': '노란 선 + 빛 번짐', 'yt-post': '파란 선', 'yt-top5': '빨간 선' }[pick] || '노란 선';
+    const col = r ? '가장 가까운 만두귀 김대리 틀의 색' : { 'yt-asia': '초록 선', 'yt-beast': '빨간 선', 'yt-queen': '금색 선', 'yt-girl': '핑크 선', 'yt-player': '민트 선', 'yt-mat': '빨간 선', 'yt-replay': '노란 선 + 빛 번짐', 'yt-post': '파란 선', 'yt-top5': '빨간 선' }[pick] || '노란 선';
     return `<div class="ya-mkpv"><div class="ya-mkpv-s">${scr}</div><div class="ya-mkpv-t"><b>이렇게 보여요 · 기술 동그라미</b><span class="small">기술이 들어가는 순간(미끼·손목 잡기·발 넣기·허리 감기·엘보 핀치)마다 그 부위에 동그라미가 쓱 그려지고, 화살표와 이름표가 붙어요. 모든 스타일에 똑같이 들어가요.</span><span class="small">슬로우 컷마다 1개 · 영상 전체 2~5개 · 하나에 1~2.5초 · 선 색: ${col}</span><span class="small">자리와 이름은 스타일 입히기 때 AI가 프레임을 보고 정해요. 움직임이 적은 순간에 얹어요.</span></div></div>`;
   }
   const ytLooks = () => (runnerData && runnerData.looks && runnerData.looks.length ? runnerData.looks : YT_LOOKS);
@@ -983,8 +985,8 @@
     // 개빡센·개멋진 틀 (12/16, 실행기 api 111)
     { id: 'yt-beast', name: '💀 BEAST MODE', desc: '어둡고 대비 센 화면 + 빨간 BEAST MODE 도장 + 거대한 흰 자막(강조어 빨강) + 슬로우 들어갈 때 빨간 섬광 · 개빡세고 개멋진 한 방', slow: true, api: 111 },
     { id: 'yt-breakdown', name: '🔍 BREAKDOWN 필름룸', desc: '', hidden: true },
-    // ASIAN WRESTLING 영어 채널 전용 (12/19, 실행기 api 128): 수학 분석 노트. Asia 탭에서만 보여요 (hidden + 채널 기본)
-    { id: 'yt-asia', name: '📐 ANALYSIS 노트', desc: '해외 인기 쇼츠식: 꽉 찬 화면 + 흰 상자 먹색 굵은 자막 한 줄 + 초록 상자 기술 이름·결론 + 초록 동그라미 하나', slow: true, hidden: true, api: 128 },
+    // 해외 인기 쇼츠식 흰 상자 틀 (12/19, 실행기 api 133부터 모든 레슬링 탭 · Asia 탭은 기본, 한국 탭은 한국어 자막)
+    { id: 'yt-asia', name: '⬜ 해외 쇼츠 캡션', desc: '꽉 찬 화면 + 흰 상자 먹색 굵은 자막 한 줄 + 초록 상자 기술 이름·결론 + 초록 동그라미 하나 · FloWrestling 같은 해외 인기 쇼츠 모양', slow: true, api: 133 },
     // 여자 레슬러 틀 2개 (12/12)
     { id: 'yt-queen', fem: true, name: '👑 QUEEN 패왕', desc: '대비 강한 컬러 화면 + 위아래 검은 띠·금색 선 + 왕관 QUEEN 도장 + 굵은 흰 자막(강조어 금색) · 압도적인 여자 레슬러', slow: false },
     { id: 'yt-girl', fem: true, name: '🎀 PRETTY & STRONG 소녀', desc: '밝은 컬러 화면 + 핑크 둥근 스티커 도장 + 반짝이 + 흰 둥근 상자 자막(강조어 핑크) · 해맑은데 실력은 반전', slow: false },
@@ -1245,7 +1247,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
         <button type="button" class="btn ghost" data-pl-brstyle-clear ${disabled ? 'disabled' : ''}>시리즈 아님 (일반 인트로로)</button></div>` : '<p class="small" style="margin:8px 0 0">시리즈가 아니면 고르지 말고 아래 일반 인트로 스타일을 쓰세요.</p>'}</fieldset>`;
   }
   // 인트로·아웃트로 틀은 하나로 고정 (만두귀 김대리 쇼츠 byA3wBmdw7I 그대로, 실행기 api 100). 바꾸는 건 색·글꼴·멘트(아래 칸)만
-  const BR_TAPES = [['D3242E', '빨강'], ['2F6BFF', '파랑'], ['FFC400', '노랑'], ['19A36B', '초록'], ['111111', '검정']];
+  const BR_TAPES = [['D3242E', '빨강'], ['2ED47A', '아시아 초록'], ['2F6BFF', '파랑'], ['FFC400', '노랑'], ['19A36B', '초록'], ['111111', '검정']];
   const BR_TEXTS = [['F1EBDD', '크림'], ['FFFFFF', '흰색'], ['FFD600', '노랑'], ['111111', '검정']];
   const BR_FONTS = [['sd', '산돌고딕 (기본)', "'Apple SD Gothic Neo'", 800], ['dohyeon', '배민 도현', "'BM Dohyeon','BM DoHyeon OTF'", 400], ['nanum', '나눔고딕 ExtraBold', "'NanumGothic','Nanum Gothic'", 800], ['gmarket', 'G마켓 산스', "'Gmarket Sans TTF','GmarketSans'", 700]];
   const brFontCss = id => { const f = BR_FONTS.find(x => x[0] === id) || BR_FONTS[0]; return `font-family:${f[2]},'Apple SD Gothic Neo',sans-serif;font-weight:${f[3]};`; };
@@ -1266,17 +1268,17 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
   // ===== 스타일 입히기 미리보기: 1차 컷 영상 위에 고른 스타일의 틀·위 제목 2줄(입력하는 대로)·예시 라벨·동그라미·SLOW·로고·출처 =====
   // 좌표는 실행기 ai.mjs 와 같아요 (1080x1920, mat: 경기 화면 y470~1440, 제목 y262·354 84px, 로고 1050,1424, 출처 y1466)
   const ST_LAY = { mat: { vy: 470, vh: 970, bg: '#0B0B0C' }, full: { vy: 0, vh: 1920, bg: '#000' }, rank: { vy: 430, vh: 608, bg: '#111' }, post: { vy: 540, vh: 800, bg: '#F3EAD6' } };
-  const lookLay = id => ({ 'yt-beast': 'full', 'yt-player': 'full', 'yt-queen': 'full', 'yt-girl': 'full', 'yt-replay': 'full', 'yt-wordpop': 'full', 'yt-top5': 'rank', 'yt-post': 'post', 'yt-replay-c': 'full', 'yt-breakdown-c': 'full', 'yt-wordpop-c': 'full', 'yt-top5-c': 'rank', 'yt-post-c': 'post' })[id] || 'mat';
+  const lookLay = id => ({ 'yt-asia': 'full', 'yt-beast': 'full', 'yt-player': 'full', 'yt-queen': 'full', 'yt-girl': 'full', 'yt-replay': 'full', 'yt-wordpop': 'full', 'yt-top5': 'rank', 'yt-post': 'post', 'yt-replay-c': 'full', 'yt-breakdown-c': 'full', 'yt-wordpop-c': 'full', 'yt-top5-c': 'rank', 'yt-post-c': 'post' })[id] || 'mat';
   function ytStPrevMount() {
     const box = document.getElementById('plStPrev'); if (!box) return;
     const epId = box.dataset.ep, ep = (runnerData && runnerData.episodes || []).find(e => e.ep === epId); if (!ep) return;
     const step = id => (ep.steps || []).find(x => x.id === id) || {}, has = (id, r) => (step(id).outputs || []).find(o => o.path === r && o.exists);
     const cut = has('aicut', '편집/AI1차컷.mp4'); if (!cut) { box.innerHTML = ''; return; }
     const OLD = /-c$/.test(ep.look || ''), lay = lookLay(ep.look), L = OLD ? { mat: { vy: 470, vh: 970, bg: '#000' }, full: ST_LAY.full, rank: ST_LAY.rank, post: { vy: 500, vh: 866, bg: '#fff' } }[lay] : ST_LAY[lay], T = ytTitleDraft(ep), FR = ep.aiFrame || {};
-    const BL = ep.brandLook || {}, Y = '#' + ({ 'yt-beast': 'FF2A1F', 'yt-player': '19D3A2', 'yt-queen': 'E8B53A', 'yt-girl': 'FF5FA2' }[ep.look] || BL.yellow || 'FFD600'), R = '#' + (BL.red || 'FF3B30');
+    const BL = ep.brandLook || {}, Y = '#' + ({ 'yt-asia': '2ED47A', 'yt-beast': 'FF2A1F', 'yt-player': '19D3A2', 'yt-queen': 'E8B53A', 'yt-girl': 'FF5FA2' }[ep.look] || BL.yellow || 'FFD600'), R = '#' + (BL.red || 'FF3B30');
     // MAT STORY 틀 색 (실행기 skin 과 같아요): 위 두 줄 색·강조색·정렬, 동그라미 색, 경기 화면 흑백
     const SK = { mat: { c1: '#fff', a1: '#D3242E', c2: '#c4c4c4', a2: '#D3242E', left: 60, imp: 1, s2: 50, ring: '#D3242E', lab: '#D3242E', gray: 1 },
-      full: { c1: '#fff', a1: Y, c2: Y, a2: '#fff', imp: 1, ring: '#FFD600', lab: R }, post: { c1: '#0B0B0C', a1: '#2F6BFF', c2: '#0B0B0C', a2: '#2F6BFF', left: 72, ring: '#2F6BFF', lab: '#2F6BFF' },
+      full: { c1: '#fff', a1: Y, c2: Y, a2: '#fff', imp: 1, ring: ep.look === 'yt-asia' ? '#2ED47A' : '#FFD600', lab: ep.look === 'yt-asia' ? '#2ED47A' : R }, post: { c1: '#0B0B0C', a1: '#2F6BFF', c2: '#0B0B0C', a2: '#2F6BFF', left: 72, ring: '#2F6BFF', lab: '#2F6BFF' },
       rank: { c1: '#fff', a1: '#EE1F21', c2: '#F3EAD6', a2: '#EE1F21', left: 60, imp: 1, s2: 62, ring: '#EE1F21', lab: '#EE1F21' } }[lay];
     if (/^ref-/.test(ep.look || '')) SK.gray = 0;   // 레퍼런스 스타일은 경기 화면 컬러 (실행기 api 107)
     if (OLD) Object.assign(SK, { c1: lay === 'post' ? '#111' : Y, a1: '#fff', c2: lay === 'post' ? '#111' : R, a2: Y, left: 0, imp: 0, s2: 0, ring: lay === 'full' ? '#fff' : Y, lab: R, gray: 0 });
@@ -1584,7 +1586,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
     const cut = has('aicut', '편집/AI1차컷.mp4'), main = has('aisubs', '편집/AI완성.mp4') || has('aistyle', '편집/AI스타일본.mp4'), done = step('aibrand').status === 'done';
     const fin = has('aibrand', '편집/AI최종.mp4'), fm = fin && fin.mtime;
     if (done && (!BRJ[epId] || BRJ[epId].m !== fm)) { BRJ[epId] = { m: fm, j: null }; fetch(fileUrl('편집/AI인트로아웃트로.json', Date.now())).then(r => r.ok ? r.json() : null).then(j => { BRJ[epId].j = j; ytBrPrevMount(); }).catch(() => {}); }
-    const L = ep.brandLook || {}, LK = ytBrandDraft(ep).look, tape = '#' + (LK.tape || L.tape || 'D3242E'), cream = '#' + (LK.text || L.cream || 'FFFFFF'), Y = '#' + (L.yellow || 'FFD600'), R = '#' + (L.red || 'FF3B30');
+    const L = ep.brandLook || {}, LK = ytBrandDraft(ep).look, tape = '#' + (LK.tape || L.tape || 'D3242E'), cream = '#' + (LK.text || L.cream || 'FFFFFF'), tapeTxt = '#' + (!LK.text && L.tapeText ? L.tapeText : (LK.text || L.cream || 'FFFFFF')), Y = '#' + (L.yellow || 'FFD600'), R = '#' + (L.tapeText ? (L.yellow || '2ED47A') : (L.red || 'FF3B30'));
     const styles = ytBrandDraft(ep).styles, atOk = runnerApi >= 90, replay = isReplayOutro(L, styles.outro);
     const key = (cut && cut.mtime) + '|' + (main && main.mtime) + '|' + styles.intro + '|' + styles.outro + '|' + replay;
     if (box.dataset.k !== key) {
@@ -1603,16 +1605,17 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
     const fit = (t, base) => { const n = [...String(t).replace(/\[\[|\]\]/g, '')].reduce((a, c) => a + (c === ' ' ? 0.35 : /[ -~]/.test(c) ? 0.6 : 1), 0); return Math.min(base, Math.floor(960 / Math.max(1, n))); };
     const cq = px => (px / 10.8).toFixed(2) + 'cqw', escH = t => String(t || '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
     // y: 1920 기준 가운데 높이, base: 글자 크기, bord: 외곽선 굵기, body: 글자색, hi: 강조어 (tape=테이프 / 색)
-    const line = (t, real, y, base, bord, body, hi, extra = '') => `<div style="position:absolute;left:0;right:0;top:${(y / 19.2).toFixed(2)}%;transform:translateY(-50%);text-align:center;white-space:nowrap;${brFontCss(LK.font)}line-height:1.15;font-size:${cq(fit(t, base))};color:${body};-webkit-text-stroke:${cq(bord * 2)} #000;paint-order:stroke fill;opacity:${real ? 1 : .45};${extra}">${escH(t).replace(/\[\[(.+?)\]\]/g, (_, w) => hi === 'tape' ? `<span style="background:${tape};color:${cream};-webkit-text-stroke:0;padding:0 ${cq(14)}">${w}</span>` : `<span style="color:${hi}">${w}</span>`)}</div>`;
+    const line = (t, real, y, base, bord, body, hi, extra = '') => `<div style="position:absolute;left:0;right:0;top:${(y / 19.2).toFixed(2)}%;transform:translateY(-50%);text-align:center;white-space:nowrap;${brFontCss(LK.font)}line-height:1.15;font-size:${cq(fit(t, base))};color:${body};-webkit-text-stroke:${cq(bord * 2)} #000;paint-order:stroke fill;opacity:${real ? 1 : .45};${extra}">${escH(t).replace(/\[\[(.+?)\]\]/g, (_, w) => hi === 'tape' ? `<span style="background:${tape};color:${tapeTxt};-webkit-text-stroke:0;padding:0 ${cq(14)}">${w}</span>` : `<span style="color:${hi}">${w}</span>`)}</div>`;
     const bImg = (k, y, w) => `<img alt="" src="${RUNNER}/brand?ep=${encodeURIComponent(epId)}&k=${k}" style="position:absolute;left:50%;top:${(y / 19.2).toFixed(2)}%;transform:translate(-50%,-50%);width:${cq(w)}">`;
     const logo = (y, w) => L.logo ? bImg('logo', y, w) : `<div style="position:absolute;left:50%;top:${(y / 19.2).toFixed(2)}%;transform:translate(-50%,-50%);width:${cq(w)};aspect-ratio:1;border:2px dashed rgba(255,255,255,.55);border-radius:50%;display:grid;place-items:center;color:#fff;font-size:${cq(44)};font-weight:700;text-align:center;line-height:1.2">${escH(L.name || '로고')}<br>로고</div>`;
-    const [i1, r1] = pick(B.i1, JI.l1, '인트로 첫 줄'), [i2, r2] = pick(B.i2, JI.l2, '인트로 [[둘째]] 줄'), [o1, r3] = pick(B.o1, JO.l1, '아웃트로 첫 줄'), [o2, r4] = pick(B.o2, JO.l2, '아웃트로 둘째 줄'), [ct, r5] = pick(B.cta, JO.cta || '구독하면, 레슬링 잘해짐', '구독하면, 레슬링 잘해짐');
+    const defCta = L.outroLine || '구독하면, 레슬링 잘해짐';
+    const [i1, r1] = pick(B.i1, JI.l1, ep.channel === 'yt-asia' ? 'DOWN 12-3.' : '인트로 첫 줄'), [i2, r2] = pick(B.i2, JI.l2, ep.channel === 'yt-asia' ? 'THEN [[THIS]].' : '인트로 [[둘째]] 줄'), [o1, r3] = pick(B.o1, JO.l1, ep.channel === 'yt-asia' ? 'HAND FIRST,' : '아웃트로 첫 줄'), [o2, r4] = pick(B.o2, JO.l2, ep.channel === 'yt-asia' ? 'THEN [[HIPS]].' : '아웃트로 둘째 줄'), [ct, r5] = pick(B.cta, JO.cta || defCta, defCta);
     const handle = (y) => tape && L.handleImg ? bImg('handle', y, 520) : L.handle ? `<div style="position:absolute;left:0;right:0;top:${(y / 19.2).toFixed(2)}%;transform:translateY(-50%);text-align:center;color:#fff;font-weight:700;font-size:${cq(56)};-webkit-text-stroke:${cq(8)} #000;paint-order:stroke fill">${escH(L.handle)}</div>` : '';
     // 인트로 오른쪽 아래 마스코트(+@핸들 띠): 실행기와 같은 자리 (폭 270, x 788, y 1362 → 가운데 1362+139)
     const corner = L.corner ? `<img alt="" src="${RUNNER}/brand?ep=${encodeURIComponent(epId)}&k=corner" style="position:absolute;left:${cq(788)};top:${(1362 / 19.2).toFixed(2)}%;width:${cq(270)}">` : '';
     const inL = tape ? line(i1, r1, 460, 100, 9, cream, 'tape') + line(i2, r2, 640, 156, 11, cream, 'tape') + corner
       : line(i1, r1, 460, 100, 9, '#fff', Y) + line(i2, r2, 640, 156, 11, Y, Y) + logo(1290, 470) + handle(1570);
-    const ctaBox = tape ? line(ct, r5, 1460, 76, 0, cream, 'tape', `-webkit-text-stroke:0;`).replace('<div style="', `<div style="transform:translateY(-50%) rotate(-1.5deg);`).replace(/>([^<]*)<\/div>$/, (m, t) => `><span style="background:${tape};padding:${cq(16)} ${cq(28)}">${t}</span></div>`)
+    const ctaBox = tape ? line(ct, r5, 1460, 76, 0, tapeTxt, 'tape', `-webkit-text-stroke:0;`).replace('<div style="', `<div style="transform:translateY(-50%) rotate(-1.5deg);`).replace(/>([^<]*)<\/div>$/, (m, t) => `><span style="background:${tape};padding:${cq(16)} ${cq(28)}">${t}</span></div>`)
       : line(ct, r5, 1420, 100, 0, '#fff', Y, `-webkit-text-stroke:${cq(20)} ${L.cta ? '#' + L.cta : R};`);
     const outL = tape ? line(o1, r3, 300, 92, 9, cream, R) + line(o2, r4, 420, 92, 9, cream, R) + logo(810, 420) + (L.lockup ? bImg('lockup', 1190, 820) : '') + (r5 ? ctaBox : '') + handle(1590)
       : line(o1, r3, 360, 100, 9, '#fff', Y) + line(o2, r4, 470, 100, 9, Y, Y) + logo(930, 520) + ctaBox + handle(1540);
@@ -2680,15 +2683,15 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
         // 한 판: 가장 인기 있는 포맷(조회수 순 3개) → 슬로우 있음 → 슬로우 없음 → 아직 모름. 한 스타일은 한 번만 나와요
         // 한 판: MAT STORY 틀 4개 → 레퍼런스(조회수 순 인기 3개 → 슬로우 있음 → 없음 → 모름). 레퍼런스도 겉은 내 틀로 그려져요
         // 12/16 정리: 자주 쓰는 틀 4개(💀 BEAST MODE 포함) + 인기 레퍼런스 3개만 보이고, 나머지는 '더 보기' 안에 (고른 게 안에 있으면 열린 채로)
-        const MAIN = [...(myLook === 'yt-asia' ? ['yt-asia'] : []), 'yt-mat-c', 'yt-mat', 'yt-replay', 'yt-beast'], mainIds = new Set(MAIN);
-        const main = MAIN.map(id => all.find(x => x.id === id)).filter(Boolean).map(x => x.id === 'yt-beast' && runnerApi < 111 ? { ...x, desc: x.desc + ' · 맥 실행기를 업데이트해야 그려져요 (api 111)' } : x);
+        const MAIN = [...(myLook === 'yt-asia' ? ['yt-asia'] : []), 'yt-mat-c', 'yt-mat', 'yt-replay', 'yt-beast', ...(myLook === 'yt-asia' ? [] : ['yt-asia'])], mainIds = new Set(MAIN);
+        const main = MAIN.map(id => all.find(x => x.id === id)).filter(Boolean).map(x => { const need = (YT_AI_LOOKS.find(l => l.id === x.id) || {}).api; return need && runnerApi < need ? { ...x, desc: x.desc + ` · 맥 실행기를 업데이트해야 그려져요 (api ${need})` } : x; });
         const moreBase = all.filter(x => x.base === true && !mainIds.has(x.id) && !/-c$/.test(x.id)), olds = all.filter(x => x.base === true && !mainIds.has(x.id) && /-c$/.test(x.id)), refs = all.filter(x => x.base !== true);
         const top = refs.filter(x => x.views > 0).sort((a, b) => b.views - a.views).slice(0, 3), topIds = new Set(top.map(x => x.id)), rest = refs.filter(x => !topIds.has(x.id)).sort((a, b) => b.views - a.views);
         const slowBox = () => { if (!ep || runnerApi < 80) return ''; const v = ep.slow || 'auto', dis = ep.running ? ' disabled' : '';
           const ch = (k, l) => `<button type="button" class="pl-chip ${v === k ? 'on' : ''}" data-ya-slow="${k}" aria-pressed="${v === k}" title="누르면 바로 1차 컷을 다시 그려요 (Claude 없이 1~2분). 그다음 스타일 입히기를 다시 해 주세요."${dis}>${l}</button>`;
           return `<div role="group" aria-label="슬로우모션" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:0 0 12px"><b style="margin-right:4px">슬로우</b>${ch('auto', '그대로')}${ch('on', '🐢 넣기')}${ch('off', '⚡ 빼기')}</div>`; };
-        // 📱 화면 틀 (실행기 api 112): 제목 띠 + 꽉 찬 영상 (레퍼런스 쇼츠) ↔ 예전 가운데 칸. 새로 스타일을 입히면 띠가 기본
-        const bandBox = () => { if (!ep || runnerApi < 112) return ''; const on = ep.band === true || (ep.band == null && !ok('aistyle')), dis = ep.running ? ' disabled' : '';
+        // 📱 화면 틀 (실행기 api 112): 제목 띠 + 꽉 찬 영상 (레퍼런스 쇼츠) ↔ 예전 가운데 칸. 새로 스타일을 입히면 띠가 기본 (해외 쇼츠 캡션·노트·랭킹은 자체 틀이라 숨김)
+        const bandBox = () => { if (!ep || runnerApi < 112 || ['yt-asia', 'yt-post', 'yt-post-c', 'yt-top5', 'yt-top5-c'].includes(pick)) return ''; const on = ep.band === true || (ep.band == null && !ok('aistyle')), dis = ep.running ? ' disabled' : '';
           const ch = (k, l) => `<button type="button" class="pl-chip ${on === k ? 'on' : ''}" data-ya-band="${k ? 1 : 0}" aria-pressed="${on === k}"${dis}>${l}</button>`;
           const mock = b => `<span aria-hidden="true" style="display:inline-block;width:27px;height:48px;border-radius:4px;background:#000;border:1px solid var(--line);position:relative;overflow:hidden;vertical-align:middle;margin-right:6px"><i style="position:absolute;left:0;right:0;top:${b ? '17%' : '24%'};bottom:${b ? 0 : '25%'};background:linear-gradient(160deg,#5b7da0,#2b3a48)"></i><i style="position:absolute;left:18%;right:18%;top:${b ? '5%' : '10%'};height:3px;background:#fff"></i><i style="position:absolute;left:22%;right:22%;top:${b ? '11%' : '16%'};height:3px;background:#ffe600"></i></span>`;
           return `<div style="border:1px solid var(--line);border-radius:10px;padding:10px 14px;margin:0 0 12px"><b>📱 화면 틀</b> <span class="small">핸드폰 화면 기준. 제목 띠는 위 검은 칸을 제목 두 줄 자리만 남기고 그 아래를 전부 영상으로 채워요.${ok('aistyle') ? ' 바꾸면 Claude 없이 바로 다시 그려요 (1~2분).' : ''}</span>
@@ -2696,7 +2699,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
         // 📐 Asia 분석 노트 요소 넣기/빼기 (실행기 api 129): 칩을 누를 때마다 저장, 스타일을 입혔으면 Claude 없이 다시 그려요
         const asiaBox = () => { if (!ep || runnerApi < 129 || pick !== 'yt-asia' || !ep.asiaParts) return ''; const off = new Set(ep.asiaOff || []), dis = ep.running ? ' disabled' : '';
           const chips = Object.entries(ep.asiaParts).map(([k, l]) => `<button type="button" class="pl-chip ${off.has(k) ? '' : 'on'}" data-ya-asiapart="${esc(k)}" aria-pressed="${!off.has(k)}"${dis}>${off.has(k) ? '＋ ' : '✓ '}${esc(l)}</button>`).join('');
-          return `<div style="border:1px solid var(--line);border-radius:10px;padding:10px 14px;margin:0 0 12px"><b>📐 ANALYSIS 노트 요소</b> <span class="small">✓ 는 넣기, ＋ 는 빠진 것. 누르면 넣기/빼기가 바뀌어요.</span>
+          return `<div style="border:1px solid var(--line);border-radius:10px;padding:10px 14px;margin:0 0 12px"><b>⬜ 해외 쇼츠 캡션 요소</b> <span class="small">✓ 는 넣기, ＋ 는 빠진 것. 누르면 넣기/빼기가 바뀌어요.</span>
             <div role="group" aria-label="분석 노트 요소" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">${chips}</div></div>`; };
         const grid = (label, list) => `<div class="pl-looks" role="radiogroup" aria-label="${esc(label)}">${list.map(lookCard).join('')}</div>`;
         const grp = (title, sub, list) => list.length ? `<h4 class="pl-lk-g">${title}${sub ? ` <span class="small">${sub}</span>` : ''}</h4>${grid(title, list)}` : '';
@@ -2836,7 +2839,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
       body: () => brandMotion + (styDone ? `${ytBrandStyles(ep, off || busyElse(BR) || runIn(BR))}<div class="pl-ya-form">${brIn('i1', '인트로 첫 줄 <span class="small">(짧은 도발 · 10자 안팎)</span>', '예: 이 아저씨 누군데')}${brIn('i2', '인트로 둘째 줄 <span class="small">(크게 · [[단어]] 는 강조)</span>', '예: 아무도 [[못 버텨]]')}
         ${afterWork
           ? brIn('o1', '아웃트로 첫 줄 <span class="small">(첫 장면에서 던진 말)</span>', '예: 저 발 한 칸이') + brIn('o2', '아웃트로 둘째 줄 <span class="small">(내 훈련 한마디)</span>', '예: 오늘 내 드릴 숙제') + brIn('cta', '구독 줄 <span class="small">(테이프 · 비우면 ‘구독하면, 레슬링 잘해짐’)</span>', '구독하면, 레슬링 잘해짐')
-          : brIn('o1', '아웃트로 첫 줄 <span class="small">(여운·반전·질문)</span>', '예: 다음은 누가 버틸까?') + brIn('o2', '아웃트로 둘째 줄 <span class="small">(다음 편 떡밥)</span>', '예: 2탄 바로 간다') + brIn('cta', '구독 유도 한 줄 <span class="small">(14자 안팎)</span>', '예: 구독하고 다음 기술 보기')}</div>
+          : brIn('o1', '아웃트로 첫 줄 <span class="small">(여운·반전·질문)</span>', ep?.channel === 'yt-asia' ? 'e.g. HAND FIRST,' : '예: 다음은 누가 버틸까?') + brIn('o2', '아웃트로 둘째 줄 <span class="small">(다음 편 떡밥)</span>', ep?.channel === 'yt-asia' ? 'e.g. THEN [[HIPS]].' : '예: 2탄 바로 간다') + brIn('cta', `구독 유도 한 줄 <span class="small">(${ep?.brandLook?.outroLine ? `비우면 ‘${esc(ep.brandLook.outroLine)}’` : '14자 안팎'})</span>`, ep?.brandLook?.outroLine || '예: 구독하고 다음 기술 보기')}</div>
         <p class="small">${brOk ? '비운 칸은 전에 만든 글 그대로, 처음이면 AI가 써요. 이미 만든 뒤 글만 바꾸면 Claude 없이 바로 다시 그려요.' : '실행기를 업데이트하면 직접 쓸 수 있어요.'}</p>
         ${ep ? `<div data-keep-id="brpv-${esc(ep.ep)}" id="plBrPrev" data-ep="${esc(ep.ep)}"></div>` : ''}` : ''),
       desc: !styDone ? '스타일을 입히면 열려요.' : runnerApi >= 100 ? '인트로는 경기 장면 위 한 문장(흰 줄 + 테이프 줄), 아웃트로는 흐린 장면 위 두 줄과 로고·구독 줄이에요. 색·글꼴·멘트만 바꿀 수 있어요.' : afterWork ? '첫 경기 장면에서 던진 말을 마지막에 내 훈련 한마디로 되받아요.' : `채널 로고가 들어간 인트로·아웃트로를 따로 만들어 본편 앞뒤에 붙여요 (로고 파일이 없으면 글자만). 인트로는 스크롤을 멈추게 하는 한 방, 아웃트로는 다시 보게·구독하게 만드는 한 방.`,
