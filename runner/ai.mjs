@@ -404,6 +404,61 @@ function epAlias(dir) {
     return a;
   } catch { return dir; }
 }
+export function koShort(s) {
+  if (!['yt-wrestling','yt-wrestling-kr','yt-politics','yt-christian'].includes(s.channel) || s.englishOutput || s.longform) return false;
+  const o=s.subsOpt||{};
+  const langs=[o.tech!==false && o.techLang,o.speech!==false && o.speechLang].filter(Boolean);
+  return langs.length ? langs.every(l=>l==='ko') : (s.shortLang||o.techLang||o.speechLang||'ko')==='ko';
+}
+export function shortBrief(s) {
+  if (!koShort(s)) return '';
+  const sport=s.channel.startsWith('yt-wrestling');
+  return `한국어 쇼츠 공통 편집 기준. 사용자가 정한 컷과 원문, 출력 형식, 기존 색과 소리는 유지한다.
+첫 1초에 ${sport?'확인된 결정적 기술의 동작':'핵심 장면이나 근거'}부터 보여주고 로고와 소개는 앞에 붙이지 않는다.
+제목 첫 줄은 구체적인 ${sport?'기술 또는 수비':'쟁점'}, 둘째 줄은 장면으로 답할 수 있는 짧은 질문. 막연한 감탄은 뺀다.
+첫 해설은 ${sport?'손, 지지점 또는 중심 이동 한 곳을 짚고 그 동작이 결과에 미친 이유를 김대리 말투로':'확인한 근거와 그 의미를 한 문장으로'} 설명한다. 추측이나 허구의 경험은 쓰지 않는다.
+오른쪽 버튼과 하단 정보를 피해 자막과 표시를 놓고, 점수판과 핵심 동작을 가리지 않는다. 리액션은 분석 포인트에서 한 번만. 발화가 없으면 입을 움직이지 않는다.
+구독 요청은 첫 분석이 끝난 뒤 화면에서 한 번만 처리한다. 대사 및 엔딩에는 추가하지 않는다.\n`;
+}
+export function shortBeat(fin,d,ai=[]) {
+  const cues=[...ai].filter(q=>q[0]>=0 && q[1]>q[0] && q[1]<=d && !/구독|좋아요/.test(q[2])).sort((a,b)=>a[0]-b[0]);
+  const first=cues.find(q=>/(때문|그래서|하려고|해야|막아|막는|버티|짚|중심|지지|무게|회전|눌러|당기|밀어|고정|잠그|잡아|벌려|원리|이유|덕분|차이)/.test(q[2]) && !/[?？]$/.test(q[2]));
+  const label=(fin.fx||[]).filter(q=>q[2]?.type==='label' && q[2].s && q[1]>q[0]).sort((a,b)=>a[0]-b[0])[0];
+  const point=first||label;
+  const hasCTA=[...(fin.captions||[]),...(fin.mine||[]),[0,0,JSON.stringify(fin.frame||{})]].some(q=>/구독|좋아요/.test(q[2]));
+  return {gesture:point ? +point[0]+.25 : -10,cta:point && !hasCTA && point[1]>=1.5 && point[1]+2.5<d ? +point[1]+.08 : null};
+}
+async function poseTrack(E,ctx,base,d,beat,speech) {
+  const pcm=E.p('편집/김대리발화.pcm'), cmd=E.p('편집/김대리동작.txt');
+  let samples=Buffer.alloc(0);
+  if (speech.length) {
+    try {
+      await ff(['-i',base,'-vn','-t',String(d),'-af','highpass=f=180,lowpass=f=3500','-ar','8000','-ac','1','-f','s16le',pcm],{...ctx,liveJpg:null,onTime:null});
+      samples=fs.readFileSync(pcm);
+    } catch(e) { if(e instanceof StopError) throw e; ctx.log('발화 음량을 읽지 못해 입을 닫은 상태로 그려요.'); }
+    finally {fs.rmSync(pcm,{force:true});}
+  }
+  const rms=Array.from({length:Math.ceil(d*15)},(_,i)=>{
+    const t=i/15;
+    if(!speech.some(x=>x.s<=t && t<x.e))return 0;
+    let sum=0;
+    for(let j=Math.floor(t*8000)*2;j<Math.floor(t*8000)*2+1066 && j+1<samples.length;j+=2)sum+=samples.readInt16LE(j)**2;
+    return Math.sqrt(sum/533);
+  });
+  const peak=Math.max(170,...rms), lines=[];
+  let last=-1;
+  rms.forEach((value,i)=>{
+    const t=i/15,dist=Math.abs(t-beat.gesture);
+    const pose=dist<.24?2:dist<.43?1:(i%61===39?3:0);
+    const mouth=value<Math.max(100,peak*.065)?0:value<peak*.40?1:2;
+    const y=(pose*3+mouth)*336;
+    if(y!==last)lines.push(t.toFixed(4)+' crop@pose y '+y+';');
+    last=y;
+  });
+  fs.writeFileSync(cmd,lines.join('\n')+'\n');
+  return cmd;
+}
+
 async function askClaude(E, ctx, prompt, check) {
   const alias = epAlias(E.dir);
   const al = t => alias === E.dir ? t : String(t).split(E.dir).join(alias);
@@ -693,7 +748,7 @@ JSON 하나만 답해라: {"engine":"${eks.join('|')}","question":"이 쇼츠가
   prog({ stage: 'plan', window: P.window || win, fine: shots('fine') });
   const scn = st.multi ? await sceneTimes(ctx, info.file, picks || [win]) : [];
   if (scn.length) ctx.log(`  원본에서 장면이 바뀌는 곳 ${scn.length}군데를 찾았어요 → 순위 컷 하나가 두 장면에 걸치지 않게 해요`);
-  const plan = await askClaude(E, ctx, `${skills(ctx, ['shorts-blueprint', 'edit-plan-sheet'])}너는 ${st.genre} 쇼츠 편집자다. 아래는 "${info.title}" 의 ${picks ? `골라 둔 장면 ${picks.length}개(${picks.map(x => `${r1(x[0])}~${r1(x[1])}초`).join(', ')})` : `원본 ${r1(win[0])}~${r1(win[1])}초`}를 0.2초 간격으로 뽑은 프레임 시트다. Read 도구로 전부 봐라:
+  const plan = await askClaude(E, ctx, `${shortBrief(E.s)}${skills(ctx, ['shorts-blueprint', 'edit-plan-sheet'])}너는 ${st.genre} 쇼츠 편집자다. 아래는 "${info.title}" 의 ${picks ? `골라 둔 장면 ${picks.length}개(${picks.map(x => `${r1(x[0])}~${r1(x[1])}초`).join(', ')})` : `원본 ${r1(win[0])}~${r1(win[1])}초`}를 0.2초 간격으로 뽑은 프레임 시트다. Read 도구로 전부 봐라:
 ${fine}
 ${trTxt}
 
@@ -1698,7 +1753,7 @@ async function aistyle(E, ctx) {
   ctx.log('Claude 가 사실을 조사하고(source-check-research) 위 제목·선수 라벨·점수 팝업·기술 동그라미를 정해요…');
   fs.mkdirSync(E.p('조사'), { recursive: true });
   const topF = st.skin === 'toplist' ? await topFrames(E, ctx, info, plan) : '';
-  const j = await askClaude(E, ctx, `${skills(ctx, ['source-check-research', 'shorts-blueprint'])}${common(E, st, info, plan)}
+  const j = await askClaude(E, ctx, `${shortBrief(E.s)}${skills(ctx, ['source-check-research', 'shorts-blueprint'])}${common(E, st, info, plan)}
 ${topF}
 주의: ${st.check} 다르면 조사와 화면을 따른다.
 먼저 할 일: 이 경기·선수·대회·기록을 source-check-research 방식(한·영 검색, A/B/C 등급, 교차 확인, 확인 못 한 것 표시)으로 조사해서 Write 도구로 ${E.p('조사/research.md')} 에 저장한다.
@@ -1782,7 +1837,7 @@ async function aisubs(E, ctx) {
     if (o.edit) o.edit = o.edit.map(r => ({ ...r, en: r.en || r.ko, ko: '' }));
     if (/[가-힣]/.test(JSON.stringify([o.top1, o.top2, o.edit || o.mine]))) throw new StepError('YT Asia 제목과 자막을 영어로 입력해 주세요.');
   }
-  if (o.kimHeader && Array.isArray(o.edit)) {
+  if (koShort(E.s) && o.kimHeader && Array.isArray(o.edit)) {
     if (o.edit.some(r=>r.en && !r.ko)) throw new StepError('김대리 스튜디오에서는 영어만 있는 자막에 한국어를 입력해 주세요.');
     o.edit = o.edit.map(r=>({...r,en:''}));
   }
@@ -1869,7 +1924,7 @@ JSON 하나만 답해라: {${need.map(k => `"${k}":[[1,"..."],[2,"..."]]`).join(
     const fixed = memo ? [] : speech.filter(x => !inHook(x.s, x.e));
     prog({ stage: 'ai' });
     ctx.log(memo ? '핵심 메모를 대본으로 삼아 정보와 메시지를 순서대로 전달해요.' : `${engineName(ctx)}가 해설·후크 자막을 써요 (shorts-blueprint 자막 규칙${fixed.length ? ', 말 자막 ' + fixed.length + '줄은 비워 둔 자리' : ''})…`);
-    const j = await askClaude(E, ctx, memo ? memoCaptionPrompt(memo, plan, aiLang, st.tone, speech) : `${skills(ctx, ['shorts-blueprint'])}${common(E, st, info, plan, segs.length > 0)}
+    const j = await askClaude(E, ctx, memo ? shortBrief(E.s)+memoCaptionPrompt(memo, plan, aiLang, st.tone, speech) : `${shortBrief(E.s)}${skills(ctx, ['shorts-blueprint'])}${common(E, st, info, plan, segs.length > 0)}
 이미 정한 위 제목·라벨·팝업: ${JSON.stringify({ frame: base.frame, fx: base.fx })}
 ${st.check}
 이번 할 일: 기술 설명 자막 (해설 + 후크). 인트로와 아웃트로가 제일 중요하다. 둘 다 후크다.
@@ -2224,13 +2279,13 @@ export async function applyHolds(src, holds, d, out, ctx, focusBase=null) {
 }
 
 // BREAKDOWN 자막: 가운데 정렬 글 뒤에 먹색 띠 + 왼쪽 빨간 막대 (yB = 글 아래 끝). 띠 크기는 글자 폭 실측값(textW)으로 어림해요
-function capBand(add, a, b, t, en, yB, red, hi) {
+function capBand(add, a, b, t, en, yB, red, hi, cx=540) {
   const ko = /[가-힣]/.test(String(t)), fs = ko ? 66 : 54, ls = String(wrapMain(t)).split(/\\n|\n/), el = en ? wrapEn(en).split('\\N') : [];
   const w = Math.round(Math.max(...ls.map(l => textW(l.replace(/\[\[|\]\]/g, '')) * fs), ...el.map(l => textW(l) * 40), 120)), h = Math.round(ls.length * fs * 1.22 + el.length * 40 * 1.25);
-  const x0 = Math.max(24, 540 - w / 2 - 34), x1 = Math.min(W - 24, 540 + w / 2 + 34), y0 = yB - h - 22, y1 = yB + 18;
+  const x0 = Math.max(24, cx - w / 2 - 34), x1 = Math.min(W - 24, cx + w / 2 + 34), y0 = yB - h - 22, y1 = yB + 18;
   add(a, b, 2, 'CapBg', `{\\an7\\pos(0,0)\\1c&H0B0B0C&\\1a&H28&\\bord0\\shad0\\fad(80,0)\\p1}m ${x0} ${y0} l ${x1} ${y0} ${x1} ${y1} ${x0} ${y1}{\\p0}`);
   add(a, b, 2, 'CapBg', `{\\an7\\pos(0,0)\\1c${red}\\bord0\\shad0\\fad(80,0)\\p1}m ${x0} ${y0} l ${x0 + 12} ${y0} ${x0 + 12} ${y1} ${x0} ${y1}{\\p0}`);
-  add(a, b, 3, 'CapB', `{\\an2\\pos(540,${yB})${ko ? '' : '\\fs54'}}${hi(wrapMain(t), '&H00FFFFFF&', red)}${en ? `\\N{\\fs40\\c&HDCDCDC&}${wrapEn(en)}` : ''}`);
+  add(a, b, 3, 'CapB', `{\\an2\\pos(${cx},${yB})${ko ? '' : '\\fs54'}}${hi(wrapMain(t), '&H00FFFFFF&', red)}${en ? `\\N{\\fs40\\c&HDCDCDC&}${wrapEn(en)}` : ''}`);
 }
 function buildAssCore(fin, plan, st, src) {
   if (st.lay && st.lay !== 'mat') {   // 다른 틀: 아래 자막 색·박스·따옴표만 고른 모양으로
@@ -2267,7 +2322,7 @@ function buildAssCore(fin, plan, st, src) {
   const cred = st.en ? 'Footage' : '영상';
   for (const [a, b, t] of fin.credits || []) add(a, b, 4, 'Credit', `{\\an2\\pos(540,1890)}${cred}: ${esc(t)}`);   // 출처는 어떤 스타일이든 항상 맨 아래
   for (const [a, b, t, en] of fin.captions || []) {
-    if (bd && !cs) { capBand(add, a, b, t, en, 1345, RD, hi); continue; }
+    if (bd && !cs) { capBand(add, a, b, t, en, st.mobileKo?1260:1345, RD, hi, st.mobileKo?485:540); continue; }
     add(a, b, 3, 'Cap', `{\\an2\\pos(540,1345)}${cs ? (latin(t) && `{\\fs${Math.round(cs.cap.size * 0.75)}}`) : latin(t)}${hi(capQ(cs, wrapMain(t)))}${enTail(en)}`);
   }
   mineEv(fin, add, LM.vy + 40);
@@ -2826,8 +2881,10 @@ async function render(E, ctx, st, plan, fin, outRel) {
   const cutoutPath = st.skin === 'reacts' ? brandFile(root, st.brand?.cutout, '브랜드/matstory_mascot_cutout.png', st.brand?.mascot) : null;
   // 시리즈 번호: 인트로를 이 틀의 시리즈로 골랐을 때만 꼬리표에 #N
   const serNo = normalizeBrandStyle(E.s.brandStyle).intro === st.skin ? normalizeSeriesNo(E.s.seriesNo) : 0;
-  const studio = outRel === '편집/AI완성.mp4' && matLike && !st.en && E.s.subsOpt?.kimHeader &&
-    ['yt-wrestling','yt-wrestling-kr'].includes(E.s.channel) && E.s.subsOpt.techLang === 'ko' && E.s.subsOpt.speechLang === 'ko';
+  const korean = koShort(E.s) && !st.en;
+  if(korean) st={...st,mobileKo:true};
+  const studio = korean && matLike && E.s.subsOpt?.kimHeader !== false &&
+    ['yt-wrestling','yt-wrestling-kr'].includes(E.s.channel);
   const header = studio ? kimTitles(lay.vy) : null;
   const assF = E.p('편집/AI완성.ass'); fs.writeFileSync(assF, st.stepsMode ? stepSheet(fin,plan,st,src,header?.card) : st.xray ? xraySheet(fin,plan.duration,false) : chPal(E, buildAss(fin, plan, { ...st, serNo, ...(markPath ? { watermark: null, hideMark: true } : {}) }, src)));
   const bgmDir = path.join(E.homeRoot || path.join(HOME, 'Desktop/유투브'), '소리/BGM');
@@ -2840,17 +2897,37 @@ async function render(E, ctx, st, plan, fin, outRel) {
   // 덧그림: 로고(post 틀) · 마스코트 · REACTS 캐릭터. BREAKDOWN 은 경기 화면만 흑백 (그 위 캐릭터·글자는 컬러)
   const ovs = [];
   if (logo) ovs.push({ f: logoPath, pre: 'scale=110:-1,format=rgba', x: 70, y: 118 });
-  if (mascotPath) ovs.push({ f: mascotPath, pre: `scale=${MASCOT.w}:-1,format=rgba`, x: MASCOT.x, y: `'${st.skin === 'toplist' ? TOP_MASCOT_Y : MASCOT.y}+${MASCOT.rise}*pow(max(0,1-t/0.45),2)':eval=frame` });
-  else if (markPath) ovs.push({ f: markPath, pre: 'format=rgba,colorchannelmixer=aa=0.92', x: 908, y: 1326 });
+  if (korean && mascotPath) ovs.push({f:mascotPath, pre:'scale=176:-1,format=rgba',x:704,y:1352});
+  else if (mascotPath) ovs.push({ f: mascotPath, pre: `scale=${MASCOT.w}:-1,format=rgba`, x: MASCOT.x, y: `'${st.skin === 'toplist' ? TOP_MASCOT_Y : MASCOT.y}+${MASCOT.rise}*pow(max(0,1-t/0.45),2)':eval=frame` });
+  else if (markPath) ovs.push({ f: markPath, pre: 'format=rgba,colorchannelmixer=aa=0.92', x: korean ? 704 : 908, y: 1326 });
   if (cutoutPath) ovs.push({ f: cutoutPath, pre: 'scale=250:-1,format=rgba', x: W - 250 - 40, y: `'1395+150*pow(max(0,1-t/0.45),2)':eval=frame` });
+  let subs={};
+  if(korean && outRel==='편집/AI완성.mp4')try{subs=readJson(E.p('편집/AI자막.json'));}catch{}
+  const beat=shortBeat(fin,d,subs.ai||[]);
+  if (!korean || subs.opt?.nobottom || E.s.brandText?.outro?.cta) beat.cta=null;
+  if (korean && outRel==='편집/AI완성.mp4') {
+    // Preserve authored positions. Keep the default lower caption above the corner mark.
+    const safe=fs.readFileSync(assF,'utf8').split('\n').map(line=>
+      !fin.captions?.some(c=>c[4]?.pos) && /^Dialogue: \d+,[^,]+,[^,]+,Cap[^,]*,/.test(line)
+      ? line.replace(/\\pos\(540,(1[3-8]\d\d)\)/g,'\\pos(485,1260)') : line).join('\n');
+    fs.writeFileSync(assF,safe);
+    if (!studio && beat.cta!=null && /Style: Cap,/.test(safe)) {
+      fs.appendFileSync(assF,`\nDialogue: 6,${ts(beat.cta)},${ts(beat.cta+1.85)},Cap,,0,0,0,,{\\an8\\pos(480,520)\\fs40\\fad(100,140)}다음 편도 함께 보려면 구독\n`);
+    }
+  }
   if (studio) {
     const clip = await kimClip(root, ctx);
+    const pose=await poseTrack(E,ctx,E.p(base),d,beat,subs.speech||[]);
+    if (beat.cta!=null) {
+      header.invite(beat.cta,st.stepsMode);
+      ctx.log('첫 분석 직후 구독 문구 · '+r1(beat.cta)+'초');
+    }
     if (!st.stepsMode) header.card(0,d,fin.frame?.l1,fin.frame?.l2);
     const titleFile = E.p('편집/김대리상단.ass');
     fs.writeFileSync(titleFile,header.sheet());
     const h = lay.vy;
-    ovs.push({ f:clip, loop:true, x:0, y:0,
-      pre:`trim=duration=${d},setpts=PTS-STARTPTS,pad=1080:max(ih\\,${h}):0:(oh-ih)/2:color=0x0b1423,crop=1080:${h},subtitles=filename='${q(titleFile)}'` });
+    ovs.push({ f:clip, loop:false, x:0, y:0,
+      pre:`loop=loop=-1:size=1:start=0,setpts=N/(15*TB),trim=duration=${d},sendcmd=f='${q(pose)}',crop@pose=540:336:0:0,pad=1080:max(ih\\,${h}):540:(oh-ih)/2:color=0x0b1423,crop=1080:${h},subtitles=filename='${q(titleFile)}'` });
     ctx.log('김대리 스튜디오 · 한국어 제목과 픽셀 해설자');
   }
   // 순서: 원본 박힌 자막 제거 → 흑백 → 사진·밈 → 글자·동그라미(ASS) → 덧그림 (우리 자막은 깨끗하게 위에 올라가요)
@@ -2961,8 +3038,8 @@ export function brandAtOf(v, dur, need, none = null) {
 // 경기(sport) 쇼츠: 인트로를 본편 앞에 따로 붙이지 않고 본편 첫 IN_D 초 동작 장면 위에 훅 문장을 얹어요 (정지 카드·흰 섬광 없이, 0초 첫 프레임부터 글자가 보이게).
 const introOver = st => st.kind === 'sport';
 const afterWorkBrand = st => introOver(st) && st.handle === AI_STYLES['yt-mat'].handle;
-const KIM_CLIP = 'kim-header-v1.mp4';
-const KIM_CLIP_SHA = 'cd5984dd4ca0ec01564f7f1bb0760a59d656b3e7e554abe56bfe25f4d98c598b';
+const KIM_CLIP = 'kim-poses.png';
+const KIM_CLIP_SHA = '60ceaafa4d452d6b2be4dbc0bda7d1cdb9ef5b5d389bdb02151bf5871f182bc4';
 async function kimClip(root, ctx) {
   const local = brandFile(root, `브랜드/${KIM_CLIP}`) || brandFile(HERE, `../outputs/assets/${KIM_CLIP}`, KIM_CLIP);
   if (local) return local;
@@ -2995,7 +3072,11 @@ export function kimTitles(height) {
     line(first,height/2-27,'FFFFFF',72);
     line(second,height/2+66,'47DAFF',69);
   }
-  return {card,sheet:()=>`[Script Info]
+  function invite(start,steps) {
+    const y = steps ? height-27 : height-34;
+    events.push(`Dialogue: 3,${ts(start)},${ts(start+1.85)},Header,,0,0,0,,{\\an4\\pos(46,${y})\\fs34\\fad(100,140)}다음 기술도 함께 보려면 구독`);
+  }
+  return {card,invite,sheet:()=>`[Script Info]
 PlayResX: 1080
 PlayResY: ${height}
 WrapStyle: 2
@@ -3120,6 +3201,7 @@ JSON 하나만 답해라: {"intro":{"l1":"","l2":""},"outro":{"l1":"","l2":"","c
     j.afterWork = true;
     j.outro.cta = String(myO.cta || (reuseCopy && j.outro.cta) || BRAND_CTA).trim();
   } else if (st.outroLine && !String(j.outro.cta || '').trim()) j.outro.cta = st.outroLine;
+  if (koShort(E.s) && !myO.cta) j.outro.cta='';
   const OVER = introOver(st);
   j.style = brandStyle; if (SER) j.series = { id: brandStyle.intro, no: serNo };
   writeJson(E.p('편집/AI인트로아웃트로.json'), j);
@@ -3321,6 +3403,18 @@ ${lines.filter(Boolean).map(([a, sty, txt, layer = 1, end = d]) => `Dialogue: ${
   await prog.snap(ctx, '편집/AI아웃트로.mp4', OUT_D * 0.7, '아웃트로');
   prog({ stage: 'join' });
   // 동작 위 인트로(OVER)는 본편 첫 2.2초를 대신해요. 인트로 장면을 다른 곳에서 골랐으면 본편은 처음부터 다 붙여요 (첫 장면을 잃지 않게)
+  const directStart = koShort(E.s) && !st.en && !(inAt>0) && !myI.l1 && !myI.l2;
+  const directEnd = directStart && !myO.l1 && !myO.l2 && !myO.cta && outAt==null;
+  if(directStart) {
+    const output=E.p('편집/AI최종.mp4');
+    if(directEnd) fs.copyFileSync(E.p(MAIN),output);
+    else await ff(['-i',E.p(MAIN),'-i',E.p('편집/AI아웃트로.mp4'),'-filter_complex',
+      '[0:v]fps=30,setsar=1[v0];[1:v]fps=30,setsar=1[v1];[v0][0:a][v1][1:a]concat=n=2:v=1:a=1[v][a]',
+      '-map','[v]','-map','[a]','-c:v','libx264','-preset','veryfast','-crf','19','-c:a','aac',output],ctx);
+    ctx.log('한국어 쇼츠 · 첫 동작부터 바로 시작');
+    prog({stage:'done',live:null,info:[['길이',directEnd?'본편 그대로':'본편 + 직접 설정한 엔딩']]});
+    return;
+  }
   const overCut = OVER && !(inAt > 0);
   ctx.log(overCut ? `본편 첫 ${IN_D}초를 훅 글자 얹은 장면으로 바꾸고 아웃트로 붙이는 중…` : '인트로 + 본편 + 아웃트로 붙이는 중…');
   const norm = i => `[${i}:v]fps=30,scale=${W}:${H},setsar=1,format=yuv420p[v${i}];[${i}:a]aresample=48000,aformat=channel_layouts=stereo[a${i}]`;
@@ -3646,7 +3740,7 @@ async function aidraft(E, ctx) {
   ctx.log(info.parts ? `원본 ${info.parts.length}개 합본을 2초 간격으로 훑어봐요…` : '전체 영상을 2초 간격으로 훑어봐요…');
   const coarse = await sheets(E, ctx, info.file, 'coarse', 0, dur, 0.5, 6, 5, 320);
   ctx.log(briefOf(E) ? `Claude 가 내 기획대로 가안 2~3개를 짜요… ("${briefOf(E).slice(0, 60)}${briefOf(E).length > 60 ? '…' : ''}")` : 'Claude 가 가안 2~3개를 짜요…');
-  const j = await askClaude(E, ctx, `너는 ${st.genre} 쇼츠 편집자다. 아래 영상으로 만들 세로 쇼츠의 가안을 서로 다른 방향으로 2~3개 낸다. 사람이 이 중 하나를 골라 1차 컷을 만든다.
+  const j = await askClaude(E, ctx, `${shortBrief(E.s)}너는 ${st.genre} 쇼츠 편집자다. 아래 영상으로 만들 세로 쇼츠의 가안을 서로 다른 방향으로 2~3개 낸다. 사람이 이 중 하나를 골라 1차 컷을 만든다.
 영상: "${info.title}" (${info.channel}), 길이 ${Math.round(dur)}초.${info.parts ? ' 여러 원본의 장면을 섞어 하나의 이야기로 엮어도 된다 (같은 기술 비교, 한 선수 모음, 역전 흐름 등). 단 원본마다 다른 사람·다른 경기일 수 있다: 이름·자막·얼굴로 같은 사람임이 확실할 때만 한 인물로 엮고, 아니면 "다른 선수들의 같은 기술"처럼 사실대로 엮는다. 한 장면은 한 원본 안에서만 (위 [초~초] 경계를 넘지 말 것).' : ''}
 아래 썸네일 시트를 Read 도구로 전부 보고 판단해라:
 ${coarse}
@@ -3780,7 +3874,7 @@ export function enEpisode(E) {
     if (parts[0] === '편집' && parts.length === 2 && EN_OWN.test(parts[1])) return path.join(dir, rel);
     return E.p(rel);
   };
-  return { ...E, p, s: { ...E.s, subsOpt: { ...E.s.subsOpt, kimHeader: false }, steps: JSON.parse(JSON.stringify(E.s.steps || {})), brandReuse: false } };
+  return { ...E, p, s: { ...E.s, englishOutput:true, subsOpt: { ...E.s.subsOpt, kimHeader: false }, steps: JSON.parse(JSON.stringify(E.s.steps || {})), brandReuse: false } };
 }
 // 글자 모으기: 한글이 들어간 글만 (글꼴·색·파일 이름 같은 설정 값은 건너뛰어요)
 export function enCollect(o, out = [], key = '') {
