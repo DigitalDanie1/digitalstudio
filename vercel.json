@@ -2,6 +2,7 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
   "rewrites": [
+    { "source": "/assets/kim-header-v1.jpg", "destination": "/outputs/assets/kim-header-v1.jpg" },
     {
       "source": "/refs/thumb/:file",
       "destination": "/outputs/refs/thumb/:file"

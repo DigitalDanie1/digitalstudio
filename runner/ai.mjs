@@ -1782,6 +1782,10 @@ async function aisubs(E, ctx) {
     if (o.edit) o.edit = o.edit.map(r => ({ ...r, en: r.en || r.ko, ko: '' }));
     if (/[가-힣]/.test(JSON.stringify([o.top1, o.top2, o.edit || o.mine]))) throw new StepError('YT Asia 제목과 자막을 영어로 입력해 주세요.');
   }
+  if (o.kimHeader && Array.isArray(o.edit)) {
+    if (o.edit.some(r=>r.en && !r.ko)) throw new StepError('김대리 스튜디오에서는 영어만 있는 자막에 한국어를 입력해 주세요.');
+    o.edit = o.edit.map(r=>({...r,en:''}));
+  }
   if (o.nobottom) {   // 하단 자막 안 함: 위 고정 제목만 그리고 아래 자막 자리는 비워요 (캡컷에서 직접 넣어요)
     const prog = progOf(E, 'aisubs', [['render', '위 제목만 그리기 (하단 비움)'], ['done', '끝']]);
     const j = { frame: topOf(base, o), capStyle: CAP_STYLES[o.capStyle] ? o.capStyle : 'mat', capFont: CAP_FONTS[o.capFont] ? o.capFont : '', fx: base.fx, credits: base.credits, captions: [], mine: [] };
@@ -2654,7 +2658,7 @@ const picsOf = async (E, d) => { const L = picsClean(E.s.pics, d).map(p => ({ ..
 
 // X-Ray uses the same first-cut frame coordinates as the point picker.
 // Step cards are timed to the action, not equal divisions of the video.
-export function stepSheet(fin,plan,st,src) {
+export function stepSheet(fin,plan,st,src,headerCard) {
   const en=!!st.en, d=plan.duration, events=[], fx=fin.fx||[];
   const font=CAP_FONTS[fin.capFont]?.family || (en?'Helvetica Neue':FONT);
   const clean=s=>esc(s).replace(/\[\[|\]\]|\\N/g,' ').replace(/\s+/g,' ').trim();
@@ -2663,6 +2667,7 @@ export function stepSheet(fin,plan,st,src) {
     if(t && b>a) events.push(`Dialogue: 2,${ts(a)},${ts(b)},${name},,0,0,0,,{\\pos(${x},${y})${opts}}${t}`);
   };
   function card(a,b,kicker,line,focus) {
+    if (headerCard) return headerCard(a,b,line,focus,kicker);
     const one=clean(line), two=clean(focus);
     const beat=Math.min(b,a+Math.min(.48,(b-a)*.32));
     put(a,b,'Small',540,227,kicker,'\\fsp4\\fad(80,40)');
@@ -2821,7 +2826,10 @@ async function render(E, ctx, st, plan, fin, outRel) {
   const cutoutPath = st.skin === 'reacts' ? brandFile(root, st.brand?.cutout, '브랜드/matstory_mascot_cutout.png', st.brand?.mascot) : null;
   // 시리즈 번호: 인트로를 이 틀의 시리즈로 골랐을 때만 꼬리표에 #N
   const serNo = normalizeBrandStyle(E.s.brandStyle).intro === st.skin ? normalizeSeriesNo(E.s.seriesNo) : 0;
-  const assF = E.p('편집/AI완성.ass'); fs.writeFileSync(assF, st.stepsMode ? stepSheet(fin,plan,st,src) : st.xray ? xraySheet(fin,plan.duration,false) : chPal(E, buildAss(fin, plan, { ...st, serNo, ...(markPath ? { watermark: null, hideMark: true } : {}) }, src)));
+  const studio = outRel === '편집/AI완성.mp4' && matLike && !st.en && E.s.subsOpt?.kimHeader &&
+    ['yt-wrestling','yt-wrestling-kr'].includes(E.s.channel) && E.s.subsOpt.techLang === 'ko' && E.s.subsOpt.speechLang === 'ko';
+  const header = studio ? kimTitles(lay.vy) : null;
+  const assF = E.p('편집/AI완성.ass'); fs.writeFileSync(assF, st.stepsMode ? stepSheet(fin,plan,st,src,header?.card) : st.xray ? xraySheet(fin,plan.duration,false) : chPal(E, buildAss(fin, plan, { ...st, serNo, ...(markPath ? { watermark: null, hideMark: true } : {}) }, src)));
   const bgmDir = path.join(E.homeRoot || path.join(HOME, 'Desktop/유투브'), '소리/BGM');
   const bgm = exists(bgmDir) ? fs.readdirSync(bgmDir).filter(f => /\.(mp3|m4a|wav|aac)$/i.test(f)).sort()[0] : null;
   const d = plan.duration, q = p => p.replace(/\\/g, '/').replace(/:/g, '\\:').replace(/'/g, "\\'");
@@ -2835,6 +2843,16 @@ async function render(E, ctx, st, plan, fin, outRel) {
   if (mascotPath) ovs.push({ f: mascotPath, pre: `scale=${MASCOT.w}:-1,format=rgba`, x: MASCOT.x, y: `'${st.skin === 'toplist' ? TOP_MASCOT_Y : MASCOT.y}+${MASCOT.rise}*pow(max(0,1-t/0.45),2)':eval=frame` });
   else if (markPath) ovs.push({ f: markPath, pre: 'format=rgba,colorchannelmixer=aa=0.92', x: 908, y: 1326 });
   if (cutoutPath) ovs.push({ f: cutoutPath, pre: 'scale=250:-1,format=rgba', x: W - 250 - 40, y: `'1395+150*pow(max(0,1-t/0.45),2)':eval=frame` });
+  if (studio) {
+    const clip = await kimClip(root, ctx);
+    if (!st.stepsMode) header.card(0,d,fin.frame?.l1,fin.frame?.l2);
+    const titleFile = E.p('편집/김대리상단.ass');
+    fs.writeFileSync(titleFile,header.sheet());
+    const h = lay.vy;
+    ovs.push({ f:clip, loop:true, x:0, y:0,
+      pre:`trim=duration=${d},setpts=PTS-STARTPTS,pad=1080:max(ih\\,${h}):0:(oh-ih)/2:color=0x0b1423,crop=1080:${h},subtitles=filename='${q(titleFile)}'` });
+    ctx.log('김대리 스튜디오 · 한국어 제목과 픽셀 해설자');
+  }
   // 순서: 원본 박힌 자막 제거 → 흑백 → 사진·밈 → 글자·동그라미(ASS) → 덧그림 (우리 자막은 깨끗하게 위에 올라가요)
   const GR = st.gray ? [] : (E.s.grays || []).map(g => [Math.max(0, +g[0]), Math.min(d, +g[1])]).filter(g => g[1] - g[0] >= 0.1);
   const grade = st.grade ? st.grade + ',' : '', pre = [];
@@ -2893,7 +2911,7 @@ async function render(E, ctx, st, plan, fin, outRel) {
   if (holds.length) ctx.log(`동그라미 멈춤 ${holds.map(x => `${x.t}초 ${x.h}초`).join(', ')} → 본편 ${r1(d + holdT)}초`);
   ctx.log(`그리는 중 (${st.name}${bgm ? ' · BGM ' + bgm : ' · BGM 없음: ~/Desktop/유투브/소리/BGM 에 넣으면 깔려요'})…`);
   try {
-    await ff(['-i', E.p(base), ...(bgm ? ['-stream_loop', '-1', '-i', path.join(bgmDir, bgm)] : []), ...ovs.flatMap(o => ['-i', o.f]), ...pf.inputs, ...sfxIn, '-filter_complex', vf + af,
+    await ff(['-i', E.p(base), ...(bgm ? ['-stream_loop', '-1', '-i', path.join(bgmDir, bgm)] : []), ...ovs.flatMap(o => o.loop ? ['-stream_loop','-1','-i',o.f] : ['-i', o.f]), ...pf.inputs, ...sfxIn, '-filter_complex', vf + af,
       '-map', '[vo]', '-map', '[ao]', '-c:v', 'libx264', '-crf', '19', '-preset', 'veryfast', '-c:a', 'aac', '-b:a', '160k', '-t', String(r1(d)), '-movflags', '+faststart', passOut], ctx);
     if (st.xray) {
       ctx.log('X-RAY · 0.5× / freeze / replay');
@@ -2943,6 +2961,53 @@ export function brandAtOf(v, dur, need, none = null) {
 // 경기(sport) 쇼츠: 인트로를 본편 앞에 따로 붙이지 않고 본편 첫 IN_D 초 동작 장면 위에 훅 문장을 얹어요 (정지 카드·흰 섬광 없이, 0초 첫 프레임부터 글자가 보이게).
 const introOver = st => st.kind === 'sport';
 const afterWorkBrand = st => introOver(st) && st.handle === AI_STYLES['yt-mat'].handle;
+const KIM_CLIP = 'kim-header-v1.mp4';
+const KIM_CLIP_SHA = 'cd5984dd4ca0ec01564f7f1bb0760a59d656b3e7e554abe56bfe25f4d98c598b';
+async function kimClip(root, ctx) {
+  const local = brandFile(root, `브랜드/${KIM_CLIP}`) || brandFile(HERE, `../outputs/assets/${KIM_CLIP}`, KIM_CLIP);
+  if (local) return local;
+  try {
+    const url = `https://raw.githubusercontent.com/DigitalDanie1/digitalstudio/main/outputs/assets/${KIM_CLIP}`;
+    const response = await fetch(url, { signal: AbortSignal.timeout(5000) });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const data = Buffer.from(await response.arrayBuffer());
+    if (crypto.createHash('sha256').update(data).digest('hex') !== KIM_CLIP_SHA) throw new Error('파일 검증 실패');
+    const cached = path.join(HERE, KIM_CLIP);
+    const temp = cached + '.' + crypto.randomUUID();
+    fs.writeFileSync(temp, data);
+    fs.renameSync(temp, cached);
+    return cached;
+  } catch (error) {
+    throw new StepError('김대리 스튜디오 영상을 불러오지 못했어요. ' + error.message);
+  }
+}
+export function kimTitles(height) {
+  const events = [];
+  function card(start,end,first,second,kicker) {
+    const line = (raw, y, color, limit) => {
+      const text = esc(raw).replace(/\[\[|\]\]|\\N/g,' ').replace(/\s+/g,' ').trim();
+      if (!text || end <= start) return;
+      const width = [...text].reduce((w,c)=>w+(c===' '?0.32:1),0);
+      const size = Math.min(limit,Math.floor(485/width));
+      events.push(`Dialogue: 0,${ts(start)},${ts(end)},Header,,0,0,0,,{\\an4\\pos(46,${Math.round(y)})\\fs${size}\\1c&H${color}&}${text}`);
+    };
+    line(kicker,height/2-94,'F5CF97',30);
+    line(first,height/2-27,'FFFFFF',72);
+    line(second,height/2+66,'47DAFF',69);
+  }
+  return {card,sheet:()=>`[Script Info]
+PlayResX: 1080
+PlayResY: ${height}
+WrapStyle: 2
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Header,${FONT},70,&H00FFFFFF,&H00FFFFFF,&H00101924,&H00000000,-1,0,0,0,100,100,0,0,1,0,0,4,0,0,0,1
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+${events.join('\n')}
+`};
+}
+
 const MANDU_INTRO = 'mandu-ear-intro-v1.mp4';
 const MANDU_INTRO_SHA = '383c4bdac1fce266b01f77f645f3fca03404ed7da0600d89c3ab636a772d28a2';
 async function manduIntro(root, ctx) {
@@ -3715,7 +3780,7 @@ export function enEpisode(E) {
     if (parts[0] === '편집' && parts.length === 2 && EN_OWN.test(parts[1])) return path.join(dir, rel);
     return E.p(rel);
   };
-  return { ...E, p, s: { ...E.s, steps: JSON.parse(JSON.stringify(E.s.steps || {})), brandReuse: false } };
+  return { ...E, p, s: { ...E.s, subsOpt: { ...E.s.subsOpt, kimHeader: false }, steps: JSON.parse(JSON.stringify(E.s.steps || {})), brandReuse: false } };
 }
 // 글자 모으기: 한글이 들어간 글만 (글꼴·색·파일 이름 같은 설정 값은 건너뛰어요)
 export function enCollect(o, out = [], key = '') {

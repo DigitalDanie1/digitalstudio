@@ -1013,7 +1013,7 @@
   const ytRefLooks = ch => (typeof window.ytRefShorts === 'function' ? window.ytRefShorts(ch) : []).filter(r => !YT_AI_LOOKS.some(l => (l.ref || '').includes(r.id))).map(r => ({ id: 'ref-' + r.id, vid: r.id, title: r.title, from: r.from }));
   // 자막·썸네일 입력 칸 초안 (화면이 다시 그려져도 남게): 에피소드별
   const YD = {};
-  function ytSubDraft(ep) { const k = 's:' + (ep ? ep.ep : ''); if (!YD[k]) { const o = (ep && ep.subsOpt) || {}; const chLang = ep?.look==='yt-tech-focus' && ep?.channel!=='yt-asia' ? 'ko' : (ep && typeof ytChTarget === 'function' && ytChTarget(ep.channel).lang) || 'both'; YD[k] = { tech: o.tech != null ? !!o.tech : true, techLang: o.techLang || chLang, speech: o.speech != null ? !!o.speech : true, speechLang: o.speechLang || chLang, srcLang: o.srcLang || '', capStyle: o.capStyle || 'mat', capFont: o.capFont || '', top1: o.top1 || '', top2: o.top2 || '', nobottom: !!o.nobottom, mine: '' };
+  function ytSubDraft(ep) { const k = 's:' + (ep ? ep.ep : ''); if (!YD[k]) { const o = (ep && ep.subsOpt) || {}; const chLang = ep?.look==='yt-tech-focus' && ep?.channel!=='yt-asia' ? 'ko' : (ep && typeof ytChTarget === 'function' && ytChTarget(ep.channel).lang) || 'both'; YD[k] = { tech: o.tech != null ? !!o.tech : true, techLang: o.techLang || chLang, speech: o.speech != null ? !!o.speech : true, speechLang: o.speechLang || chLang, srcLang: o.srcLang || '', capStyle: o.capStyle || 'mat', capFont: o.capFont || '', top1: o.top1 || '', top2: o.top2 || '', kimHeader: !!o.kimHeader, nobottom: !!o.nobottom, mine: '' };
       if (ep?.channel === 'yt-asia') Object.assign(YD[k], { techLang: 'en', speechLang: 'en', capFont: EN_FONTS[o.capFont] ? o.capFont : 'anton' });
     } return YD[k]; }
   function ytThumbDraft(ep) { const k = 't:' + (ep ? ep.ep : ''); if (!YD[k]) { const o = (ep && ep.thumbText) || {}; YD[k] = { left: o.left || null, right: o.right || null, img: !!o.img, imgX: o.imgX, imgY: o.imgY, top: o.top || '', bot: o.bot || '', font: TF_KO[o.font] ? o.font : TF_KO[db.ytThumbFont] ? db.ytThumbFont : 'paperlogy', fontEn: TF_EN[o.fontEn] ? o.fontEn : TF_EN[db.ytThumbFontEn] ? db.ytThumbFontEn : 'anton', accent: thHex(o.accent) || thHex(db.ytThumbAccent) || 'FFA41B', mark: TH_MARK[o.mark] ? o.mark : TH_MARK[db.ytThumbMark] ? db.ytThumbMark : 'under' }; } return YD[k]; }
@@ -2856,7 +2856,18 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
     const nbOk = runnerApi >= 38, nb = nbOk && !!SO.nobottom;
     const nbBox = `<div style="border:1px solid ${nb ? 'var(--accent,#3b82f6)' : 'var(--line)'};border-radius:10px;padding:10px 14px;margin:0 0 10px">
       <div style="display:flex;gap:10px;align-items:baseline"><input type="checkbox" id="plSub_nobottom" data-pl-sub="nobottom" ${nb ? 'checked' : ''} ${nbOk ? '' : 'disabled'} style="width:18px;height:18px;flex:none;position:relative;top:3px"><label for="plSub_nobottom" style="cursor:pointer"><b>하단 자막 안 함</b> <span class="small">${nbOk ? '아무것도 안 넣어요. 위 고정 제목만 그리고 아래 자막 자리는 비워 둬요 (캡컷에서 직접 작업). 소리 받아 적기·Claude 도 안 돌아서 빨라요.' : '맥 실행기를 업데이트하면 쓸 수 있어요 (실행기 업데이트 버튼).'}</span></label></div></div>`;
-    const subForm = `${ep && !nb && runnerApi >= 21 ? `<div data-keep-id="subed-${esc(ep.ep)}" id="plSubEd" data-ep="${esc(ep.ep)}"></div>` : ''}${nbBox}<div ${nb ? 'style="opacity:.4;pointer-events:none" aria-disabled="true"' : ''}>${opt('tech', 'AI 해설 자막', '핵심 메모가 있으면 그 내용으로 처음부터 끝까지 이야기를 만들어요. 메모를 비우면 장면과 기술을 설명해요.', 'techLang')}
+    const kimChannel = !asiaEn && ['yt-wrestling','yt-wrestling-kr'].includes(ep?.channel || chId);
+    const kimAvailable = ['yt-mat','yt-breakdown','yt-tech-focus'].includes(ep?.look || 'yt-mat') || (ep?.band && ['yt-replay','yt-noway'].includes(ep?.look));
+    const kimBox = kimChannel ? `<div style="border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:14px">
+      <label style="display:flex;align-items:center;gap:9px;cursor:pointer">
+        <input type="checkbox" data-pl-sub="kimHeader" ${SO.kimHeader && kimAvailable ? 'checked':''} ${runnerApi<139 || !kimAvailable ? 'disabled':''}>
+        <b>① 김대리 스튜디오 · 한국어 전용</b>
+      </label>
+      <div style="display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-top:10px">
+        <img src="/assets/kim-header-v1.jpg" alt="왼쪽 흰색·노란색 제목과 오른쪽 픽셀 김대리 예시" style="width:min(100%,340px);border-radius:8px">
+        <span class="small" style="flex:1;min-width:170px">${runnerApi<139?'실행기를 139 이상으로 업데이트해 주세요.':!kimAvailable?'스타일에서 BREAKDOWN 필름룸 또는 4단계 기술 분석을 골라 주세요.':'위 고정 제목 두 줄과 움직이는 김대리를 경기 위에 표시합니다. 선택하면 자막 언어가 한국어로 바뀌고 영어판은 자동으로 만들지 않습니다.'}</span>
+      </div></div>` : '';
+    const subForm = `${kimBox}${ep && !nb && runnerApi >= 21 ? `<div data-keep-id="subed-${esc(ep.ep)}" id="plSubEd" data-ep="${esc(ep.ep)}"></div>` : ''}${nbBox}<div ${nb ? 'style="opacity:.4;pointer-events:none" aria-disabled="true"' : ''}>${opt('tech', 'AI 해설 자막', '핵심 메모가 있으면 그 내용으로 처음부터 끝까지 이야기를 만들어요. 메모를 비우면 장면과 기술을 설명해요.', 'techLang')}
       ${opt('speech', '영상 음성 자막 (아래)', runnerApi >= 25 ? '자동. 맥에서 Whisper 가 영상 소리를 직접 받아 적어요 (한국어·영어 영상, 내 파일도). 말이 거의 없으면 AI 해설로 채워요. 처음 한 번은 Whisper 설치·모델(약 1GB) 받느라 몇 분 더 걸려요.' : '자동. 영상 속 말(중계·인터뷰)을 그대로, 말하는 시각에 맞춰요. 유튜브 자막이 있는 영상만 돼요.', 'speechLang')}
       ${runnerApi >= 25 ? `<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:-4px 0 12px 14px"><span class="small">영상 속 말 언어</span><select class="pl-input" style="width:auto" data-pl-sub="srcLang" aria-label="영상 속 말 언어">${(runnerApi >= 26 ? [['', '자동 (제목 글자로 짐작)'], ['english', '영어'], ['russian', '러시아어'], ['kazakh', '카자흐어'], ['japanese', '일본어'], ['turkish', '튀르키예어'], ['persian', '페르시아어 (이란)'], ['mongolian', '몽골어'], ['georgian', '조지아어'], ['azerbaijani', '아제르바이잔어'], ['ukrainian', '우크라이나어'], ['spanish', '스페인어'], ['french', '프랑스어'], ['hindi', '힌디어'], ['arabic', '아랍어'], ['chinese', '중국어'], ['korean', '한국어']] : [['', '자동 (제목 보고)'], ['korean', '한국어'], ['english', '영어']]).map(([v, l]) => `<option value="${v}" ${SO.srcLang === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div>` : ''}
       </div>${capPick}${fontPick}
@@ -3715,6 +3726,13 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
     else if (t.dataset.plSub) { const { it } = evalSteps('youtube'), d = ytSubDraft(it.ep); d[t.dataset.plSub] = t.type === 'checkbox' ? t.checked : t.value; if (it.ep?.channel === 'yt-asia' && ['capFont','capStyle'].includes(t.dataset.plSub)) {
         const editor = SED[it.ep.ep];
         if (editor?.rows?.length) { editor.edited = true; editor.renderedSig = ''; editor.drawCaption?.(); editor.keep?.(); }
+      }
+      if (t.dataset.plSub === 'kimHeader') {
+        if (t.checked) d.techLang = d.speechLang = 'ko';
+        persist(); repaint('youtube', true); return;
+      }
+      if (['speechLang','techLang'].includes(t.dataset.plSub) && t.value !== 'ko' && d.kimHeader) {
+        d.kimHeader = false; persist(); repaint('youtube', true); return;
       }
       if (t.dataset.plSub === 'nobottom') { persist(); repaint('youtube', true); return; } if (t.type === 'radio') t.closest('[role=radiogroup]')?.querySelectorAll('label').forEach(l => { l.classList.toggle('on', l.contains(t)); if (l.hasAttribute('data-cap-card')) l.style.borderColor = l.contains(t) ? 'var(--accent,#3b82f6)' : 'var(--line)'; }); }
     else if (t.hasAttribute('data-pl-thside')) { const ep = evalSteps('youtube').it.ep; if (ep) { TSC.side[ep.ep] = t.value; repaint('youtube', true); } }
