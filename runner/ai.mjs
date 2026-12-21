@@ -181,8 +181,8 @@ AI_STYLES['yt-asia'] = { ...MAT, ...ASIA_BRAND, lay: 'full', skin: 'clean', name
   title: 'frame: l1 = small context line, UPPERCASE, under 32 chars: who vs who · event (e.g. "IRAN vs RUSSIA · 2026 WORLDS"), only what the footage or research confirms. l2 = the story hook in one short sentence under 30 chars (e.g. "Down 12-3. Then this."). No hype words like INSANE.',
   fx: `For each technique, one label (type label, k = technique name in UPPERCASE, 1-3 words, e.g. "ANKLE PICK"; s = score change if visible, e.g. "+4"). One ring at the decisive moment (type ring, x, y) ${PT}. No pops.`,
   caps: '- Captions in English only, few and short (max 6 words), like a calm wrestler friend pointing things out: "Watch the left hand." "No setup. Just speed." Not every second needs a caption; leave the action alone. The key word may be wrapped [[word]] to turn green. The LAST caption is the takeaway, written like the conclusion of a proof (e.g. "Hand first, then hips."); it is shown in a green box with ∴ in front.' };
-AI_STYLES['yt-steps'] = { ...MAT, skin:'steps', lay:'mat', stepsMode:true, gray:false, grade:'eq=contrast=1.06:saturation=1.05',
-  fx:'Use FOUR chronological type label entries timed to four observable phases of the move, starting after a short opening hook. k = first line, s = key phrase on line two. Include why and key on at least one step to explain the visible mechanics in two short lines. Use Korean for every field on Korean channels. No invented statistics. Each line max 22 English or 12 Korean characters. Also include technique rings with short t labels at key contacts.',
+AI_STYLES['yt-tech-focus'] = { ...MAT, skin:'steps', lay:'mat', stepsMode:true, gray:false, grade:'eq=contrast=1.06:saturation=1.05',
+  fx:'Use FOUR chronological type label entries timed to four observable phases of the move, starting after a short opening hook. k = first line, s = key phrase on line two. Include why and key on at least one step to explain the visible mechanics in two short lines. Use Korean for every field on Korean channels. No invented statistics. Each line max 22 English or 12 Korean characters. At the exact start of each visible technique entry, include a ring with a short t label and hold 1.5 seconds to isolate the wrestlers. Include at least one entry.',
   caps:'Short coaching cues only. Do not repeat the step titles.' };
 AI_STYLES['yt-xray'] = { ...AI_STYLES['yt-asia'], skin:'xray', lay:'mat', xray:true, gray:false,
   grade:'eq=contrast=1.11:saturation=0.84',
@@ -1389,6 +1389,7 @@ function checkFinal(plan, needCaps, st = {}) {
       if (j.frame.l1.length > titleLim || j.frame.l2.length > titleLim) return `위 제목 한 줄이 너무 길어요 (${titleLim - 2}자 안팎).`;
     }
     if (!needCaps && st.stepsMode) {
+      if (d>3 && !(j.fx||[]).some(x=>x?.[2]?.type==='ring' && x[0]>=IN_D && x[0]<d-.3 && holdOf(x[2])>0)) return 'Mark a visible technique entry with a ring after 2.2 seconds and before the final 0.3 seconds.';
       const labels=(j.fx||[]).filter(x=>x?.[2]?.type==='label');
       if(labels.length!==4 || labels.some(([a,,f],i)=>!f.k || !f.s || a<0.5 || (i && a<=labels[i-1][0])))
         return 'Provide four ordered label entries with k and s after the opening hook.';
@@ -2149,14 +2150,68 @@ export function holdFilter(holds, d, vi, ai, vo, ao) {
 
 // 멈춤을 두 번째 패스로: 다 그린 영상을 구간마다 하나씩 따로 그려(끝 장면 늘리기) 작은 파일로 만든 뒤 그대로 이어 붙여요(-c copy).
 // 한 그래프에서 split + trim 이나 여러 입력 concat 으로 하면 기다리는 구간 프레임이 메모리에 쌓여(5GB+) 맥이 ffmpeg 를 강제로 꺼요 (오류 글 없음).
-export async function applyHolds(src, holds, d, out, ctx) {
+// Keep the colour of both athletes. Vision runs once per freeze on the Mac.
+const PERSON_MASK = `
+import Vision
+import CoreImage
+import Foundation
+do {
+  let h = VNImageRequestHandler(url:URL(fileURLWithPath:CommandLine.arguments[1]))
+  let req = VNGeneratePersonSegmentationRequest()
+  req.qualityLevel = .accurate
+  req.outputPixelFormat = kCVPixelFormatType_OneComponent8
+  try h.perform([req])
+  guard let px = req.results?.first?.pixelBuffer else { exit(2) }
+  CVPixelBufferLockBaseAddress(px,.readOnly)
+  let w=CVPixelBufferGetWidth(px), rows=CVPixelBufferGetHeight(px), stride=CVPixelBufferGetBytesPerRow(px)
+  let data=CVPixelBufferGetBaseAddress(px)!.assumingMemoryBound(to:UInt8.self)
+  var count=0
+  for y in 0..<rows { for x in 0..<w { if data[y*stride+x]>110 {count+=1} } }
+  CVPixelBufferUnlockBaseAddress(px,.readOnly)
+  guard count>w*rows/50 && count<w*rows*95/100 else { exit(3) }
+  let m=CIImage(cvPixelBuffer:px)
+  try CIContext(options:[.useSoftwareRenderer:true]).writePNGRepresentation(of:m,to:URL(fileURLWithPath:CommandLine.arguments[2]),format:.L8,colorSpace:CGColorSpaceCreateDeviceGray())
+} catch { print(error); exit(1) }
+`;
+async function freezeFilter(base,dir,t,len,h,ctx) {
+  const frame=path.join(dir,'frame.png'), mask=path.join(dir,'person.png');
+  const swift=path.join(dir,'focus.swift');
+  fs.writeFileSync(swift,PERSON_MASK);
+  const cache=path.join(os.homedir(),'Library','Caches','DigitalStudio','Vision');
+  fs.mkdirSync(cache,{recursive:true});
+  const quiet={...ctx,liveJpg:null,onTime:null};
+  await ff(['-ss',String(Math.max(0,Math.ceil(t*30-1e-5)-1)/30),'-i',base,'-vf',`crop=${W}:${VH}:0:${VY}`,'-frames:v','1',frame],quiet);
+  await run('/usr/bin/swift',['-module-cache-path',cache,swift,frame,mask],quiet);
+  const fade=Math.min(.14,h*.28);
+  // Fade the alpha only after the stop. Outside the mat the mask stays opaque.
+  const graph=[
+    `[0:v]tpad=stop_mode=clone:stop_duration=${h},split[full][copy]`,
+    `[1:v]format=gray,scale=${W}:${VH},lut=y='min(255,val*1.4)',gblur=sigma=5,pad=${W}:${H}:0:${VY}:white,negate[bgmask]`,
+    `[copy]hue=s=0,eq=brightness=-0.04:contrast=0.26,eq=brightness=-0.31[dark]`,
+    `[dark][bgmask]alphamerge,fade=t=in:st=${len}:d=${fade}:alpha=1,fade=t=out:st=${len+h-fade}:d=${fade}:alpha=1[layer]`,
+    `[full][layer]overlay=shortest=1:enable='gte(t,${len})'[focus]`
+  ];
+  return ['-i',mask,'-filter_complex',graph.join(';'),'-map','[focus]','-map','0:a','-af',`apad=pad_dur=${h}`];
+}
+
+export async function applyHolds(src, holds, d, out, ctx, focusBase=null) {
   holds = holds.filter(x => x.t > 0 && x.t < d);
   const cuts = [0, ...holds.map(x => x.t), d], n = cuts.length - 1, dir = out.replace(/\.mp4$/, '_멈춤조각'), parts = [];
   fs.rmSync(dir, { recursive: true, force: true }); fs.mkdirSync(dir, { recursive: true });
   try {
     for (let i = 0; i < n; i++) { const h = holds[i] ? holds[i].h : 0, len = Math.round((cuts[i + 1] - cuts[i]) * 1000) / 1000; if (len <= 0) continue;
       const f = path.join(dir, `p${i}.mp4`);
-      await ff(['-ss', String(cuts[i]), '-t', String(len), '-i', src, ...(h ? ['-vf', `tpad=stop_mode=clone:stop_duration=${h}`, '-af', `apad=pad_dur=${h}`] : []),
+      let filters=h ? ['-vf', `tpad=stop_mode=clone:stop_duration=${h}`, '-af', `apad=pad_dur=${h}`] : [];
+      if (h && focusBase) {
+        try {
+          filters=await freezeFilter(focusBase,dir,cuts[i+1],len,h,ctx);
+          ctx.log?.(`선수 컬러 · 배경 암전 ${cuts[i+1]}초`);
+        } catch (e) {
+          if (e instanceof StopError) throw e;
+          ctx.log?.(`선수 분리 실패 · 이 장면은 기본 정지 화면으로 유지 (${e.message})`);
+        }
+      }
+      await ff(['-ss', String(cuts[i]), '-t', String(len), '-i', src, ...filters,
         '-c:v', 'libx264', '-crf', '19', '-preset', 'veryfast', '-pix_fmt', 'yuv420p', '-r', '30', '-c:a', 'aac', '-b:a', '160k', '-ar', '48000', '-ac', '2', '-t', String(Math.round((len + h) * 1000) / 1000), f], { ...ctx, onTime: null, liveJpg: null });
       parts.push(f); }
     const list = path.join(dir, 'list.txt'); fs.writeFileSync(list, parts.map(f => `file '${f.replace(/'/g, "'\\''")}'`).join('\n'));
@@ -2845,7 +2900,7 @@ async function render(E, ctx, st, plan, fin, outRel) {
       await xrayReplay(E,ctx,fin,plan,src,base,passOut,E.p(outRel));
       fs.rmSync(passOut,{force:true});
     }
-    if (holds.length) { ctx.log('동그라미 멈춤 붙이는 중…'); await applyHolds(passOut, holds, d, E.p(outRel), ctx); fs.rmSync(passOut, { force: true }); }
+    if (holds.length) { ctx.log('동그라미 멈춤 붙이는 중…'); await applyHolds(passOut, holds, d, E.p(outRel), ctx, st.stepsMode ? E.p(base) : null); fs.rmSync(passOut, { force: true }); }
   } catch (e) {
     if (e instanceof StopError) throw e;
     throw new StepError(/No such filter: 'subtitles'|Filter not found/.test(e.err || '') ? 'ffmpeg 에 자막 기능(libass)이 없어요.' : 'ffmpeg 오류: ' + (lastLines(e.err) || `${e.message} (오류 글 없이 꺼졌어요: 맥이 메모리 부족 등으로 강제로 끈 것일 수 있어요. 다시 눌러 주세요)`));

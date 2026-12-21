@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {styleOf,stepSheet} from '../runner/ai.mjs';
 for(const channel of ['yt-wrestling','yt-wrestling-kr','yt-asia']){
-  const st=styleOf({s:{look:'yt-steps',channel,band:true}});
+  const st=styleOf({s:{look:'yt-tech-focus',channel,band:true}});
   const en=channel==='yt-asia';
   const fx=[2,6,10,14].map(a=>[a,a+1,{type:'label',k:'one',s:'two',why:'why',key:'result'}]);
   fx.push([4,5,{type:'ring',x:.5,y:.5,t:'hips'}]);
