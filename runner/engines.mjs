@@ -131,7 +131,37 @@ export function engineAnswer(id, out) {
   if (result?.is_error) throw new StepError(result.result || result.errors?.join(' / ') || 'Claude 실행 오류');
   return String(result?.result ?? out);
 }
+// AI 한 번에 하나씩: 여러 영상을 동시에 돌려도 AI 엔진(Claude·Codex·Gemini) 호출은 줄을 서서 하나씩 해요.
+// 동시에 부르면 구독 사용 한도가 금방 차서 모든 영상이 한꺼번에 멈춰요. 영상 자르기(ffmpeg) 같은 다른 일은 그대로 같이 돌아요.
+const AI_QUEUE = [];
+let aiBusy = false;
+export const aiQueueState = () => ({ busy: aiBusy, waiting: AI_QUEUE.length });
+function aiAcquire(ctx) {
+  if (!aiBusy) { aiBusy = true; return Promise.resolve(); }
+  return new Promise((resolve, reject) => {
+    const w = { resolve, ctx, timer: null };
+    AI_QUEUE.push(w);
+    ctx.log?.(`  다른 영상이 AI를 쓰는 중이라 차례를 기다려요 (대기 ${AI_QUEUE.length}번째). 한도를 아끼려고 AI는 하나씩 돌아요.`);
+    w.timer = setInterval(() => {
+      if (!ctx.aborted?.()) return;
+      clearInterval(w.timer);
+      const i = AI_QUEUE.indexOf(w); if (i >= 0) AI_QUEUE.splice(i, 1);
+      reject(new StopError('사용자가 멈췄어요.'));
+    }, 500);
+  });
+}
+function aiRelease() {
+  const w = AI_QUEUE.shift();
+  if (!w) { aiBusy = false; return; }
+  clearInterval(w.timer);
+  w.ctx.log?.('  AI 차례가 왔어요.');
+  w.resolve();
+}
 export async function askEngine(prompt, ctx = {}, opts = {}) {
+  await aiAcquire(ctx);
+  try { return await askEngineNow(prompt, ctx, opts); } finally { aiRelease(); }
+}
+async function askEngineNow(prompt, ctx = {}, opts = {}) {
   const id = engineOf(ctx), bin = engineBin(id), name = ENGINE_NAMES[id];
   if (!bin) throw new StepError(`${name} 실행 프로그램이 없어요. ${id === "gemini" ? "Antigravity" : id} CLI를 설치하고 로그인해 주세요.`);
   const cwd = opts.cwd || path.join(HOME, '.fieldnote', 'plan'); fs.mkdirSync(cwd, { recursive: true });
