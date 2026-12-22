@@ -14,10 +14,12 @@ import { FFMPEG, YTDLP, HOME, StopError, StepError, run, ff, probe, lastLines, e
 import { SRC_FORMAT } from './steps.mjs';
 import { AI_STYLES, askClaude, skills, CHROME } from './ai.mjs';
 import { engineOf } from './engines.mjs';
+import { tts, sayVoice, SAY_VOICES, EDGE_VOICES, ENGINES_TTS, VB_SEED, VB_INSTRUCT } from './voice.mjs';
 
-export const LF_VOICES = ['Eddy', 'Reed', 'Rocko', 'Yuna', 'Flo', 'Sandy'];
-// 맥 음성은 같은 이름이 여러 언어에 있어요 (Eddy = 영어·한국어…). 이름만 주면 영어 목소리가 골라져 한글을 안 읽어요 → 한국어 이름을 통째로
-const sayVoice = v => `${v} (Korean (South Korea))`;
+export const LF_VOICES = SAY_VOICES;   // 목록은 voice.mjs
+// 목소리를 다시 만들지 정하는 열쇠 (say 는 예전 그대로라 예전 작업이 그대로 써요)
+export const lfVoiceKey = s => !s.engine || s.engine === 'say' ? s.voice + s.rate
+  : [s.engine, s.engine === 'edge' ? s.edgeVoice : s.vbProfile, s.seed, s.engine === 'voicebox' ? s.instruct : '', s.engine === 'edge' ? s.rate : ''].join('|');
 export const CARD_KINDS = ['chapter', 'title', 'list', 'number', 'vs', 'quote'];
 export const PARTS = ['hook', 'intro', 'point', 'twist', 'summary', 'cta', 'sponsor'];
 export const LF_STYLES = ['youmat', 'maestro', 'baron', 'classic'];
@@ -164,7 +166,7 @@ export function createLongform({ root, homeRoot }) {
       bgReady: J.s.scenes.filter(s => (s.clipFile && exists(p(J, s.clipFile))) || (s.bgFile && exists(p(J, s.bgFile)))).length,
       dlDir: `~/Downloads/${J.id}`,
       research: exists(p(J, '조사/research.md')), outFile: exists(p(J, '결과/롱폼.mp4')) ? '결과/롱폼.mp4' : '', previewFile: exists(p(J, '결과/미리보기.mp4')) ? '결과/미리보기.mp4' : '',
-      thumbFile: exists(p(J, '결과/썸네일.jpg')) ? '결과/썸네일.jpg' : '', upload: rd('결과/업로드.txt'), voices: LF_VOICES, mascot: noBrand(J) || !!brand('matstory_mascot.png'), chrome: !!CHROME, mascotPath: path.join(homeRoot, '브랜드', 'matstory_mascot.png') };
+      thumbFile: exists(p(J, '결과/썸네일.jpg')) ? '결과/썸네일.jpg' : '', upload: rd('결과/업로드.txt'), voices: LF_VOICES, engine: J.s.engine || 'say', edgeVoice: J.s.edgeVoice || EDGE_VOICES[0], seed: J.s.seed ?? VB_SEED, instruct: J.s.instruct ?? VB_INSTRUCT, vbProfile: J.s.vbProfile || '', mascot: noBrand(J) || !!brand('matstory_mascot.png'), chrome: !!CHROME, mascotPath: path.join(homeRoot, '브랜드', 'matstory_mascot.png') };
   };
 
   // 시리즈 맥락 (롱폼 전용 사이트 /series/produce 가 넣어요): 채널·시리즈·회차
@@ -188,6 +190,12 @@ export function createLongform({ root, homeRoot }) {
     for (const k of ['topic', 'angle', 'title', 'desc']) if (typeof b[k] === 'string') J.s[k] = b[k].slice(0, k === 'desc' ? 3000 : 400);
     if ([3, 4, 5, 6, 7, 8].includes(+b.minutes)) J.s.minutes = +b.minutes;
     if (LF_VOICES.includes(b.voice)) J.s.voice = b.voice;
+    if (ENGINES_TTS.includes(b.engine)) J.s.engine = b.engine;
+    if (typeof b.vbProfile === 'string' && /^[\w-]{0,80}$/.test(b.vbProfile)) J.s.vbProfile = b.vbProfile;
+    if (typeof b.vbName === 'string') J.s.vbName = b.vbName.slice(0, 60);
+    if (EDGE_VOICES.includes(b.edgeVoice)) J.s.edgeVoice = b.edgeVoice;
+    if (b.seed !== '' && b.seed != null && Number.isInteger(+b.seed) && +b.seed >= 0 && +b.seed <= 2147483647) J.s.seed = +b.seed;
+    if (typeof b.instruct === 'string') J.s.instruct = b.instruct.slice(0, 200);
     if (LF_STYLES.includes(b.style)) J.s.style = b.style;
     if (typeof b.noVoice === 'boolean') J.s.noVoice = b.noVoice;
     if (+b.rate >= 140 && +b.rate <= 240) J.s.rate = Math.round(+b.rate);
@@ -243,18 +251,25 @@ JSON 하나만 답해라:
     ctx.log(`대본 완성: 장면 ${J.s.scenes.length}개 · 카드 ${J.s.scenes.filter(s => s.show === 'card').length}개 · 영상 ${J.s.scenes.filter(s => s.show === 'clip').length}개`);
   }
 
-  // ---- 2 목소리 (맥 say, 고친 장면만) ----
+  // ---- 2 목소리 (맥 say 또는 Voicebox·edge-tts, 고친 장면만) ----
   async function stepVoice(J, ctx) {
     if (!J.s.scenes.length) throw new StepError('대본을 먼저 만들어 주세요.');
-    const todo = J.s.scenes.filter(s => !(s.dur && s.vt === clean(s.say) && s.vf && exists(p(J, s.vf)) && s.vv === J.s.voice + J.s.rate));
-    ctx.log(`목소리 ${todo.length}개 만들어요 (${J.s.voice}, 고친 장면만)`);
+    const engine = J.s.engine || 'say', key = lfVoiceKey(J.s);
+    if (engine === 'voicebox' && !J.s.vbProfile) throw new StepError('Voicebox 목소리 프로필을 골라 주세요.');
+    const who = engine === 'say' ? J.s.voice : engine === 'edge' ? J.s.edgeVoice || EDGE_VOICES[0] : J.s.vbName || 'Voicebox';
+    const todo = J.s.scenes.filter(s => !(s.dur && s.vt === clean(s.say) && s.vf && exists(p(J, s.vf)) && s.vv === key));
+    ctx.log(`목소리 ${todo.length}개 만들어요 (${who}, 고친 장면만)`);
     for (const [i, s] of todo.entries()) {
       if (ctx.aborted()) throw new StopError('멈췄어요');
-      const t = clean(s.say), f = `목소리/${s.id}_${sha(t + J.s.voice + J.s.rate)}.aiff`;
-      if (!exists(p(J, f))) await run('/usr/bin/say', ['-v', sayVoice(J.s.voice), '-r', String(J.s.rate), '-o', p(J, f), '--', t], ctx);
+      const t = clean(s.say), f = `목소리/${s.id}_${sha(t + key)}.${engine === 'say' ? 'aiff' : 'wav'}`;
+      if (!exists(p(J, f))) {
+        if (engine === 'say') await run('/usr/bin/say', ['-v', sayVoice(J.s.voice), '-r', String(J.s.rate), '-o', p(J, f), '--', t], ctx);
+        else await tts({ engine, text: t, out: p(J, f), profile: J.s.vbProfile, profileName: J.s.vbName, voice: J.s.edgeVoice || EDGE_VOICES[0], seed: J.s.seed ?? VB_SEED, instruct: J.s.instruct ?? VB_INSTRUCT, lang: 'ko',
+          rate: Math.max(-50, Math.min(50, Math.round((J.s.rate / 205 - 1) * 100))) }, ctx);
+      }
       const dd = (await probe(p(J, f), ctx)).duration || 0;
-      if (dd < Math.max(0.4, t.length / 25)) { fs.rmSync(p(J, f), { force: true }); throw new StepError(`장면 ${s.id} 목소리가 비었어요 (${J.s.voice} 한국어 음성이 이 맥에 있는지 확인: 시스템 설정 → 손쉬운 사용 → 읽기 및 말하기).`); }
-      s.vf = f; s.vt = t; s.vv = J.s.voice + J.s.rate; s.dur = Math.round(dd * 100) / 100;
+      if (dd < Math.max(0.4, t.length / 25)) { fs.rmSync(p(J, f), { force: true }); throw new StepError(engine === 'say' ? `장면 ${s.id} 목소리가 비었어요 (${J.s.voice} 한국어 음성이 이 맥에 있는지 확인: 시스템 설정 → 손쉬운 사용 → 읽기 및 말하기).` : `장면 ${s.id} 목소리가 너무 짧아요. 다시 눌러 주세요.`); }
+      s.vf = f; s.vt = t; s.vv = key; s.dur = Math.round(dd * 100) / 100;
       ctx.pct(Math.round((i + 1) / todo.length * 100)); if (i % 8 === 7) save(J);
     }
     const tl = timeline(J); ctx.log(`목소리 끝 · 전체 길이 약 ${mmss(tl.length ? tl[tl.length - 1].b : 0)}`);

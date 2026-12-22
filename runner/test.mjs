@@ -9,6 +9,9 @@ import { FFMPEG, probe, run } from './util.mjs';
 import { parseRanges, rangeSecs, rangeSpeed } from './util.mjs';
 import { pickHighlights, scoreSeries, graphicFactor, DT, GAP } from './highlights.mjs';
 import { parseTracklist, planSegments, thumbErrors } from './playlist.mjs';
+import http from 'node:http';
+import { tts, voiceLines, voiceMixFilter, voiceSettings } from './voice.mjs';
+import { humanizeCheck, srcOnlyRule, memoCaptionPrompt } from './ai.mjs';
 import { matItems, splitAnswer, CHANNEL_PROFILES, profileOf, promptFor, parseVtt, transcriptFor, parseScript, parseHook, hookFromTitle, parseLine, parseBanner, bannerFromTitle, bwSpans, buildAss, resolveLook, lookOf, LOOK_CHOICES, lookKeyOf, migrateState, srcCues, translateCues, buildSrcAss, STEP_DEFS, FX_PACKS, fxPackOf, buildFxEvents, fxVideoFilter, parseFxTimes, parseMark, chunkLine, stepLabels, clipMap, LOOK_PACK, SFX_SYNTH } from './steps.mjs';
 // 옛 버전과 비교하는 검사: backup-20261118-banner 폴더가 있는 맥에서만 실행 (없으면 건너뜀)
 let oldBuildAss = null;
@@ -55,7 +58,117 @@ async function waitIdle(timeout = 120000) {
 }
 const step = (e, id) => e.steps.find(s => s.id === id);
 
+// ---------- 목소리 (api 141): 순수 함수 + 가짜 Voicebox ----------
+async function voiceTests() {
+  const sub = { speech: [{ s: 3, e: 4, en: 'nice shot', ko: '' }], ai: [[0.5, 2, '[[언더훅]] 잡고\n넘겨', ''], [2, 3, '끝', '']], mine: [[4, 5, '내 말']] };
+  await check('목소리: 읽을 줄 (종류 고르기 · [[ ]] 와 줄바꿈 정리 · 같은 열쇠 · 화면에 없는 줄 빼기)', () => {
+    const v = voiceSettings(null, { profile: 'p1' }), a = voiceLines(sub, null, v);
+    assert.deepEqual(a.map(l => [l.k, l.kind, l.text]), [['ai-0.5', 'ai', '언더훅 잡고 넘겨'], ['ai-2', 'ai', '끝'], ['my-4', 'my', '내 말']]);
+    assert.deepEqual(voiceLines(sub, null, { ...v, kinds: { ai: false, my: false, sp: true } }).map(l => [l.k, l.lang]), [['sp-3', 'en']]);
+    const b = voiceLines(sub, null, { ...v, seed: 7 }); assert.deepEqual(b.map(l => l.k), a.map(l => l.k)); assert.notEqual(b[0].hash, a[0].hash);
+    assert.deepEqual(voiceLines(sub, { captions: [[0.5, 2, '언더훅 잡고\\n넘겨', '']], mine: [] }, v).map(l => l.k), ['ai-0.5']);
+    assert.equal(v.seed, 1234); assert.equal(v.duck, 0.3); assert.match(v.instruct, /숨소리 없이/);
+  });
+  await check('목소리: 섞기 필터 (입력 번호 · 지연 ms · 줄이기 식 · [ao] 로 끝)', () => {
+    const m = voiceMixFilter([{ f: 'a.wav', s: 0.5, e: 2, dur: 1 }, { f: 'b.wav', s: 3, e: 4 }], 5, 0.25);
+    assert.deepEqual(m.inputs, ['-i', 'a.wav', '-i', 'b.wav']);
+    assert.match(m.chain, /\[vcx\]volume=0\.25:enable='between\(t,0\.5,1\.5\)\+between\(t,3,4\)'/);
+    assert.match(m.chain, /\[5:a\].*adelay=500:all=1\[vc0\]/); assert.match(m.chain, /\[6:a\].*adelay=3000:all=1\[vc1\]/);
+    assert.match(m.chain, /amix=inputs=3:duration=first:normalize=0\[ao\]$/);
+    assert.deepEqual(voiceMixFilter([], 1, 0.3), { inputs: [], chain: '' });
+  });
+  await check('AI 티 빼기 검사 · 근거 규칙', () => {
+    const o = [[1, '[[언더훅]] 3점\\n넘겼어']];
+    assert.equal(humanizeCheck(o, { lines: [[1, '[[언더훅]]으로 3점\\n넘겼지']] }), '');
+    for (const bad of ['', '[[언더훅 3점 넘겼어', '언더훅 5점 넘겼어', '언더훅 3점 '.repeat(6)]) assert.ok(humanizeCheck(o, { lines: [[1, bad]] }), bad);
+    assert.ok(humanizeCheck(o, { lines: [] }));
+    const r = srcOnlyRule('메모', '/x/조사/research.md', [{ ko: '좋아' }]); assert.match(r, /research\.md/); assert.match(r, /좋아/);
+    assert.ok(memoCaptionPrompt('메모', { duration: 5, cuts: [] }, 'ko', '반말', [], r).includes(r));
+  });
+  const out = path.join(tmp, 'vo', 'a.wav'), wav = path.join(tmp, 'vo-src.wav');
+  await run(FFMPEG, ['-y', '-loglevel', 'error', '-f', 'lavfi', '-i', 'sine=d=0.6', wav]);
+  await check('목소리: 잘못된 입력은 쉬운 말로 거절', async () => {
+    await assert.rejects(tts({ engine: 'x', text: 'a', out }), /엔진/);
+    await assert.rejects(tts({ engine: 'say', text: ' ', out, voice: 'Eddy' }), /읽을 글/);
+    await assert.rejects(tts({ engine: 'say', text: 'a', out: 'rel.wav', voice: 'Eddy' }), /저장/);
+    await assert.rejects(tts({ engine: 'edge', text: 'a', out, voice: 'nope' }), /edge-tts 목소리/);
+    await assert.rejects(tts({ engine: 'voicebox', text: 'a', out }), /프로필/);
+  });
+  // 가짜 Voicebox: 첫 확인은 화면(html 200), 두 번째부터 진짜 소리. 'old' 모드는 /generate 가 없어요
+  const seen = { polls: {}, bodies: [] }; let mode = 'new', n = 0;
+  const vb = http.createServer((req, res) => { let raw = ''; req.on('data', d => { raw += d; }); req.on('end', () => {
+    const send = (code, type, body) => { res.writeHead(code, { 'content-type': type }); res.end(body); };
+    if (req.url === '/profiles') return send(200, 'application/json', JSON.stringify([{ id: 'p1', name: '내목소리', language: 'ko' }]));
+    if (req.url === '/generate' && mode === 'new') { seen.bodies.push(JSON.parse(raw)); return send(200, 'application/json', JSON.stringify({ id: 'g' + (++n), status: 'generating' })); }
+    if (req.url === '/v1/audio/speech') { seen.speech = JSON.parse(raw); return send(200, 'audio/wav', fs.readFileSync(wav)); }
+    const m = /^\/audio\/(g\d+)$/.exec(req.url);
+    if (m) { seen.polls[m[1]] = (seen.polls[m[1]] || 0) + 1; return seen.polls[m[1]] < 2 ? send(200, 'text/html', '<!doctype html><p>app</p>') : send(200, 'audio/wav', fs.readFileSync(wav)); }
+    send(404, 'text/plain', 'no'); }); });
+  await new Promise(r => vb.listen(0, '127.0.0.1', r));
+  const url = `http://127.0.0.1:${vb.address().port}`, keep = { url: process.env.FIELDNOTE_VOICEBOX_URL, data: env.FIELDNOTE_RUNNER_DATA, home: env.FIELDNOTE_RUNNER_HOME };
+  process.env.FIELDNOTE_VOICEBOX_URL = url;
+  try {
+    await check('목소리: 가짜 Voicebox 로 WAV 만들기 (html 답은 기다려요) · 옛 주소로 대신', async () => {
+      const r = await tts({ engine: 'voicebox', text: '안녕', out, profile: 'p1', seed: 1234, instruct: '또박', lang: 'ko' });
+      assert.ok(r.dur > 0.3); assert.equal((await probe(out)).hasAudio, true); assert.equal(seen.polls.g1, 2);
+      assert.deepEqual(seen.bodies[0], { text: '안녕', profile_id: 'p1', language: 'ko', seed: 1234, instruct: '또박' });
+      await assert.rejects(tts({ engine: 'voicebox', text: '안녕', out, profile: 'none' }), /프로필이 없어요/);
+      mode = 'old'; assert.ok((await tts({ engine: 'voicebox', text: '안녕', out, profile: 'p1' })).dur > 0.3); assert.equal(seen.speech.voice, '내목소리'); mode = 'new';
+      process.env.FIELDNOTE_VOICEBOX_URL = 'http://127.0.0.1:1'; await assert.rejects(tts({ engine: 'voicebox', text: '안녕', out, profile: 'p1' }), /꺼져 있어요/); process.env.FIELDNOTE_VOICEBOX_URL = url;
+    });
+    // 실행기 통째로: 만들기 → 영상에 넣기 → 빼기 (Claude 없이), 롱폼 목소리
+    const data = path.join(tmp, 'vo-data'), home = path.join(tmp, 'vo-home'), dir = path.join(data, 'voice-ep'), lf = path.join(home, '롱폼', 'lf1');
+    fs.mkdirSync(path.join(dir, '편집'), { recursive: true }); fs.mkdirSync(path.join(lf, '목소리'), { recursive: true });
+    const put = (f, o) => fs.writeFileSync(path.join(dir, f), JSON.stringify(o)), src = path.join(dir, 'src.mp4');
+    await run(FFMPEG, ['-y', '-loglevel', 'error', '-f', 'lavfi', '-i', 'testsrc=s=1080x1920:r=30:d=4', '-f', 'lavfi', '-i', 'sine=f=300:d=4', '-shortest', '-c:v', 'libx264', '-preset', 'ultrafast', '-c:a', 'aac', src]);
+    fs.copyFileSync(src, path.join(dir, '편집/AI1차컷.mp4'));
+    put('state.json', { ep: 'voice-ep', title: '목소리 시험', channel: 'yt-wrestling', format: 'shorts', sources: [{ url: src, ranges: [] }], steps: { aisubs: { status: 'done' } } });
+    put('소스.json', [{ url: src, local: true, title: 't', channel: 'c', sdrChecked: true }]);
+    put('편집/AI컷.json', { duration: 4, window: [0, 4], cuts: [{ a: 0, b: 4, out: [0, 4] }] });
+    put('편집/AI완성.json', { frame: { l1: '위', l2: '아래' }, capStyle: 'mat', fx: [], captions: [[0.5, 2, '안녕 [[테스트]]', '']], mine: [] });
+    put('편집/AI자막.json', { speech: [], ai: [[0.5, 2, '안녕 [[테스트]]', '']], mine: [], humanized: [{ s: 0.5, before: '가', after: '나' }] });
+    fs.writeFileSync(path.join(lf, 'job.json'), JSON.stringify({ created: 1, topic: '시험', voice: 'Eddy', rate: 205, style: 'classic', scenes: [{ id: 's1', part: 'hook', say: '안녕하세요', show: 'card', card: { kind: 'title', title: 't' }, clip: {} }], sources: [], done: {}, thumb: {}, tags: [], titles: [] }));
+    Object.assign(env, { FIELDNOTE_RUNNER_DATA: data, FIELDNOTE_RUNNER_HOME: home, FIELDNOTE_VOICEBOX_URL: url });
+    await start();
+    const until = async f => { for (let i = 0; i < 300; i++) { const x = await f(); if (x) return x; await new Promise(r => setTimeout(r, 300)); } throw new Error('시간 초과'); };
+    const vo = async () => (await J('/vo/ep?ep=voice-ep')).d;
+    await check('목소리 /vo: 상태 → 만들기 → 영상에 넣기 → 빼기', async () => {
+      const s = (await J('/vo/status')).d; assert.equal(s.voicebox.ok, true); assert.equal(s.voicebox.profiles[0].id, 'p1');
+      let d = await vo(); assert.equal(d.lines.length, 1); assert.equal(d.lines[0].ok, false); assert.equal(d.humanized.length, 1);
+      assert.equal((await J('/vo/apply', { ep: 'voice-ep', on: true })).r.status, 409);
+      assert.equal((await J('/vo/make', { ep: 'voice-ep' })).r.status, 400, '프로필 없이');
+      assert.equal((await J('/vo/make', { ep: 'voice-ep', profile: 'p1' })).d.total, 1);
+      d = await until(async () => { const x = await vo(); return !x.job.running && x; });
+      assert.equal(d.job.error, ''); assert.equal(d.lines[0].ok, true); assert.ok(fs.existsSync(path.join(dir, d.lines[0].f)));
+      const first = d.lines[0].f;
+      await J('/vo/make', { ep: 'voice-ep', only: [d.lines[0].k], reseed: true });
+      d = await until(async () => { const x = await vo(); return !x.job.running && x; });
+      assert.notEqual(d.lines[0].f, first); assert.notEqual(d.lines[0].seed, 1234); assert.equal(d.lines[0].ok, true);
+      for (const on of [true, false]) {
+        const a = await J('/vo/apply', { ep: 'voice-ep', on }); assert.equal(a.r.status, 200, JSON.stringify(a.d));
+        await until(async () => !(await J('/status')).d.episodes[0].running);
+        const e = (await J('/status')).d.episodes[0], log = fs.readFileSync(path.join(dir, '로그/aisubs.log'), 'utf8');
+        assert.equal(e.steps.find(x => x.id === 'aisubs').status, 'done', log);
+        assert.match(log, on ? /목소리 1줄 \(원래 소리 30%/ : /목소리를 빼고/); assert.equal((await vo()).on, on);
+        assert.equal((await probe(path.join(dir, '편집/AI완성.mp4'))).hasAudio, true);
+      }
+    });
+    await check('롱폼 목소리: Voicebox 엔진으로 장면 읽기', async () => {
+      const r = await J('/lf/lf1/run', { step: 'voice' , engine: 'voicebox', vbProfile: 'p1', seed: 5 }); assert.equal(r.r.status, 200, JSON.stringify(r.d));
+      const d = await until(async () => { const x = (await J('/lf/lf1')).d; return x.run?.status !== 'running' && x; });
+      assert.equal(d.run.status, 'done', d.run.msg); assert.match(d.scenes[0].vf, /\.wav$/); assert.equal(seen.bodies.at(-1).seed, 5);
+    });
+    await stop();
+  } finally {
+    Object.assign(env, { FIELDNOTE_RUNNER_DATA: keep.data, FIELDNOTE_RUNNER_HOME: keep.home }); delete env.FIELDNOTE_VOICEBOX_URL;
+    if (keep.url === undefined) delete process.env.FIELDNOTE_VOICEBOX_URL; else process.env.FIELDNOTE_VOICEBOX_URL = keep.url;
+    vb.close(); vb.closeAllConnections();
+  }
+}
+
+
 try {
+  await voiceTests();
   await start();
 
   // ---- 채널별 설정 (네트워크·ffmpeg 필요 없음) ----
@@ -223,7 +336,7 @@ try {
     const P = { width: 1080, height: 1920, total: 10, look: resolveLook(CHANNEL_PROFILES['yt-mat'].look), banner: { small: '위 줄', big: '아랫줄 ㄷㄷ' }, credit: 'UWW',
       clips: [{ start: 0, duration: 4 }, { start: 4, duration: 6, speed: 0.5 }], lines: [{ start: 0, end: 5, text: '첫 자막', ko: '첫 *자막*', tag: { main: '로페스', sub: '리우' } }, { start: 5, end: 10, text: '둘째', ko: '둘째', stamp: { main: 'FALL', sub: '폴승' } }] };
     const fx = buildAss(P, 'fx'), ln = buildAss(P, 'lines');
-    { const src = fs.readFileSync(new URL('./ai.mjs', import.meta.url), 'utf8'); const cr = src.match(/'Credit', [^;]*영상:/g) || []; assert.ok(cr.length >= 5); for (const c of cr) assert.doesNotMatch(c.replace(/pos\(\d+,18[5-9]\d\)/g, ''), /pos\(/, '출처 줄은 모든 스타일에서 맨 아래(y≥1850): ' + c); }
+    { const src = fs.readFileSync(new URL('./ai.mjs', import.meta.url), 'utf8'); const cr = src.match(/'Credit', [^;]*(?:영상|\$\{cred\}):/g) || []; assert.ok(cr.length >= 5); for (const c of cr) assert.doesNotMatch(c.replace(/pos\(\d+,18[5-9]\d\)/g, ''), /pos\(/, '출처 줄은 모든 스타일에서 맨 아래(y≥1850): ' + c); }
     assert.match(fx, /위 줄/); assert.match(fx, /아랫줄 ㄷㄷ/); assert.match(fx, /\\an2\\pos\(\d+,1890\)\}[^\n]*영상: /);   // 출처는 항상 맨 아래 assert.match(fx, /SLOW 0\.5x/); assert.match(fx, /만두귀/); assert.doesNotMatch(fx, /첫 /);   // 워터마크 = 채널 이름 (MAT STORY → 만두귀 김대리)
     assert.match(ln, /Cap,,0,0,0,,.*첫 /); assert.match(ln, /Tag,,.*로페스/); assert.match(ln, /Stamp,,.*FALL/); assert.doesNotMatch(ln, /SLOW/);
     assert.match(promptFor({ s: { title: 'T', note: '', format: 'shorts', channel: 'yt-wrestling', look: 'yt-mat' } }, [{ title: 'T', channel: 'C' }], [{ duration: 30 }], 30), /> 배너[\s\S]*\[태그\][\s\S]*\[점수\]/);

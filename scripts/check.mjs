@@ -41,7 +41,7 @@ ok(`${refs.length}개 파일`);
 const HAS_RUNNER = fs.existsSync(path.join(ROOT, 'runner/설치·업데이트.command')) && fs.existsSync(path.join(ROOT, 'runner/server.mjs'));
 if (!HAS_RUNNER) { console.log('3·4) 실행기 파일이 없는 곳이라 건너뛰어요 (Vercel 배포)'); finish(); }
 console.log('3) 실행기 파일 목록');
-const runnerFiles = fs.readdirSync(path.join(ROOT, 'runner')).filter(f => /\.(mjs|command)$/.test(f) && f !== 'test.mjs' && f !== '설치·업데이트.command');
+const runnerFiles = fs.readdirSync(path.join(ROOT, 'runner')).filter(f => /\.(mjs|command)$/.test(f) && f !== 'test.mjs' && !f.endsWith('.test.mjs') && f !== '설치·업데이트.command');
 const inst = /^FILES=\((.*)\)$/m.exec(read('runner/설치·업데이트.command'));
 const instFiles = inst ? [...inst[1].matchAll(/"([^"]+)"|(\S+)/g)].map(m => m[1] || m[2]) : [];
 const upd = /const FILES = \[([^\]]+)\]/.exec(read('runner/server.mjs'));

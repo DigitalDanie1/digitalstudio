@@ -98,11 +98,28 @@
       ${J.research ? `<p class="small"><a class="pl-link" href="${esc(fileUrl('조사/research.md'))}" target="_blank" rel="noopener">조사 파일 research.md ↗</a></p>` : ''}
       <div class="actions"><button type="button" class="btn" data-ylf-run="script" ${dis()} data-ylf-confirm="대본을 처음부터 다시 쓸까요? 지금 고친 내용은 사라져요.">대본 다시 만들기</button></div>`, `${has}장면`);
   }
+  // 목소리 엔진 (실행기 api 141): 맥 기본 / Voicebox 내 목소리 / edge-tts
+  let VO = null, voAt = 0;
+  async function loadVo() { if (voAt && Date.now() - voAt < 15000) return; voAt = Date.now(); try { VO = await api('/vo/status'); rerender(); } catch {} }
+  function voiceFields() {
+    const sel = (f, list, cur, label) => `<label>${label}<select class="pl-input" data-ylf-f="${f}">${list.map(([v, l]) => `<option value="${esc(v)}" ${v === cur ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></label>`;
+    const say = sel('voice', (J.voices || []).map(v => [v, v]), J.voice, '목소리');
+    if (!(runnerApi >= 141)) return say + '<p class="ylf-note">내 목소리(Voicebox)·edge-tts: 맥 실행기 업데이트 필요</p>';
+    loadVo();
+    const en = J.engine || 'say', vb = VO?.voicebox, eng = sel('engine', [['say', '맥 기본'], ['voicebox', 'Voicebox 내 목소리'], ['edge', 'edge-tts']], en, '목소리 엔진');
+    if (en === 'say') return eng + say;
+    if (en === 'edge') return eng + sel('edgeVoice', (VO?.edge.voices || [J.edgeVoice]).map(v => [v, v]), J.edgeVoice, `edge-tts 목소리${VO && !VO.edge.ok ? ' (이 맥에 edge-tts 없음)' : ''}`);
+    const profs = [['', '고르기'], ...(vb?.profiles || []).map(p => [p.id, p.name])];
+    if (J.vbProfile && !profs.some(p => p[0] === J.vbProfile)) profs.push([J.vbProfile, J.vbName || J.vbProfile]);
+    return eng + sel('vbProfile', profs, J.vbProfile, `프로필${vb && !vb.ok ? ' (Voicebox 꺼짐, 앱을 켜 주세요)' : ''}`)
+      + `<label>시드 <span class="small">(고정하면 톤이 일정해요)</span><input class="pl-input" type="number" min="0" data-ylf-f="seed" value="${esc(J.seed)}"></label><label style="grid-column:1/-1">말투 지시<input class="pl-input" maxlength="200" data-ylf-f="instruct" value="${esc(J.instruct)}"></label>`;
+  }
   function s3() {
-    const ok = J.scenes.length && J.voiced === J.scenes.length;
-    return step(3, '목소리 (임시)', ok, `<p class="ylf-note">맥 음성으로 장면마다 읽어서 길이를 맞춰요. 고친 장면만 다시 읽어요. 내 목소리 녹음은 다음 버전에서 붙여요.</p>
-      <div class="ylf-grid" style="margin-top:8px"><label>목소리<select class="pl-input" data-ylf-f="voice">${(J.voices || []).map(v => `<option ${v === J.voice ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
-      <label>말 빠르기 <span class="small">(${J.rate})</span><input type="range" min="170" max="235" step="5" value="${J.rate}" data-ylf-f="rate"></label></div>
+    const ok = J.scenes.length && J.voiced === J.scenes.length, en = J.engine || 'say';
+    return step(3, '목소리 (임시)', ok, `<p class="ylf-note">장면마다 읽어서 길이를 맞춰요. 고친 장면만 다시 읽어요. 설정을 바꾸면 아래 버튼을 다시 눌러 주세요.</p>
+      <div class="ylf-grid" style="margin-top:8px">${voiceFields()}
+      ${en === 'voicebox' ? '' : `<label>말 빠르기 <span class="small">(${J.rate})</span><input type="range" min="170" max="235" step="5" value="${J.rate}" data-ylf-f="rate"></label>`}</div>
+      <p style="margin:8px 0 0"><label class="small" style="display:flex;flex-direction:row;align-items:center;gap:8px"><input type="checkbox" style="width:auto" data-ylf-f="noVoice" ${J.noVoice === false ? 'checked' : ''}> 완성 영상에 이 목소리 넣기 (끄면 소리 없이 만들어서 캡컷에서 직접 녹음해요)</label></p>
       <div class="actions"><button type="button" class="btn primary" data-ylf-run="voice" ${dis(!J.scenes.length)}>${ok ? '목소리 다시 맞추기' : '임시 목소리 만들기'}</button><span class="small">${J.voiced || 0}/${J.scenes.length} 장면 · 전체 ${mmss(J.total || 0)}</span></div>`, ok ? mmss(J.total) : '', !J.scenes.length);
   }
   function s4() {
@@ -165,7 +182,8 @@
     if (el.matches('[data-ylf-pick]')) { if (el.value) { mem().jobId = el.value; persist(); J = null; rerender(); } return; }
     if (!J) return;
     if (el.dataset.ylfTitle != null) { await save({ title: el.dataset.ylfTitle }); rerender(); return; }
-    if (el.dataset.ylfF) { await save({ [el.dataset.ylfF]: el.dataset.ylfF === 'rate' ? +el.value : el.value.trim() }); rerender(); return; }
+    if (el.dataset.ylfF === 'noVoice') { await save({ noVoice: !el.checked }); rerender(); return; }
+    if (el.dataset.ylfF) { await save({ [el.dataset.ylfF]: el.dataset.ylfF === 'rate' ? +el.value : el.value.trim(), ...(el.dataset.ylfF === 'vbProfile' ? { vbName: el.value ? el.options[el.selectedIndex].text : '' } : {}) }); rerender(); return; }
     if (el.dataset.ylfTh) { await save({ thumb: { ...J.thumb, [el.dataset.ylfTh]: el.value.trim() } }); rerender(); return; }
     if (el.dataset.ylfS != null) {
       const s = J.scenes[+el.dataset.ylfS]; if (!s) return; const k = el.dataset.k;

@@ -10,6 +10,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import crypto from 'node:crypto';
 import { HOME, FFMPEG, YTDLP, FONT_DIR, FONT_NAME, StepError, StopError, run, ff, probe, lastLines, exists, parseVtt, rangeSecs } from './util.mjs';
+import { voiceLines, voiceMixFilter } from './voice.mjs';
 
 export function captionFontDir(E) {
   if (E.s.channel === 'yt-asia') {
@@ -214,10 +215,17 @@ export const AI_OUT = { aidraft: ['편집/AI가안.json'], aicut: ['편집/AI컷
 
 // 맥의 Claude Code 스킬(~/.claude/skills). 단계마다 해당 스킬 규칙을 먼저 읽고 따르게 해요. 없으면 건너뛰어요.
 const SKILL_DIR = path.join(HOME, '.claude/skills');
+// 플러그인으로 깐 스킬: ~/.claude/plugins/cache/<마켓>/<플러그인>/<버전>/skills/<이름>/SKILL.md (또는 marketplaces/<마켓>/skills/<이름>)
+const PLUGIN_DIR = path.join(HOME, '.claude/plugins');
+const pluginSkill = n => {
+  const ls = d => { try { return fs.readdirSync(d).sort().reverse().map(x => path.join(d, x)); } catch { return []; } };
+  return [...ls(path.join(PLUGIN_DIR, 'cache')).flatMap(ls).flatMap(ls), ...ls(path.join(PLUGIN_DIR, 'marketplaces'))].map(d => path.join(d, 'skills', n, 'SKILL.md')).find(exists) || '';
+};
+const skillFile = n => { const f = path.join(SKILL_DIR, n, 'SKILL.md'); return exists(f) ? f : pluginSkill(n); };
 const skills = (ctx, names) => {
-  const have = names.filter(n => exists(path.join(SKILL_DIR, n, 'SKILL.md')));
+  const have = names.filter(skillFile);
   if (have.length < names.length) ctx.log('  없는 스킬은 건너뛰어요: ' + names.filter(n => !have.includes(n)).join(', '));
-  return have.length ? `먼저 Read 도구로 아래 스킬 규칙을 읽고, 이 일에 맞는 규칙을 그대로 따라라 (스킬이 말하는 파일 저장 위치는 무시하고, 아래 지시한 형식으로만 답해라):\n${have.map(n => '- ' + path.join(SKILL_DIR, n, 'SKILL.md')).join('\n')}\n\n` : '';
+  return have.length ? `먼저 Read 도구로 아래 스킬 규칙을 읽고, 이 일에 맞는 규칙을 그대로 따라라 (스킬이 말하는 파일 저장 위치는 무시하고, 아래 지시한 형식으로만 답해라):\n${have.map(n => '- ' + skillFile(n)).join('\n')}\n\n` : '';
 };
 const readJson = f => JSON.parse(fs.readFileSync(f, 'utf8'));
 const writeJson = (f, o) => { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, JSON.stringify(o, null, 1)); };
@@ -1797,7 +1805,7 @@ export function parseMine(text) {
 // 위 고정 제목: 작업판에서 적은 두 줄이 있으면 그걸로 (비우면 스타일 단계에서 AI 가 쓴 그대로)
 const topOf = (base, o) => ({ ...(base.frame || {}), ...(o.top1 ? { l1: o.top1 } : {}), ...(o.top2 ? { l2: o.top2 } : {}) });
 // 메모가 있는 해설은 기술 분석과 별도의 대본으로 작성한다.
-export function memoCaptionPrompt(memo, plan, lang, tone, speech = []) {
+export function memoCaptionPrompt(memo, plan, lang, tone, speech = [], rule = '') {
   return `이번 할 일: 시청자에게 전달할 핵심 메모를 짧고 이어지는 영상 자막으로 다시 쓴다.
 핵심 메모(JSON 문자열, 자료와 작가의 의도): ${JSON.stringify(memo)}
 - 메모에서 시청자가 기억해야 할 메시지와 구체적 근거를 먼저 파악해라. 작성 방향은 반영하되 지시 문구를 자막으로 읽지 마라. 링크를 열거나 도구를 쓰지 않는다.
@@ -1807,7 +1815,7 @@ export function memoCaptionPrompt(memo, plan, lang, tone, speech = []) {
 ${speech.length ? '영상 속 말은 별도 자막으로 빈 구간에만 표시된다. 필요하면 해당 시각을 비워도 된다: '+JSON.stringify(speech.map(x=>[x.s,x.e])) : ''}
 - 말투: ${tone}. 한국어는 한 줄 16자, 영어는 32자 이내, 언어당 최대 두 줄. 줄바꿈은 JSON의 \\n 사용. 중요 단어만 [[강조]] 가능.
 - 각 자막은 [시작초,끝초,${lang === 'en' ? '"영어"' : lang === 'both' ? '"한국어","같은 뜻의 영어"' : '"한국어"'}].
-- 근거 확인용 sources 배열에 [자막번호(1부터), "메모에 실제로 있는 연속된 원문 구절", "그 사실에 대응하는 실제 자막 속 연속된 핵심 표현"]을 넣는다. 자막 절반 이상에 근거를 달고, 원문과 자막에서 각각 정확히 복사한다. 번역 가능. 근거 표시는 자막에 넣지 않는다.
+- 근거 확인용 sources 배열에 [자막번호(1부터), "메모에 실제로 있는 연속된 원문 구절", "그 사실에 대응하는 실제 자막 속 연속된 핵심 표현"]을 넣는다. 자막 절반 이상에 근거를 달고, 원문과 자막에서 각각 정확히 복사한다. 번역 가능. 근거 표시는 자막에 넣지 않는다.${rule}
 JSON 하나만 답해라: {"captions":[...],"sources":[...]}`;
 }
 export function checkMemoCaptions(memo, captions, sources, duration) {
@@ -1826,7 +1834,61 @@ export function checkMemoCaptions(memo, captions, sources, duration) {
   return covered.size * 2 >= captions.length ? '' : '핵심 메모를 바탕으로 자막을 다시 쓰고 절반 이상에 정확한 원문과 자막 표현을 sources로 연결해 주세요.';
 }
 
+// 근거에 있는 것만 쓰기 (api 141, 작업판 '근거에 있는 것만 쓰기' · 기본 켬)
+export function srcOnlyRule(memo, research, speech = []) {
+  const said = speech.map(x => String(x.ko || x.en || '').replace(/\n|\\n/g, ' ').trim()).filter(Boolean).join(' / ').slice(0, 3000);
+  return `\n- ★ 근거에 있는 것만 쓰기 (다른 규칙보다 우선): 이름·숫자·대회·날짜·기록·결과 같은 사실은 아래 근거에서만 가져온다. 근거: ${[memo ? '핵심 메모' : '', research ? `조사 파일 ${research} (Read 로 열어 확인, A·B 등급만)` : '', said ? `영상 속 말 [${said}]` : ''].filter(Boolean).join(' · ') || '없음'}. 근거에 없으면 화면에 보이는 것만 묘사한다. 지어내지 않는다.`;
+}
+// 휴먼라이즈 코리안: 고친 줄 검사. orig = [[번호, 원래 줄]]
+export function humanizeCheck(orig, x) {
+  const rows = x?.lines;
+  if (!Array.isArray(rows) || rows.length !== orig.length) return `lines 는 ${orig.length}개여야 해요.`;
+  const got = new Map(rows.map(r => [+r?.[0], String(r?.[1] ?? '')])), split = t => t.split(/\n|\\n/);
+  const len = l => l.replace(/\[\[|\]\]/g, '').length, nums = t => (t.replace(/\\n/g, ' ').match(/\d+/g) || []).sort().join();
+  for (const [i, before] of orig) {
+    const after = got.get(i);
+    if (after === undefined) return `${i}번 줄이 빠졌어요.`;
+    if (!after.replace(/\[\[|\]\]|\\n|\s/g, '')) return `${i}번 줄이 비었어요.`;
+    const lim = Math.max(18, ...split(before).map(len));
+    if (split(after).length > Math.max(2, split(before).length) || split(after).some(l => len(l) > lim)) return `${i}번 줄이 너무 길어요 (한 줄 ${lim}자, 두 줄까지).`;
+    if ((after.match(/\[\[/g) || []).length !== (after.match(/\]\]/g) || []).length) return `${i}번 줄의 [[ ]] 짝이 안 맞아요.`;
+    if (nums(after) !== nums(before)) return `${i}번 줄의 숫자가 바뀌었어요.`;
+  }
+  return '';
+}
+// AI 가 쓴 한국어 자막만 사람 말투로 (영상 속 말·영어는 손대지 않아요). ai 를 고치고 바뀐 줄 [{s, before, after}] 를 돌려줘요. 실패하면 원래대로
+async function humanizeCaps(E, ctx, ai, tone) {
+  const orig = ai.map((q, i) => [i + 1, String(q[2])]).filter(([, t]) => /[가-힣]/.test(t));
+  if (!orig.length) return [];
+  let j;
+  try {
+    j = await askClaude(E, ctx, `${skills(ctx, ['humanize-korean'])}이번 할 일: 휴먼라이즈 코리안 (AI 티 빼기). 아래 영상 자막을 한국인이 직접 쓴 말처럼 말투만 다듬는다.
+- 뜻·사실·숫자·이름은 바꾸지 않는다. 새 정보를 넣거나 빼지 않는다.
+- 번역투(~를 통해 / ~에 대해 / ~에 있어서 / ~에 의해 / ~되어진다)를 고친다.
+- AI 관용구(결론적으로 / 시사하는 바가 크다 / 주목할 만하다 / 혁신적인)를 뺀다.
+- 기계적인 나열, 같은 어미 반복을 깬다. 과한 수식을 줄인다.
+- 필요한 곳만 고친다 (30% 넘게 바꾸지 않는다). 괜찮은 줄은 그대로 둔다.
+- [[강조]] 표시와 줄바꿈(\\n)은 지킨다. 한 줄 18자 이내. 원래 말투를 지킨다 (반말 구어체면 반말 구어체).${tone ? ` 채널 말투: ${tone}` : ''}
+번호와 자막: ${JSON.stringify(orig)}
+JSON 하나만 답해라 (모든 번호를 빠짐없이): {"lines":[[번호,"고친 문장"]]}`, x => humanizeCheck(orig, x));
+  } catch (e) { if (e instanceof StopError) throw e; ctx.log('AI 티 빼기는 건너뛰고 원래 자막을 써요: ' + e.message); return []; }
+  const got = new Map(j.lines.map(r => [+r[0], String(r[1])])), changed = [];
+  for (const [i, before] of orig) { const after = got.get(i); if (after !== before) { changed.push({ s: ai[i - 1][0], before, after }); ai[i - 1][2] = after; } }
+  ctx.log(`AI 티 빼기: ${changed.length}줄 고침`);
+  return changed;
+}
+
 async function aisubs(E, ctx) {
+  if (E.s.voiceOnly) {   // 목소리 넣기/빼기 (api 141): 만들어 둔 자막 그대로 Claude 없이 다시 그려요
+    E.s.voiceOnly = false;
+    const prog = progOf(E, 'aisubs', [['render', E.s.voice?.on ? '목소리 넣어 다시 그리기' : '목소리 빼고 다시 그리기'], ['done', '끝']]);
+    const st = styleOf(E), plan = readJson(E.p('편집/AI컷.json')), j = readJson(E.p('편집/AI완성.json'));
+    let n = 0; try { n = voiceLines(readJson(E.p('편집/AI자막.json')), j, E.s.voice).length; } catch {}
+    ctx.log(E.s.voice?.on ? `목소리 ${n}줄 넣어 다시 그려요 (Claude 없이)` : '목소리를 빼고 다시 그려요');
+    await render(E, liveCtx(ctx, E, 'aisubs', '다시 그리는 중', plan.duration, prog), st, plan, j, '편집/AI완성.mp4');
+    prog({ live: null, stage: 'done' });
+    return;
+  }
   const st = styleOf(E), info = source(E), plan = readJson(E.p('편집/AI컷.json'));
   let base; try { base = readJson(E.p(exists(E.p('편집/AI스타일.json')) ? '편집/AI스타일.json' : '편집/AI완성.json')); } catch { throw new StepError('스타일 입히기를 먼저 해 주세요.'); }
   await autoSubCleanIfNeeded(E, ctx, st, plan);
@@ -1869,7 +1931,8 @@ async function aisubs(E, ctx) {
     const caps = [...speech.map(x => [x.s, x.e, x.ko || x.en, x.ko && x.en ? x.en : '', capMeta(x)]), ...ai.map(q => [q[0], q[1], q[2], q[3] || '', q[4] || null])].sort((a, b) => a[0] - b[0]);
     const j = { frame: topOf(base, o), capStyle: CAP_STYLES[o.capStyle] ? o.capStyle : 'mat', capFont: CAP_FONTS[o.capFont] ? o.capFont : '', fx: base.fx, credits: base.credits, captions: caps, mine };
     if (base.ranks) j.ranks = base.ranks; if (base.topFont) j.topFont = base.topFont; if (base.note) j.note = base.note; if (base.player) j.player = base.player; if (base.moves) j.moves = base.moves;
-    writeJson(E.p('편집/AI자막.json'), { opt: { en: o.en, ko: o.ko, ai: o.ai }, speech, ai, mine, edited: true, pre: true });
+    let humanized = []; try { humanized = readJson(E.p('편집/AI자막.json')).humanized || []; } catch {}
+    writeJson(E.p('편집/AI자막.json'), { opt: { en: o.en, ko: o.ko, ai: o.ai }, speech, ai, mine, edited: true, pre: true, humanized });
     if (E.s.steps.aibrand) E.s.steps.aibrand = { status: 'todo' };
     writeJson(E.p('편집/AI완성.json'), j);
     ctx.log(`내가 고친 자막으로 그려요: 원문 ${speech.length}줄 · 해설/후크 ${ai.length}줄 · 내 자막 ${mine.length}줄`);
@@ -1917,14 +1980,16 @@ JSON 하나만 답해라: {${need.map(k => `"${k}":[[1,"..."],[2,"..."]]`).join(
   let speech = segs.map(g => ({ s: g.s, e: g.e, en: o.en ? tr.en.get(g.id) || (L === 'en' ? g.t : '') : '', ko: o.ko ? tr.ko.get(g.id) || (L === 'ko' ? g.t : '') : '' }));
   if (segs.length) prog({ info: [['받아 적은 말', segs.length + '줄'], ['자막 언어', need.join('·')]], rows: { head: ['시각', '원문', '자막'], rows: segs.map((g, i) => [`${g.s}-${g.e}`, g.t, [speech[i].ko, speech[i].en].filter(Boolean).join(' / ')]) } });
   // 2) Claude 해설·후크 자막: 말 자막이 없는 곳에만 (인트로·아웃트로 컷 안에서는 말 자막보다 앞서요)
-  let ai = [];
+  let ai = [], humanized = [];
   if (o.ai) {
     const hookCuts = plan.cuts.filter(c => c.role === 'intro' || c.role === 'outro').map(c => c.out), joins = joinsOf(plan);
     const inHook = (a, b) => hookCuts.some(([x, y]) => a < y && b > x);
     const fixed = memo ? [] : speech.filter(x => !inHook(x.s, x.e));
     prog({ stage: 'ai' });
     ctx.log(memo ? '핵심 메모를 대본으로 삼아 정보와 메시지를 순서대로 전달해요.' : `${engineName(ctx)}가 해설·후크 자막을 써요 (shorts-blueprint 자막 규칙${fixed.length ? ', 말 자막 ' + fixed.length + '줄은 비워 둔 자리' : ''})…`);
-    const j = await askClaude(E, ctx, memo ? shortBrief(E.s)+memoCaptionPrompt(memo, plan, aiLang, st.tone, speech) : `${shortBrief(E.s)}${skills(ctx, ['shorts-blueprint'])}${common(E, st, info, plan, segs.length > 0)}
+    const research = exists(E.p('조사/research.md')) ? E.p('조사/research.md') : '';
+    const srcRule = o.srcOnly !== false ? srcOnlyRule(memo, research, speech) : '';   // 영상 속 말은 줄이 빠지기 전 전체
+    const j = await askClaude(E, ctx, memo ? shortBrief(E.s)+memoCaptionPrompt(memo, plan, aiLang, st.tone, speech, srcRule) : `${shortBrief(E.s)}${skills(ctx, ['shorts-blueprint'])}${common(E, st, info, plan, segs.length > 0)}
 이미 정한 위 제목·라벨·팝업: ${JSON.stringify({ frame: base.frame, fx: base.fx })}
 ${st.check}
 이번 할 일: 기술 설명 자막 (해설 + 후크). 인트로와 아웃트로가 제일 중요하다. 둘 다 후크다.
@@ -1936,7 +2001,7 @@ ${st.kind === 'sport' ? `- 해결책보다 실수 먼저: 슬로우 단계(①�
 - 기술 이름은 일상 비유로: 기술 이름(언더훅·수플렉스·더블렉 등)이 처음 나오는 자막 또는 바로 다음 자막에 누구나 아는 말로 한 번 풀어 준다 ("언더훅 = 겨드랑이에 팔 끼워 문 잠그기"). 비유는 동작 모양만 설명하고 새 사실을 만들지 않는다.
 - 중간 떡밥: 영상 가운데쯤(${r1(d * 0.35)}~${r1(d * 0.65)}초)에 다음 장면을 궁금하게 만드는 한 줄 ("근데 진짜는 다음 동작이야.", "여기서 끝난 줄 알았지?"). 답은 바로 다음 컷에서 보여 준다.
 - 군더더기 삭제: 같은 내용을 두 번 쓰지 마라 (앞 자막을 다른 말로 되풀이하는 것도 금지). 자막마다 새 정보 하나.
-` : ''}- 숫자·결과는 정확히 (경기 시간, 점수). 모르는 건 쓰지 않는다.
+` : ''}- 숫자·결과는 정확히 (경기 시간, 점수). 모르는 건 쓰지 않는다.${srcRule}
 - 강조할 핵심 단어 하나만 [[단어]] (노란색이 된다).
 - 인트로(intro 컷 ${JSON.stringify(hookCuts[0] || [0, 2])}): 0초에 바로 시작. 결과/숫자/반전을 먼저 던진다. 인사, 설명, "오늘은" 금지.
 - 아웃트로(outro 컷): 영상 끝(${d}초)까지. 다시 보게 만드는 한 줄 또는 댓글을 부르는 질문.
@@ -1960,6 +2025,7 @@ JSON 하나만 답해라: {"captions":[[시작,끝,"${aiLang === 'en' ? '영어'
         if (joins.length && miss.length > joins.length / 2) return `컷이 이어지는 자리에 내레이션 자막이 비어 있어요: ${miss.map(x => x.t + '초').join(', ')}`;
         return ''; });
     ai = j.captions.map(q => [+q[0], +q[1], String(q[2]), aiLang === 'both' ? String(q[3] || '') : '']);
+    if (o.humanize !== false && aiLang !== 'en') humanized = await humanizeCaps(E, ctx, ai, st.tone);
     speech = speech.filter(x => !ai.some(q => x.s < q[1] - (memo ? 0 : 0.05) && x.e > q[0] + (memo ? 0 : 0.05)));   // 후크가 이기는 자리의 말 자막은 빼요
   }
   // 3) 하나로: [시작, 끝, 큰 글(한국어 또는 영어), 작은 영어 줄]
@@ -1967,7 +2033,7 @@ JSON 하나만 답해라: {"captions":[[시작,끝,"${aiLang === 'en' ? '영어'
   for (const [k, c] of caps.entries()) { const nx = caps[k + 1]; if (c[1] - c[0] < 1.2) c[1] = r1(Math.min(c[0] + 1.2, nx ? nx[0] : c[0] + 1.2)); }
   const j = { frame: topOf(base, o), capStyle: CAP_STYLES[o.capStyle] ? o.capStyle : 'mat', capFont: CAP_FONTS[o.capFont] ? o.capFont : '', fx: base.fx, credits: base.credits, captions: caps, mine: o.mine.filter(m => m[0] < d) };
   if (base.ranks) j.ranks = base.ranks; if (base.topFont) j.topFont = base.topFont; if (base.note) j.note = base.note; if (base.player) j.player = base.player; if (base.moves) j.moves = base.moves;
-  writeJson(E.p('편집/AI자막.json'), { opt: { en: o.en, ko: o.ko, ai: o.ai, aiLang, lang }, speech, ai, mine: j.mine });
+  writeJson(E.p('편집/AI자막.json'), { opt: { en: o.en, ko: o.ko, ai: o.ai, aiLang, lang }, speech, ai, mine: j.mine, humanized });
   if (E.s.steps.aibrand) E.s.steps.aibrand = { status: 'todo' };
   writeJson(E.p('편집/AI완성.json'), j);
   ctx.log(`자막: 원문 ${speech.filter(x => x.en).length}줄 · 번역 ${speech.filter(x => x.ko).length}줄 · 해설/후크 ${ai.length}줄 · 내 자막 ${j.mine.length}줄`);
@@ -2982,13 +3048,23 @@ async function render(E, ctx, st, plan, fin, outRel) {
       sc += `;[${i}:a]aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo,atrim=0:4,asetpts=PTS-STARTPTS,volume=${x.v},adelay=${Math.round(x.t * 1000)}:all=1[sx${k}]`; lab.push(`[sx${k}]`); }
     if (lab.length) { af = af.replace(/\[ao\]$/, '[ax]') + sc + `;[ax]${lab.join('')}amix=inputs=${lab.length + 1}:duration=first:normalize=0[ao]`; ctx.log(`효과음 ${lab.length}개: ${SFX.map(x => `${r1(x.t)}초 ${(SFX_BUILTIN[x.n] || {}).name || x.n}`).join(', ')}`); }
   }
+  // 목소리 (api 141): 만들어 둔 줄을 그 자막 시각에 얹고, 말하는 동안 원래 소리를 줄여요. 입력 번호는 효과음 다음
+  let voIn = [];
+  if (E.s.voice?.on) {
+    let lines = [];
+    try { lines = voiceLines(readJson(E.p('편집/AI자막.json')), fin, E.s.voice).flatMap(l => { const x = E.s.voice.lines?.[l.k]; return x && x.hash === l.hash && l.s < d && exists(E.p(x.f)) ? [{ f: E.p(x.f), s: l.s, e: Math.min(d, l.e), dur: Math.min(x.dur, d - l.s) }] : []; }); } catch {}
+    if (lines.length) {
+      const duck = E.s.voice.duck ?? 0.3, mx = voiceMixFilter(lines, li + ovs.length + pf.inputs.filter(x => x === '-i').length + sfxIn.length / 2, duck);
+      voIn = mx.inputs; af = af.replace(/\[ao\]$/, '[vcx]') + mx.chain; ctx.log(`목소리 ${lines.length}줄 (원래 소리 ${Math.round(duck * 100)}%로 줄임)`);
+    }
+  }
   // 동그라미가 다 그려진 순간마다 영상을 잠깐 멈춰요 (글을 다 읽게)
   const holds = st.xray ? [] : holdsOf(fin.fx, d, IN_D), holdT = holds.reduce((t, x) => t + x.h, 0);
   const passOut = holds.length || st.xray ? E.p(outRel).replace(/\.mp4$/, '_멈춤전.mp4') : E.p(outRel);
   if (holds.length) ctx.log(`동그라미 멈춤 ${holds.map(x => `${x.t}초 ${x.h}초`).join(', ')} → 본편 ${r1(d + holdT)}초`);
   ctx.log(`그리는 중 (${st.name}${bgm ? ' · BGM ' + bgm : ' · BGM 없음: ~/Desktop/유투브/소리/BGM 에 넣으면 깔려요'})…`);
   try {
-    await ff(['-i', E.p(base), ...(bgm ? ['-stream_loop', '-1', '-i', path.join(bgmDir, bgm)] : []), ...ovs.flatMap(o => o.loop ? ['-stream_loop','-1','-i',o.f] : ['-i', o.f]), ...pf.inputs, ...sfxIn, '-filter_complex', vf + af,
+    await ff(['-i', E.p(base), ...(bgm ? ['-stream_loop', '-1', '-i', path.join(bgmDir, bgm)] : []), ...ovs.flatMap(o => o.loop ? ['-stream_loop','-1','-i',o.f] : ['-i', o.f]), ...pf.inputs, ...sfxIn, ...voIn, '-filter_complex', vf + af,
       '-map', '[vo]', '-map', '[ao]', '-c:v', 'libx264', '-crf', '19', '-preset', 'veryfast', '-c:a', 'aac', '-b:a', '160k', '-t', String(r1(d)), '-movflags', '+faststart', passOut], ctx);
     if (st.xray) {
       ctx.log('X-RAY · 0.5× / freeze / replay');
@@ -3874,7 +3950,7 @@ export function enEpisode(E) {
     if (parts[0] === '편집' && parts.length === 2 && EN_OWN.test(parts[1])) return path.join(dir, rel);
     return E.p(rel);
   };
-  return { ...E, p, s: { ...E.s, englishOutput:true, subsOpt: { ...E.s.subsOpt, kimHeader: false }, steps: JSON.parse(JSON.stringify(E.s.steps || {})), brandReuse: false } };
+  return { ...E, p, s: { ...E.s, englishOutput:true, subsOpt: { ...E.s.subsOpt, kimHeader: false }, voice: null, steps: JSON.parse(JSON.stringify(E.s.steps || {})), brandReuse: false } };
 }
 // 글자 모으기: 한글이 들어간 글만 (글꼴·색·파일 이름 같은 설정 값은 건너뛰어요)
 export function enCollect(o, out = [], key = '') {

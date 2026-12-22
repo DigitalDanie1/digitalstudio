@@ -96,3 +96,16 @@ YouTube 작업판의 **AI 엔진**에서 Claude / Codex / Gemini를 선택합니
 - 실행 파일 위치: `FIELDNOTE_CLAUDE`, `FIELDNOTE_CODEX_BIN`, `FIELDNOTE_GEMINI_BIN`. Gemini 실행 파일은 agy이며 Gemini 4 Neon (Medium)을 사용합니다.
 
 검사: `npm run test:engines` (가짜 CLI로 세 엔진·한도 오류·로그인 오류·수치 변환·수동 교체·한도 RPC 검사), `npm test` (기존 실행기 검사 포함).
+
+## 목소리 (api 141)
+
+YouTube "AI 편집" 7번 자막 칸: 자막 → 대본 다듬기 → **🎙 대본 → 내 목소리** → 영상에 넣기. 롱폼 제작의 목소리 칸도 같은 엔진을 써요.
+
+- **Voicebox (내 목소리)**: 직접 설치해요 (voicebox.sh · github.com/jamiepine/voicebox). 앱에서 내 목소리를 몇 문장 녹음해 프로필을 만들고, 앱을 켜 둔 채로 써요. 주소는 `http://127.0.0.1:17493` (다르면 환경변수 `FIELDNOTE_VOICEBOX_URL`). 목소리 모델(Qwen3-TTS 등)은 Voicebox 안에서 받아요.
+- **edge-tts (무료)**: `~/.local/bin/edge-tts` 또는 PATH. 인터넷이 필요해요. 영상 원문 번역 줄은 항상 이걸로 다른 목소리를 내요.
+- **맥 기본 목소리**: `say`. 설치할 것이 없어요.
+- 팁: 시드(기본 1234)를 고정하면 톤이 일정해져요. 말투 지시 기본값은 "숨소리 없이 첫 음절부터 바로, 또박또박 자연스럽게". 마음에 안 드는 줄만 "다시"를 누르면 새 시드로 만들어요. 시드·지시문은 Voicebox 에만 써요 (버전에 따라 무시할 수 있어요).
+- 만든 소리: 에피소드 `편집/목소리/`. 글이나 설정이 바뀐 줄만 다시 만들어요. 영상에 넣으면 말하는 동안 원래 소리를 30%로 줄여요 (조절 가능). 영어판에는 안 넣어요.
+- **AI 티 빼기**: AI 가 쓴 한국어 자막만 고쳐요 (영상 속 말·영어는 그대로). 휴먼라이즈 코리안 스킬을 깔면 더 좋아요. Claude Code 에서 `/plugin marketplace add epoko77-ai/im-not-ai` → `/plugin install humanize-korean@im-not-ai`. 실행기는 `~/.claude/skills/humanize-korean/SKILL.md` 또는 플러그인 설치 폴더(`~/.claude/plugins/cache/*/*/*/skills/`)를 찾고, 없으면 기본 규칙으로 해요.
+- **근거에 있는 것만 쓰기**: 이름·숫자·대회·기록은 핵심 메모, `조사/research.md`, 영상 속 말에 있는 것만 써요.
+- 주소: `GET /vo/status`, `GET /vo/ep?ep=`, `POST /vo/make`, `POST /vo/apply`.

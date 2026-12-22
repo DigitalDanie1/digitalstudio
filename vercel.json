@@ -72,6 +72,10 @@
       "destination": "/outputs/fieldnote-playlist.js"
     },
     {
+      "source": "/fieldnote-voice.js",
+      "destination": "/outputs/fieldnote-voice.js"
+    },
+    {
       "source": "/fieldnote-longform.js",
       "destination": "/outputs/fieldnote-longform.js"
     },
