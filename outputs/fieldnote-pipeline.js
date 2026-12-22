@@ -2872,7 +2872,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
         <b>① 김대리 스튜디오 · 한국어 자동 적용</b>
       </label>
       <div style="display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-top:10px">
-        <img src="/assets/kim-header-v1.jpg" alt="왼쪽 흰색·노란색 제목과 오른쪽 픽셀 김대리 예시" style="width:min(100%,340px);border-radius:8px">
+        <img src="/assets/kim-header-v2.jpg" alt="왼쪽 빨간 테이프·큰 노란 제목과 오른쪽 픽셀 김대리 예시" style="width:min(100%,460px);border-radius:8px">
         <span class="small" style="flex:1;min-width:170px">${runnerApi<139?'실행기를 139 이상으로 업데이트해 주세요.':!kimAvailable?'스타일에서 BREAKDOWN 필름룸 또는 4단계 기술 분석을 골라 주세요.':'왼쪽 두 줄 제목과 오른쪽 김대리. 분석 시점에만 손짓하고 첫 해설 뒤 여유가 있으면 구독 문구를 한 번 넣습니다. 영어판 자동 생성은 건너뜁니다.'}</span>
       </div></div>` : '';
     const subForm = `${kimBox}${ep && !nb && runnerApi >= 21 ? `<div data-keep-id="subed-${esc(ep.ep)}" id="plSubEd" data-ep="${esc(ep.ep)}"></div>` : ''}${nbBox}<div ${nb ? 'style="opacity:.4;pointer-events:none" aria-disabled="true"' : ''}>${opt('tech', 'AI 해설 자막', '핵심 메모가 있으면 그 내용으로 처음부터 끝까지 이야기를 만들어요. 메모를 비우면 장면과 기술을 설명해요.', 'techLang')}

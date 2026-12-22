@@ -11,8 +11,8 @@
       "destination": "/outputs/inbox/:file"
     },
     {
-      "source": "/assets/kim-header-v1.jpg",
-      "destination": "/outputs/assets/kim-header-v1.jpg"
+      "source": "/assets/kim-header-v2.jpg",
+      "destination": "/outputs/assets/kim-header-v2.jpg"
     },
     {
       "source": "/refs/thumb/:file",

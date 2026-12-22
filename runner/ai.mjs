@@ -3033,7 +3033,7 @@ async function render(E, ctx, st, plan, fin, outRel) {
     fs.writeFileSync(titleFile,header.sheet());
     const h = lay.vy;
     ovs.push({ f:clip, loop:false, x:0, y:0,
-      pre:`loop=loop=-1:size=1:start=0,setpts=N/(15*TB),trim=duration=${d},sendcmd=f='${q(pose)}',crop@pose=540:336:0:0,pad=1080:max(ih\\,${h}):540:(oh-ih)/2:color=0x0b1423,crop=1080:${h},subtitles=filename='${q(titleFile)}'` });
+      pre:`loop=loop=-1:size=1:start=0,setpts=N/(15*TB),trim=duration=${d},sendcmd=f='${q(pose)}',crop@pose=540:336:0:0,pad=1080:max(ih\\,${h}):540:(oh-ih)/2:color=0x0b1423,crop=1080:${h},format=yuv420p,subtitles=filename='${q(titleFile)}'` });   // RGB 그대로 글자를 얹으면 색이 탁해져요
     ctx.log('김대리 스튜디오 · 한국어 제목과 픽셀 해설자');
   }
   // 순서: 원본 박힌 자막 제거 → 흑백 → 사진·밈 → 글자·동그라미(ASS) → 덧그림 (우리 자막은 깨끗하게 위에 올라가요)
@@ -3174,31 +3174,45 @@ async function kimClip(root, ctx) {
     throw new StepError('김대리 스튜디오 영상을 불러오지 못했어요. ' + error.message);
   }
 }
+// 김대리 스튜디오 제목판 (api 149): 첫 줄 = 빨간 테이프(김대리 명찰과 같은 모양), 둘째 줄 = 크게. 남색 칸은 그림 쪽으로 흐려져요
+const KIM_FONT = 'Gmarket Sans TTF Bold';
+// 이 글꼴의 글자 너비 (글자 크기 1 기준). 테이프 길이·줄 맞춤에 써요
+const kimWidth = t => [...t].reduce((w, c) => w + (/[ㄱ-힝]/.test(c) ? 0.962 : c === ' ' ? 0.28 : /[.,!'’:;·|il]/.test(c) ? 0.32 : /[0-9]/.test(c) ? 0.7 : /[MW]/.test(c) ? 1.16 : /[A-Z]/.test(c) ? 0.84 : /[\x21-\x7e]/.test(c) ? 0.74 : 0.962) / 1.15, 0);
 export function kimTitles(height) {
-  const events = [];
+  const events = [], X = 42, WIDE = 590;   // 김대리 귀가 660 쯤에서 시작해요
+  const clean = raw => esc(raw).replace(/\[\[|\]\]|\\N/g,' ').replace(/\s+/g,' ').trim();
+  const put = (layer,start,end,body) => events.push(`Dialogue: ${layer},${ts(start)},${ts(end)},Header,,0,0,0,,${body}`);
+  const fit = (text,limit,wide=WIDE) => Math.min(limit,Math.floor(wide/Math.max(1,kimWidth(text))));
+  function tape(start,end,text,y,limit) {
+    if (!text) return;
+    const size = fit(text,limit,WIDE-44), w = Math.round(kimWidth(text)*size)+44, h = Math.round(size*0.68), s = 9;
+    put(2,start,end,`{\\an7\\pos(${X},${Math.round(y-h)})\\1c&H2E24D3&\\p1}m ${s} 0 l ${w+s} 0 ${w} ${h*2} 0 ${h*2}{\\p0}`);
+    put(3,start,end,`{\\an4\\pos(${X+26},${Math.round(y+size*0.04)})\\fs${size}}${text}`);
+  }
+  function line(start,end,text,y,limit,color) {
+    if (text) put(3,start,end,`{\\an4\\pos(${X},${Math.round(y)})\\fs${fit(text,limit)}\\1c&H${color}&\\bord3\\shad5}${text}`);
+  }
   function card(start,end,first,second,kicker) {
-    const line = (raw, y, color, limit) => {
-      const text = esc(raw).replace(/\[\[|\]\]|\\N/g,' ').replace(/\s+/g,' ').trim();
-      if (!text || end <= start) return;
-      const width = [...text].reduce((w,c)=>w+(c===' '?0.32:1),0);
-      const size = Math.min(limit,Math.floor(485/width));
-      events.push(`Dialogue: 0,${ts(start)},${ts(end)},Header,,0,0,0,,{\\an4\\pos(46,${Math.round(y)})\\fs${size}\\1c&H${color}&}${text}`);
-    };
-    line(kicker,height/2-94,'F5CF97',30);
-    line(first,height/2-27,'FFFFFF',72);
-    line(second,height/2+66,'47DAFF',69);
+    if (end <= start) return;
+    const a = clean(first), b = clean(second), k = clean(kicker), mid = height/2;
+    const bar = (x,w,alpha) => put(0,start,end,`{\\an7\\pos(${x},0)\\1c&H23140B&\\1a&H${Math.round(alpha*255).toString(16).padStart(2,'0').toUpperCase()}&\\p1}m 0 0 l ${w} 0 ${w} ${height} 0 ${height}{\\p0}`);
+    bar(0,544,0); for (let i=0;i<34;i++) bar(544+i*4,4,((i+1)/35)**1.2);
+    if (k) { tape(start,end,k,mid-100,40); line(start,end,a,mid-22,64,'FFFFFF'); line(start,end,b,mid+62,84,'3DD9FF'); }
+    else if (a && b) { tape(start,end,a,mid-68,56); line(start,end,b,mid+34,100,'3DD9FF'); }
+    else line(start,end,a||b,mid,100,'3DD9FF');
   }
   function invite(start,steps) {
-    const y = steps ? height-27 : height-34;
-    events.push(`Dialogue: 3,${ts(start)},${ts(start+1.85)},Header,,0,0,0,,{\\an4\\pos(46,${y})\\fs34\\fad(100,140)}다음 기술도 함께 보려면 구독`);
+    const y = steps ? height-27 : height-36;
+    put(4,start,start+1.85,`{\\an4\\pos(${X},${y})\\fs31\\bord2\\fad(100,140)}다음 기술도 함께 보려면 구독`);
   }
   return {card,invite,sheet:()=>`[Script Info]
 PlayResX: 1080
 PlayResY: ${height}
 WrapStyle: 2
+ScaledBorderAndShadow: yes
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
-Style: Header,${FONT},70,&H00FFFFFF,&H00FFFFFF,&H00101924,&H00000000,-1,0,0,0,100,100,0,0,1,0,0,4,0,0,0,1
+Style: Header,${KIM_FONT},70,&H00FFFFFF,&H00FFFFFF,&H0014090A,&H0014090A,0,0,0,0,100,100,0,0,1,0,0,4,0,0,0,1
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 ${events.join('\n')}
