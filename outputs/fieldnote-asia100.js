@@ -474,7 +474,7 @@ function asia100Panel() {
         </div></article>`;
     }).join('')}</div>`;
   }).join('');
-  return `<section class="panel" id="asia100"><div class="sectionhead" style="margin-top:0"><h2>🎬 영어권 레슬링 영상·쇼츠 후보 ${ASIA100.length}</h2><span class="small">2026-12-22 수집 · 조회수는 그때 기준 <button type="button" class="btn" style="padding:3px 8px;font-size:11px" data-a100-seed>작업판에 20개 만들기</button></span></div>
+  return `<section class="panel" id="asia100"><div class="sectionhead" style="margin-top:0"><h2>🎬 영어권 레슬링 영상·쇼츠 후보 ${ASIA100.length}</h2><span class="small">2026-12-22 수집 · 조회수는 그때 기준 <button type="button" class="btn" style="padding:3px 8px;font-size:11px" data-a100-seed>작업판에 40개 만들기</button></span></div>
     <p class="small" style="margin:0 0 8px">영어권에서 지금 뜨는 레슬링 경기·기술·선수 인터뷰만 골랐어요. 스모·씨름·유도·주짓수·프로레슬링은 뺐어요. ‘⬇ 이 링크로 시작’을 누르면 작업판의 링크 칸에 들어가요.
     <span style="color:#FF6B5A">모음·재업로드</span>는 원래 주인이 아닌 채널이라 받기 전에 원본을 찾아 주세요. <span style="color:#E8B53A">Flo</span>는 저작권 신고가 잦아요.</p>
     <div class="filters" style="display:flex;flex-wrap:wrap;gap:5px">${chips}</div>${rows}</section>`;
@@ -483,7 +483,9 @@ function asia100Panel() {
 
 // 작업판에 미리 만들 20개 (Asia wrestling · 하이라이트·기술 위주). 브라우저마다 한 번 자동으로, 이미 있는 영상은 건너뜀
 const ASIA100_BOARD = ['H1VLkVWrWYg','R43sT9gCvac','rwQh3AvRTwA','cZuTCMxCIo8','fSXPmihrX3c','wC4yiVfPf8M','8bEPCyy0iBM','X20SteWU4cs','WzrW4V1mCHE','Ks9kZlhHUts',
-  'Ou44LFmOACI','0q4-YtB2eFU','7eLLDc78gn0','jOQaBuQ1ygA','bTZ5P-YyQK0','MEENkEE-ExA','m0EnlElJYL4','Bhrri5-HqT8','oiXLhPHqmQ4','xnl9aupgy7A'];
+  'Ou44LFmOACI','0q4-YtB2eFU','7eLLDc78gn0','jOQaBuQ1ygA','bTZ5P-YyQK0','MEENkEE-ExA','m0EnlElJYL4','Bhrri5-HqT8','oiXLhPHqmQ4','xnl9aupgy7A',
+  // 쇼츠 20개 (조회수 높은 순)
+  'D6YN54TbKss','gePQ0SotHME','Muqz8Ld7pwY','tI6xI_GLYfQ','BHXhk91ufT0','TWYflWRUtc8','Wgtet6Ld0F0','Z0S0HeshSvg','q673fYOGa-A','vUyPnGgsJUY','pkzmsJd1YLw','4ZVQUI61--c','AEKygn7ZsdA','dl_SvwPfpDc','y2ZtC5INWtw','nn-snD0OW80','UcwXibtuqZI','37WKyC0Yf4Q','mOG4j8VVvOI','LOi5KALccSc'];
 function asia100Seed(manual) {
   if (typeof db !== 'object' || !db || !Array.isArray(db.ideas) || typeof persist !== 'function') return 0;
   const have = new Set(db.ideas.filter(i => i.ytChannel === 'yt-asia').flatMap(i => (String(i.sources || '').match(/(?:youtu\.be\/|[?&]v=|\/shorts\/)([\w-]{11})/g) || []).map(m => m.slice(-11))));
@@ -495,13 +497,13 @@ function asia100Seed(manual) {
       sources: 'https://www.youtube.com/watch?v=' + vid, preferredChannel: 'youtube', ytChannel: 'yt-asia', ytFormat: 'shorts', sample: false, created: now - k, ytStarted: now - k });
     n++;
   });
-  try { localStorage.setItem('fieldnote-asia100-seeded-2', '1'); } catch (_) {}
+  try { localStorage.setItem('fieldnote-asia100-seeded-3', '1'); } catch (_) {}
   if (n) { persist(); if (typeof render === 'function') render(); }
-  if (typeof toast === 'function' && (n || manual)) toast(n ? `Asia wrestling 작업판에 새 작업 ${n}개를 만들어 뒀어요.` : '20개 모두 이미 작업판에 있어요.');
+  if (typeof toast === 'function' && (n || manual)) toast(n ? `Asia wrestling 작업판에 새 작업 ${n}개를 만들어 뒀어요.` : '후보 작업이 모두 이미 작업판에 있어요.');
   return n;
 }
 (function () {
-  let seeded; try { seeded = localStorage.getItem('fieldnote-asia100-seeded-2'); } catch (_) {}
+  let seeded; try { seeded = localStorage.getItem('fieldnote-asia100-seeded-3'); } catch (_) {}
   if (seeded) return;
   let waited = 0;
   const ready = () => typeof db === 'object' && db && Array.isArray(db.ideas) && typeof cloud === 'object' && !cloud.booting && (!cloud.on || cloud.loaded || (cloud.state === 'offline' && waited > 16));
