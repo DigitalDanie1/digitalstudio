@@ -9,7 +9,7 @@
     const now = Date.now(); let n = 0;
     for (const [k, x] of (j.items || []).entries()) {
       if (!/^[\w-]{11}$/.test(x.id) || seen.has(x.id) || have.has(x.id)) { seen.add(x.id); continue; }
-      db.ideas.push({ id: 'inbox-' + x.id, title: `[${x.who}] ${x.title}`, note: [`원본 · ${x.title} (${x.channel})${x.dur ? ' · ' + x.dur : ''}${x.views ? ' · 조회수 ' + Number(x.views).toLocaleString() : ''}`, `후보 묶음 · ${j.batch || ''}`].join('\n'),
+      db.ideas.push({ id: 'inbox-' + x.id, title: `[${x.who}] ${x.title}`, note: [`원본 · ${x.title} (${x.channel})${x.dur ? ' · ' + x.dur : ''}${x.views ? ' · 조회수 ' + Number(x.views).toLocaleString() : ''}`, `후보 묶음 · ${x.batch || j.batch || ''}`].join('\n'),
         sources: 'https://www.youtube.com/watch?v=' + x.id, preferredChannel: 'youtube', ytChannel: j.ch || 'yt-wrestling', ytFormat: 'shorts', sample: false, created: now - 100000 - k, fromLinks: true, inbox: true });
       seen.add(x.id); n++;
     }
