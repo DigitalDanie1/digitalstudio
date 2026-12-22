@@ -2991,7 +2991,7 @@ async function render(E, ctx, st, plan, fin, outRel) {
   if(korean) st={...st,mobileKo:true};
   const studio = korean && matLike && E.s.subsOpt?.kimHeader !== false &&
     ['yt-wrestling','yt-wrestling-kr'].includes(E.s.channel);
-  const header = studio ? kimTitles(lay.vy) : null;
+  const header = studio ? kimTitles(lay.vy, E.s.subsOpt?.kimLook) : null;
   const assF = E.p('편집/AI완성.ass'); fs.writeFileSync(assF, st.stepsMode ? stepSheet(fin,plan,st,src,header?.card) : st.xray ? xraySheet(fin,plan.duration,false) : chPal(E, buildAss(fin, plan, { ...st, serNo, ...(markPath ? { watermark: null, hideMark: true } : {}) }, src)));
   const bgmDir = path.join(E.homeRoot || path.join(HOME, 'Desktop/유투브'), '소리/BGM');
   const bgm = exists(bgmDir) ? fs.readdirSync(bgmDir).filter(f => /\.(mp3|m4a|wav|aac)$/i.test(f)).sort()[0] : null;
@@ -3033,8 +3033,8 @@ async function render(E, ctx, st, plan, fin, outRel) {
     fs.writeFileSync(titleFile,header.sheet());
     const h = lay.vy;
     ovs.push({ f:clip, loop:false, x:0, y:0,
-      pre:`loop=loop=-1:size=1:start=0,setpts=N/(15*TB),trim=duration=${d},sendcmd=f='${q(pose)}',crop@pose=540:336:0:0,pad=1080:max(ih\\,${h}):540:(oh-ih)/2:color=0x0b1423,crop=1080:${h},format=yuv420p,subtitles=filename='${q(titleFile)}'` });   // RGB 그대로 글자를 얹으면 색이 탁해져요
-    ctx.log('김대리 스튜디오 · 한국어 제목과 픽셀 해설자');
+      pre:`loop=loop=-1:size=1:start=0,setpts=N/(15*TB),trim=duration=${d},sendcmd=f='${q(pose)}',crop@pose=540:336:0:0,${header.grade ? header.grade + ',' : ''}pad=1080:max(ih\\,${h}):540:(oh-ih)/2:color=0x${header.bg},crop=1080:${h},format=yuv420p,subtitles=filename='${q(titleFile)}'` });   // RGB 그대로 글자를 얹으면 색이 탁해져요
+    ctx.log('김대리 스튜디오 · 제목판 ' + KIM_LOOKS[kimLookOf(E.s.subsOpt?.kimLook)].name);
   }
   // 순서: 원본 박힌 자막 제거 → 흑백 → 사진·밈 → 글자·동그라미(ASS) → 덧그림 (우리 자막은 깨끗하게 위에 올라가요)
   const GR = st.gray ? [] : (E.s.grays || []).map(g => [Math.max(0, +g[0]), Math.min(d, +g[1])]).filter(g => g[1] - g[0] >= 0.1);
@@ -3174,45 +3174,97 @@ async function kimClip(root, ctx) {
     throw new StepError('김대리 스튜디오 영상을 불러오지 못했어요. ' + error.message);
   }
 }
-// 김대리 스튜디오 제목판 (api 149): 첫 줄 = 빨간 테이프(김대리 명찰과 같은 모양), 둘째 줄 = 크게. 남색 칸은 그림 쪽으로 흐려져요
-const KIM_FONT = 'Gmarket Sans TTF Bold';
-// 이 글꼴의 글자 너비 (글자 크기 1 기준). 테이프 길이·줄 맞춤에 써요
+// 김대리 스튜디오 제목판 (api 150): 영상 분위기에 맞춰 고르는 디자인 6개 (E.s.subsOpt.kimLook).
+// bg = 그림 둘레 바탕, grade = 오른쪽 김대리 그림 색. 글꼴 rate = G마켓 산스 대비 글자 너비 (실측)
+export const KIM_LOOKS = {
+  tape: { name: '기본 테이프', use: '어떤 영상이든', bg: '0B1423', grade: '' },
+  hype: { name: '개쩌는 영상', use: '한 방·KO급 장면', bg: '120203', grade: 'eq=contrast=1.25:saturation=1.25:brightness=-0.03,colorbalance=rs=.22:rm=.16:bs=-.12:bm=-.10' },
+  explain: { name: '설명충', use: '기술을 하나하나 풀 때', bg: '0B1423', grade: 'eq=brightness=.05:saturation=1.05' },
+  analyst: { name: '분석가', use: '왜 통했는지 파고들 때', bg: '041318', grade: 'hue=s=.35,colorbalance=rs=-.18:gs=.04:bs=.12:rm=-.12:bm=.08' },
+  awe: { name: '경외', use: '레전드·대기록', bg: '080705', grade: 'hue=s=.12,eq=contrast=1.12:brightness=-.05,colorbalance=rs=.08:gs=.03:bs=-.10:rm=.08:bm=-.08' },
+  laugh: { name: '빵 터짐', use: '웃긴 장면·리액션', bg: '111111', grade: 'eq=saturation=1.35:brightness=.04' },
+};
+export const kimLookOf = v => KIM_LOOKS[v] ? v : 'tape';
+const KIM_FONTS = { gm: ['Gmarket Sans TTF Bold', 1], gmM: ['Gmarket Sans TTF Medium', 1], doh: ['BM Dohyeon', 0.95], myj: ['NanumMyeongjoExtraBold', 0.97], pen: ['Nanum Pen Script', 0.62] };
+// 글자 너비 (글자 크기 1 기준). 상자 길이·줄 맞춤에 써요
 const kimWidth = t => [...t].reduce((w, c) => w + (/[ㄱ-힝]/.test(c) ? 0.962 : c === ' ' ? 0.28 : /[.,!'’:;·|il]/.test(c) ? 0.32 : /[0-9]/.test(c) ? 0.7 : /[MW]/.test(c) ? 1.16 : /[A-Z]/.test(c) ? 0.84 : /[\x21-\x7e]/.test(c) ? 0.74 : 0.962) / 1.15, 0);
-export function kimTitles(height) {
-  const events = [], X = 42, WIDE = 590;   // 김대리 귀가 660 쯤에서 시작해요
+export function kimTitles(height, lookId) {
+  const look = kimLookOf(lookId), events = [], X = 42, WIDE = 590, mid = height/2;   // 김대리 귀가 660 쯤에서 시작해요
   const clean = raw => esc(raw).replace(/\[\[|\]\]|\\N/g,' ').replace(/\s+/g,' ').trim();
   const put = (layer,start,end,body) => events.push(`Dialogue: ${layer},${ts(start)},${ts(end)},Header,,0,0,0,,${body}`);
-  const fit = (text,limit,wide=WIDE) => Math.min(limit,Math.floor(wide/Math.max(1,kimWidth(text))));
-  function tape(start,end,text,y,limit) {
-    if (!text) return;
-    const size = fit(text,limit,WIDE-44), w = Math.round(kimWidth(text)*size)+44, h = Math.round(size*0.68), s = 9;
-    put(2,start,end,`{\\an7\\pos(${X},${Math.round(y-h)})\\1c&H2E24D3&\\p1}m ${s} 0 l ${w+s} 0 ${w} ${h*2} 0 ${h*2}{\\p0}`);
-    put(3,start,end,`{\\an4\\pos(${X+26},${Math.round(y+size*0.04)})\\fs${size}}${text}`);
-  }
-  function line(start,end,text,y,limit,color) {
-    if (text) put(3,start,end,`{\\an4\\pos(${X},${Math.round(y)})\\fs${fit(text,limit)}\\1c&H${color}&\\bord3\\shad5}${text}`);
-  }
+  const col = (hex,n=1) => `\\${n}c&H${hex.slice(4)}${hex.slice(2,4)}${hex.slice(0,2)}&`;
+  const alpha = v => `\\1a&H${Math.round(v*255).toString(16).padStart(2,'0').toUpperCase()}&`;
+  const poly = (layer,start,end,hex,pts,tag='') => put(layer,start,end,`{\\an7\\pos(0,0)${col(hex)}\\bord0\\shad0${tag}\\p1}m ${pts.map((p,i)=>(i===1?'l ':'')+Math.round(p[0])+' '+Math.round(p[1])).join(' ')}{\\p0}`);
+  const box = (x,y,w,h) => [[x,y],[x+w,y],[x+w,y+h],[x,y+h]];
+  const size = (text,font,limit,wide=WIDE) => Math.min(limit,Math.floor(wide/Math.max(1,kimWidth(text)*KIM_FONTS[font][1])));
+  const span = (text,font,fs) => kimWidth(text)*KIM_FONTS[font][1]*fs;
+  const text = (layer,start,end,t,font,fs,x,y,hex,tag='') => put(layer,start,end,`{\\an4\\pos(${Math.round(x)},${Math.round(y)})\\fn${KIM_FONTS[font][0]}\\fs${fs}${col(hex)}${tag}}${t}`);
+  const fade = (start,end,hex,from=544,to=680) => { poly(0,start,end,hex,box(0,0,from,height)); const n=34, w=(to-from)/n; for (let i=0;i<n;i++) poly(0,start,end,hex,box(from+i*w,0,w,height),alpha(((i+1)/(n+1))**1.2)); };
+  // 디자인마다: 바탕(back) · 작은 줄(tag) · 가운데 줄(sub, 단계 제목일 때만) · 큰 줄(big)
+  const D = {
+    tape: {
+      back: (a,b) => fade(a,b,'0B1423'),
+      tag: (a,b,t,y,lim) => { const f=size(t,'gm',lim,WIDE-44), w=span(t,'gm',f)+44, h=f*.68; poly(2,a,b,'D3242E',[[X+9,y-h],[X+w+9,y-h],[X+w,y+h],[X,y+h]]); text(3,a,b,t,'gm',f,X+26,y+f*.04,'FFFFFF'); },
+      sub: (a,b,t,y) => text(3,a,b,t,'gm',size(t,'gm',64),X,y,'FFFFFF','\\bord3\\shad5'),
+      big: (a,b,t,y,lim) => text(3,a,b,t,'gm',size(t,'gm',lim),X,y,'FFD93D','\\bord3\\shad5'),
+    },
+    hype: {   // 비스듬히 갈라진 화면 + 속도선 + 기울어진 큰 글씨가 쾅 찍힘
+      back: (a,b) => { poly(0,a,b,'120203',[[0,0],[650,0],[560,height],[0,height]]); poly(1,a,b,'E3121B',[[650,0],[668,0],[578,height],[560,height]]); poly(1,a,b,'FFB000',[[674,0],[680,0],[590,height],[584,height]]);
+        for (const [y,h,x,w,v] of [[.06,10,0,420,.45],[.17,4,120,470,.6],[.50,5,0,250,.6],[.80,14,0,360,.5],[.90,5,90,430,.55],[.70,3,300,280,.65]]) poly(1,a,b,'E3121B',[[x,height*y],[x+w,height*y+h*.3],[x+w-20,height*y+h*.7],[x-20,height*y+h]],alpha(v)); },
+      tag: (a,b,t,y,lim) => text(4,a,b,t,'gm',size(t,'gm',lim-4,WIDE-40),X+4,y,'FFFFFF','\\fax-0.18\\bord5'+col('120203',3)),
+      sub: (a,b,t,y) => text(4,a,b,t,'gm',size(t,'gm',62,WIDE-40),X+4,y,'FFFFFF','\\fax-0.18\\bord4'+col('120203',3)),
+      big: (a,b,t,y,lim) => { const f=size(t,'gm',lim+6,WIDE-24), pop=`\\fax-0.18\\fscx150\\fscy150\\t(0,130,\\fscx100\\fscy100)`; text(3,a,b,t,'gm',f,X+7,y+7,'E3121B',pop+'\\bord9'+col('E3121B',3)); text(4,a,b,t,'gm',f,X+2,y,'FFE21A',pop+'\\bord6'+col('120203',3)); },
+    },
+    explain: {   // 공책 + 손글씨 + 형광펜 + 찢어진 종이 가장자리
+      back: (a,b) => { const n=Math.ceil(height/22), e=[...Array(n+1)].map((_,i)=>[604+[0,13,-6,17,3,-10,9,-3][i%8],i*22]); poly(0,a,b,'000000',[[0,0],...e.map(([x,y])=>[x+9,y]),[0,n*22]],alpha(.55)); poly(1,a,b,'FBF5E3',[[0,0],...e,[0,n*22]]);
+        for (let y=mid-165+47;y<height;y+=47) poly(1,a,b,'BFD4E6',box(0,y,586,2)); poly(1,a,b,'E88B8B',box(26,0,3,height)); },
+      tag: (a,b,t,y,lim) => text(3,a,b,t,'pen',size(t,'pen',lim*1.45,520),X+8,y,'2B4C9B'),
+      sub: (a,b,t,y) => text(3,a,b,t,'pen',size(t,'pen',88,520),X+8,y,'1C1C22'),
+      big: (a,b,t,y,lim) => { const f=size(t,'doh',lim-8,522), w=span(t,'doh',f), x=X+8; poly(2,a,b,'FFE14A',[[x-8,y+f*.02],[x+w+10,y-f*.06],[x+w+4,y+f*.40],[x-4,y+f*.46]]); text(3,a,b,t,'doh',f,x,y,'1C1C22'); poly(3,a,b,'E0342B',[[x,y+f*.52],[x+w*.55,y+f*.47],[x+w,y+f*.50],[x+w,y+f*.53],[x+w*.55,y+f*.51],[x,y+f*.57]]); },
+    },
+    analyst: {   // 판독실: 청록 선, 김대리를 잡는 모서리 표시, 훑는 빛
+      back: (a,b) => { fade(a,b,'041318',560,690); poly(2,a,b,'19E3D2',box(X,mid-128,5,256));
+        const c=(x,y,sx,sy)=>{poly(2,a,b,'19E3D2',box(Math.min(x,x+34*sx),y,34,4));poly(2,a,b,'19E3D2',box(x,Math.min(y,y+34*sy),4,34));}; c(650,mid-150,1,1);c(970,mid-150,-1,1);c(650,mid+146,1,-1);c(970,mid+146,-1,-1);
+        for (let t=a;t<b;t+=4) { const e=Math.min(b,t+1.6); put(2,t,e,`{\\an7\\move(650,${Math.round(mid-140)},650,${Math.round(mid+140)})${col('19E3D2')}${alpha(.45)}\\bord0\\shad0\\fad(120,120)\\p1}m 0 0 l 324 0 324 5 0 5{\\p0}`); } },
+      tag: (a,b,t,y,lim) => text(3,a,b,t,'gmM',size(t,'gmM',lim-8,560),X+30,y,'19E3D2','\\fsp1'),
+      sub: (a,b,t,y) => text(3,a,b,t,'gm',size(t,'gm',60,560),X+30,y,'FFFFFF'),
+      big: (a,b,t,y,lim) => { const f=size(t,'gm',lim-12,560); text(3,a,b,t,'gm',f,X+30,y,'FFFFFF','\\bord2'+col('041318',3)); },
+    },
+    awe: {   // 검정·금색, 명조, 천천히 떠오름
+      back: (a,b) => { fade(a,b,'080705',500,700); poly(1,a,b,'D9B25F',box(X,mid-134,64,3),'\\fad(900,0)'); },
+      tag: (a,b,t,y,lim) => text(3,a,b,t,'myj',size(t,'myj',lim-6,540),X,y,'EFE8DA','\\fsp3\\fad(700,0)'),
+      sub: (a,b,t,y) => text(3,a,b,t,'myj',size(t,'myj',60),X,y,'EFE8DA','\\fad(700,0)'),
+      big: (a,b,t,y,lim) => { const f=size(t,'myj',lim); text(2,a,b,t,'myj',f,X,y,'D9A23A','\\blur14\\bord6'+col('8A5A10',3)+alpha(.35)+'\\3a&H90&\\fad(1200,0)'); text(3,a,b,t,'myj',f,X,y,'F6D27A','\\bord1'+col('3A2606',3)+'\\fad(900,0)'); },
+    },
+    laugh: {   // 노란 햇살 + 김대리가 말하는 말풍선
+      back: (a,b) => { poly(0,a,b,'FFD21F',[[0,0],[640,0],[600,height],[0,height]]); for (let i=0;i<14;i+=2) { const q=k=>[300+Math.cos(k*Math.PI/7)*900,mid+Math.sin(k*Math.PI/7)*900]; poly(0,a,b,'FFB800',[[300,mid],q(i),q(i+1)],`\\clip(m 0 0 l 640 0 600 ${height} 0 ${height})`); } poly(1,a,b,'111111',[[640,0],[648,0],[608,height],[600,height]]); },
+      tag: (a,b,t,y,lim) => text(4,a,b,t,'doh',size(t,'doh',lim,540),X,y-6,'111111','\\frz2'),
+      sub: (a,b,t,y) => text(4,a,b,t,'doh',size(t,'doh',60,540),X,y,'111111'),
+      big: (a,b,t,y,lim) => { const f=size(t,'doh',lim-6,530), w=span(t,'doh',f), l=X-18, r=Math.min(X+w+26,626), h=f*.66;
+        const bub=d=>[[l+14-d,y-h-d],[r-14+d,y-h-d],[r+d,y-h+14],[r+d,y-10-d],[r+46+d*2,y+4],[r+d,y+22+d],[r+d,y+h-14],[r-14+d,y+h+d],[l+14-d,y+h+d],[l-d,y+h-14],[l-d,y-h+14]];
+        poly(2,a,b,'111111',bub(7)); poly(3,a,b,'FFFFFF',bub(0)); text(4,a,b,t,'doh',f,X,y+2,'E3121B'); },
+    },
+  }[look];
   function card(start,end,first,second,kicker) {
     if (end <= start) return;
-    const a = clean(first), b = clean(second), k = clean(kicker), mid = height/2;
-    const bar = (x,w,alpha) => put(0,start,end,`{\\an7\\pos(${x},0)\\1c&H23140B&\\1a&H${Math.round(alpha*255).toString(16).padStart(2,'0').toUpperCase()}&\\p1}m 0 0 l ${w} 0 ${w} ${height} 0 ${height}{\\p0}`);
-    bar(0,544,0); for (let i=0;i<34;i++) bar(544+i*4,4,((i+1)/35)**1.2);
-    if (k) { tape(start,end,k,mid-100,40); line(start,end,a,mid-22,64,'FFFFFF'); line(start,end,b,mid+62,84,'3DD9FF'); }
-    else if (a && b) { tape(start,end,a,mid-68,56); line(start,end,b,mid+34,100,'3DD9FF'); }
-    else line(start,end,a||b,mid,100,'3DD9FF');
+    const a = clean(first), b = clean(second), k = clean(kicker);
+    D.back(start,end);
+    if (k) { D.tag(start,end,k,mid-100,40); if (a) D.sub(start,end,a,mid-22); if (b) D.big(start,end,b,mid+62,84); }
+    else if (a && b) { D.tag(start,end,a,mid-68,56); D.big(start,end,b,mid+34,100); }
+    else if (a || b) D.big(start,end,a||b,mid,100);
   }
   function invite(start,steps) {
-    const y = steps ? height-27 : height-36;
-    put(4,start,start+1.85,`{\\an4\\pos(${X},${y})\\fs31\\bord2\\fad(100,140)}다음 기술도 함께 보려면 구독`);
+    const y = steps ? height-27 : height-36, dark = look === 'explain' || look === 'laugh';
+    text(5,start,start+1.85,'다음 기술도 함께 보려면 구독','gm',31,look==='analyst'?X+30:look==='explain'?X+8:X,y,dark?'1C1C22':'FFFFFF',(dark?'':'\\bord2')+'\\fad(100,140)');
   }
-  return {card,invite,sheet:()=>`[Script Info]
+  return {card,invite,bg:KIM_LOOKS[look].bg,grade:KIM_LOOKS[look].grade,sheet:()=>`[Script Info]
 PlayResX: 1080
 PlayResY: ${height}
 WrapStyle: 2
 ScaledBorderAndShadow: yes
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
-Style: Header,${KIM_FONT},70,&H00FFFFFF,&H00FFFFFF,&H0014090A,&H0014090A,0,0,0,0,100,100,0,0,1,0,0,4,0,0,0,1
+Style: Header,${KIM_FONTS.gm[0]},70,&H00FFFFFF,&H00FFFFFF,&H0014090A,&H0014090A,0,0,0,0,100,100,0,0,1,0,0,4,0,0,0,1
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 ${events.join('\n')}
