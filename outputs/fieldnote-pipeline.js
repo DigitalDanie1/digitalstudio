@@ -3472,7 +3472,8 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
     return active.filter(i=>rows[i]?.state===1).length+'/'+active.length;
   }
   function kimPanel(idea,stage) {
-    if(!idea || !kimStage[stage] || !['yt-wrestling','yt-wrestling-kr'].includes(ytCh(idea))) return '';
+    if(!idea || !kimStage[stage]) return '';
+    const kimWr=['yt-wrestling','yt-wrestling-kr'].includes(ytCh(idea));
     const rows=idea.kimReview||{}, ids=kimStage[stage];
     const group=(list,title)=>`<details style="margin:9px 0"><summary style="cursor:pointer;font-weight:650">${title} <span data-kcount="${list.join(',')}">${kimCount(list,rows)}</span></summary>${list.map(i=>{
       const [level,title,how,goal,ref]=kimTasks[i-1], r=rows[i]||{};
@@ -3486,9 +3487,9 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
     }).join('')}</details>`;
     const all=kimTasks.map((_,i)=>i+1);
     return `<div data-kreview="${esc(idea.id)}" style="border:1px solid var(--line);border-radius:12px;padding:12px 16px;margin:12px 0">
-      <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><b>김대리 제작 체크리스트</b><span class="small">이 영상 전체 <b data-kcount="${all.join(',')}">${kimCount(all,rows)}</b> · <span data-ksave aria-live="polite">영상별 자동 저장</span></span></div>
+      <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><b>${kimWr?'김대리 제작 체크리스트':'제작 체크리스트'}</b><span class="small">이 영상 전체 <b data-kcount="${all.join(',')}">${kimCount(all,rows)}</b> · <span data-ksave aria-live="polite">영상별 자동 저장</span></span></div>
       ${group(ids.filter(i=>i<40||i>43),'이 단계 점검')}${stage==='ai10'?group([40,41,42,43],'게시 후 24시간 · 7일 점검'):''}
-      <small>해당 없음은 합계에서 제외합니다. 미확인 항목이 있어도 다음 단계로 이동할 수 있어요.</small></div>`;
+      ${kimWr?'':'<small style="display:block;margin-bottom:4px">레슬링 채널 기준으로 만든 항목이에요. 이 채널에 안 맞는 항목은 \'해당 없음\'으로 바꾸면 합계에서 빠져요.</small>'}<small>해당 없음은 합계에서 제외합니다. 미확인 항목이 있어도 다음 단계로 이동할 수 있어요.</small></div>`;
   }
   function kimInput(t) {
     const panel=t.closest('[data-kreview]'), row=t.closest('[data-krow]');
