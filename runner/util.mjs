@@ -95,6 +95,24 @@ function run1(cmd, args, ctx = {}, opts = {}) {
     });
   });
 }
+// AV1 원본은 맥 ffmpeg 가 소프트웨어(libaom)로 풀어서 아주 느려요 (12분 영상 훑기에 15분+). 한 번만 맥 하드웨어로 H.264 로 바꿔 두면 이후 단계가 모두 빨라져요.
+export async function ensureH264(file, ctx = {}) {
+  if (!file || !exists(file)) return false;
+  const pr = await probe(file, ctx);
+  if (!/Video: av1/i.test(pr.raw || '')) return false;
+  const tmp = file.replace(/(\.\w+)?$/, '.h264tmp.mp4');
+  ctx.log?.('원본이 AV1 이라 느려서, 맥 하드웨어로 H.264 로 한 번 바꿔요… (1~2분)');
+  const vt = ['-hwaccel', 'videotoolbox', '-i', file, '-map', '0:v:0', '-map', '0:a?', '-c:v', 'h264_videotoolbox', '-b:v', '10M', '-c:a', 'copy', '-movflags', '+faststart', tmp];
+  try { await run(FFMPEG, ['-hide_banner', '-nostdin', '-y', '-loglevel', 'error', ...vt], ctx); }
+  catch (e) {
+    if (e instanceof StopError) throw e;
+    try { await run(FFMPEG, ['-hide_banner', '-nostdin', '-y', '-loglevel', 'error', '-i', file, '-map', '0:v:0', '-map', '0:a?', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '18', '-c:a', 'copy', '-movflags', '+faststart', tmp], ctx); }
+    catch (e2) { if (e2 instanceof StopError) throw e2; try { fs.rmSync(tmp, { force: true }); } catch {} ctx.log?.('  H.264 로 못 바꿔서 AV1 그대로 써요 (느릴 수 있어요).'); return false; }
+  }
+  fs.renameSync(tmp, file);
+  ctx.log?.('  H.264 로 바꿨어요.');
+  return true;
+}
 export const lastLines = (s, n = 3) => String(s || '').trim().split(/\r?\n/).filter(Boolean).slice(-n).join(' / ').slice(0, 300);
 
 // ffmpeg -i 의 stderr 에서 길이/영상/오디오 여부를 읽는다 (ffprobe 없음)

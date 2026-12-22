@@ -9,7 +9,7 @@ import { spawn } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import crypto from 'node:crypto';
-import { HOME, FFMPEG, YTDLP, FONT_DIR, FONT_NAME, StepError, StopError, run, ff, probe, lastLines, exists, parseVtt, rangeSecs } from './util.mjs';
+import { HOME, FFMPEG, YTDLP, FONT_DIR, FONT_NAME, StepError, StopError, run, ff, probe, lastLines, exists, parseVtt, rangeSecs, ensureH264 } from './util.mjs';
 import { voiceLines, voiceMixFilter } from './voice.mjs';
 
 export function captionFontDir(E) {
@@ -684,7 +684,7 @@ async function aicut(E, ctx) {
   }
   if (isRefLook(E.s.look) && readRefAnalysis(E.s.look.slice(4), refKind(E.s.channel))) await refStyle(E, ctx);   // 분석한 레퍼런스를 골랐으면 컷 리듬도 따라요
   const st = styleOf(E);
-  const info = source(E), dur = (await probe(info.file, ctx)).duration;
+  const info = source(E); await ensureH264(info.file, ctx); const dur = (await probe(info.file, ctx)).duration;
   if (!dur) throw new StepError('영상 길이를 못 읽었어요.');
   const tr = transcript(E, info), trTxt = tr ? '영어 중계 자막(원본 시각):\n' + tr : '(중계 자막 없음)';
   const BR = briefOf(E); if (BR) ctx.log(`내 기획대로 잘라요: "${BR.length > 80 ? BR.slice(0, 80) + '…' : BR}"`);
@@ -3848,7 +3848,7 @@ export function partRanges(parts, cuts) {
 // 고른 가안은 /run aicut body.draft {i, keep} → E.s.draft {i, picks, story} → 1차 컷이 장면 고르기를 건너뛰고 그 장면으로 잘라요.
 const DRAFT_ROLES = ['hook', '근거', '전환', '마무리'];
 async function aidraft(E, ctx) {
-  const st = styleOf(E), info = source(E), dur = (await probe(info.file, ctx)).duration;
+  const st = styleOf(E), info = source(E); await ensureH264(info.file, ctx); const dur = (await probe(info.file, ctx)).duration;
   if (!dur) throw new StepError('영상 길이를 못 읽었어요.');
   delete E.s.draft;
   const T = (+E.s.target >= 10 ? Math.min(180, Math.round(+E.s.target)) : 0) || (st.kind === 'sport' ? SPORT_LEN : 0), sLo = T ? Math.max(8, Math.round(T * 0.6)) : 15, sHi = T ? Math.round(T * 1.3) : 40, tMax = (T ? Math.round(T * 1.6) + 5 : 60) + 25;

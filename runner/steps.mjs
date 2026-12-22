@@ -458,7 +458,8 @@ export const linkTitle = j => { const t = String(j.title || '').trim();
   return d ? d.slice(0, 80) : t || String(j.id || ''); };
 
 // ---------- 2. 영상 받기: 링크 영상을 통째로 (+ 영어 자막) ----------
-export const SRC_FORMAT = 'bv*[height<=1080][ext=mp4]+ba[ext=m4a]/b[height<=1080][ext=mp4]/b[ext=mp4]/b';
+// H.264(avc1) 먼저: YouTube 가 AV1 을 주면 맥 ffmpeg 가 아주 느리게 풀어서 가안·1차 컷이 멈춘 것처럼 보여요
+export const SRC_FORMAT = 'bv*[height<=1080][vcodec^=avc1][ext=mp4]+ba[ext=m4a]/bv*[height<=1080][ext=mp4]+ba[ext=m4a]/b[height<=1080][ext=mp4]/b[ext=mp4]/b';
 async function download(E, ctx) {
   const info = readJson(E.p('소스.json'));
   if (!info) throw new StepError('소스 확인이 먼저예요. "소스 확인" 단계를 실행하세요.');
