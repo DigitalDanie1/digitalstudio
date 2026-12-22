@@ -11,6 +11,7 @@ import { fileURLToPath } from 'node:url';
 import crypto from 'node:crypto';
 import { HOME, FFMPEG, YTDLP, FONT_DIR, FONT_NAME, StepError, StopError, run, ff, probe, lastLines, exists, parseVtt, rangeSecs, ensureH264 } from './util.mjs';
 import { voiceLines, voiceMixFilter } from './voice.mjs';
+import { movesClean, withMoves, drawMove } from './moves.mjs';
 
 export function captionFontDir(E) {
   if (E.s.channel === 'yt-asia') {
@@ -2317,11 +2318,13 @@ ${out.join('\n')}
 }
 // 자막 편집기는 멈춤이 들어간 스타일본(AI스타일본.mp4)을 보며 고쳐요 → 그 시각(멈춤 후)을 그리기 시각(멈춤 전)으로 바꿔요 (api 115)
 const HOLD_C = new Map();
+// 예상 동작 멈춤 목록. 수다 리액션(yt-talk)은 끝에 장면이 더 붙는 틀이라 넣지 않아요
+export const movesFor = (E, d) => E.s.moves && styleOf(E).skin !== 'talk' ? movesClean(E.s.moves, d, IN_D) : [];
 export function holdsFor(E) {
   if (E.s.look === 'yt-xray') return [];
   try { const a = E.p('편집/AI컷.json'), b = E.p('편집/AI스타일.json'); if (!exists(a) || !exists(b)) return [];
-    const k = `${fs.statSync(a).mtimeMs}|${fs.statSync(b).mtimeMs}`, c = HOLD_C.get(E.p('')); if (c && c.k === k) return c.v;
-    const plan = readJson(a), fx = readJson(b).fx || [], v = holdsOf(fx, r1(+plan.duration || 0), IN_D); HOLD_C.set(E.p(''), { k, v }); return v; } catch { return []; }
+    const mk = E.s.moves ? JSON.stringify(E.s.moves) : '', k = `${fs.statSync(a).mtimeMs}|${fs.statSync(b).mtimeMs}|${mk}`, c = HOLD_C.get(E.p('')); if (c && c.k === k) return c.v;
+    const plan = readJson(a), fx = readJson(b).fx || [], d = r1(+plan.duration || 0), v = withMoves(holdsOf(fx, d, IN_D), movesFor(E, d)).map(x => ({ t: x.t, h: x.h })); HOLD_C.set(E.p(''), { k, v }); return v; } catch { return []; }
 }
 // 멈춤 후 시각 → 멈춤 전 시각. 멈춘 동안(정지 화면)의 시각은 그 멈춤 시각으로 (start 는 정지 화면에 보이게 살짝 앞)
 export function toPreT(t, holds, start) { let acc = 0; t = +t || 0;
@@ -2386,12 +2389,27 @@ async function freezeFilter(base,dir,t,len,h,ctx) {
   return ['-i',mask,'-filter_complex',graph.join(';'),'-map','[focus]','-map','0:a','-af',`apad=pad_dur=${h}`];
 }
 
-export async function applyHolds(src, holds, d, out, ctx, focusBase=null) {
+// 예상 동작(moves.mjs)에 필요한 것: 바탕 컷·틀·자막 글 (작업판 미리보기도 같은 걸 써요)
+export function moveEnv(E) {
+  if (E.s.look === 'yt-xray') throw new StepError('X-RAY 스타일에는 예상 동작을 넣을 수 없어요.');
+  if (styleOf(E).skin === 'talk') throw new StepError('수다 리액션 스타일에는 예상 동작을 넣을 수 없어요.');
+  if (!exists(E.p('편집/AI스타일.json')) || !exists(E.p('편집/AI컷.json'))) throw new StepError('스타일 입히기를 먼저 해 주세요.');
+  const st = styleOf(E), plan = readJson(E.p('편집/AI컷.json')), base = E.p(markBase(E, st)), a = E.p('편집/AI완성.ass'), q = p => p.replace(/\\/g, '/').replace(/:/g, '\\:').replace(/'/g, "\\'");
+  if (!exists(base)) throw new StepError('1차 컷 영상이 없어요.');
+  return { base, L: layOf(st), d: r1(+plan.duration || 0), t0: IN_D, cuts: (plan.cuts || []).map(c => c.out).filter(Array.isArray), subs: exists(a) ? `subtitles=filename='${q(a)}':fontsdir='${q(captionFontDir(E))}'` : '' };
+}
+
+export async function applyHolds(src, holds, d, out, ctx, focusBase=null, moveOpt=null) {
   holds = holds.filter(x => x.t > 0 && x.t < d);
   const cuts = [0, ...holds.map(x => x.t), d], n = cuts.length - 1, dir = out.replace(/\.mp4$/, '_멈춤조각'), parts = [];
   fs.rmSync(dir, { recursive: true, force: true }); fs.mkdirSync(dir, { recursive: true });
   try {
-    for (let i = 0; i < n; i++) { const h = holds[i] ? holds[i].h : 0, len = Math.round((cuts[i + 1] - cuts[i]) * 1000) / 1000; if (len <= 0) continue;
+    for (let i = 0; i < n; i++) { let mv = holds[i]?.move && moveOpt ? holds[i].move : null, h = holds[i] ? holds[i].h : 0; const len = Math.round((cuts[i + 1] - cuts[i]) * 1000) / 1000; if (len <= 0) continue;
+      const mf = path.join(dir, `m${i}.mp4`);
+      if (mv) {   // 예상 동작: 이 구간은 그대로 두고, 멈춘 장면 영상을 따로 그려 바로 뒤에 붙여요
+        try { ctx.log?.(`예상 동작 그리는 중 ${mv.t}초 (${mv.look === 'point' ? '선수만 컬러 · 화살표' : '빨강·파랑'})…`); await drawMove(mv, { ...moveOpt, full: src, out: mf }, ctx); h = 0; }
+        catch (e) { if (e instanceof StopError) throw e; mv = null; ctx.log?.(`예상 동작을 못 그려서 ${holds[i].t}초는 그냥 멈춘 화면으로 둬요 (${e.message})`); }
+      }
       const f = path.join(dir, `p${i}.mp4`);
       let filters=h ? ['-vf', `tpad=stop_mode=clone:stop_duration=${h}`, '-af', `apad=pad_dur=${h}`] : [];
       if (h && focusBase) {
@@ -2405,7 +2423,7 @@ export async function applyHolds(src, holds, d, out, ctx, focusBase=null) {
       }
       await ff(['-ss', String(cuts[i]), '-t', String(len), '-i', src, ...filters,
         '-c:v', 'libx264', '-crf', '19', '-preset', 'veryfast', '-pix_fmt', 'yuv420p', '-r', '30', '-c:a', 'aac', '-b:a', '160k', '-ar', '48000', '-ac', '2', '-t', String(Math.round((len + h) * 1000) / 1000), f], { ...ctx, onTime: null, liveJpg: null });
-      parts.push(f); }
+      parts.push(f); if (mv) parts.push(mf); }
     const list = path.join(dir, 'list.txt'); fs.writeFileSync(list, parts.map(f => `file '${f.replace(/'/g, "'\\''")}'`).join('\n'));
     await ff(['-f', 'concat', '-safe', '0', '-i', list, '-c', 'copy', '-movflags', '+faststart', out], { ...ctx, onTime: null, liveJpg: null });
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
@@ -3245,9 +3263,9 @@ export async function render(E, ctx, st, plan, fin, outRel) {
     af = af.replace(/\[ao\]$/, '[mx]') + `;[mx]apad,atrim=0:${d},asetpts=PTS-STARTPTS,aformat=sample_rates=48000:channel_layouts=stereo[mm];${tl.audio};[mm][ta]concat=n=2:v=0:a=1[ao]`;
   }
   // 동그라미가 다 그려진 순간마다 영상을 잠깐 멈춰요 (글을 다 읽게)
-  const holds = st.xray ? [] : holdsOf(fin.fx, d, IN_D), holdT = holds.reduce((t, x) => t + x.h, 0);
+  const holds = st.xray ? [] : withMoves(holdsOf(fin.fx, d, IN_D), movesFor(E, d)), holdT = holds.reduce((t, x) => t + x.h, 0);
   const passOut = holds.length || st.xray ? E.p(outRel).replace(/\.mp4$/, '_멈춤전.mp4') : E.p(outRel);
-  if (holds.length) ctx.log(`동그라미 멈춤 ${holds.map(x => `${x.t}초 ${x.h}초`).join(', ')} → 본편 ${r1(d + holdT)}초`);
+  if (holds.length) ctx.log(`멈춤 ${holds.map(x => `${x.t}초 ${x.h}초`).join(', ')} → 본편 ${r1(d + holdT)}초`);
   ctx.log(`그리는 중 (${st.name}${bgm ? ' · BGM ' + bgm : talk ? ' · BGM 없이' : ' · BGM 없음: ~/Desktop/유투브/소리/BGM 에 넣으면 깔려요'})…`);
   try {
     await ff(['-i', E.p(base), ...(bgm ? ['-stream_loop', '-1', '-i', path.join(bgmDir, bgm)] : []), ...ovs.flatMap(o => o.loop ? ['-stream_loop','-1','-i',o.f] : ['-i', o.f]), ...pf.inputs, ...sfxIn, ...voIn, ...tl.inputs, '-filter_complex', [...tl.chains, vf].join(';') + af,
@@ -3257,7 +3275,7 @@ export async function render(E, ctx, st, plan, fin, outRel) {
       await xrayReplay(E,ctx,fin,plan,src,base,passOut,E.p(outRel));
       fs.rmSync(passOut,{force:true});
     }
-    if (holds.length) { ctx.log('동그라미 멈춤 붙이는 중…'); await applyHolds(passOut, holds, d, E.p(outRel), ctx, st.stepsMode ? E.p(base) : null); fs.rmSync(passOut, { force: true }); }
+    if (holds.length) { ctx.log('멈춤 붙이는 중…'); await applyHolds(passOut, holds, d, E.p(outRel), ctx, st.stepsMode ? E.p(base) : null, { base: E.p(base), L: lay, subs: sub, keep: (mascotPath || markPath) && !st.gray && !st.grade ? [690, 1320, W, lay.vy + lay.vh] : null }); fs.rmSync(passOut, { force: true }); }
   } catch (e) {
     if (e instanceof StopError) throw e;
     throw new StepError(/No such filter: 'subtitles'|Filter not found/.test(e.err || '') ? 'ffmpeg 에 자막 기능(libass)이 없어요.' : 'ffmpeg 오류: ' + (lastLines(e.err) || `${e.message} (오류 글 없이 꺼졌어요: 맥이 메모리 부족 등으로 강제로 끈 것일 수 있어요. 다시 눌러 주세요)`));

@@ -1511,6 +1511,109 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
     const tc = box.querySelector('.sfx-tc'); if (tc) tc.textContent = `${t.toFixed(1)} / ${(+dur).toFixed(1)}초`;
     const pb = box.querySelector('[data-sfx="play"]'); if (pb) pb.textContent = v.paused ? '▶ 재생' : '⏸ 멈춤';
   }
+  // 예상 동작 멈춤 (api 155): 멈춘 장면에서 선수 몸이 빨강·파랑으로 칠해져 다음 동작으로 먼저 움직여요 / 선수만 컬러 + 무게중심·화살표
+  const MVS = {}, MV_C = ['#ff2d1e', '#3a55ff'], MV_N = ['빨강', '파랑'];
+  const mvUrl = (id, p, v) => `${RUNNER}/file?ep=${encodeURIComponent(id)}&path=${encodeURIComponent(p)}${v ? '&t=' + v : ''}`;
+  const mvBare = l => l.map(({ t, hold, look, note, who }) => ({ t, hold, look, note, who }));
+  const mvSig = l => JSON.stringify(mvBare(l));
+  function mvArrows(m) {
+    return `<svg viewBox="0 0 1080 1920" aria-hidden="true">${m.who.map((p, i) => { if (!p.on) return ''; const L = Math.hypot(p.dx, p.dy), u = L > 1 ? [p.dx / L, p.dy / L] : [1, 0], x = p.x + p.dx, y = p.y + p.dy, c = MV_C[i];
+      return `${p.part === 'near' ? `<circle cx="${p.x}" cy="${p.y}" r="${p.r}" fill="none" stroke="#fff" stroke-width="6" stroke-dasharray="18 14"/>` : ''}${L > 30 ? `<path d="M${p.x} ${p.y}L${x} ${y}M${x - (u[0] * .8 - u[1] * .6) * 46} ${y - (u[0] * .6 + u[1] * .8) * 46}L${x} ${y}L${x - (u[0] * .8 + u[1] * .6) * 46} ${y - (-u[0] * .6 + u[1] * .8) * 46}" fill="none" stroke="#fff" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"/>` : ''}<circle cx="${p.x}" cy="${p.y}" r="30" fill="${c}" stroke="#fff" stroke-width="8"/><circle cx="${x}" cy="${y}" r="${L > 30 ? 20 : 44}" fill="${L > 30 ? '#fff' : 'none'}" stroke="#fff" stroke-width="5"/>`; }).join('')}</svg>`;
+  }
+  function ytMvMount() {
+    const box = document.getElementById('plMv'); if (!box || !(runnerApi >= 161)) return;
+    const id = box.dataset.ep, ep = (runnerData && runnerData.episodes || []).find(e => e.ep === id); if (!ep) return;
+    const S = MVS[id] || (MVS[id] = { list: null, orig: '', sel: 0, d: null, msg: '' }), saved = JSON.stringify([ep.moves || [], ep.lookUsed, (ep.steps || []).find(s => s.id === 'aicut')?.status]);
+    if (S.saved !== saved && !S.loading && !S.busy) { S.loading = true;
+      runnerFetch(`/moves?ep=${encodeURIComponent(id)}`).then(d => { S.d = d; S.err = ''; if (!S.list || !S.dirty) { S.list = d.moves; S.orig = mvSig(d.moves); S.sel = Math.min(S.sel, Math.max(0, d.moves.length - 1)); } })
+        .catch(e => { S.err = e.message || String(e); }).finally(() => { S.saved = saved; S.loading = false; box.dataset.k = ''; ytMvMount(); }); }
+    if (S.err) { if (box.dataset.k !== S.err) { box.dataset.k = S.err; box.dataset.shell = ''; box.innerHTML = `<p class="small">예상 동작: ${esc(S.err)}</p>`; } return; }
+    if (!S.d || !S.list) { if (!box.childElementCount) box.innerHTML = '<p class="small">예상 동작 불러오는 중…</p>'; return; }
+    if (box.dataset.shell !== S.d.base + S.d.dur) { box.dataset.shell = S.d.base + S.d.dur; box.dataset.k = '';
+      box.innerHTML = `<section class="mk-box" style="margin-top:14px"><div class="mk-h"><b>예상 동작 멈춤</b><span class="small">결정적 순간에 영상이 멈추고, 색칠된 선수 몸이 다음 동작으로 먼저 움직여요. 움직이는 방향은 바로 뒤 장면에서 실제로 움직인 만큼을 재서 넣어요. (맥에서 바로, Claude 없이)</span></div>
+        <div class="mv-go"><button type="button" class="btn primary" data-mv="find">쓸 만한 순간 찾아 줘</button><span class="small" role="status" data-mv-msg></span></div>
+        <div class="mk-row"><div class="mk-col"><div class="mv-vid"><video playsinline muted preload="auto" src="${esc(mvUrl(id, S.d.base))}"></video></div>
+          <input type="range" min="${S.d.t0}" max="${Math.max(S.d.t0, S.d.dur - 0.35)}" step="0.03" value="${S.d.t0}" data-mv-seek aria-label="멈출 순간 찾기">
+          <div class="mk-ctl"><button type="button" class="btn" data-mv="play">재생</button><button type="button" class="btn" data-mv="add">이 순간에 넣기</button><span class="small" data-mv-tc></span></div></div>
+        <div class="mk-side" data-mv-side></div></div></section>`;
+      const v = box.querySelector('video'), sk = box.querySelector('[data-mv-seek]'), tick = () => { box.querySelector('[data-mv-tc]').textContent = `${v.currentTime.toFixed(1)}초`; if (document.activeElement !== sk || !v.paused) sk.value = v.currentTime; box.querySelector('[data-mv="play"]').textContent = v.paused ? '재생' : '멈춤'; };
+      for (const n of ['timeupdate', 'seeked', 'play', 'pause', 'loadedmetadata']) v.addEventListener(n, tick);
+      v.addEventListener('loadedmetadata', () => { v.currentTime = S.d.t0; }, { once: true });
+    }
+    S.dirty = mvSig(S.list) !== S.orig; const off = S.busy || ep.running, m = S.list[S.sel];
+    const msg = box.querySelector('[data-mv-msg]'); msg.textContent = S.msg || (ep.running ? '다른 단계가 도는 중이에요.' : ''); box.querySelectorAll('[data-mv="find"],[data-mv="add"]').forEach(b => { b.disabled = !!off; });
+    if (m && !m.pic && !S.busy && S.picTry !== m.t) { S.picTry = m.t; setTimeout(() => mvLook(box, S, m, m.who.filter(p => p.on).length === 2 ? m.who.map(p => [p.x, p.y]) : null, true), 0); }
+    const key = JSON.stringify([S.list, S.sel, S.busy, S.prev, S.dirty, !!ep.running]); if (box.dataset.k === key) return; box.dataset.k = key;
+    const side = box.querySelector('[data-mv-side]'), f = document.activeElement && side.contains(document.activeElement) && document.activeElement.dataset.mvF;
+    const seg = (name, val, o) => `<span class="mv-seg" role="group">${o.map(([v, t]) => `<button type="button" class="pl-chip ${val === v ? 'on' : ''}" aria-pressed="${val === v}" data-mv-set="${name}" data-v="${v}" ${off ? 'disabled' : ''}>${t}</button>`).join('')}</span>`;
+    side.innerHTML = `${S.list.length ? `<div class="mk-list">${S.list.map((x, i) => `<button type="button" class="mk-chip ${i === S.sel ? 'on' : ''}" data-mv-sel="${i}" aria-pressed="${i === S.sel}">${x.t.toFixed(1)}초</button>`).join('')}</div>` : `<p class="small">아직 없어요. "쓸 만한 순간 찾아 줘"를 누르거나, 영상을 멈추고 "이 순간에 넣기"를 누르세요.</p>`}
+      ${m ? `<div class="mv-edit"><div><div class="mk-stage" data-mv-stage tabindex="0" aria-label="화살표 끝을 끌어 움직일 방향을 바꿔요">${S.prev ? `<video src="${esc(S.prev)}" autoplay loop muted playsinline></video>` : `${m.pic ? `<img src="${esc(mvUrl(id, m.pic, m.picAt || 1))}" alt="" style="top:${S.d.vy / 19.2}%;height:${S.d.vh / 19.2}%;object-fit:fill">` : '<span class="mk-ld small">선수를 나누는 중…</span>'}${mvArrows(m)}`}</div>
+          <p class="mk-ctl" style="margin-top:8px"><button type="button" class="btn" data-mv="prev" ${off ? 'disabled' : ''}>${S.prev ? '화살표 고치기' : '움직임 미리보기'}</button></p></div>
+        <div class="mv-ctl"><div><b>모양</b>${seg('look', m.look, [['ghost', '빨강·파랑'], ['point', '선수만 컬러']])}</div>
+          <p class="small" style="margin:0">색 점을 끌면 다른 선수로, 화살표 끝을 끌면 움직일 방향이 바뀌어요.</p>
+          ${m.who.map((p, i) => `<fieldset class="mv-who" style="--mv:${MV_C[i]}"><legend><label><input type="checkbox" data-mv-on="${i}" ${p.on ? 'checked' : ''} ${off ? 'disabled' : ''}> ${MV_N[i]} 선수</label></legend>${p.on ? `
+            <label class="small">상체 기울기 <output>${p.rot}°</output><input type="range" min="-60" max="60" step="1" value="${p.rot}" data-mv-f="rot${i}" ${off ? 'disabled' : ''}></label>
+            ${m.look === 'ghost' ? seg('part' + i, p.part, [['all', '온몸'], ['upper', '상체만'], ['near', '동그라미 안만']]) : ''}${m.look === 'ghost' && p.part === 'near' ? `<label class="small">동그라미 크기<input type="range" min="50" max="400" step="10" value="${p.r}" data-mv-f="r${i}" ${off ? 'disabled' : ''}></label>` : ''}` : ''}</fieldset>`).join('')}
+          <label class="small">손글씨 (비워도 돼요)<input class="pl-input" maxlength="24" value="${esc(m.note || '')}" data-mv-f="note" placeholder="예: 여기서 못 버틴다" ${off ? 'disabled' : ''}></label>
+          <label class="small">멈추는 시간 <output>${m.hold}초</output><input type="range" min="2" max="4" step="0.2" value="${m.hold}" data-mv-f="hold" ${off ? 'disabled' : ''}></label>
+          <div class="mk-ctl"><button type="button" class="btn" data-mv="redo" ${off ? 'disabled' : ''}>실제 움직임 다시 재기</button><button type="button" class="btn ghost" data-mv="del" ${off ? 'disabled' : ''}>이 멈춤 빼기</button></div></div></div>` : ''}
+      <div class="mk-go"><button type="button" class="btn primary" data-mv="save" ${!S.dirty || off ? 'disabled' : ''}>예상 동작 넣어 다시 그리기</button><button type="button" class="btn" data-mv="reset" ${S.dirty && !off ? '' : 'disabled'}>되돌리기</button>
+        <span class="small">${S.dirty ? '고친 게 있어요. 다시 그려야 영상에 들어가요.' : S.list.length ? '영상과 같아요.' : ''}</span></div>`;
+    if (f) { const el = side.querySelector(`[data-mv-f="${f}"]`); if (el) { el.focus(); if (f === 'note') el.setSelectionRange(el.value.length, el.value.length); } }
+  }
+  const mvRe = box => { box.dataset.k = ''; ytMvMount(); };
+  const mvJob = (box, S, msg, fn) => { S.busy = true; S.msg = msg; mvRe(box); return fn().then(t => { S.msg = t || ''; }).catch(e => { S.msg = e.message || String(e); }).finally(() => { S.busy = false; const b = document.getElementById('plMv'); if (b) mvRe(b); }); };
+  // 그 순간의 두 선수를 다시 보고 방향을 재요. keep = 내가 정한 방향은 그대로 두고 그림만
+  function mvLook(box, S, m, pts, keep) {
+    return mvJob(box, S, keep ? '선수를 나누는 중…' : '실제 움직임을 재는 중…', () => runnerFetch('/moves/look', { ep: box.dataset.ep, t: m.t, ...(pts ? { pts } : {}) }).then(r => {
+      m.pic = r.pic; m.picAt = Date.now();
+      if (!r.who.length) { if (!keep) throw new Error('이 순간에는 선수를 못 찾았어요. 조금 앞뒤로 옮겨 보세요.'); return ''; }
+      if (!keep) { m.t = r.t; m.who = [0, 1].map(i => r.who[i] ? { ...r.who[i], part: m.who[i]?.part || 'all', r: m.who[i]?.r || 150 } : { on: false, x: 540, y: S.d.vy + Math.round(S.d.vh / 2), dx: 0, dy: 0, rot: 0, part: 'all', r: 150 });
+        return r.who.length < 2 ? '한 명만 따로 잡혔어요. 두 선수가 엉켜 있으면 조금 앞 순간이 잘 돼요.' : r.trust < 0.3 ? '이 순간은 움직임이 정확하지 않을 수 있어요. 미리보기로 확인해 주세요.' : ''; }
+      return ''; }));
+  }
+  const mvBox = e => { const b = e.target.closest && e.target.closest('#plMv'), S = b && MVS[b.dataset.ep]; return S && S.d && S.list ? [b, S, S.list[S.sel]] : [null]; };
+  document.addEventListener('click', e => {
+    const [box, S, m] = mvBox(e); if (!box) return; const v = box.querySelector('.mv-vid video'), q = s => e.target.closest(s), id = box.dataset.ep;
+    const sl = q('[data-mv-sel]'); if (sl) { S.sel = +sl.dataset.mvSel; S.prev = ''; S.picTry = null; try { v.pause(); v.currentTime = S.list[S.sel].t; } catch {} mvRe(box); return; }
+    const st = q('[data-mv-set]'); if (st && m) { const k = st.dataset.mvSet; if (k === 'look') m.look = st.dataset.v; else m.who[+k.slice(4)].part = st.dataset.v; S.prev = ''; mvRe(box); return; }
+    const b = q('[data-mv]'); if (!b) return; const act = b.dataset.mv;
+    if (act === 'play') { v.paused ? v.play().catch(() => {}) : v.pause(); return; }
+    if (act === 'find') { mvJob(box, S, '영상을 훑어 두 선수가 또렷한 순간을 찾는 중… (20초 안팎)', () => runnerFetch('/moves/find', { ep: id }).then(r => {
+      const n = r.moves.filter(x => !S.list.some(y => Math.abs(y.t - x.t) < 0.5)); S.list = [...S.list, ...n].sort((a, c) => a.t - c.t).slice(0, 8); S.prev = ''; if (n.length) S.sel = Math.max(0, S.list.indexOf(n[0]));
+      return n.length ? `${n.length}곳을 찾았어요. 마음에 안 드는 순간은 빼세요.` : r.moves.length ? '찾은 순간이 이미 다 들어 있어요.' : '두 선수가 따로 또렷하게 보이는 순간을 못 찾았어요. 영상을 멈추고 직접 넣어 보세요.'; })); return; }
+    if (act === 'add') { v.pause(); const t = Math.round(v.currentTime * 100) / 100; if (S.list.length >= 8) { S.msg = '한 영상에 8번까지 넣을 수 있어요.'; mvRe(box); return; } if (S.list.some(x => Math.abs(x.t - t) < 0.5)) { S.msg = '이 근처에 이미 있어요.'; mvRe(box); return; }
+      const x = { t, hold: 2.8, look: m ? m.look : 'ghost', note: '', who: [] }; S.prev = '';
+      mvJob(box, S, '실제 움직임을 재는 중…', () => runnerFetch('/moves/look', { ep: id, t }).then(r => { if (!r.who.length) throw new Error('이 순간에는 선수를 못 찾았어요. 조금 앞뒤로 옮겨 보세요.');
+        x.t = r.t; x.pic = r.pic; x.picAt = Date.now(); x.who = [0, 1].map(i => r.who[i] || { on: false, x: 540, y: S.d.vy + Math.round(S.d.vh / 2), dx: 0, dy: 0, rot: 0, part: 'all', r: 150 }); S.list = [...S.list, x].sort((a, c) => a.t - c.t); S.sel = S.list.indexOf(x);
+        return r.who.length < 2 ? '한 명만 따로 잡혔어요. 두 선수가 엉켜 있으면 조금 앞 순간이 잘 돼요.' : ''; })); return; }
+    if (act === 'reset') { S.list = JSON.parse(S.orig || '[]'); S.sel = 0; S.prev = ''; S.msg = ''; S.picTry = null; mvRe(box); return; }
+    if (!m && act !== 'save') return;
+    if (act === 'redo') { S.prev = ''; mvLook(box, S, m, m.who.filter(p => p.on).length === 2 ? m.who.map(p => [p.x, p.y]) : null); return; }
+    if (act === 'del') { S.list.splice(S.sel, 1); S.sel = Math.max(0, S.sel - 1); S.prev = ''; S.picTry = null; mvRe(box); return; }
+    if (act === 'prev') { if (S.prev) { S.prev = ''; mvRe(box); return; }
+      mvJob(box, S, '움직임을 그리는 중… (5초 안팎)', () => runnerFetch('/moves/preview', { ep: id, move: mvBare([m])[0] }).then(r => { S.prev = mvUrl(id, r.path, r.at); return ''; })); return; }
+    if (act === 'save') mvJob(box, S, '다시 그리기를 시작하는 중…', () => runnerFetch('/run', { ep: id, steps: ['aistyle'], marks: { edits: [], moves: mvBare(S.list) } }).then(() => { S.orig = mvSig(S.list); toast('예상 동작을 넣어 다시 그려요 (Claude 없이).'); runnerRefresh(); return ''; }));
+  });
+  document.addEventListener('input', e => {
+    const [box, S, m] = mvBox(e); if (!box) return; const d = e.target.dataset;
+    if (d.mvSeek != null) { const v = box.querySelector('.mv-vid video'); v.pause(); v.currentTime = +e.target.value; return; }
+    if (d.mvOn != null && m) { const o = m.who[1 - +d.mvOn]; if (!e.target.checked && !o.on) { e.target.checked = true; S.msg = '적어도 한 선수는 있어야 해요.'; } else m.who[+d.mvOn].on = e.target.checked; S.prev = ''; mvRe(box); return; }
+    const k = d.mvF; if (!k || !m) return;
+    if (k === 'note') m.note = e.target.value; else if (k === 'hold') m.hold = +e.target.value; else m.who[+k.slice(-1)][k.slice(0, -1)] = +e.target.value;
+    const o = e.target.parentElement.querySelector('output'); if (o) o.textContent = e.target.value + (k === 'hold' ? '초' : '°');
+    const sv = box.querySelector('[data-mv-stage] svg'); if (sv) sv.outerHTML = mvArrows(m);
+  });
+  document.addEventListener('change', e => { const [box, S, m] = mvBox(e); if (box && m && e.target.dataset.mvF) { S.prev = ''; mvRe(box); } });
+  document.addEventListener('pointerdown', e => {
+    const st = e.target.closest && e.target.closest('[data-mv-stage]'); if (!st) return; const [box, S, m] = mvBox(e); if (!box || !m || S.busy || S.prev) return; e.preventDefault();
+    const pt = ev => { const R = st.getBoundingClientRect(); return [Math.round(Math.min(1080, Math.max(0, (ev.clientX - R.left) / R.width * 1080))), Math.round(Math.min(S.d.vy + S.d.vh, Math.max(S.d.vy, (ev.clientY - R.top) / R.height * 1920)))]; };
+    const p0 = pt(e), c = m.who.flatMap((p, i) => p.on ? [{ i, w: 'end', d: Math.hypot(p.x + p.dx - p0[0], p.y + p.dy - p0[1]) - 1 }, { i, w: 'dot', d: Math.hypot(p.x - p0[0], p.y - p0[1]) }] : []).sort((a, b) => a.d - b.d)[0]; if (!c || c.d > 130) return;
+    const p = m.who[c.i]; st.setPointerCapture(e.pointerId);
+    const mv = ev => { const [x, y] = pt(ev); if (c.w === 'end') { p.dx = Math.max(-500, Math.min(500, x - p.x)); p.dy = Math.max(-500, Math.min(500, y - p.y)); if (Math.hypot(p.dx, p.dy) < 30) p.dx = p.dy = 0; } else { p.x = x; p.y = y; } const s = st.querySelector('svg'); if (s) s.outerHTML = mvArrows(m); };
+    const up = () => { st.removeEventListener('pointermove', mv); st.removeEventListener('pointerup', up); st.removeEventListener('pointercancel', up); if (c.w === 'dot') mvLook(box, S, m, m.who.filter(q => q.on).map(q => [q.x, q.y]), true); else mvRe(box); };
+    st.addEventListener('pointermove', mv); st.addEventListener('pointerup', up); st.addEventListener('pointercancel', up);
+  });
   const sfxBox = e => { const box = e.target.closest && e.target.closest('#plSfx'); return box && SFXS[box.dataset.ep] && SFXS[box.dataset.ep].d ? [box, SFXS[box.dataset.ep]] : [null, null]; };
   const sfxRe = (box, S) => { S.dirty = JSON.stringify(S.list) !== S.orig; S.msg = ''; box.dataset.k = ''; ytSfxMount(); };
   document.addEventListener('click', e => {
@@ -2944,8 +3047,8 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
       result: () => '',
     });
     const cMk2 = card(7, {
-      body: () => fxDone && sport ? (runnerApi >= 76 ? '<div class="mk" id="plMk" data-mode="hl" data-only="hl" data-keep-id="mk-hl"></div>' : '<p class="small">맥 실행기를 업데이트하면 하이라이트를 칠할 수 있어요.</p>') : '',
-      desc: !fxDone ? '자막까지 끝나면 열려요.' : !sport ? '이 스타일에는 하이라이트를 넣을 수 없어요. 다음 단계로 넘어가세요.' : '강조하고 싶은 인물이나 영역을 직접 칠해서 하이라이트해요. 칠한 곳만 밝게 남고 나머지는 어둡게 눌려요. 넣을 게 없으면 다음 단계로 넘어가세요.',
+      body: () => fxDone && sport ? (runnerApi >= 76 ? (runnerApi >= 161 && ep ? `<div id="plMv" data-keep-id="mv-${esc(ep.ep)}" data-ep="${esc(ep.ep)}"></div>` : '<p class="small">맥 실행기를 업데이트하면 예상 동작 멈춤(빨강·파랑으로 다음 동작 보여 주기)을 넣을 수 있어요.</p>') + '<div class="mk" id="plMk" data-mode="hl" data-only="hl" data-keep-id="mk-hl"></div>' : '<p class="small">맥 실행기를 업데이트하면 하이라이트를 칠할 수 있어요.</p>') : '',
+      desc: !fxDone ? '자막까지 끝나면 열려요.' : !sport ? '이 스타일에는 하이라이트를 넣을 수 없어요. 다음 단계로 넘어가세요.' : '결정적 순간에 멈춰 다음 동작을 먼저 보여 주거나, 강조하고 싶은 인물·영역을 칠해 하이라이트해요. 넣을 게 없으면 다음 단계로 넘어가세요.',
       hideBtn: () => true,
       disabled: () => off || !fxDone,
       isDone: () => fxDone,
@@ -3589,7 +3692,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
   window.ytGoScript = function () { const { steps } = evalSteps('youtube'), k = steps.findIndex(x => x.id === 'g-voice'); if (k >= 0) { T.view.youtube = k; repaint('youtube', true); } };
   window.ytRepaint = function () { repaint('youtube'); };
   function afterPaint(c) {
-    if (c === 'youtube') { ytDeskRefresh(); setTimeout(ytPrevSync, 0); setTimeout(ytUpTextHydrate, 0); setTimeout(ytSubEdMount, 0); setTimeout(ytThPrevMount, 0); setTimeout(ytBrPrevMount, 0); setTimeout(ytDraftMount, 0); setTimeout(() => window.FNVoice && FNVoice.hydrate(), 0); setTimeout(ytCutEdMount, 0); setTimeout(ytSfxMount, 0); setTimeout(ytStPrevMount, 0); setTimeout(ytMkMount, 0); }
+    if (c === 'youtube') { ytDeskRefresh(); setTimeout(ytPrevSync, 0); setTimeout(ytUpTextHydrate, 0); setTimeout(ytSubEdMount, 0); setTimeout(ytThPrevMount, 0); setTimeout(ytBrPrevMount, 0); setTimeout(ytDraftMount, 0); setTimeout(() => window.FNVoice && FNVoice.hydrate(), 0); setTimeout(ytCutEdMount, 0); setTimeout(ytSfxMount, 0); setTimeout(ytMvMount, 0); setTimeout(ytStPrevMount, 0); setTimeout(ytMkMount, 0); }
     if (window.CodexImg) setTimeout(() => CodexImg.hydrate(), 0);
     if (c === 'insta') setTimeout(() => window.InstaToon && window.InstaToon.hydrateArt(), 0);
     if (c === 'youtube' && T.logOpen) { const el = document.getElementById('plLog'), ep = ytItem().ep; if (el && ep) runnerFetch(`/log?ep=${encodeURIComponent(ep.ep)}&step=${T.logOpen}&tail=6000`).then(t => { el.textContent = t || '(로그 없음)'; el.scrollTop = el.scrollHeight; }).catch(e => { el.textContent = '로그를 못 읽었어요: ' + e.message; }); }
@@ -3994,6 +4097,8 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
 .mk-stage:focus-visible{outline:3px solid var(--pc);outline-offset:2px}
 .mk-stage img,.mk-stage video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none}
 .mk-col{flex:none;width:270px;display:flex;flex-direction:column;gap:8px}.mk-col .mk-stage{width:100%}
+.mv-go{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px}.mv-vid{position:relative;aspect-ratio:9/16;background:#000;border-radius:10px;overflow:hidden}.mv-vid video{position:absolute;inset:0;width:100%;height:100%}[data-mv-seek]{width:100%;min-height:32px;accent-color:var(--pc)}
+.mv-edit{display:flex;gap:16px;flex-wrap:wrap}.mv-ctl{flex:1;min-width:220px;display:grid;gap:12px;align-content:start}.mv-ctl label.small{display:grid;gap:4px}.mv-ctl input[type=range]{width:100%;accent-color:var(--pc)}.mv-seg{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}.mv-who{border:1px solid var(--line);border-left:4px solid var(--mv);border-radius:8px;padding:8px 12px;margin:0;display:grid;gap:6px}.mv-who legend{font-weight:700;padding:0 6px}
 .mk-ctl{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.mk-ctl .pl-input{width:auto;padding:6px 8px}
 .mk-tl{position:relative;height:30px;border-radius:8px;background:var(--panel);border:1px solid var(--line);cursor:pointer;overflow:hidden}
 .mk-seg{position:absolute;top:5px;height:18px;border-radius:5px;border:0;padding:0;background:color-mix(in srgb,var(--pc,#c4f27b) 45%,transparent);cursor:pointer}.mk-seg.on{background:var(--pc,#c4f27b);box-shadow:0 0 0 2px #fff inset}.mk-seg.del{opacity:.25}
