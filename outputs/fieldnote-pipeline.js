@@ -1010,7 +1010,7 @@
   const aiLookOk = id => AI_LOOKS.includes(id) || isRef(id);
   const aiLookName = id => isRef(id) ? '레퍼런스 쇼츠 스타일' : (YT_AI_LOOKS.find(l => l.id === id) || ytLooks().find(l => l.id === id) || { name: id }).name;
   // #ytRefs 탭의 쇼츠 (이미 위 스타일의 참고 영상인 것은 빼요)
-  const ytRefLooks = ch => (typeof window.ytRefShorts === 'function' ? window.ytRefShorts(ch) : []).filter(r => !YT_AI_LOOKS.some(l => (l.ref || '').includes(r.id))).map(r => ({ id: 'ref-' + r.id, vid: r.id, title: r.title, from: r.from }));
+  const ytRefLooks = ch => (typeof window.ytRefShorts === 'function' ? window.ytRefShorts(ch) : []).filter(r => !YT_AI_LOOKS.some(l => (l.ref || '').includes(r.id))).map(r => ({ id: 'ref-' + r.id, vid: r.id, title: r.title, from: r.from, featured: r.featured || '' }));
   // 자막·썸네일 입력 칸 초안 (화면이 다시 그려져도 남게): 에피소드별
   const YD = {};
   function ytSubDraft(ep) { const k = 's:' + (ep ? ep.ep : ''); if (!YD[k]) { const o = (ep && ep.subsOpt) || {}; const wrestling=['yt-wrestling','yt-wrestling-kr'].includes(ep?.channel); const chLang = wrestling && !db.ytTarget?.[ep.channel]?.lang ? 'ko' : ep?.look==='yt-tech-focus' && ep?.channel!=='yt-asia' ? 'ko' : (ep && typeof ytChTarget === 'function' && ytChTarget(ep.channel).lang) || 'both'; YD[k] = { tech: o.tech != null ? !!o.tech : true, techLang: o.techLang || chLang, speech: o.speech != null ? !!o.speech : true, speechLang: o.speechLang || chLang, srcLang: o.srcLang || '', capStyle: o.capStyle || 'mat', capFont: o.capFont || '', top1: o.top1 || '', top2: o.top2 || '', kimHeader: wrestling && (o.techLang||chLang)==='ko' && (o.speechLang||chLang)==='ko' && (o.kimHeader ?? true), nobottom: !!o.nobottom, srcOnly: o.srcOnly !== false, humanize: o.humanize !== false, mine: '' };
@@ -2739,9 +2739,9 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
         const enSteps=id==='yt-tech-focus' && chId==='yt-asia';
         return { id, base: true, name: enSteps?'4-Step Breakdown':l.name, desc: enSteps?'Freeze on entry · athletes in color · dark background · four steps':String(l.desc || '').replace(/\s*·\s*참고:.*$/, ''), views: 0, slow: sport ? !!l.slow : null, href: '' }; }),
       ...refLooks.map(r => { const s = RA.st[r.vid] || {}, mine = ep && ep.look === r.id && ep.refStyle, done = s.status === 'done';
-        return { id: r.id, ref: r, s, name: mine ? ep.refStyle.name : done && s.name ? s.name : r.title ? r.title.slice(0, 40) : '레퍼런스 쇼츠', views: +s.views || 0, slow: done && typeof s.slow === 'boolean' ? s.slow : null, base: s.base || '',
+        return { id: r.id, ref: r, s, featured: r.featured, name: mine ? ep.refStyle.name : done && s.name ? s.name : r.title ? r.title.slice(0, 40) : '레퍼런스 쇼츠', views: +s.views || 0, slow: done && typeof s.slow === 'boolean' ? s.slow : null, base: s.base || '',
           desc: mine ? ep.refStyle.desc : done ? s.desc : s.status === 'running' ? '분석 중… ' + (s.stage || '') : s.status === 'queued' ? '분석 차례를 기다려요' : s.status === 'failed' ? '분석 실패: ' + s.error : r.from + ' · 아직 분석 전' }; })];
-    const lkBadges = x => `<span class="pl-lk-b">${x.views ? `<i>▶ ${fmtV(x.views)}회</i>` : ''}${x.slow === true ? '<i>🐢 슬로우</i>' : x.slow === false ? '<i>⚡ 원속도</i>' : ''}${x.ref ? '<i>레퍼런스</i>' : x.id === myLook && choices.length > 1 ? '<i>기본</i>' : ''}${x.base && x.base !== 'yt-mat' && AI_LOOKS.includes(x.base) ? `<i>틀: ${esc(aiLookName(x.base))}</i>` : ''}</span>`;
+    const lkBadges = x => `<span class="pl-lk-b">${x.featured ? `<i style="background:#ffe600;color:#111;font-weight:800">${esc(x.featured)}</i>` : ''}${x.views ? `<i>▶ ${fmtV(x.views)}회</i>` : ''}${x.slow === true ? '<i>🐢 슬로우</i>' : x.slow === false ? '<i>⚡ 원속도</i>' : ''}${x.ref ? '<i>레퍼런스</i>' : x.id === myLook && choices.length > 1 ? '<i>기본</i>' : ''}${x.base && x.base !== 'yt-mat' && AI_LOOKS.includes(x.base) ? `<i>틀: ${esc(aiLookName(x.base))}</i>` : ''}</span>`;
     const lookCard = x => {
       const on = pick === x.id;
       if (!x.ref) return `<button type="button" role="radio" aria-checked="${on}" class="pl-topic ${on ? 'on' : ''}"${choices.length > 1 ? ` data-ya-lookpick="${esc(x.id)}"` : ''}>${sport ? (x.id==='yt-tech-focus' && chId!=='yt-asia' ? ytLookMockMk(x.id).replace('STEP 1','1단계').replace('GET LOW','자세를 낮춰') : ytLookMockMk(x.id)) : ytLookMock(x.id)}<span class="pl-lk-txt"><b>${esc(x.name)}</b>${lkBadges(x)}<span class="small">${esc(x.desc)}</span>${x.href ? `<a class="small" href="${esc(x.href)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">참고 쇼츠 ↗</a>` : ''}</span></button>`;
@@ -2767,7 +2767,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
         // 12/16 정리: 자주 쓰는 틀 4개(💀 BEAST MODE 포함) + 인기 레퍼런스 3개만 보이고, 나머지는 '더 보기' 안에 (고른 게 안에 있으면 열린 채로)
         const MAIN = ['yt-tech-focus',...(myLook === 'yt-asia' ? ['yt-xray','yt-asia'] : []), 'yt-mat-c', 'yt-mat', 'yt-replay', 'yt-beast', ...(myLook === 'yt-asia' ? [] : ['yt-asia'])], mainIds = new Set(MAIN);
         const main = MAIN.map(id => all.find(x => x.id === id)).filter(Boolean).map(x => { const need = (YT_AI_LOOKS.find(l => l.id === x.id) || {}).api; return need && runnerApi < need ? { ...x, desc: x.desc + ` · 맥 실행기를 업데이트해야 그려져요 (api ${need})` } : x; });
-        const moreBase = all.filter(x => x.base === true && !mainIds.has(x.id) && !/-c$/.test(x.id)), olds = all.filter(x => x.base === true && !mainIds.has(x.id) && /-c$/.test(x.id)), refs = all.filter(x => x.base !== true);
+        const moreBase = all.filter(x => x.base === true && !mainIds.has(x.id) && !/-c$/.test(x.id)), olds = all.filter(x => x.base === true && !mainIds.has(x.id) && /-c$/.test(x.id)), refs = all.filter(x => x.base !== true && !x.featured), picks = all.filter(x => x.featured);
         const top = refs.filter(x => x.views > 0).sort((a, b) => b.views - a.views).slice(0, 3), topIds = new Set(top.map(x => x.id)), rest = refs.filter(x => !topIds.has(x.id)).sort((a, b) => b.views - a.views);
         const slowBox = () => { if (!ep || runnerApi < 80) return ''; const v = ep.slow || 'auto', dis = ep.running ? ' disabled' : '';
           const ch = (k, l) => `<button type="button" class="pl-chip ${v === k ? 'on' : ''}" data-ya-slow="${k}" aria-pressed="${v === k}" title="누르면 바로 1차 컷을 다시 그려요 (Claude 없이 1~2분). 그다음 스타일 입히기를 다시 해 주세요."${dis}>${l}</button>`;
@@ -2789,6 +2789,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
         const more = moreList.length ? `<details class="pl-peek" data-ya-lookmore${moreOpen ? ' open' : ''} style="margin-top:12px"><summary>다른 스타일 ${moreList.length}개 더 보기</summary>`
           + grp('만두귀 김대리 틀', '', moreBase) + grp('📼 예전 틀', '', olds) + grp('레퍼런스', '조회수 순', rest) + '</details>' : '';
         return bandBox() + slowBox() + asiaBox() + grp('스타일', '', main)
+          + grp('💬 대화 많고 유머러스한 영상에 좋은 스타일', '인터뷰·팟캐스트·수다 영상이면 이걸로 · 구조만 따르고 겉은 내 REACTS 노트 틀', picks)
           + grp('🔥 인기 레퍼런스', '구조만 따르고 겉은 내 틀', top)
           + more
           + ytMarkPv(pick, refLooks)

@@ -1518,7 +1518,47 @@ async function pumpRefViews() {
     }
   } finally { refViewBusy = false; }
 }
-export const readRefAnalysis = (id, kind) => { try { const a = readJson(path.join(refDir(id), `analysis-${kind}.json`)); return a.id === id && a.v === 2 ? a : null; } catch { return null; } };
+// 내장 레퍼런스: 분석을 미리 써 둔 쇼츠 (모든 맥에서 바로 고를 수 있어요). 실행기가 '다시 분석'하면 그 파일이 우선.
+// 32BtVOUel_U = 캠터리 "지옥주간 … 조준호가 쳐다본 곳" (12/22, Daniel): 대화 많고 유머러스한 영상용. 구조만 따르고 겉은 MAT STORY 😂 REACTS 노트 틀.
+export const BUILTIN_REFS = {
+  '32BtVOUel_U': { title: '지옥주간 하루도 안 쉬고 스쿼트 200kg 든 조준호가 쳐다본 곳', dur: 37, at: 1797926400000, kind: 'sport',
+    name: '💬 수다 리액션', desc: '대화 많고 유머러스한 영상에 좋은 스타일 · 2단어씩 색깔 자막 + 괄호 한마디 + 암전 펀치라인',
+    summary: '말 한마디마다 자막 색이 바뀌고 편집자 괄호 한마디가 붙어서, 그냥 수다인데도 예능처럼 웃기게 보인다.',
+    hook: { t: [0, 3], what: '위 2줄 제목(흰 줄 + "…본 곳ㅋㅋ" 초록 줄) 고정 + 첫 말 "지옥주간" 노란 상자 자막 + 작은 괄호 "(철강왕 내구성ㅋ)"', why: '제목이 "뭘 봤길래?" 궁금하게 걸어 두고, 웃긴 결말은 끝까지 안 보여 줌', shot: 1 },
+    rhythm: '37초에 컷 7개. 말하는 사람 얼굴을 4~10초씩 길게 두고, 말을 받는 사람이 바뀔 때만 컷. 펀치라인 직전 3초 암전(글자만) → 웃는 리액션 컷으로 끝.',
+    cuts: { times: [6.2, 16.2, 24.7, 26.5, 32.4, 35.8], count: 7, avg: 5.3 },
+    timeline: [
+      [0.5, 'hook', '"지옥주간" 노란 상자 자막 + 위에 작은 괄호 "(철강왕 내구성ㅋ)"', '첫 단어부터 센 단어 + 편집자 드립'],
+      [4.5, 'text', '자막이 2단어씩 아래로 쌓임: "지옥주간 / 하루도"', '말 속도대로 읽혀서 소리 없이도 따라감'],
+      [7.5, 'text', '"다 하루 / 아웃됨" — 반전 단어만 빨간 글씨', '색만 바뀌어도 웃음 포인트가 보임'],
+      [10.5, 'text', '"스쿼트 / 200 무탈" 숫자는 노란 상자', '숫자 = 믿음 + 자랑 포인트'],
+      [13.5, 'text', '"대표팀서 / 수술 0회" + 괄호 "(국대 유일 기록!)"', '제목의 "수술 0회"를 다시 확인시켜 줌'],
+      [19.5, 'cut', '듣는 사람 얼굴로 컷: "이것도 / 튼튼하게 태어난거" 하늘색·노랑 두 색', '대화 상대의 리액션으로 판을 넘김'],
+      [21.5, 'text', '"유리몸도" 빨간 강조 + 괄호 "(슬쩍 눈빛 발사ㅋ)"', '말하면서 옆 사람을 쳐다본 순간을 괄호로 짚어 줌 = 웃음 포인트'],
+      [27.5, 'cut', '다른 출연자: "세 경로 / 가운데로" 손짓하며 따짐', '눈빛이 누구를 향했는지 따지며 판이 커짐'],
+      [33.5, 'reveal', '화면 암전, 가운데 흰 대사 + 빨간 상자 "아니 너무 정확해가지고 저한테!!" + 괄호 "(정확도100% 눈빛 저격ㅋㅋ)"', '그림을 빼서 펀치라인 글자만 보게 함'],
+      [36.3, 'reveal', '두 사람 웃는 컷 + "(스튜디오 초토화ㅋ) ㅋㅋㅋ" 노란 자막', '웃음으로 닫아서 다시 보기·공유를 부름'],
+    ],
+    emphasis: ['자막은 2~3단어씩 끊어 두 줄로 쌓는다 (앞 줄 흰색, 뒤 줄 강조색)', '강조색은 뜻에 따라: 숫자·기록 = 노랑 상자, 반전·센 말 = 빨강, 이어 주는 말 = 하늘색', '자막 위에 작은 괄호 한마디 "(…ㅋ)" = 편집자 속마음', '자막은 말하는 사람 옆 빈자리(왼쪽 위 / 오른쪽 아래)에', '위 2줄 제목은 끝까지 고정, 둘째 줄은 "…ㅋㅋ"로 웃긴 영상임을 예고'],
+    effects: ['줌·흔들림·플래시 없음 — 말과 표정이 주인공', '펀치라인 직전 2~3초 암전 + 대사만 글자로', '마지막 컷은 웃는 리액션 + ㅋㅋㅋ', '동그라미·화살표 없음'],
+    attention: ['첫 자막은 영상에서 제일 센 단어 하나를 노란 상자로', '말하면서 남을 쳐다보거나 손짓하는 순간에 괄호 한마디', '대답·반박하는 사람이 나오면 바로 그 얼굴로 컷', '펀치라인은 화면을 검게 하고 글자만 보여 준 뒤 웃는 컷으로 터뜨리기', '끝은 "(현장 초토화ㅋ) ㅋㅋㅋ" 같은 웃음 한 줄'],
+    apply: ['대화·인터뷰·수다가 많은 레슬링 영상(선수 인터뷰, 팟캐스트, 코치 잔소리, 퇴근 후 체육관 수다)에 쓴다', '겉은 MAT STORY 😂 REACTS 노트 틀(크림 줄노트·파란 REACTS 꼬리표·테두리 영상 카드), 색도 채널 색 그대로', '괄호 한마디는 김대리 말투(퇴근하고 매트 가는 30대 직장인): 놀리지 말고 같이 웃는 톤', '대사는 영상에서 실제로 한 말만. 지어내지 않는다', '경기 기술 해설이 중심이면 이 스타일 말고 BREAKDOWN·NO WAY 를 쓴다'] },
+};
+function builtinRef(id, kind) {
+  const b = BUILTIN_REFS[id]; if (!b || b.kind !== kind) return null;
+  const P = AI_STYLES['yt-post'], dir = refDir(id), img = t => { const f = `장면/t_${String(t).replace('.', '_')}.jpg`; return exists(path.join(dir, f)) ? f : ''; };
+  const timeline = b.timeline.map(([t, k, what, why]) => ({ t, kind: k, what, why, img: img(t) }));
+  const over = { yellow: 'FFE600', red: 'FF3B30', white: true, extra: P.extra, extraJson: P.extraJson,
+    tone: P.tone + ' 예능 자막 말투: 짧고 가볍게, 같이 웃는 톤. 사람을 깎아내리거나 놀리지 않는다.',
+    cut: '이 스타일은 대화·수다 영상용이다. 아래 기본 규칙의 기술·슬로우·되감기는 대화 장면이 없을 때만 쓴다.\n' + P.cut + '\n레퍼런스 컷 리듬을 따른다 (대화 영상): ' + b.rhythm + ' 말하는 얼굴을 길게 두고, 대답·리액션하는 사람으로 넘어갈 때만 자른다. 웃음이 터지는 리액션 컷을 마지막(outro)에 둔다. 첫 컷(intro)은 가장 센 말이 나오는 순간.',
+    caps: '- 이 영상은 대화가 주인공이다. 실제로 한 말을 듣고 그대로 옮긴다 (말한 사람·뜻이 바뀌면 안 되고, 지어내지 않는다).\n- 자막은 말하는 속도대로 2~3단어씩 짧게 끊는다. 한 자막 = 한 호흡.\n- 한 자막에서 가장 센 단어 하나(숫자·기록·반전·웃음 포인트)는 [[단어]] 로 감싸 강조한다.\n- 말하다가 남을 쳐다보거나, 손짓하거나, 말이 묘하게 걸리는 순간에는 편집자 괄호 한마디를 한 줄 넣는다: "(슬쩍 눈빛 발사ㅋ)" 처럼 8~14자, 김대리 말투(퇴근하고 매트 가는 30대 직장인), 같이 웃는 톤. 영상 전체에서 3~5번.\n- 펀치라인(제일 웃긴 한마디)은 그 말 그대로 한 줄로 크게, 앞에 "(…)" 괄호로 상황을 짚는다.\n- 마지막 자막은 웃음으로 닫는다: "(현장 초토화ㅋ) ㅋㅋㅋ" 같은 한 줄.\n- 레퍼런스 강조 방식: ' + b.emphasis.join(' / ') + '\n- 적용 규칙: ' + b.apply.join(' / '),
+    title: '위 제목: 2줄 (l1 = 누가·무슨 상황, l2 = "…한 곳ㅋㅋ" 처럼 웃긴 결말을 예고만, 각 14자 이내). 이것이 인트로 후크다. 결말(무엇을 봤는지·뭐라고 했는지)은 제목에서 말하지 않는다. 레퍼런스 문장은 베끼지 않는다.',
+    fx: '대화 장면에는 동그라미·라벨·팝업을 쓰지 않는다 (fx 는 빈 배열). 기술 장면이 꼭 필요할 때만 동그라미 하나.' };
+  return { v: 2, id, kind, title: b.title, dur: b.dur, at: b.at, builtin: true, name: b.name, desc: b.desc, summary: b.summary,
+    hook: { t: b.hook.t, what: b.hook.what, why: b.hook.why, img: img(b.hook.shot) }, rhythm: b.rhythm, cuts: b.cuts, timeline,
+    emphasis: b.emphasis, effects: b.effects, attention: b.attention, apply: b.apply, style: { base: 'yt-post', lay: 'yt-post', yellow: over.yellow, red: over.red, over } };
+}
+export const readRefAnalysis = (id, kind) => { try { const a = readJson(path.join(refDir(id), `analysis-${kind}.json`)); if (a.id === id && a.v === 2) return a; } catch {} return builtinRef(id, kind); };
 const KINDS = ['hook', 'cut', 'zoom', 'slow', 'text', 'effect', 'reveal', 'loop'];
 export async function analyzeRef(id, channel, ctx) {
   const dir = refDir(id), vid = path.join(dir, 'ref.mp4'), kind = refKind(channel);

@@ -73,8 +73,11 @@ function userRefs(ch){
  return `<section class="yr-card"><div class="yr-top"><h2>내가 추가한 레퍼런스</h2><span class="small">${a.length}개</span></div>${chans.length?`<div class="yr-others" style="margin-bottom:${vids.length?14:0}px">${chans.map(r=>{if(!r.top&&!topBusy[r.id])setTimeout(()=>fetchTop(ch,r),0);const f=String(topBusy[r.id]||'');return `<div class="yr-chan"><div style="display:flex;gap:12px;align-items:flex-start">${r.top?`<div style="width:120px;flex:none">${videoCard(r.top.videoId,'https://www.youtube.com/shorts/'+r.top.videoId,r.top.title,r.top.views)}</div>`:''}<div><b>${esc(r.handle||r.url)}</b><div class="yr-meta">${r.top?'대표 영상 (최근 50개 중 조회수 1위)':f.startsWith('fail:')?'대표 영상을 못 찾았어요: '+esc(f.slice(5)||'실행기를 켜 주세요'):'대표 영상 찾는 중… (실행기 필요)'}</div>${r.memo?`<div class="yr-memo">${esc(r.memo)}</div>`:''}</div></div><div class="yr-actions"><a class="btn ghost" href="${esc(r.url)}" target="_blank" rel="noopener">채널 열기 ↗</a><button type="button" class="btn ghost" data-yr-del="${esc(r.id)}">삭제</button></div></div>`}).join('')}</div>`:''}${vids.length?`<div class="yr-list">${vids.map(r=>videoCard(r.videoId,r.url||'https://www.youtube.com/shorts/'+r.videoId,'',null,r.memo,r.id)).join('')}</div>`:''}</section>`;
 }
 // 편집 스타일 선택 단계에서 쓰는 레퍼런스 쇼츠 목록: 기본 채널 대표 영상 + 내가 추가한 쇼츠 + 추가한 채널의 대표 영상
+const FEATURED=[{id:'32BtVOUel_U',title:'💬 수다 리액션',from:'캠터리 · 조준호 인터뷰',featured:'💬 대화 많고 유머러스한 영상에 좋은 스타일'}];
 window.ytRefShorts=function(ch){
  const out=[],seen=new Set(),push=(id,title,from)=>{if(id&&!seen.has(id)){seen.add(id);out.push({id,title:title||'',from})}};
+ // 추천 스타일 (실행기에 분석이 미리 들어 있어요, runner/ai.mjs BUILTIN_REFS): 레슬링 탭 맨 앞
+ if(/^yt-(wrestling|wrestling-kr|asia)$/.test(ch))for(const f of FEATURED){if(!seen.has(f.id)){seen.add(f.id);out.push({...f})}}
  const b=BUILTIN[ch]||(ch==='yt-wrestling-kr'||ch==='yt-asia'?BUILTIN['yt-wrestling']:null);if(b){const top=b.shorts.slice().sort((x,y)=>y.views-x.views)[0];if(top)push(top.id,top.title,b.name)}
  for(const r of ch==='yt-wrestling-kr'||ch==='yt-asia'?[...list(ch),...list('yt-wrestling')]:list(ch)){if(r.kind==='video')push(r.videoId,r.memo,'내 레퍼런스');else if(r.top)push(r.top.videoId,r.top.title,r.handle||'채널')}
  return out;
