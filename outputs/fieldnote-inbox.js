@@ -8,6 +8,8 @@
     let seen; try { seen = new Set(JSON.parse(localStorage.getItem(SEEN) || '[]')); } catch (_) { seen = new Set(); }
     const have = new Set(db.ideas.flatMap(i => (String(i.sources || '').match(/(?:youtu\.be\/|[?&]v=|\/shorts\/)([\w-]{11})/g) || []).map(m => m.slice(-11))));
     const now = Date.now(); let n = 0, up = 0;
+    const drop = new Set((j.drop || []).map(id => 'inbox-' + id));
+    if (drop.size) { const before = db.ideas.length; db.ideas = db.ideas.filter(i => !drop.has(i.id)); up += before - db.ideas.length; for (const id of j.drop) seen.add(id); }
     const byId = new Map(db.ideas.filter(i => i.inbox).map(i => [i.id, i]));
     for (const x of (j.items || [])) {
       const i = byId.get('inbox-' + x.id);
