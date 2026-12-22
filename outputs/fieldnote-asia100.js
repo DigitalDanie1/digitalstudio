@@ -7,6 +7,7 @@ const ASIA100_CATS = [
   ['sh', '📱 쇼츠 · 명장면', '대학·고교·올림픽 명장면과 화제 장면.'],
   ['st', '📱 쇼츠 · 기술', '테이크다운·앵클픽·던지기·핀. 짧고 저장 많이 되는 기술 쇼츠.'],
   ['sr', '📱 쇼츠 · RAF', 'RAF 경기·워크아웃·기자회견 쇼츠.'],
+  ['sim', '🇰🇷 심권호 매드무비', '올림픽 2연패·두 체급 그랜드슬램. 애틀랜타·시드니 경기 원본 + 조회수 높은 쇼츠. 영어 자막·영어 내레이션으로 영어권에 처음 소개하는 느낌.'],
   ['raf', '🔥 RAF (Real American Freestyle)', '지금 영어권에서 가장 뜨거운 레슬링 리그. UFC 스타 vs 올림픽 선수.'],
   ['stars', '🇺🇸 지금 뜨는 미국 스타', '스펜서 리·게이블·스나이더·테일러·보 바셋·애런 브룩스. 아시아 선수와 붙은 경기 우선.'],
   ['ncaa', '🎓 미국 대학 레슬링(NCAA)', '영어권 레슬링 팬의 중심.'],
@@ -26,6 +27,28 @@ const ASIA100_CATS = [
   ['dag', '🏔 다게스탄', '다게스탄 레슬러와 MMA 레슬링 기술.'],
 ];
 const ASIA100 = [
+  ['sim', '1sC_0ebPSKI', '2000 Sydney Olympics Greco 54kg QF, SF, Final – Sim Kwon-ho (SBS)', '스브스스포츠 SUBUSU SPORTS', 1516009, '10:08', 'r'],
+  ['sim', 'IxOQXW10ikI', '2000 Sydney Olympics Greco 54kg Final – Sim Kwon-ho vs Rivas (MBC)', '스탐', 1002811, '11:19', 'r'],
+  ['sim', 'ai70Vpde9is', '1996 Atlanta Olympics Greco 48kg Final – Sim Kwon-ho vs Pavlov', '한국 스포츠 풀영상 자료원 [KSFA]', 15937, '10:17', 'r'],
+  ['sim', 'FNAywV9NtGI', '1996 Atlanta Olympics Greco 48kg Semi-final – Sim Kwon-ho vs Papashvili', '한국 스포츠 풀영상 자료원 [KSFA]', 5943, '7:16', 'r'],
+  ['sim', 'yuG7cVihg5E', '2000 Sydney Olympics Greco 54kg – Sim Kwon-ho vs Jablonski', '한국 스포츠 풀영상 자료원 [KSFA]', 3719, '3:45', 'r'],
+  ['sim', 'MSOVrg9DcEs', 'Sim Kwon-ho vs Alexander Pavlov', 'takedownindex', 60925, '4:08', 'r'],
+  ['sim', 'Dn2vF0fG82w', 'Marian Sandu (ROM) vs Sim Kwon-ho (KOR) 54kg', 'mattensieg', 17853, '6:47', 'r'],
+  ['sim', 'IuGJ9Sprjtk', '1992 Greco Asian Championships 48kg – Hassoun (SYR) vs Sim Kwon-ho', '49 North Wrestling', 1939, '6:48', 'r'],
+  ['sim', 'jdxOZHrcgLI', '레슬링 레전드 심권호 vs 정지현 (국대는 국대다)', 'MBN SPORTS', 3297681, '16:18', 'o'],
+  ['sim', 'dhz1v4qDER4', 'Kwon-Ho Sim (fan edit)', 'mrjjmusic', 14206, '2:12', 'r'],
+  ['sim', 'xUT3CMTydwk', '레슬링 신 심권호가 보여준 마지막 피날레', '땀냄시', 6992027, '0:53', 'x'],
+  ['sim', '1m5ILL50tkY', '비디오 분석이 안된다는 전설의 레슬러의 기술', '땀냄시', 8395868, '0:30', 'x'],
+  ['sim', 'NwFN0NZitpo', 'MMA 프로선수들도 깜짝놀랄 심권호의 기술들', '영과의순간', 7666051, '0:51', 'x'],
+  ['sim', 'ev70XKMLm0k', '국제대회 8년간 무패, 100연승 레슬링 레전드 심권호', '오른손수면제', 3359772, '0:37', 'x'],
+  ['sim', 'n67NS_LdI1s', '102kg 현역 선수 가볍게 넘기는 심권호', 'MBN SPORTS', 5205564, '0:58', 'x'],
+  ['sim', 'j93SzTFQgag', '악바리로 훈련하는 심권호 현역 시절', 'esports KBS', 5174188, '0:16', 'x'],
+  ['sim', 'xxfF-A-zw-o', '28살 심권호', 'esports KBS', 3140277, '0:26', 'x'],
+  ['sim', 'Gcu-4BxjVU8', '2대0에서 2대3으로 뒤집힌 심권호의 시드니 8강전', 'HUNGER MUSEUM', 564319, '0:59', 'x'],
+  ['sim', 'H9lo9HvC6Kk', '아무도 기대하지 않았던 심권호의 첫 금메달', '피지컬스토리', 225239, '0:52', 'x'],
+  ['sim', 'LYBrySHpHUo', '올림픽 결승인데 8:0! 심권호의 연속 득점', '고꼬_GO', 211394, '0:59', 'x'],
+  ['sim', 'EzLcdOJyoOg', '심권호 vs 카렐린', '라이벌 전', 82513, '0:40', 'x'],
+  ['sim', 'XHYTgjSl4Q4', '그랜드슬램을 만들어준 심권호의 역대급 기술', '퍼니레빗', 52787, '0:29', 'x'],
   ['st', 'D6YN54TbKss', 'Take Me Down,  Win $100 vs 16-Year-Old', 'Ryan Juliano', 70320137, '1:00', 'x'],
   ['sh', 'gePQ0SotHME', 'Brock Lesnar was a serious BEAST back in his college days', 'Home of Fight', 27115777, '0:20', 'x'],
   ['sh', 'iSsXh0gTtfA', 'Power of Wrestling Part 35 – Body Control & Strength', 'Peak  Level ', 22529208, '0:20', 'x'],
@@ -503,13 +526,20 @@ function asia100Seed(manual) {
       sources: 'https://www.youtube.com/watch?v=' + vid, preferredChannel: 'youtube', ytChannel: 'yt-asia', ytFormat: 'shorts', sample: false, created: now - k, ytStarted: now - k });
     n++;
   });
-  try { localStorage.setItem('fieldnote-asia100-seeded-4', '1'); } catch (_) {}
+  if (!db.ideas.some(i => i.id === 'asia100-sim-madmovie')) {
+    const ids = ['1sC_0ebPSKI', 'IxOQXW10ikI', 'ai70Vpde9is', 'FNAywV9NtGI', 'yuG7cVihg5E', 'MSOVrg9DcEs', 'Gcu-4BxjVU8', 'LYBrySHpHUo', 'xUT3CMTydwk', 'ev70XKMLm0k'];
+    db.ideas.push({ id: 'asia100-sim-madmovie', title: 'Sim Kwon-ho mad movie — the 160cm Korean who never lost for 8 years',
+      note: '심권호 매드무비 · 올림픽 2연패(애틀랜타 48kg·시드니 54kg), 두 체급 그랜드슬램.\n애틀랜타·시드니 경기 원본에서 득점 장면만 잘라 빠른 음악에 맞추기. 영어 자막·영어 내레이션으로 영어권에 처음 소개하는 느낌.\n소스 탭 Asia wrestling → 🇰🇷 심권호 매드무비에 쇼츠까지 22개.',
+      sources: ids.map(v => 'https://www.youtube.com/watch?v=' + v).join('\n'), preferredChannel: 'youtube', ytChannel: 'yt-asia', ytFormat: 'shorts', sample: false, created: now + 1, ytStarted: now + 1 });
+    n++;
+  }
+  try { localStorage.setItem('fieldnote-asia100-seeded-5', '1'); } catch (_) {}
   if (n || dropped) { persist(); if (typeof render === 'function') render(); }
   if (typeof toast === 'function' && (n || manual)) toast(n ? `Asia wrestling 작업판에 새 작업 ${n}개를 만들어 뒀어요.` : '후보 작업이 모두 이미 작업판에 있어요.');
   return n;
 }
 (function () {
-  let seeded; try { seeded = localStorage.getItem('fieldnote-asia100-seeded-4'); } catch (_) {}
+  let seeded; try { seeded = localStorage.getItem('fieldnote-asia100-seeded-5'); } catch (_) {}
   if (seeded) return;
   let waited = 0;
   const ready = () => typeof db === 'object' && db && Array.isArray(db.ideas) && typeof cloud === 'object' && !cloud.booting && (!cloud.on || cloud.loaded || (cloud.state === 'offline' && waited > 16));
