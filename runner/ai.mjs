@@ -43,7 +43,7 @@ const SPORT = {
   roles: 'intro|score|slow|after|outro',
   who: '선수/팀/대회. 누가 어느 쪽인지는 싱글릿 글씨·색·점수판 이름 같은 화면 근거로만 정하고 근거를 괄호로 적어라. 확실하지 않으면 빈칸',
   check: '1차 컷의 who 와 moments 의 선수 구분(누가 누구를 넘겼는지, 누가 이겼는지)은 틀릴 수 있다. 조사 결과와 프레임(싱글릿 글씨·색)으로 다시 확인한다.',
-  fx: '인트로가 끝난 직후 선수 라벨 하나 (type label, k=이름 (팀/국가), s=대회 · 체급). 점수 팝업(type pop)은 쓰지 않는다.',
+  fx: '선수 이름표(type label)와 점수 팝업(type pop)은 쓰지 않는다.',
   caps: '- slow 컷에는 그 단계 이름을 "① ...", "② ...", "③ ..." 로 그 컷 구간에 정확히 맞춘다.',
   thumbL: '주인공의 결정적 액션 컷', thumbR: '관중/상대/코치의 리액션 컷 (얼굴 표정이 보여야 함)',
 };
@@ -94,7 +94,7 @@ Object.assign(AI_STYLES, {
     fx: `결정적 순간에 링 하나 (type ring, x, y) ${PT}. 라벨·팝업은 쓰지 않는다. 깔끔하게.`,
     caps: '- 자막은 짧고 세게: 믿기 힘든 장면에 대한 한마디 (예: "그냥 들어 버림", "이게 된다고?"). 한 줄 10자 안팎. 가장 센 단어 하나는 [[단어]] 로 감싸면 노랗게 강조돼요.' },
   'yt-breakdown': { ...MAT, lay: 'full', explain: true, ring: 'FFFFFF', glow: true,
-    fx: `슬로우 단계마다 그 단계의 핵심 부위(손·발·허리·머리)에 링 하나 (type ring, x, y) ${PT}, 필요하면 화살표 (type arrow, x, y = 화살표 끝이 가리킬 곳). 인트로 직후 선수 라벨 하나 (type label, k=이름 (팀/국가), s=대회 · 체급).`,
+    fx: `슬로우 단계마다 그 단계의 핵심 부위(손·발·허리·머리)에 링 하나 (type ring, x, y) ${PT}, 필요하면 화살표 (type arrow, x, y = 화살표 끝이 가리킬 곳). 선수 이름표(type label)는 쓰지 않는다.`,
     caps: '- 해설자처럼 기술을 풀어 준다. slow 컷마다 "① ...", "② ...", "③ ..." 로 그 단계에서 무엇을 보는지 정확히 짚는다.' },
   'yt-top5': { ...MAT, lay: 'rank', skin: 'rank', ring: 'EE1F21',
     title: '위 제목: l1 = "TOP 3" 처럼 순위 개수 (ranks 개수와 같게), l2 = 주제 키워드 (예: 들어 던지기). 각 10자 이내.',
@@ -117,11 +117,11 @@ const FEM = '- 주인공은 여자 레슬러다. 외모·몸매·옷차림 평�
 Object.assign(AI_STYLES, {
   'yt-queen': { ...MAT, lay: 'full', skin: 'queen', ring: 'E8B53A', glow: true, yellow: 'E8B53A', grade: 'eq=contrast=1.12:saturation=0.82:brightness=-0.03',
     title: '위 제목 2줄 (l1, l2 각 10자 이내, 영어면 대문자): 압도적인 한 사람을 소개하는 말. 예: "매트의 여왕" / "[[아무도]] 못 버틴다". 가장 센 단어 하나는 [[단어]] 로 감싸면 금색.',
-    fx: `인트로 직후 선수 라벨 하나 (type label, k=이름 (국가), s=대표 성적 한 줄 · 확인된 것만). 가장 압도적인 순간에 링 하나 (type ring, x, y) ${PT}.`,
+    fx: `선수 이름표(type label)는 쓰지 않는다. 가장 압도적인 순간에 링 하나 (type ring, x, y) ${PT}.`,
     caps: `- 패왕 톤: 짧고 낮고 단단하게. 상대를 압도하는 장면을 담담하게 선언하듯 (예: "그냥 지배함", "[[3초]]면 끝", "이게 여왕의 레슬링"). 한 줄 10자 안팎. 가장 센 단어 하나는 [[단어]] 로 감싸면 금색.\n${FEM}` },
   'yt-girl': { ...MAT, lay: 'full', skin: 'girl', ring: 'FF5FA2', glow: true, yellow: 'FF5FA2', grade: 'eq=saturation=1.12:brightness=0.03:gamma=1.04',
     title: '위 제목 2줄 (l1, l2 각 10자 이내): 귀엽고 밝은 첫인상 + 실력 반전. 예: "웃으면서 들어옴" / "근데 [[실력]]이 미침". 반전 단어 하나는 [[단어]] 로 감싸면 핑크.',
-    fx: `인트로 직후 선수 라벨 하나 (type label, k=이름 (국가), s=대회 · 체급). 반전이 터지는 순간에 링 하나 (type ring, x, y) ${PT}.`,
+    fx: `선수 이름표(type label)는 쓰지 않는다. 반전이 터지는 순간에 링 하나 (type ring, x, y) ${PT}.`,
     caps: `- 소녀 톤: 밝고 다정하게, 끝에 반전 (예: "표정은 해맑은데", "기술은 [[무자비]]", "웃으면서 넘김 ㅋㅋ"). 한 줄 12자 안팎. 반전 단어 하나는 [[단어]] 로 감싸면 핑크.\n${FEM}` },
 });
 // 💀 BEAST MODE (12/16): '개빡세다·개멋지다' 느낌. NO WAY 뼈대 + 어둡고 대비 센 화면·비네트 + 빨간 도장·할퀸 자국 + 슬로우 들어갈 때 빨간 섬광
@@ -211,7 +211,7 @@ export const BRAND_C = { breakdown: 'D3242E', noway: 'FFD600', reacts: '2F6BFF',
 // 기술 동그라미: 모든 레슬링(sport) 스타일 공통. 스타일·레퍼런스의 fx 규칙 뒤에 늘 붙여요 (레퍼런스가 fx 없음이어도 동그라미는 넣어요).
 export const MARK_RULE = `[기술 동그라미 · 모든 스타일 공통, 위 fx 규칙보다 우선] 기술이 들어가는 순간(미끼, 손목·팔 잡기, 발 넣기, 레벨 체인지, 허리 감기, 엘보 핀치, 마무리)마다 그 부위에 동그라미 하나 (type ring, x, y = 원본 프레임에서 그 부위 중심 0~1 (0=왼쪽/위), r = 동그라미 반지름 0.07~0.16 (화면 폭 비율, 팔·어깨 하나면 0.1 안팎, 두 사람 몸통이면 0.15), t = 그 순간 이름 2~6자 예 "미끼", "손목 컨트롤", "엘보 핀치"). slow 컷마다 1개가 기본, 전체 2~5개, 한 번에 1개만, 하나에 1.2~2.5초. 부위가 거의 안 움직이는 순간을 골라 프레임 시트에서 위치를 정확히 본다. 인트로·아웃트로에는 두지 않는다.`;
 export const MARK_RULE_EN = `[Technique Ring · applies to all styles, overrides fx rules above] At decisive technique moments (feint, wrist/arm control, foot placement, level change, waist lock, elbow pinch, finish), place one ring (type ring, x, y = center 0~1 on source frame, r = radius 0.07~0.16 of frame width, t = short ENGLISH technique label, 1-3 words, max 16 chars, e.g. "Waist Lock", "Wrist Control", "Hip Defense", "Body Lift"). 1 per slow cut by default, 2-5 total, 1 at a time, 1.2-2.5s each. Pick moments where the body part barely moves using the frame sheets. None during intro/outro.`;
-export const AI_OUT = { aidraft: ['편집/AI가안.json'], aicut: ['편집/AI컷.json', '편집/AI1차컷.mp4'], aistyle: ['조사/research.md', '편집/AI완성.json', '편집/AI스타일본.mp4'], aisubs: ['편집/AI자막.json', '편집/AI완성.mp4'], aibrand: ['편집/AI인트로.mp4', '편집/AI아웃트로.mp4', '편집/AI최종.mp4'], aien: ['영어판/AI최종_EN.mp4', '영어판/업로드_EN.txt', '영어판/영어판.json'], aithumb: ['편집/AI썸네일.jpg', '편집/AI썸네일.json', '편집/AI썸네일_장면.jpg'], aiupload: ['업로드/업로드.txt', '업로드/업로드.json', '업로드/영상.mp4', '업로드/썸네일.jpg'] };
+export const AI_OUT = { aidraft: ['편집/AI가안.json'], aicut: ['편집/AI컷.json', '편집/AI1차컷.mp4'], aistyle: ['조사/research.md', '편집/AI완성.json', '편집/AI스타일본.mp4'], aisubs: ['편집/AI자막.json', '편집/AI완성.mp4'], aibrand: ['편집/AI인트로.mp4', '편집/AI아웃트로.mp4', '편집/AI최종.mp4'], aien: ['영어판/AI최종_EN.mp4', '영어판/업로드_EN.txt', '영어판/영어판.json'], aithumb: ['편집/AI썸네일.jpg', '편집/AI썸네일.json', '편집/AI썸네일_장면.jpg'], aicheck: ['편집/AI점검.json', '편집/AI최종.mp4'], aiupload: ['업로드/업로드.txt', '업로드/업로드.json', '업로드/영상.mp4', '업로드/썸네일.jpg'] };
 
 // 맥의 Claude Code 스킬(~/.claude/skills). 단계마다 해당 스킬 규칙을 먼저 읽고 따르게 해요. 없으면 건너뛰어요.
 const SKILL_DIR = path.join(HOME, '.claude/skills');
@@ -244,7 +244,7 @@ export const VTYPES = {
 4) outro (2~4초): 같은 기술을 원속도로 처음부터 끝까지 한 번 더.
 전체 출력 길이는 30~55초.`,
     roles: 'intro|setup|slow|outro',
-    fx: '인트로가 끝난 직후 선수 라벨 하나 (type label, k=이름 (팀/국가), s=대회 · 체급). 점수 팝업(type pop)은 쓰지 않는다.',
+    fx: '선수 이름표(type label)와 점수 팝업(type pop)은 쓰지 않는다.',
     caps: '- slow 컷마다 "① 단계 이름" 다음 줄에 왜 되는지 한 줄 (손·발·무게중심·타이밍 중 하나). 결과 자랑보다 원리 설명.' },
   top5: { vname: 'TOP 5', multi: true,
     pick: '순위에 올릴 항목 3~5개 (기술 TOP 5면 서로 다른 기술, 선수 TOP 5면 서로 다른 선수). 항목마다 그 기술·선수가 한 번에 딱 보이는 장면 하나 (모음 영상이면 다른 경기로 바뀌기 전까지의 한 장면만). 같은 항목 중복 금지, 같은 선수 두 번 금지. 점수판·자막으로 선수가 확인되는 장면을 먼저',
@@ -348,8 +348,8 @@ const brainCaps = `[편집 뇌 · 자막 3레이어] 자막은 컷과 컷을 이
 
 // 레퍼런스 쇼츠 룩 (look = "ref-<영상ID>"): 스타일 입히기 때 그 쇼츠를 받아 Claude 가 보고 가장 가까운 틀 + 색·제목·이펙트·자막 규칙을 정해요 (E.s.refStyle)
 export const isRefLook = l => /^ref-[\w-]{11}$/.test(l || '');
-const REF_BASES = { 'yt-mat': 'BREAKDOWN 필름룸: 흑백 경기 화면, 위에 왼쪽 정렬 굵은 제목 2줄, 단계 번호, 아래 검은 띠 자막, 선수 라벨 (기술 해설·슬로우)', 'yt-replay': 'NO WAY 풀스크린: 꽉 찬 컬러 화면, 크고 짧은 한마디 자막, 결정적 순간 링 (원속도 한 방)', 'yt-top5': '출근부 랭킹: 위 "TOP N" + 키워드, 흐린 배경 위 경기 화면, 아래 순위 카드가 하나씩 채워짐', 'yt-post': 'REACTS 노트: 종이 바탕 게시물 모양, 굵은 제목 2줄, 가운데 영상 카드, 아래 채널 한마디 말풍선 (리액션·코믹)' };
-const REF_FX = { 'yt-mat': 'label, badge, ring', 'yt-top5': 'ring', 'yt-post': 'ring' };
+const REF_BASES = { 'yt-mat': 'BREAKDOWN 필름룸: 흑백 경기 화면, 위에 왼쪽 정렬 굵은 제목 2줄, 단계 번호, 아래 검은 띠 자막 (기술 해설·슬로우)', 'yt-replay': 'NO WAY 풀스크린: 꽉 찬 컬러 화면, 크고 짧은 한마디 자막, 결정적 순간 링 (원속도 한 방)', 'yt-top5': '출근부 랭킹: 위 "TOP N" + 키워드, 흐린 배경 위 경기 화면, 아래 순위 카드가 하나씩 채워짐', 'yt-post': 'REACTS 노트: 종이 바탕 게시물 모양, 굵은 제목 2줄, 가운데 영상 카드, 아래 채널 한마디 말풍선 (리액션·코믹)' };
+const REF_FX = { 'yt-mat': 'badge, ring', 'yt-top5': 'ring', 'yt-post': 'ring' };
 export const styleOf = E => { const rs = isRefLook(E.s.look) && E.s.refStyle && E.s.refStyle.look === E.s.look ? E.s.refStyle : null;
   // 레퍼런스는 구조(컷 리듬·후크·자막 방식)만 따르고 겉(색·글꼴·틀)은 MAT STORY 브랜드 틀 그대로 (skin 이 있는 레슬링 틀)
   // 단 경기 화면은 늘 컬러 (바탕이 BREAKDOWN 이어도 흑백을 물려받지 않음, 레퍼런스 영상은 컬러)
@@ -436,7 +436,7 @@ export function shortBeat(fin,d,ai=[]) {
   const hasCTA=[...(fin.captions||[]),...(fin.mine||[]),[0,0,JSON.stringify(fin.frame||{})]].some(q=>/구독|좋아요/.test(q[2]));
   return {gesture:point ? +point[0]+.25 : -10,cta:point && !hasCTA && point[1]>=1.5 && point[1]+2.5<d ? +point[1]+.08 : null};
 }
-async function poseTrack(E,ctx,base,d,beat,speech) {
+async function poseTrack(E,ctx,base,d,beat,speech,remap=null) {
   const pcm=E.p('편집/김대리발화.pcm'), cmd=E.p('편집/김대리동작.txt');
   let samples=Buffer.alloc(0);
   if (speech.length) {
@@ -459,7 +459,7 @@ async function poseTrack(E,ctx,base,d,beat,speech) {
     const t=i/15,dist=Math.abs(t-beat.gesture);
     const pose=dist<.24?2:dist<.43?1:(i%61===39?3:0);
     const mouth=value<Math.max(100,peak*.065)?0:value<peak*.40?1:2;
-    const y=(pose*3+mouth)*336;
+    const y=(remap?remap(pose,mouth):pose*3+mouth)*336;
     if(y!==last)lines.push(t.toFixed(4)+' crop@pose y '+y+';');
     last=y;
   });
@@ -1798,7 +1798,7 @@ async function aistyle(E, ctx) {
     if (applySlow(E, p0)) { writeJson(E.p('편집/AI컷.json'), p0); ctx.log(`슬로우 ${({ off: '빼기', on: '넣기', auto: '원래대로' })[p0.slowMode]}: 컷 ${p0.cuts.length}개로 1차 컷을 다시 그려요…`); await renderCut(E, ctx, source(E)); } }
   const st = styleOf(E), info = source(E), plan = readJson(E.p('편집/AI컷.json'));
   prog({ stage: 'research', info: [['스타일', E.s.refStyle && E.s.refStyle.look === E.s.look ? E.s.refStyle.name + ' (레퍼런스)' : (st.name || E.s.look || '기본')]] });
-  ctx.log('Claude 가 사실을 조사하고(source-check-research) 위 제목·선수 라벨·점수 팝업·기술 동그라미를 정해요…');
+  ctx.log('Claude 가 사실을 조사하고(source-check-research) 위 제목·기술 동그라미를 정해요…');
   fs.mkdirSync(E.p('조사'), { recursive: true });
   const topF = st.skin === 'toplist' ? await topFrames(E, ctx, info, plan) : '';
   const j = await askClaude(E, ctx, `${shortBrief(E.s)}${skills(ctx, ['source-check-research', 'shorts-blueprint'])}${common(E, st, info, plan)}
@@ -2433,7 +2433,7 @@ function buildAssCore(fin, plan, st, src) {
   }
   mineEv(fin, add, LM.vy + 40);
   for (const [a, b, f] of (fin.fx || []).filter(x => x && x[2] && x[2].type !== 'pop')) {
-    if (f.type === 'label') { const ly = LM.vy + (bd ? 115 : 35); add(a, b, 6, 'Label', `{\\an7\\pos(44,${ly})}${esc(f.k)}`); if (f.s) add(a, b, 6, 'Sub', `{\\an7\\pos(44,${ly + 93})}${esc(f.s)}`); }
+    if (f.type === 'label' && st.kind !== 'sport') { const ly = LM.vy + (bd ? 115 : 35); add(a, b, 6, 'Label', `{\\an7\\pos(44,${ly})}${esc(f.k)}`); if (f.s) add(a, b, 6, 'Sub', `{\\an7\\pos(44,${ly + 93})}${esc(f.s)}`); }
     else if (f.type === 'pop') {
       const y = +f.y || 660;
       add(a, b, 7, 'Pop', `{\\an8\\pos(540,${y})\\frz6\\fscx130\\fscy130\\t(0,160,\\fscx100\\fscy100)\\c${Y}}${esc(f.text)}`);
@@ -2540,6 +2540,7 @@ function buildAssLay(fin, plan, st, src) {
     else if (f.type === 'arrow') arrow(a, b, f, st.words ? '&H2B2BFF&' : '&HFFFFFF&');
     else if (f.type === 'label' && st.skin === 'file') continue;
     else if (f.type === 'label' && st.skin === 'clean') { const off = st.off || []; if (!off.includes('tag')) add(a, b, 6, 'TBoxG', `{\\an8\\pos(540,250)\\fscx110\\fscy110\\t(0,110,\\fscx100\\fscy100)}${esc(String(f.k || '').toUpperCase())}${f.s && !off.includes('data') ? `\\h\\h${esc(f.s)}` : ''}`); }   // 해외 쇼츠식: 초록 상자 + 먹색 굵은 글자 (기술 이름 + 점수)
+    else if (f.type === 'label' && st.kind === 'sport') continue;   // 레슬링: 왼쪽 위 빨간 이름표(이름·소속)는 안 그려요 (api 151, 사용자 결정). 예전에 만든 영상도 다시 그리면 빠져요
     else if (f.type === 'label') { const ly = L.vy + (NW[st.skin] ? 230 : 60), lc = st.skin === 'queen' || st.skin === 'girl' ? `\\3c${Y}\\4c${Y}${st.skin === 'queen' ? '\\c&H000000&' : ''}` : ''; add(a, b, 6, 'Label', `{\\an7\\pos(44,${ly})${lc}}${esc(String(f.k || '').replace(/[\u{1F000}-\u{1FAFF}\u{1F1E6}-\u{1F1FF}\u{2600}-\u{27BF}\uFE0F]/gu, '').replace(/\s+/g, ' ').trim())}`); if (f.s) add(a, b, 6, 'Sub', `{\\an7\\pos(44,${ly + 92})}${esc(f.s)}`); }
     else if (f.type === 'pop') { const y = L.vy + Math.round(L.vh * 0.3); add(a, b, 7, 'Pop', `{\\an8\\pos(540,${y})\\frz6\\fscx130\\fscy130\\t(0,160,\\fscx100\\fscy100)\\c${Y}}${esc(f.text)}`); if (f.sub) add(a, b, 7, 'PopSub', `{\\an8\\pos(540,${y + 215})\\frz6}${esc(f.sub)}`); }
   }
@@ -2991,7 +2992,7 @@ async function render(E, ctx, st, plan, fin, outRel) {
   if(korean) st={...st,mobileKo:true};
   const studio = korean && matLike && E.s.subsOpt?.kimHeader !== false &&
     ['yt-wrestling','yt-wrestling-kr'].includes(E.s.channel);
-  const header = studio ? kimTitles(lay.vy, E.s.subsOpt?.kimLook) : null;
+  const header = studio ? kimTitles(lay.vy, E.s.subsOpt?.kimLook, plan.duration) : null;
   const assF = E.p('편집/AI완성.ass'); fs.writeFileSync(assF, st.stepsMode ? stepSheet(fin,plan,st,src,header?.card) : st.xray ? xraySheet(fin,plan.duration,false) : chPal(E, buildAss(fin, plan, { ...st, serNo, ...(markPath ? { watermark: null, hideMark: true } : {}) }, src)));
   const bgmDir = path.join(E.homeRoot || path.join(HOME, 'Desktop/유투브'), '소리/BGM');
   const bgm = exists(bgmDir) ? fs.readdirSync(bgmDir).filter(f => /\.(mp3|m4a|wav|aac)$/i.test(f)).sort()[0] : null;
@@ -3022,8 +3023,8 @@ async function render(E, ctx, st, plan, fin, outRel) {
     }
   }
   if (studio) {
-    const clip = await kimClip(root, ctx);
-    const pose=await poseTrack(E,ctx,E.p(base),d,beat,subs.speech||[]);
+    const clip = await kimClip(root, ctx, header.cut ? 'kim-cut.png' : 'kim-poses.png');
+    const pose=await poseTrack(E,ctx,E.p(base),d,beat,subs.speech||[],header.pose);
     if (beat.cta!=null) {
       header.invite(beat.cta,st.stepsMode);
       ctx.log('첫 분석 직후 구독 문구 · '+r1(beat.cta)+'초');
@@ -3031,9 +3032,9 @@ async function render(E, ctx, st, plan, fin, outRel) {
     if (!st.stepsMode) header.card(0,d,fin.frame?.l1,fin.frame?.l2);
     const titleFile = E.p('편집/김대리상단.ass');
     fs.writeFileSync(titleFile,header.sheet());
-    const h = lay.vy;
-    ovs.push({ f:clip, loop:false, x:0, y:0,
-      pre:`loop=loop=-1:size=1:start=0,setpts=N/(15*TB),trim=duration=${d},sendcmd=f='${q(pose)}',crop@pose=540:336:0:0,${header.grade ? header.grade + ',' : ''}pad=1080:max(ih\\,${h}):540:(oh-ih)/2:color=0x${header.bg},crop=1080:${h},format=yuv420p,subtitles=filename='${q(titleFile)}'` });   // RGB 그대로 글자를 얹으면 색이 탁해져요
+    const backFile = E.p('편집/김대리바탕.ass');
+    if (header.cut) fs.writeFileSync(backFile,header.backSheet());
+    ovs.push({ f:clip, loop:false, x:0, y:0, pre:header.filter({ pose:q(pose), frontF:q(titleFile), backF:q(backFile) }) });
     ctx.log('김대리 스튜디오 · 제목판 ' + KIM_LOOKS[kimLookOf(E.s.subsOpt?.kimLook)].name);
   }
   // 순서: 원본 박힌 자막 제거 → 흑백 → 사진·밈 → 글자·동그라미(ASS) → 덧그림 (우리 자막은 깨끗하게 위에 올라가요)
@@ -3154,17 +3155,16 @@ export function brandAtOf(v, dur, need, none = null) {
 // 경기(sport) 쇼츠: 인트로를 본편 앞에 따로 붙이지 않고 본편 첫 IN_D 초 동작 장면 위에 훅 문장을 얹어요 (정지 카드·흰 섬광 없이, 0초 첫 프레임부터 글자가 보이게).
 const introOver = st => st.kind === 'sport';
 const afterWorkBrand = st => introOver(st) && st.handle === AI_STYLES['yt-mat'].handle;
-const KIM_CLIP = 'kim-poses.png';
-const KIM_CLIP_SHA = '60ceaafa4d452d6b2be4dbc0bda7d1cdb9ef5b5d389bdb02151bf5871f182bc4';
-async function kimClip(root, ctx) {
+const KIM_CLIP_SHA = { 'kim-poses.png': '60ceaafa4d452d6b2be4dbc0bda7d1cdb9ef5b5d389bdb02151bf5871f182bc4', 'kim-cut.png': '7ef0732ad65c469c4547465e7f557bc6595cdf2d501e80dd83705930e7224efa' };   // 스튜디오 사진 포함 · 배경 오려 낸 것(+ 12 웃는 얼굴, 13 비명)
+async function kimClip(root, ctx, KIM_CLIP = 'kim-poses.png') {
   const local = brandFile(root, `브랜드/${KIM_CLIP}`) || brandFile(HERE, `../outputs/assets/${KIM_CLIP}`, KIM_CLIP);
   if (local) return local;
   try {
     const url = `https://raw.githubusercontent.com/DigitalDanie1/digitalstudio/main/outputs/assets/${KIM_CLIP}`;
-    const response = await fetch(url, { signal: AbortSignal.timeout(5000) });
+    const response = await fetch(url, { signal: AbortSignal.timeout(20000) });
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     const data = Buffer.from(await response.arrayBuffer());
-    if (crypto.createHash('sha256').update(data).digest('hex') !== KIM_CLIP_SHA) throw new Error('파일 검증 실패');
+    if (crypto.createHash('sha256').update(data).digest('hex') !== KIM_CLIP_SHA[KIM_CLIP]) throw new Error('파일 검증 실패');
     const cached = path.join(HERE, KIM_CLIP);
     const temp = cached + '.' + crypto.randomUUID();
     fs.writeFileSync(temp, data);
@@ -3174,92 +3174,140 @@ async function kimClip(root, ctx) {
     throw new StepError('김대리 스튜디오 영상을 불러오지 못했어요. ' + error.message);
   }
 }
-// 김대리 스튜디오 제목판 (api 150): 영상 분위기에 맞춰 고르는 디자인 6개 (E.s.subsOpt.kimLook).
-// bg = 그림 둘레 바탕, grade = 오른쪽 김대리 그림 색. 글꼴 rate = G마켓 산스 대비 글자 너비 (실측)
+// 김대리 스튜디오 제목판 (api 150): 구도부터 다른 디자인 6개 (E.s.subsOpt.kimLook).
+// tape 만 스튜디오 사진(kim-poses)을 쓰고, 나머지는 배경을 오려 낸 김대리(kim-cut)를 키우고·기울이고·늘려요
 export const KIM_LOOKS = {
-  tape: { name: '기본 테이프', use: '어떤 영상이든', bg: '0B1423', grade: '' },
-  hype: { name: '개쩌는 영상', use: '한 방·KO급 장면', bg: '120203', grade: 'eq=contrast=1.25:saturation=1.25:brightness=-0.03,colorbalance=rs=.22:rm=.16:bs=-.12:bm=-.10' },
-  explain: { name: '설명충', use: '기술을 하나하나 풀 때', bg: '0B1423', grade: 'eq=brightness=.05:saturation=1.05' },
-  analyst: { name: '분석가', use: '왜 통했는지 파고들 때', bg: '041318', grade: 'hue=s=.35,colorbalance=rs=-.18:gs=.04:bs=.12:rm=-.12:bm=.08' },
-  awe: { name: '경외', use: '레전드·대기록', bg: '080705', grade: 'hue=s=.12,eq=contrast=1.12:brightness=-.05,colorbalance=rs=.08:gs=.03:bs=-.10:rm=.08:bm=-.08' },
-  laugh: { name: '빵 터짐', use: '웃긴 장면·리액션', bg: '111111', grade: 'eq=saturation=1.35:brightness=.04' },
+  tape: { name: '기본 테이프', use: '어떤 영상이든' },
+  hype: { name: '개쩌는 영상', use: '한 방·KO급 장면' },
+  explain: { name: '설명충', use: '기술을 하나하나 풀 때' },
+  analyst: { name: '분석가', use: '왜 통했는지 파고들 때' },
+  awe: { name: '경외', use: '레전드·대기록' },
+  laugh: { name: '빵 터짐', use: '웃긴 장면·리액션' },
 };
-export const kimLookOf = v => KIM_LOOKS[v] ? v : 'tape';
-const KIM_FONTS = { gm: ['Gmarket Sans TTF Bold', 1], gmM: ['Gmarket Sans TTF Medium', 1], doh: ['BM Dohyeon', 0.95], myj: ['NanumMyeongjoExtraBold', 0.97], pen: ['Nanum Pen Script', 0.62] };
+export const kimLookOf = v => Object.hasOwn(KIM_LOOKS, v) ? v : 'tape';
+const KIM_FONTS = { gm: ['Gmarket Sans TTF Bold', 1], doh: ['BM Dohyeon', 0.95], myj: ['NanumMyeongjoExtraBold', 0.97], pen: ['Nanum Pen Script', 0.62] };   // [글꼴, G마켓 산스 대비 글자 너비 (실측)]
 // 글자 너비 (글자 크기 1 기준). 상자 길이·줄 맞춤에 써요
 const kimWidth = t => [...t].reduce((w, c) => w + (/[ㄱ-힝]/.test(c) ? 0.962 : c === ' ' ? 0.28 : /[.,!'’:;·|il]/.test(c) ? 0.32 : /[0-9]/.test(c) ? 0.7 : /[MW]/.test(c) ? 1.16 : /[A-Z]/.test(c) ? 0.84 : /[\x21-\x7e]/.test(c) ? 0.74 : 0.962) / 1.15, 0);
-export function kimTitles(height, lookId) {
-  const look = kimLookOf(lookId), events = [], X = 42, WIDE = 590, mid = height/2;   // 김대리 귀가 660 쯤에서 시작해요
+export function kimTitles(height, lookId, dur = 60) {
+  const look = kimLookOf(lookId), H = height, mid = H/2, X = 42;
+  const back = [], front = [];   // 김대리 뒤 · 앞
+  let out = front;
   const clean = raw => esc(raw).replace(/\[\[|\]\]|\\N/g,' ').replace(/\s+/g,' ').trim();
-  const put = (layer,start,end,body) => events.push(`Dialogue: ${layer},${ts(start)},${ts(end)},Header,,0,0,0,,${body}`);
+  const put = (layer,start,end,body) => out.push(`Dialogue: ${layer},${ts(start)},${ts(end)},Header,,0,0,0,,${body}`);
   const col = (hex,n=1) => `\\${n}c&H${hex.slice(4)}${hex.slice(2,4)}${hex.slice(0,2)}&`;
-  const alpha = v => `\\1a&H${Math.round(v*255).toString(16).padStart(2,'0').toUpperCase()}&`;
-  const poly = (layer,start,end,hex,pts,tag='') => put(layer,start,end,`{\\an7\\pos(0,0)${col(hex)}\\bord0\\shad0${tag}\\p1}m ${pts.map((p,i)=>(i===1?'l ':'')+Math.round(p[0])+' '+Math.round(p[1])).join(' ')}{\\p0}`);
+  const alpha = (v,n=1) => `\\${n}a&H${Math.round(v*255).toString(16).padStart(2,'0').toUpperCase()}&`;
+  const path = pts => `m ${pts.map((p,i)=>(i===1?'l ':'')+Math.round(p[0])+' '+Math.round(p[1])).join(' ')}`;
+  const poly = (layer,a,b,hex,pts,tag='') => put(layer,a,b,`{\\an7\\pos(0,0)${col(hex)}\\bord0\\shad0${tag}\\p1}${path(pts)}{\\p0}`);
   const box = (x,y,w,h) => [[x,y],[x+w,y],[x+w,y+h],[x,y+h]];
-  const size = (text,font,limit,wide=WIDE) => Math.min(limit,Math.floor(wide/Math.max(1,kimWidth(text)*KIM_FONTS[font][1])));
-  const span = (text,font,fs) => kimWidth(text)*KIM_FONTS[font][1]*fs;
-  const text = (layer,start,end,t,font,fs,x,y,hex,tag='') => put(layer,start,end,`{\\an4\\pos(${Math.round(x)},${Math.round(y)})\\fn${KIM_FONTS[font][0]}\\fs${fs}${col(hex)}${tag}}${t}`);
-  const fade = (start,end,hex,from=544,to=680) => { poly(0,start,end,hex,box(0,0,from,height)); const n=34, w=(to-from)/n; for (let i=0;i<n;i++) poly(0,start,end,hex,box(from+i*w,0,w,height),alpha(((i+1)/(n+1))**1.2)); };
-  // 디자인마다: 바탕(back) · 작은 줄(tag) · 가운데 줄(sub, 단계 제목일 때만) · 큰 줄(big)
+  const oval = (cx,cy,rx,ry,n=28) => [...Array(n)].map((_,i)=>[cx+Math.cos(i/n*2*Math.PI)*rx,cy+Math.sin(i/n*2*Math.PI)*ry]);
+  const line = (x1,y1,x2,y2,w) => { const d=Math.hypot(x2-x1,y2-y1)||1, nx=(y2-y1)/d*w/2, ny=-(x2-x1)/d*w/2; return [[x1+nx,y1+ny],[x2+nx,y2+ny],[x2-nx,y2-ny],[x1-nx,y1-ny]]; };
+  const size = (t,f,limit,wide) => Math.min(limit,Math.floor(wide/Math.max(1,kimWidth(t)*KIM_FONTS[f][1])));
+  const span = (t,f,fs) => kimWidth(t)*KIM_FONTS[f][1]*fs;
+  const text = (layer,a,b,t,f,fs,x,y,hex,tag='',an=4) => put(layer,a,b,`{\\an${an}\\pos(${Math.round(x)},${Math.round(y)})\\fn${KIM_FONTS[f][0]}\\fs${fs}${col(hex)}${tag}}${t}`);
+  // 디자인마다: 바탕(scene, 영상 내내) · 작은 줄(tag) · 큰 줄(big). ys = [작은 줄 y, 큰 줄 y, 큰 줄 최대 크기]
   const D = {
     tape: {
-      back: (a,b) => fade(a,b,'0B1423'),
-      tag: (a,b,t,y,lim) => { const f=size(t,'gm',lim,WIDE-44), w=span(t,'gm',f)+44, h=f*.68; poly(2,a,b,'D3242E',[[X+9,y-h],[X+w+9,y-h],[X+w,y+h],[X,y+h]]); text(3,a,b,t,'gm',f,X+26,y+f*.04,'FFFFFF'); },
-      sub: (a,b,t,y) => text(3,a,b,t,'gm',size(t,'gm',64),X,y,'FFFFFF','\\bord3\\shad5'),
-      big: (a,b,t,y,lim) => text(3,a,b,t,'gm',size(t,'gm',lim),X,y,'FFD93D','\\bord3\\shad5'),
+      scene() { poly(0,0,dur,'0B1423',box(0,0,544,H)); for (let i=0;i<34;i++) poly(0,0,dur,'0B1423',box(544+i*4,0,4,H),alpha(((i+1)/35)**1.2)); },
+      tag(a,b,t,y,lim) { const f=size(t,'gm',lim,546), w=span(t,'gm',f)+44, h=f*.68; poly(2,a,b,'D3242E',[[X+9,y-h],[X+w+9,y-h],[X+w,y+h],[X,y+h]]); text(3,a,b,t,'gm',f,X+26,y+f*.04,'FFFFFF'); },
+      sub(a,b,t,y) { text(3,a,b,t,'gm',size(t,'gm',64,590),X,y,'FFFFFF','\\bord3\\shad5'); },
+      big(a,b,t,y,lim) { text(3,a,b,t,'gm',size(t,'gm',lim,590),X,y,'FFD93D','\\bord3\\shad5'); },
+      invite(a,b,steps) { text(5,a,b,'다음 기술도 함께 보려면 구독','gm',31,X,steps?H-27:H-36,'FFFFFF','\\bord2\\fad(100,140)'); },
     },
-    hype: {   // 비스듬히 갈라진 화면 + 속도선 + 기울어진 큰 글씨가 쾅 찍힘
-      back: (a,b) => { poly(0,a,b,'120203',[[0,0],[650,0],[560,height],[0,height]]); poly(1,a,b,'E3121B',[[650,0],[668,0],[578,height],[560,height]]); poly(1,a,b,'FFB000',[[674,0],[680,0],[590,height],[584,height]]);
-        for (const [y,h,x,w,v] of [[.06,10,0,420,.45],[.17,4,120,470,.6],[.50,5,0,250,.6],[.80,14,0,360,.5],[.90,5,90,430,.55],[.70,3,300,280,.65]]) poly(1,a,b,'E3121B',[[x,height*y],[x+w,height*y+h*.3],[x+w-20,height*y+h*.7],[x-20,height*y+h]],alpha(v)); },
-      tag: (a,b,t,y,lim) => text(4,a,b,t,'gm',size(t,'gm',lim-4,WIDE-40),X+4,y,'FFFFFF','\\fax-0.18\\bord5'+col('120203',3)),
-      sub: (a,b,t,y) => text(4,a,b,t,'gm',size(t,'gm',62,WIDE-40),X+4,y,'FFFFFF','\\fax-0.18\\bord4'+col('120203',3)),
-      big: (a,b,t,y,lim) => { const f=size(t,'gm',lim+6,WIDE-24), pop=`\\fax-0.18\\fscx150\\fscy150\\t(0,130,\\fscx100\\fscy100)`; text(3,a,b,t,'gm',f,X+7,y+7,'E3121B',pop+'\\bord9'+col('E3121B',3)); text(4,a,b,t,'gm',f,X+2,y,'FFE21A',pop+'\\bord6'+col('120203',3)); },
+    hype: {   // 터지는 햇살 + 눈에서 광선 쏘는 초대형 김대리 + 기울어진 초대형 글씨
+      scene() {
+        const cx=838, cy=mid-6, R=1300, n=22, spin=`\\org(${cx},${Math.round(cy)})\\t(0,${Math.round(dur*1000)},\\frz${Math.round(dur*9)})`;
+        out=back; poly(0,0,dur,'FFC800',box(0,0,1080,H));
+        for (let i=0;i<n;i+=2) poly(1,0,dur,'E3121B',[[cx,cy],[cx+Math.cos(i/n*2*Math.PI)*R,cy+Math.sin(i/n*2*Math.PI)*R],[cx+Math.cos((i+1)/n*2*Math.PI)*R,cy+Math.sin((i+1)/n*2*Math.PI)*R]],spin);
+        const star=(r1,r2,k)=>[...Array(k*2)].map((_,i)=>{const r=(i%2?r2:r1)*(1+.13*Math.sin(i*2.7)),q=i/k*Math.PI;return [cx+Math.cos(q)*r*1.25,cy+Math.sin(q)*r];});
+        poly(2,0,dur,'0A0204',star(330,235,15)); poly(2,0,dur,'FF6A00',star(296,208,15)); poly(2,0,dur,'FFF3B0',star(236,165,15));
+        out=front;
+        for (const [x,y,ty] of [[763,mid+10,mid-128],[911,mid+16,mid+150]]) {
+          for (let t=0;t<dur;t+=.24) { const e=Math.min(dur,t+.24), w=1+.25*((Math.round(t/.24))%2); poly(1,t,e,'FF2A00',[[x,y-6],[-20,ty-34*w],[-20,ty+34*w],[x,y+6]],alpha(.12)+'\\blur6'); poly(2,t,e,'FFF6C8',[[x,y-3],[-20,ty-13*w],[-20,ty+13*w],[x,y+3]],'\\blur2'); }
+        }
+      },
+      tag(a,b,t,y,lim) { const f=size(t,'gm',lim-4,470), w=span(t,'gm',f)+46, r=`\\org(300,${Math.round(mid)})\\frz5`; poly(4,a,b,'0A0204',[[X-14,y-f*.68],[X+w,y-f*.76],[X+w-12,y+f*.7],[X-24,y+f*.76]],r); text(5,a,b,t,'gm',f,X+6,y+2,'FFE21A',r); },
+      sub(a,b,t,y) { text(5,a,b,t,'gm',size(t,'gm',62,540),X,y,'FFFFFF',`\\org(300,${Math.round(mid)})\\frz5\\bord9${col('0A0204',3)}`); },
+      big(a,b,t,y,lim) { const f=size(t,'gm',lim*1.34,640), pop=`\\org(300,${Math.round(mid)})\\frz5\\fscx220\\fscy220\\t(0,110,\\fscx94\\fscy94)\\t(110,190,\\fscx100\\fscy100)`; text(6,a,b,t,'gm',f,X-16,y+8,'0A0204',pop+'\\bord17'+col('0A0204',3)); text(7,a,b,t,'gm',f,X-16,y,'FFFFFF',pop+'\\bord8'+col('E3121B',3)); },
+      invite(a,b) { poly(8,a,b,'0A0204',box(0,H-46,470,46)); text(9,a,b,'다음 기술도 함께 보려면 구독','gm',30,24,H-22,'FFFFFF'); },
+      ys: k => k ? [mid-122,mid+60,92] : [mid-98,mid+30,100],
+      kim: { pose: () => 13, chain: () => `scale=600:-1:flags=neighbor`, at: [`538+9*sin(43*t)*exp(-5*mod(t\\,3))`, `${mid-290}+9*cos(37*t)*exp(-5*mod(t\\,3))`] },
     },
-    explain: {   // 공책 + 손글씨 + 형광펜 + 찢어진 종이 가장자리
-      back: (a,b) => { const n=Math.ceil(height/22), e=[...Array(n+1)].map((_,i)=>[604+[0,13,-6,17,3,-10,9,-3][i%8],i*22]); poly(0,a,b,'000000',[[0,0],...e.map(([x,y])=>[x+9,y]),[0,n*22]],alpha(.55)); poly(1,a,b,'FBF5E3',[[0,0],...e,[0,n*22]]);
-        for (let y=mid-165+47;y<height;y+=47) poly(1,a,b,'BFD4E6',box(0,y,586,2)); poly(1,a,b,'E88B8B',box(26,0,3,height)); },
-      tag: (a,b,t,y,lim) => text(3,a,b,t,'pen',size(t,'pen',lim*1.45,520),X+8,y,'2B4C9B'),
-      sub: (a,b,t,y) => text(3,a,b,t,'pen',size(t,'pen',88,520),X+8,y,'1C1C22'),
-      big: (a,b,t,y,lim) => { const f=size(t,'doh',lim-8,522), w=span(t,'doh',f), x=X+8; poly(2,a,b,'FFE14A',[[x-8,y+f*.02],[x+w+10,y-f*.06],[x+w+4,y+f*.40],[x-4,y+f*.46]]); text(3,a,b,t,'doh',f,x,y,'1C1C22'); poly(3,a,b,'E0342B',[[x,y+f*.52],[x+w*.55,y+f*.47],[x+w,y+f*.50],[x+w,y+f*.53],[x+w*.55,y+f*.51],[x,y+f*.57]]); },
+    explain: {   // 칠판을 꽉 채운 TMI 필기 + 손들고 있는 작은 김대리
+      scene() {
+        out=back; const C='F1F4EA', Y='FFE27A', P='FF9D9D';
+        poly(0,0,dur,'1D4B3C',box(0,0,1080,H)); for (const [x,y,w,h,v] of [[90,40,420,90,.93],[380,170,520,110,.94],[20,220,300,80,.94]]) poly(0,0,dur,'FFFFFF',oval(x+w/2,y+h/2,w/2,h/2),alpha(v)+'\\blur20');
+        for (const b of [box(0,0,1080,13),box(0,H-15,1080,15),box(0,0,13,H),box(1067,0,13,H)]) poly(3,0,dur,'9A6536',b);
+        // 낙서: 태클 거는 졸라맨 둘
+        const man=(x,y,l)=>{ poly(2,0,dur,C,oval(x,y,15,15)); poly(2,0,dur,'1D4B3C',oval(x,y,11,11)); for (const q of l) poly(2,0,dur,C,line(x+q[0],y+q[1],x+q[2],y+q[3],5)); };
+        const dy=H>400?70:0; if (H>400) text(2,0,dur,'잠깐!! 이거 모르면 손해','pen',44,40,52,P,'\\frz2');
+        man(706,62+dy-14,[[0,15,6,58],[3,28,-24,48],[3,28,28,40],[6,58,-10,96],[6,58,26,94]]); man(622,104+dy-14,[[14,6,62,18],[14,10,66,34],[8,14,-30,34],[-30,34,-22,60],[-30,34,-62,54]]);
+        for (const q of [[560,52+dy,606,42+dy],[606,42+dy,594,34+dy],[606,42+dy,598,52+dy]]) poly(2,0,dur,P,line(...q,5));
+        text(2,0,dur,'시험에 나옴','doh',34,590,H-42,P,'\\frz4\\bord0'); for (const [r,hex] of [[1,P]]) { const e=oval(666,H-46,98,27); e.forEach((p,i)=>{const n=e[(i+1)%e.length];poly(2,0,dur,hex,line(p[0],p[1],n[0],n[1],4*r));}); }
+      },
+      tag(a,b,t,y,lim) { out=front; const f=size(t,'pen',lim*1.35,500); text(5,a,b,'※ '+t,'pen',f,X-2,y,'F1F4EA'); },
+      sub(a,b,t,y) { text(5,a,b,t,'pen',size(t,'pen',88,520),X,y,'F1F4EA'); },
+      big(a,b,t,y,lim) { const f=size(t,'pen',lim*1.38,690), w=Math.min(700,span(t,'pen',f)), u=y+f*.36, grow=`\\clip(0,0,0,${H})\\t(250,900,\\clip(0,0,1080,${H}))`; text(5,a,b,t,'pen',f,X,y,'FFE27A','\\bord1.5'+col('FFE27A',3)); poly(4,a,b,'FF7F7F',[[X-4,u],[X+w*.5,u-6],[X+w,u-2],[X+w,u+4],[X+w*.5,u],[X-4,u+7]],grow); poly(4,a,b,'FF7F7F',[[X+14,u+13],[X+w*.5,u+7],[X+w-20,u+11],[X+w-20,u+16],[X+w*.5,u+13],[X+14,u+19]],grow); },
+      invite(a,b) { text(6,a,b,'★ 다음 기술도 보려면 구독 (밑줄 쫙)','pen',44,X,H-40,'FF9D9D','\\fad(100,140)'); },
+      ys: k => k ? [mid-120,mid+66,92] : [mid-96,mid+24,100],
+      kim: { pose: (p,m) => (p === 3 ? 3 : 2)*3+m, chain: () => 'scale=285:-1:flags=neighbor', at: ['782', `${H-13-279}`] },
     },
-    analyst: {   // 판독실: 청록 선, 김대리를 잡는 모서리 표시, 훑는 빛
-      back: (a,b) => { fade(a,b,'041318',560,690); poly(2,a,b,'19E3D2',box(X,mid-128,5,256));
-        const c=(x,y,sx,sy)=>{poly(2,a,b,'19E3D2',box(Math.min(x,x+34*sx),y,34,4));poly(2,a,b,'19E3D2',box(x,Math.min(y,y+34*sy),4,34));}; c(650,mid-150,1,1);c(970,mid-150,-1,1);c(650,mid+146,1,-1);c(970,mid+146,-1,-1);
-        for (let t=a;t<b;t+=4) { const e=Math.min(b,t+1.6); put(2,t,e,`{\\an7\\move(650,${Math.round(mid-140)},650,${Math.round(mid+140)})${col('19E3D2')}${alpha(.45)}\\bord0\\shad0\\fad(120,120)\\p1}m 0 0 l 324 0 324 5 0 5{\\p0}`); } },
-      tag: (a,b,t,y,lim) => text(3,a,b,t,'gmM',size(t,'gmM',lim-8,560),X+30,y,'19E3D2','\\fsp1'),
-      sub: (a,b,t,y) => text(3,a,b,t,'gm',size(t,'gm',60,560),X+30,y,'FFFFFF'),
-      big: (a,b,t,y,lim) => { const f=size(t,'gm',lim-12,560); text(3,a,b,t,'gm',f,X+30,y,'FFFFFF','\\bord2'+col('041318',3)); },
+    analyst: {   // 화면 가득 안경 클로즈업. 렌즈가 하얗게 빛나고 글씨는 아래 가운데
+      scene() {
+        out=front; const L=[[411,mid-62],[697,mid-50]];
+        for (let i=0;i<40;i++) poly(1,0,dur,'010A10',box(0,H-172+i*2.4,1080,2.6),alpha(1-(i+1)/41)); poly(1,0,dur,'010A10',box(0,H-76,1080,76));
+        for (const [cx,cy] of L) { poly(2,0,dur,'37F2FF',oval(cx,cy,92,86),'\\blur22'+alpha(.45)); poly(3,0,dur,'DDFDFF',oval(cx,cy,79,75),'\\blur1.5'); }
+        const clip=`\\clip(${path(oval(...L[0],79,75))} ${path(oval(...L[1],79,75))})`;
+        for (const [cx,cy] of L) { poly(4,0,dur,'8BEFFA',[[cx-90,cy+90],[cx-90,cy+20],[cx+30,cy-90],[cx+100,cy-90]],clip+alpha(.35)); }
+        for (let t=.2;t<dur;t+=3.2) put(5,t,Math.min(dur,t+.7),`{\\an7\\move(-60,0,820,0)${col('FFFFFF')}\\bord0\\shad0\\blur4${clip}\\p1}m 240 0 l 330 0 210 ${H} 120 ${H}{\\p0}`);
+      },
+      tag(a,b,t,y,lim) { out=front; const f=size(t,'gm',lim-14,900), w=span(t,'gm',f); text(6,a,b,t,'gm',f,540,y,'37F2FF','\\bord4\\blur1'+col('010A10',3),5); for (const s of [-1,1]) poly(6,a,b,'37F2FF',box(540+s*(w/2+68)-40,y-2,80,4)); },
+      sub(a,b,t,y) { text(6,a,b,t,'gm',size(t,'gm',52,900),540,y,'FFFFFF','\\bord4'+col('010A10',3),5); },
+      big(a,b,t,y,lim) { const f=size(t,'gm',lim+4,1000); text(6,a,b,t,'gm',f,540,y,'37F2FF','\\blur12\\bord5'+col('0AA5C0',3)+alpha(.5,3),5); text(7,a,b,t,'gm',f,540,y,'FFFFFF','\\bord3'+col('010A10',3),5); },
+      invite(a,b) { poly(8,a,b,'010A10',box(300,0,480,44),alpha(.2)); text(9,a,b,'다음 기술도 함께 보려면 구독','gm',29,540,22,'FFFFFF','',5); },
+      ys: k => k ? [mid+42,mid+168,86] : [H-124,H-58,96],
+      kim: { pose: () => 0, bg: '010A10', chain: () => 'scale=1158:-1:flags=neighbor,format=gbrap,colorchannelmixer=rr=.06:rg=.08:rb=.03:gr=.16:gg=.24:gb=.08:br=.20:bg=.30:bb=.12', at: ['-16', `${mid-62-571}`] },
     },
-    awe: {   // 검정·금색, 명조, 천천히 떠오름
-      back: (a,b) => { fade(a,b,'080705',500,700); poly(1,a,b,'D9B25F',box(X,mid-134,64,3),'\\fad(900,0)'); },
-      tag: (a,b,t,y,lim) => text(3,a,b,t,'myj',size(t,'myj',lim-6,540),X,y,'EFE8DA','\\fsp3\\fad(700,0)'),
-      sub: (a,b,t,y) => text(3,a,b,t,'myj',size(t,'myj',60),X,y,'EFE8DA','\\fad(700,0)'),
-      big: (a,b,t,y,lim) => { const f=size(t,'myj',lim); text(2,a,b,t,'myj',f,X,y,'D9A23A','\\blur14\\bord6'+col('8A5A10',3)+alpha(.35)+'\\3a&H90&\\fad(1200,0)'); text(3,a,b,t,'myj',f,X,y,'F6D27A','\\bord1'+col('3A2606',3)+'\\fad(900,0)'); },
+    awe: {   // 하늘에서 쏟아지는 빛 + 초대형 금글씨 + 그 앞에 선 아주 작은 김대리
+      scene() {
+        out=back; poly(0,0,dur,'050302',box(0,0,1080,H)); poly(1,0,dur,'7A4A08',oval(540,mid-10,520,mid*.95),'\\blur60'+alpha(.35)); poly(1,0,dur,'FFC94A',oval(540,H-10,190,95),'\\blur34'+alpha(.15));
+        for (let i=0;i<15;i++) { const q=(i-7)*.17, w=.024+.02*((i*7)%3), x=540, y=-120, R=H+520, p=v=>[x+Math.sin(v)*R,y+Math.cos(v)*R]; const lo=alpha(.80), hi=alpha(.60+.05*(i%4)); let tr=''; for (let t=0;t<dur*1000;t+=2600) tr+=`\\t(${t+(i%5)*260},${t+1300+(i%5)*260},${hi})\\t(${t+1300+(i%5)*260},${t+2600+(i%5)*260},${lo})`; poly(2,0,dur,'FFD978',[[x,y],p(q-w),p(q+w)],'\\blur9'+lo+tr); }
+        out=front;
+        for (let k=0;k<26;k++) { const x=(k*397)%1080, s=2+k%3, t0=-(k*1.37%6), life=6; for (let t=t0;t<dur;t+=life) { const a=Math.max(0,t), e=Math.min(dur,t+life); if (e-a>.4) put(2,a,e,`{\\an7\\move(${x},${H+10},${x+((k%5)-2)*30},-20,${Math.round((t-a)*1000)},${Math.round((t+life-a)*1000)})${col('FFE6A0')}${alpha(.25+.1*(k%4))}\\bord0\\shad0\\blur1.5\\p1}m 0 0 l ${s*2} 0 ${s*2} ${s*2} 0 ${s*2}{\\p0}`); } }
+      },
+      tag(a,b,t,y,lim) { out=front; text(4,a,b,t,'myj',size(t,'myj',lim-10,880),540,y,'FFF1CC','\\fsp10\\fad(600,0)\\bord2\\blur1'+col('1A0F02',3),5); },
+      sub(a,b,t,y) { text(4,a,b,t,'myj',size(t,'myj',56,900),540,y,'FFF1CC','\\fad(600,0)\\bord2'+col('1A0F02',3),5); },
+      big(a,b,t,y,lim) { const f=size(t,'myj',lim*1.42,1000), z=`\\fscx88\\fscy88\\t(0,1400,.4,\\fscx100\\fscy100)`; text(3,a,b,t,'myj',f,540,y,'FFB52E',z+'\\blur24\\bord14'+col('E08A10',3)+alpha(.45,3)+'\\fad(900,0)',5); text(5,a,b,t,'myj',f,540,y,'FFE9A8',z+'\\bord4'+col('4A2C04',3)+'\\fad(600,0)',5); },
+      invite(a,b) { text(6,a,b,'다음 기술도 함께 보려면 구독','gm',27,34,H-26,'FFF1CC','\\bord2\\fad(100,140)'); },
+      ys: k => k ? [mid-160,mid+10,92] : [44,mid-30,100],
+      kim: { pose: () => 0, chain: () => `scale=132:-1:flags=neighbor,format=gbrap,colorchannelmixer=rr=.62:gg=.50:bb=.36`, at: ['474', `${H-122}`] },
     },
-    laugh: {   // 노란 햇살 + 김대리가 말하는 말풍선
-      back: (a,b) => { poly(0,a,b,'FFD21F',[[0,0],[640,0],[600,height],[0,height]]); for (let i=0;i<14;i+=2) { const q=k=>[300+Math.cos(k*Math.PI/7)*900,mid+Math.sin(k*Math.PI/7)*900]; poly(0,a,b,'FFB800',[[300,mid],q(i),q(i+1)],`\\clip(m 0 0 l 640 0 600 ${height} 0 ${height})`); } poly(1,a,b,'111111',[[640,0],[648,0],[608,height],[600,height]]); },
-      tag: (a,b,t,y,lim) => text(4,a,b,t,'doh',size(t,'doh',lim,540),X,y-6,'111111','\\frz2'),
-      sub: (a,b,t,y) => text(4,a,b,t,'doh',size(t,'doh',60,540),X,y,'111111'),
-      big: (a,b,t,y,lim) => { const f=size(t,'doh',lim-6,530), w=span(t,'doh',f), l=X-18, r=Math.min(X+w+26,626), h=f*.66;
-        const bub=d=>[[l+14-d,y-h-d],[r-14+d,y-h-d],[r+d,y-h+14],[r+d,y-10-d],[r+46+d*2,y+4],[r+d,y+22+d],[r+d,y+h-14],[r-14+d,y+h+d],[l+14-d,y+h+d],[l-d,y+h-14],[l-d,y-h+14]];
-        poly(2,a,b,'111111',bub(7)); poly(3,a,b,'FFFFFF',bub(0)); text(4,a,b,t,'doh',f,X,y+2,'E3121B'); },
+    laugh: {   // 핫핑크 + 날아다니는 ㅋㅋㅋ + 웃다 우는 김대리 셋
+      scene() {
+        out=back; poly(0,0,dur,'FF2E88',box(0,0,1080,H)); for (let y=0;y*62<H+60;y++) for (let x=0;x<19;x++) poly(0,0,dur,'FF5BA6',oval(x*62+(y%2)*31,y*62,15,15,10));
+        const row=(y,fs,sp,rev,hex)=>{ const t='ㅋㅋㅋㅋㅋㅋㅋㅋㅋㅋㅋㅋㅋㅋㅋㅋㅋㅋㅋㅋㅋㅋㅋㅋ', cyc=9; for (let q=0;q<dur;q+=cyc) put(1,q,Math.min(dur,q+cyc),`{\\an4\\move(${rev?-sp*cyc:0},${y},${rev?0:-sp*cyc},${y},0,${cyc*1000})\\fn${KIM_FONTS.doh[0]}\\fs${fs}${col(hex)}\\frz${rev?-3:3}\\bord0}${t}`); };
+        row(H*.14,120,60,false,'FFD400'); row(H*.86,130,70,true,'FF86BD');
+      },
+      tag(a,b,t,y,lim) { out=front; const f=size(t,'doh',lim,430), w=span(t,'doh',f)+40; poly(4,a,b,'111111',[[X-16,y-f*.66],[X+w-6,y-f*.76],[X+w,y+f*.6],[X-10,y+f*.7]]); text(5,a,b,t,'doh',f,X+6,y,'FFFFFF','\\frz1.5'); },
+      sub(a,b,t,y) { text(5,a,b,t,'doh',size(t,'doh',62,560),X,y,'FFFFFF','\\bord7'+col('111111',3)); },
+      big(a,b,t,y,lim) { const f=size(t,'doh',lim*1.36,640); let w=''; for (let q=0;q<(b-a)*1000;q+=700) w+=`\\t(${q},${q+350},\\frz3\\fscx104\\fscy104)\\t(${q+350},${q+700},\\frz-3\\fscx98\\fscy98)`; const x=X+span(t,'doh',f)/2-10; text(5,a,b,t,'doh',f,x+7,y+9,'111111','\\frz-3\\bord14'+col('111111',3)+w,5); text(6,a,b,t,'doh',f,x,y,'FFE500','\\frz-3\\bord10'+col('111111',3)+w,5); },
+      invite(a,b) { poly(7,a,b,'111111',box(0,H-46,470,46)); text(8,a,b,'다음 기술도 함께 보려면 구독','gm',30,24,H-22,'FFE500'); },
+      ys: k => k ? [mid-118,mid+62,92] : [mid-92,mid+30,100],
+      kim: { pose: () => 12, chain: null, multi: h => { const m=h/2, w=(s,f,p)=>`scale=${s}:-1:flags=neighbor,format=rgba,pad=iw*1.3:ih*1.3:(ow-iw)/2:(oh-ih)/2:color=black@0,rotate='.16*sin(${f}*t+${p})':c=black@0`; return [[w(210,9,0),'560',`${m-190}+10*abs(sin(8*t))`],[w(210,9,2),'860',`${m-190}+10*abs(sin(8*t+1))`],[w(330,7,1),'655',`${m-198}+14*abs(sin(7*t))`]]; } },
     },
   }[look];
-  function card(start,end,first,second,kicker) {
-    if (end <= start) return;
-    const a = clean(first), b = clean(second), k = clean(kicker);
-    D.back(start,end);
-    if (k) { D.tag(start,end,k,mid-100,40); if (a) D.sub(start,end,a,mid-22); if (b) D.big(start,end,b,mid+62,84); }
-    else if (a && b) { D.tag(start,end,a,mid-68,56); D.big(start,end,b,mid+34,100); }
-    else if (a || b) D.big(start,end,a||b,mid,100);
+  D.scene();
+  function card(a,b,first,second,kicker) {
+    if (b <= a) return;
+    out = front;
+    const one = clean(first), two = clean(second), k = clean(kicker), y = D.ys ? D.ys(!!k) : k ? [mid-100,mid+62,84] : [mid-68,mid+34,100];
+    if (k) { D.tag(a,b,k,y[0],40); if (one) D.sub(a,b,one,(y[0]+y[1])/2-(look==='tape'?3:look==='analyst'?0:8)); if (two) D.big(a,b,two,y[1],y[2]); }
+    else if (one && two) { D.tag(a,b,one,y[0],56); D.big(a,b,two,y[1],y[2]); }
+    else if (one || two) D.big(a,b,one||two,look==='analyst'?y[1]:look==='tape'?mid:mid+8,y[2]);
   }
-  function invite(start,steps) {
-    const y = steps ? height-27 : height-36, dark = look === 'explain' || look === 'laugh';
-    text(5,start,start+1.85,'다음 기술도 함께 보려면 구독','gm',31,look==='analyst'?X+30:look==='explain'?X+8:X,y,dark?'1C1C22':'FFFFFF',(dark?'':'\\bord2')+'\\fad(100,140)');
-  }
-  return {card,invite,bg:KIM_LOOKS[look].bg,grade:KIM_LOOKS[look].grade,sheet:()=>`[Script Info]
+  const invite = (a,steps) => { out = front; D.invite(a,a+1.85,steps); };
+  const sheet = (events=front) => `[Script Info]
 PlayResX: 1080
-PlayResY: ${height}
+PlayResY: ${H}
 WrapStyle: 2
 ScaledBorderAndShadow: yes
 [V4+ Styles]
@@ -3268,7 +3316,17 @@ Style: Header,${KIM_FONTS.gm[0]},70,&H00FFFFFF,&H00FFFFFF,&H0014090A,&H0014090A,
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 ${events.join('\n')}
-`};
+`;
+  // ffmpeg: 포즈 그림 한 장 → 제목판 영상. pose·frontF·backF 는 이미 이스케이프한 파일 길. 이름표는 kq* 만 써요
+  const filter = ({ pose, frontF, backF }) => {
+    const src = w => `loop=loop=-1:size=1:start=0,setpts=N/(15*TB),trim=duration=${dur},sendcmd=f='${pose}',crop@pose=${w}:336:0:0,`, fit = `scale=1080:${H},`;
+    if (!D.kim) return `${src(540)}pad=1080:max(ih\\,${H}):540:(oh-ih)/2:color=0x0b1423,crop=1080:${H},format=yuv420p,subtitles=filename='${frontF}'`;   // RGB 그대로 글자를 얹으면 색이 탁해져요
+    const K = D.kim, bg = `color=c=0x${K.bg||'000000'}:s=1080x${H}:r=30:d=${dur},format=yuv420p,subtitles=filename='${backF}'[kqb]`;
+    if (!K.multi) return `${src(300)}${K.chain()}[kqk];${bg};[kqb][kqk]overlay=x='${K.at[0]}':y='${K.at[1]}':eval=frame:shortest=1,subtitles=filename='${frontF}'`;
+    const m = K.multi(H);
+    return `${src(300)}fps=30,split=${m.length}${m.map((_,i)=>`[kqs${i}]`).join('')};${m.map((x,i)=>`[kqs${i}]${x[0]}[kqk${i}]`).join(';')};${bg};${m.map((x,i)=>`[kq${i?'o'+(i-1):'b'}][kqk${i}]overlay=x='${x[1]}':y='${x[2]}':eval=frame:shortest=1${i<m.length-1?`[kqo${i}];`:''}`).join('')},subtitles=filename='${frontF}'`;
+  };
+  return { card, invite, sheet, backSheet: () => sheet(back), filter, cut: !!D.kim, pose: D.kim?.pose || null };
 }
 
 const MANDU_INTRO = 'mandu-ear-intro-v1.mp4';
@@ -3831,6 +3889,116 @@ export function upTitle(ko, tags, short) {   // 제목 끝에 해시태그 (띄�
   for (const h of tags.map(hashOf).filter(h => h.length > 1)) { if ((t + ' ' + h).length > 100) break; t += ' ' + h; }
   return t;
 }
+// ---------- 마지막 점검 (api 151) ----------
+// 완성본을 한 번에 봐요: 모양·검은 화면·소리·자막 속도는 재고, 나머지는 AI 가 화면을 보고 판단. 통과한 항목은 그대로 두고 안 맞는 것만 고칠 문구와 함께 내놔요.
+export const CHECKS = { file: '영상 모양', black: '검은 화면', sound: '소리 크기', read: '자막 읽는 속도', hook: '첫 3초', title: '위 제목', fact: '이름·사실', cover: '가림', words: '오타·상투어', dup: '겹치는 말', end: '끝맺음', thumb: '썸네일' };
+const AI_CHECKS = ['hook', 'title', 'fact', 'cover', 'words', 'dup', 'end', 'thumb'], CHECK_GO = ['cut', 'marks', 'subs', 'brand', 'thumb'];
+export const checkRows = E => { let j; try { j = readJson(E.p('편집/AI자막.json')); } catch { return []; }
+  return [...(j.speech || []).map(x => ({ s: x.s, e: x.e, kind: 'sp', ko: x.ko || '', en: x.en || '', look: x.look, pos: x.pos })),
+    ...(j.ai || []).map(q => ({ s: q[0], e: q[1], kind: 'ai', ko: q[2] || '', en: q[3] || '', look: q[4]?.look, pos: q[4]?.pos })), ...(j.mine || []).map(q => ({ s: q[0], e: q[1], kind: 'my', ko: q[2] || '', en: '' }))]; };
+const plainCap = r => String(r.ko || r.en || '').replace(/\[\[|\]\]/g, '').replace(/\s+/g, ' ').trim();
+// 너무 빨리 지나가거나 너무 긴 줄 (한글 1초 10자, 영어 1초 20자 넘음)
+export const hardRows = rows => rows.map((r, i) => ({ i, t: plainCap(r), d: r.e - r.s })).filter(x => { const n = x.t.replace(/\s/g, '').length, ko = /[가-힣]/.test(x.t); return n > 3 && (n / Math.max(0.1, x.d) > (ko ? 10 : 20) || n > (ko ? 34 : 64)); });
+// 고친 줄(i → 글)을 자막 편집기 줄로: 시각은 동그라미 멈춤이 들어간 영상 기준으로 바꿔요 (빈 글 = 그 줄 빼기)
+export function checkEdit(E, subs = []) {
+  const holds = holdsFor(E), fix = new Map(subs.map(x => [+x.i, String(x.t ?? '').trim()]));
+  return checkRows(E).map((r, i) => { const t = fix.get(i), o = { ...r, s: r1(toPostT(r.s, holds)), e: r1(toPostT(r.e, holds)) };
+    if (t === undefined) return o; if (r.ko) { o.ko = t; if (!t) o.en = ''; } else o.en = t; return o; }).filter(r => r.ko || r.en).map(({ look, pos, ...r }) => ({ ...r, ...(look ? { look } : {}), ...(pos ? { pos } : {}) }));
+}
+export const checkVideo = E => UP_VIDS.slice(0, 2).find(f => exists(E.p(f))) || '';
+export function parseScan(err) {
+  const black = [...err.matchAll(/black_start:([\d.]+) black_end:([\d.]+)/g)].map(m => [r1(+m[1]), r1(+m[2])]);
+  const lu = [...err.matchAll(/I:\s+(-?[\d.]+|-inf) LUFS/g)].pop();
+  return { black, lufs: lu ? (lu[1] === '-inf' ? -99 : +lu[1]) : null };
+}
+function mediaScan(file, ctx, audio) {
+  return new Promise((resolve, reject) => {
+    const p = spawn(FFMPEG, ['-hide_banner', '-nostats', '-i', file, '-vf', 'scale=270:-2,blackdetect=d=0.2:pic_th=0.98:pix_th=0.08', ...(audio ? ['-af', 'ebur128'] : ['-an']), '-f', 'null', '-'], { stdio: ['ignore', 'ignore', 'pipe'] });
+    let err = ''; ctx.setChild?.(p); p.stderr.on('data', d => { err += d; }); p.on('error', reject);
+    p.on('close', code => { ctx.setChild?.(null); if (ctx.aborted?.()) return reject(new StopError()); code ? reject(new StepError('완성 영상을 재지 못했어요: ' + lastLines(err))) : resolve(parseScan(err)); });
+  });
+}
+async function aicheck(E, ctx) {
+  const vid = checkVideo(E); if (!vid) throw new StepError('완성 영상이 먼저예요. 자막까지 끝내세요.');
+  const rd = (f, d) => { try { return readJson(E.p(f)); } catch { return d; } };
+  const prev = rd('편집/AI점검.json', null), only = Array.isArray(E.s.checkOnly) && prev ? E.s.checkOnly : null; delete E.s.checkOnly;
+  const prog = progOf(E, 'aicheck', [['scan', '화면·소리 재기'], ['look', '완성본 보기'], ['done', '끝']]);
+  let pr = await probe(E.p(vid), ctx), m = await mediaScan(E.p(vid), ctx, pr.hasAudio);
+  const loudOk = x => x == null || (x >= -20 && x <= -10);
+  if (E.s.soundFit && pr.hasAudio && !loudOk(m.lufs) && m.lufs > -50) {   // 소리 맞추기를 고른 영상: 화면은 그대로 복사하고 소리만 -14 LUFS 로
+    const tmp = E.p('편집/AI점검_소리.mp4'); ctx.log(`소리 크기 맞추기 (${m.lufs} → -14 LUFS)`);
+    await ff(['-i', E.p(vid), '-c:v', 'copy', '-af', 'loudnorm=I=-14:TP=-1.5:LRA=11', '-ar', '48000', '-c:a', 'aac', '-b:a', '160k', '-movflags', '+faststart', tmp], ctx);
+    fs.renameSync(tmp, E.p(vid)); m = await mediaScan(E.p(vid), ctx, true);
+  }
+  const fin = rd('편집/AI완성.json', {}), plan = rd('편집/AI컷.json', {}), br = rd('편집/AI인트로아웃트로.json', {}), th = rd('편집/AI썸네일.json', {}), hasTh = exists(E.p('편집/AI썸네일.jpg'));
+  const rows = checkRows(E), hard = hardRows(rows), st = styleOf(E), short = E.s.format !== 'long', W = short ? 1080 : 1920, H = short ? 1920 : 1080;
+  const items = {}, put = (id, ok, why, x = {}) => { items[id] = { id, name: CHECKS[id], ok, why, ...x }; };
+  const fileBad = [pr.width !== W || pr.height !== H ? `${pr.width}×${pr.height} 이에요 (${W}×${H} 이어야 해요)` : '', short && pr.duration > 180 ? `${Math.round(pr.duration)}초예요. 쇼츠는 180초까지예요` : ''].filter(Boolean).join(' · ');
+  put('file', !fileBad, fileBad || `${pr.width}×${pr.height} · ${r1(pr.duration)}초`, fileBad ? { go: 'cut' } : {});
+  put('black', !m.black.length, m.black.length ? `${m.black.map(b => `${b[0]}~${b[1]}초`).join(', ')} 화면이 까매요` : '검은 화면이 없어요', m.black.length ? { go: 'cut', at: m.black[0][0] } : {});
+  const quiet = !pr.hasAudio || m.lufs != null && m.lufs <= -50;
+  put('sound', !quiet && loudOk(m.lufs), quiet ? '소리가 거의 없어요' : loudOk(m.lufs) ? '휴대폰에서 듣기 알맞은 크기예요' : m.lufs < -20 ? '소리가 작아요' : '소리가 너무 커요', quiet ? { go: 'subs' } : loudOk(m.lufs) ? {} : { sound: true });
+  put('read', !hard.length, hard.length ? `읽기 전에 지나가는 줄이 ${hard.length}개 있어요` : '모두 읽을 시간이 있어요');
+  const ask = [...AI_CHECKS.filter(id => (id !== 'thumb' || hasTh) && (id !== 'words' && id !== 'dup' || rows.length)), ...(hard.length ? ['read'] : [])].filter(id => !only || only.includes(id) || id === 'read' || !prev.items.some(x => x.id === id));
+  if (only) for (const x of prev.items) if (AI_CHECKS.includes(x.id) && !ask.includes(x.id)) items[x.id] = x;
+  if (ask.length) {
+    prog({ stage: 'look' });
+    const fps = pr.duration <= 60 ? 2 : 1, list = await sheets(E, ctx, E.p(vid), 'final', 0, pr.duration, fps, 5, 4, 270);
+    const RULE = {
+      hook: '첫 3초 안에 핵심 동작이나 궁금증이 나온다. 소개·로고 때문에 늦어지면 불합격. (go: cut 또는 brand)',
+      title: '화면 위 두 줄 제목이 관전 포인트 하나를 구체적으로 약속하고, 영상 안에 그 답이 있다. (title 로 새 제목)',
+      fact: '화면·자막의 선수 이름·대회·기록·기술 이름이 아래 확인된 정보와 맞는다. 확인된 정보에 없는 이름·기록을 단정하면 불합격. 주인이 직접 적은 이름일 수 있으니 why 는 "OO 이름이 맞는지 확인해 주세요"처럼 쓴다. 고칠 문구는 새 이름을 지어내지 말고 그 이름·수치만 뺀 자연스러운 말로. 옷 색이나 차림으로 사람을 부르지 않는다 (예: "남색 싱글릿" 금지). (subs 또는 title)',
+      cover: '자막·동그라미·로고가 선수의 결정적 동작이나 점수판을 가리지 않는다. 원본 방송 그래픽끼리 겹친 것은 제외. (go: marks 또는 subs)',
+      words: '오타·깨진 글자·"놀라운 기술입니다" 같은 상투어가 없다. 실제로 말한 감탄사는 괜찮다. (subs)',
+      dup: '위 제목과 자막, 또는 자막끼리 같은 말을 되풀이하지 않고 구독 요청은 한 번만 나온다. (subs, 뺄 줄은 t 를 "")',
+      end: '답이 나온 뒤 늘어지지 않고, 말이나 동작이 중간에 잘리지 않고 끝난다. (go: cut 또는 brand)',
+      thumb: `썸네일 ${E.p('편집/AI썸네일.jpg')} 을 Read 로 본다. 작게 봐도 글자가 읽히고 영상에 실제로 있는 내용이다. (thumb 로 새 카피)`,
+      read: `이 줄들은 읽기 전에 지나간다고 측정됐다: ${JSON.stringify(hard)}. 반드시 ok=false 로 두고 줄마다 뜻을 지킨 짧은 문구를 subs 에 쓴다 (한글 1초 9자 이하).`,
+    };
+    ctx.log(`완성본에서 ${ask.length}가지를 봐요: ${ask.map(id => CHECKS[id]).join(', ')}`);
+    const j = await askClaude(E, ctx, `너는 ${st.name || '유튜브'} 채널(${st.genre}) ${short ? '쇼츠' : '영상'}의 마지막 검수자다. 완성본을 보고 아래 항목만 판단한다.
+원칙: 그냥 올려도 되는 정도면 ok=true. 취향 차이나 "더 좋게" 할 수 있는 정도로는 불합격시키지 않는다. 시청자가 바로 이상하다고 느낄 문제만 ok=false.
+완성본 프레임 (Read 로 모두 본다, 시각은 완성본 기준):
+${list}
+확인된 정보 (이것만 사실로 본다):
+- 원본: ${JSON.stringify(rd('소스.json', []).map(x => ({ title: x.title, channel: x.channel })))} · 에피소드: ${JSON.stringify({ title: E.s.title, note: E.s.note || '' })}
+- 선수: ${JSON.stringify(plan.who || '')} · 주인 메모: ${JSON.stringify(memoOf(E))} · 조사 ${E.p('조사/research.md')} (있으면 Read)
+화면 위 제목: ${JSON.stringify({ l1: fin.frame?.l1 || '', l2: fin.frame?.l2 || '' })} · 인트로·아웃트로: ${JSON.stringify(br.intro ? { intro: br.intro, outro: br.outro } : null)} · 썸네일 카피: ${JSON.stringify(hasTh ? { top: th.top, bot: th.bot } : null)}
+자막 (i = 줄 번호, 시각은 인트로 빼고): ${JSON.stringify(rows.map((r, i) => ({ i, s: r.s, e: r.e, t: r.ko || r.en, 말: r.kind === 'sp' })))}
+항목:
+${ask.map(id => `- ${id}: ${RULE[id]}`).join('\n')}
+답 규칙: why = 무엇이 문제인지(또는 왜 괜찮은지) 쉬운 한국어 한 문장 50자 이하. at = 문제가 보이는 완성본 시각(초, 없으면 null). ok=false 면 고칠 방법을 하나 꼭 넣는다: subs [{"i":줄 번호,"t":"새 문구"}] / title {"l1":"","l2":""} (각 14자 안팎, 지금 제목과 같은 언어) / thumb {"top":"","bot":""} / go ("cut" 컷, "marks" 동그라미, "subs" 자막, "brand" 인트로·아웃트로, "thumb" 썸네일). 문구로 고칠 수 있으면 go 대신 문구를 쓴다. 강조 표시 [[ ]] 는 유지한다.
+JSON 하나만: {"items":[{"id":"","ok":true,"why":"","at":null}]}`, x => {
+      if (!Array.isArray(x.items)) return 'items 배열이 있어야 해요.';
+      const used = new Set(); let title = false;
+      for (const id of ask) {
+        const q = x.items.find(y => y && y.id === id); if (!q) return `${id} 항목이 빠졌어요.`;
+        if (typeof q.ok !== 'boolean' || !String(q.why || '').trim()) return `${id} 에 ok(true/false)와 why 가 있어야 해요.`;
+        if (id === 'read') q.ok = false;
+        if (q.ok) continue;
+        q.subs = (Array.isArray(q.subs) ? q.subs : []).filter(y => y && Number.isInteger(y.i) && rows[y.i] && typeof y.t === 'string' && y.t.trim() !== (rows[y.i].ko || rows[y.i].en) && !used.has(y.i)).map(y => ({ i: y.i, t: y.t.trim().slice(0, 120) })); q.subs.forEach(y => used.add(y.i));
+        const two = (o, a, b, n) => o && (String(o[a] || '').trim() || String(o[b] || '').trim()) ? { [a]: String(o[a] || '').trim().slice(0, n), [b]: String(o[b] || '').trim().slice(0, n) } : null;
+        q.title = title ? null : two(q.title, 'l1', 'l2', 30); if (q.title) title = true;
+        q.thumb = id === 'thumb' ? two(q.thumb, 'top', 'bot', 30) : null;
+        if (!CHECK_GO.includes(q.go)) q.go = '';
+        if (!q.subs.length && !q.title && !q.thumb && !q.go) q.go = { hook: 'cut', end: 'cut', cover: 'marks', thumb: 'thumb' }[id] || 'subs';
+      }
+      return '';
+    });
+    for (const id of ask) { const q = j.items.find(y => y.id === id), at = Number.isFinite(q.at) && q.at >= 0 && q.at <= pr.duration ? r1(q.at) : null;
+      put(id, q.ok, id === 'read' ? items.read.why : String(q.why).trim().slice(0, 120), { ...(at != null ? { at } : {}), ...(q.ok ? {} : { ...(q.subs.length ? { subs: q.subs.map(y => ({ ...y, was: rows[y.i].ko || rows[y.i].en })) } : {}), ...(q.title ? { title: q.title, was: { l1: fin.frame?.l1 || '', l2: fin.frame?.l2 || '' } } : {}), ...(q.thumb ? { thumb: q.thumb } : {}), ...(q.go && !q.subs.length && !q.title && !q.thumb ? { go: q.go } : {}) }) }); }
+  }
+  for (const x of prev?.items || []) if (x.skip && items[x.id] && !items[x.id].ok) items[x.id].skip = true;   // "이대로 둘게요" 는 다시 점검해도 안 물어요
+  const out = Object.keys(CHECKS).map(id => items[id]).filter(Boolean), bad = out.filter(x => !x.ok && !x.skip);
+  if (exists(E.p('업로드/영상.mp4'))) { fs.copyFileSync(E.p(vid), E.p('업로드/영상.mp4')); if (hasTh) fs.copyFileSync(E.p('편집/AI썸네일.jpg'), E.p('업로드/썸네일.jpg')); }   // 업로드 글을 먼저 만들었으면 올릴 파일도 새것으로
+  writeJson(E.p('편집/AI점검.json'), { at: Date.now(), video: vid, videoM: Math.round(fs.statSync(E.p(vid)).mtimeMs), items: out });
+  prog({ stage: 'done' });
+  ctx.log(bad.length ? `고칠 것 ${bad.length}개: ${bad.map(x => x.name).join(', ')} · 통과 ${out.length - bad.length}개` : `모두 통과 (${out.length}개)`);
+}
+export function checkView(E) {
+  try { const j = readJson(E.p('편집/AI점검.json')), v = checkVideo(E); return { ...j, stale: v !== j.video || Math.abs(fs.statSync(E.p(v)).mtimeMs - j.videoM) > 1500 }; } catch { return null; }
+}
+
 async function aiupload(E, ctx) {
   const vid = UP_VIDS.find(f => exists(E.p(f)));
   if (!vid) throw new StepError('완성 영상이 먼저예요. AI 편집 단계를 끝내세요.');
@@ -4121,7 +4289,7 @@ ${JSON.stringify(texts)}`, x => !Array.isArray(x.texts) ? 'texts 배열이 있�
   ctx.log(`완성: ${EN_DIR}/AI최종_EN.mp4 · 영어 업로드 글: ${EN_DIR}/업로드_EN.txt`);
 }
 const withSdr = fn => async (E, ctx) => { await ensureSdr(E, ctx); return fn(E, ctx); };
-export const AI_FN = { aidraft: withSdr(aidraft), aicut: withSdr(aicut), aistyle: withSdr(aistyle), aisubs: withSdr(aisubs), aibrand: withSdr(aibrand), aien: withSdr(aien), aithumb: withSdr(aithumb), aiupload };
+export const AI_FN = { aidraft: withSdr(aidraft), aicut: withSdr(aicut), aistyle: withSdr(aistyle), aisubs: withSdr(aisubs), aibrand: withSdr(aibrand), aien: withSdr(aien), aithumb: withSdr(aithumb), aicheck, aiupload };
 
 // ---------- 테마별 소스 링크 -> 주제 뽑기 (작업판 'AI 주제 발굴') ----------
 // 링크(채널·영상·재생목록)에서 영상 목록을 yt-dlp 로 모으고, Claude 가 테마에 맞는 영상을 골라 주제(한국어 제목·각도·후크)로 만들어요.

@@ -1374,7 +1374,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
               <video src="${esc(ytSrc(ep, cut.path, cut.mtime))}" muted autoplay loop playsinline style="${SK.gray ? 'filter:grayscale(1);' : ''}position:absolute;width:${vw}px;height:${vh}px;left:${(1080 - vw) / 2}px;top:${L.vh / 2 - 955 * k}px;object-fit:fill"></video></div>
             <div data-sp="l1" style="position:absolute;left:${SK.left || 0}px;width:${1080 - 2 * (SK.left || 0)}px;top:${lay === 'full' ? 330 : lay === 'post' ? 330 : lay === 'rank' ? 130 : 262}px;transform:translateY(-50%);text-align:${SK.left ? 'left' : 'center'};font-size:84px;font-weight:900;letter-spacing:-2px;${SK.imp ? IMPF : ''}color:${SK.c1};${lay === 'full' ? 'text-shadow:0 4px 14px #000,0 0 6px #000;' : ''}white-space:nowrap"></div>
             <div data-sp="l2" style="position:absolute;left:${SK.left || 0}px;width:${1080 - 2 * (SK.left || 0)}px;top:${lay === 'full' ? 460 : lay === 'post' ? 430 : lay === 'rank' ? 295 : 372}px;transform:translateY(-50%);text-align:${SK.left ? 'left' : 'center'};font-size:84px;font-weight:900;letter-spacing:-2px;${lay === 'full' ? IMPF : ''}color:${SK.c2};${lay === 'full' ? 'text-shadow:0 4px 14px #000,0 0 6px #000;' : ''}white-space:nowrap"></div>
-            ${ex(`<div style="background:${SK.lab};color:#fff;font-size:50px;font-weight:800;padding:6px 18px">선수 이름 (팀)</div><div style="background:rgba(48,48,48,.8);color:#fff;font-size:36px;padding:4px 18px;display:inline-block">대회 · 체급</div>`, `left:44px;top:${L.vy + 35}px`)}
+            ${AI_CH[ep.channel] && !String(ep.channel).startsWith('yt-wrestling') && ep.channel !== 'yt-asia' ? ex(`<div style="background:${SK.lab};color:#fff;font-size:50px;font-weight:800;padding:6px 18px">선수 이름 (팀)</div><div style="background:rgba(48,48,48,.8);color:#fff;font-size:36px;padding:4px 18px;display:inline-block">대회 · 체급</div>`, `left:44px;top:${L.vy + 35}px`) : ''}
             ${ep.slow === 'off' ? '' : ex(`<div style="background:${Y};color:#000;font-size:44px;font-weight:900;padding:6px 16px;border-radius:6px">SLOW 0.5x</div>`, `right:30px;top:${L.vy + 35}px`)}
             ${ex(`<div style="width:240px;height:240px;border:12px solid ${SK.ring};border-radius:50%;box-shadow:0 0 18px rgba(0,0,0,.6)"></div><div style="position:absolute;left:250px;top:80px;color:#fff;font-size:60px;font-weight:900;white-space:nowrap;text-shadow:0 3px 10px #000">← 기술 이름</div>`, `left:330px;top:${L.vy + L.vh * 0.42}px`)}
             ${lay === 'mat' && !OLD ? ex(`<div style="background:#D3242E;color:#fff;font-size:48px;padding:4px 14px;${IMPF}">BREAKDOWN</div>`, 'left:60px;top:80px') + ex(`<div style="width:1080px;text-align:center;color:#fff;font-size:34px">영상: ${esc(credit)}</div>`, 'left:0;top:1466px') : ''}
@@ -1384,7 +1384,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
           <b style="font-size:14px">스타일 입힌 모습 미리보기</b>
           <span>스타일: <b>${esc(ep.look === 'yt-tech-focus' && ep.channel === 'yt-asia' ? '4-Step Breakdown' : aiLookName(ep.look))}</b>${lay === 'mat' ? '' : ' · 대략적인 모습'}</span>
           <span>위 두 줄은 <b>입력하는 대로 바로</b> 바뀌어요. <span data-sp="auto"></span></span>
-          <span>선수 라벨·동그라미${ep.slow === 'off' ? '' : '·SLOW'}는 <b>예시 자리</b>예요. 실제 선수 이름·기술 이름·점수 도장은 AI가 조사하고 장면을 보고 정해요.</span>
+          <span>동그라미${ep.slow === 'off' ? '' : '·SLOW'}는 <b>예시 자리</b>예요. 실제 기술 이름·점수 도장은 AI가 조사하고 장면을 보고 정해요.</span>
           <span>아래 빈칸은 다음 단계(자막)에서 채워요.</span></div></div>`;
     }
     const a = box.querySelector('[data-sp="l1"]'), b = box.querySelector('[data-sp="l2"]'), au = box.querySelector('[data-sp="auto"]');
@@ -2660,6 +2660,33 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
     bt = Math.max(0, bt); if (Math.abs(b.currentTime - bt) > 0.25) b.currentTime = bt;
     b.playbackRate = 1; if (a.paused !== b.paused) { if (a.paused) b.pause(); else if (t >= (+m > 0 ? +m : 0)) b.play().catch(() => {}); } };
   for (const ev of ['play', 'pause', 'seeked', 'timeupdate']) document.addEventListener(ev, e => { const a = e.target; if (a && a.dataset && a.dataset.baRole === 'a') baFollow(a); }, true);
+  // ===== 마지막 점검 =====
+  const CK_GO = { cut: ['ai1', '컷 고치러 가기'], marks: ['ai4', '동그라미 고치러 가기'], subs: ['ai5', '자막 고치러 가기'], brand: ['ai8', '인트로·아웃트로 고치러 가기'], thumb: ['ai9', '썸네일 고치러 가기'] }, CKD = {};
+  const ckDraft = ep => { const k = ep.ep + ':' + (ep.check && ep.check.at); return CKD[k] || (CKD[k] = {}); };
+  const ckCanFix = x => !!((x.subs || []).length || x.title || x.thumb || x.sound);
+  const ckTime = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
+  function ckFixBody(ep) {   // 화면에 적힌 문구 그대로 보내요
+    const D = ckDraft(ep), xs = (ep.check.items || []).filter(x => !x.ok && !x.skip && ckCanFix(x)), f = { ids: xs.map(x => x.id), subs: [] };
+    for (const x of xs) { for (const q of x.subs || []) f.subs.push({ i: q.i, t: D['s' + q.i] ?? q.t }); if (x.title) f.title = { l1: D.l1 ?? x.title.l1, l2: D.l2 ?? x.title.l2 }; if (x.thumb) f.thumb = { top: D.top ?? x.thumb.top, bot: D.bot ?? x.thumb.bot }; if (x.sound) f.sound = true; }
+    return f;
+  }
+  document.addEventListener('input', e => { const t = e.target; if (!t.dataset || t.dataset.ck == null || !t.closest('#plRoot')) return; const ep = ytItem().ep; if (ep) ckDraft(ep)[t.dataset.ck] = t.value; });
+  document.addEventListener('click', e => {
+    const b = e.target.closest && e.target.closest('#plRoot [data-ck-fix],#plRoot [data-ck-skip],#plRoot [data-ck-go],#plRoot [data-ck-seek]'); if (!b || b.disabled) return;
+    const { it, steps } = evalSteps('youtube'), ep = it.ep; if (!ep) return;
+    if (b.dataset.ckSeek != null) { const v = document.getElementById('plCkVid'); if (v) { v.currentTime = +b.dataset.ckSeek; v.pause(); v.scrollIntoView({ behavior: 'smooth', block: 'center' }); } return; }
+    if (b.dataset.ckGo) { const k = steps.findIndex(x => x.id === (CK_GO[b.dataset.ckGo] || [])[0]); if (k >= 0) { go('youtube', k); document.getElementById('plRoot')?.scrollIntoView({ block: 'start' }); } return; }
+    if (b.dataset.ckSkip) { b.disabled = true; runnerFetch('/check', { ep: ep.ep, id: b.dataset.ckSkip, skip: b.dataset.on !== '0' }).then(() => runnerRefresh()).then(() => repaint('youtube', true)).catch(err => { b.disabled = false; toast('저장하지 못했어요: ' + (err.message || err)); }); return; }
+    const P = ytSubPending(ep.ep), f = ckFixBody(ep);
+    if ((f.subs.length || f.title) && P && P.unrendered) { toast('자막 편집기에서 고친 자막이 아직 영상에 안 들어갔어요. 자막 단계에서 먼저 그린 뒤 다시 점검해 주세요.'); return; }
+    b.disabled = true;
+    runnerFetch('/run', { ep: ep.ep, step: 'aicheck', fix: f }).then(() => {
+      if (f.subs.length || f.title) { delete SED[ep.ep]; if (db.ytSubEdits) delete db.ytSubEdits[ep.ep]; }   // 편집기는 새로 그린 자막을 다시 읽어요
+      if (f.title) Object.assign(ytSubDraft(ep), { top1: f.title.l1, top2: f.title.l2 });
+      if (f.thumb) Object.assign(ytThumbDraft(ep), f.thumb);
+      persist(); toast('고치고 있어요. 끝나면 고친 항목만 다시 봐요.'); return runnerRefresh();
+    }).then(() => repaint('youtube', true)).catch(err => { b.disabled = false; toast('고치지 못했어요: ' + (err.message || err)); });
+  });
   function ytAiCards(it, ep, off) {
     const names = ['가안 (장면 고르기)', '1차 컷 (영상 종류)', '스타일 선택', '스타일 입히기', '동그라미 고치기', '자막·대본·목소리', '사진·밈·효과음', '최종 효과', '인트로·아웃트로', '썸네일', '업로드 (제목·설명란)'];
     const chId = ep?.channel === 'yt-asia' ? 'yt-asia' : it.idea ? ytCh(it.idea) : ytTab(), sport = chId === 'yt-wrestling' || chId === 'yt-wrestling-kr' || chId === 'yt-asia', myLook = AI_CH[chId] || 'yt-mat';
@@ -2805,7 +2832,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
         <label>첫째 줄 <span class="small">(노랑)</span><input class="pl-input" id="plTiL1" data-pl-ti="l1" maxlength="30" ${tiOk ? '' : 'disabled'} placeholder="${esc(FR0.l1 || '예: 키르기스 거한 슈플렉스')}" value="${esc(TI.l1)}"></label>
         <label>둘째 줄 <span class="small">(빨강)</span><input class="pl-input" id="plTiL2" data-pl-ti="l2" maxlength="30" ${tiOk ? '' : 'disabled'} placeholder="${esc(FR0.l2 || '예: 누구 붙어도 이기나 ㄷㄷ')}" value="${esc(TI.l2)}"></label>
         ${tiOk && styDone ? '<p style="margin:2px 0 0"><button type="button" class="btn" data-pl-retitle ' + (runIn(ST) || busyElse(ST) ? 'disabled' : '') + '>제목만 바꿔 다시 그리기</button> <span class="small">조사·라벨은 그대로, Claude 없이 바로 (자막·인트로는 다시 만들어야 해요)</span></p>' : ''}</div>${isTop5(ep) ? ytTopForm(ep, styDone, runIn(ST) || busyElse(ST)) : ''}${ep ? `<div data-keep-id="stpv-${esc(ep.ep)}" id="plStPrev" data-ep="${esc(ep.ep)}"></div>` : ''}` : '',
-      desc: !lookOk ? '스타일을 고르면 열려요.' : (sport ? 'AI가 경기·선수·기록을 조사하고(A·B 등급 사실만), 위 2줄 제목(인트로 후크)·선수 라벨·점수 팝업·기술 동그라미를 정해서 고른 스타일로 입혀요.' : 'AI가 화자·발언·배경을 조사하고(A·B 등급 사실만), 위 2줄 제목(인트로 후크)·화자 라벨을 정해서 고른 스타일로 입혀요.'),
+      desc: !lookOk ? '스타일을 고르면 열려요.' : (sport ? 'AI가 경기·선수·기록을 조사하고(A·B 등급 사실만), 위 2줄 제목(인트로 후크)·점수 팝업·기술 동그라미를 정해서 고른 스타일로 입혀요.' : 'AI가 화자·발언·배경을 조사하고(A·B 등급 사실만), 위 2줄 제목(인트로 후크)·화자 라벨을 정해서 고른 스타일로 입혀요.'),
       btn: () => runIn(ST) ? '실행 멈춤' : styDone ? '다시 입히기' : '스타일 입히기',
       attrs: stopOr(ST, 'data-ya-steps="aistyle"'), cls: runIn(ST) ? 'danger' : '',
       disabled: () => off || !lookOk || !cutDone || busyElse(ST),
@@ -2874,7 +2901,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
         <b>① 김대리 스튜디오 · 한국어 자동 적용</b>
       </label>
       <div role="radiogroup" aria-label="김대리 제목판 디자인" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px;margin-top:10px${SO.kimHeader && kimAvailable ? '' : ';opacity:.45'}">${KIM_LOOKS.map(([k, nm, use]) => { const on = (SO.kimLook || 'tape') === k; return `<label data-cap-card class="${on ? 'on' : ''}" style="position:relative;display:block;cursor:pointer;border:2px solid ${on ? 'var(--accent,#3b82f6)' : 'var(--line)'};border-radius:10px;overflow:hidden">
-        <input type="radio" name="plSub_kimLook" data-pl-sub="kimLook" value="${k}" ${on ? 'checked' : ''} ${(runnerApi < 150 && k !== 'tape') || !SO.kimHeader || !kimAvailable ? 'disabled' : ''} style="position:absolute;opacity:0">
+        <input type="radio" name="plSub_kimLook" data-pl-sub="kimLook" value="${k}" ${on ? 'checked' : ''} ${(runnerApi < 151 && k !== 'tape') || !SO.kimHeader || !kimAvailable ? 'disabled' : ''} style="position:absolute;opacity:0">
         <img src="/assets/kim-looks/${k}.jpg" alt="" loading="lazy" style="display:block;width:100%;aspect-ratio:1080/330;object-fit:cover"><span style="display:block;padding:7px 10px"><b>${nm}</b> <span class="small">${use}</span></span></label>`; }).join('')}</div>
       <p class="small" style="margin:10px 0 0">${runnerApi >= 139 && runnerApi < 150 ? '기본 테이프 말고 다른 디자인은 맥 실행기를 업데이트하면 고를 수 있어요 (api 150). ' : ''}${runnerApi<139?'실행기를 139 이상으로 업데이트해 주세요.':!kimAvailable?'스타일에서 매트 스토리 룩, BREAKDOWN 필름룸 또는 4단계 기술 분석을 골라 주세요.':'영상 분위기에 맞는 제목판을 고르고 자막을 다시 그리면 바뀌어요. 분석 시점에만 손짓하고 첫 해설 뒤 여유가 있으면 구독 문구를 한 번 넣습니다. 영어판 자동 생성은 건너뜁니다.'}</p></div>` : '';
     const subForm = `${kimBox}${ep && !nb && runnerApi >= 21 ? `<div data-keep-id="subed-${esc(ep.ep)}" id="plSubEd" data-ep="${esc(ep.ep)}"></div>` : ''}${nbBox}<div ${nb ? 'style="opacity:.4;pointer-events:none" aria-disabled="true"' : ''}>${opt('tech', 'AI 해설 자막', '핵심 메모가 있으면 그 내용으로 처음부터 끝까지 이야기를 만들어요. 메모를 비우면 장면과 기술을 설명해요.', 'techLang')}
@@ -2985,6 +3012,35 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
     });
     const dl = p => { const o = out('aibrand', p) || out('aisubs', p) || out('aistyle', p) || out('aithumb', p); return o ? `<a class="btn ghost ya-file" href="${RUNNER}/file?ep=${encodeURIComponent(ep.ep)}&path=${encodeURIComponent(o.path)}&dl=1">${esc(p.replace('편집/AI', '').replace(/\.(mp4|jpg)$/, ''))} 내려받기 ⬇</a>` : ''; };
     const fin = out('aibrand', '편집/AI최종.mp4');
+    // 마지막 점검 (실행기 api 151): 다 만든 뒤 한 번에 보고, 안 맞는 것만 그 자리에서 고쳐요. 통과 안 해도 업로드는 막지 않아요
+    const CK = ['aicheck'], ckOk = runnerApi >= 151, C = ep && ep.check, ckItems = C && C.items || [], ckBad = ckItems.filter(x => !x.ok && !x.skip), ckGood = ckItems.filter(x => x.ok), ckSkip = ckItems.filter(x => !x.ok && x.skip), ckFix = ckBad.filter(ckCanFix), ckReady = !!fin || subDone;
+    const ckOff = off || !!(ep && ep.running);
+    const ckBody = () => {
+      if (!ckReady || !ckOk || runIn(CK) || !C) return '';
+      const cv = out('aibrand', '편집/AI최종.mp4') || out('aisubs', '편집/AI완성.mp4'), vv = cv ? `<div class="pl-ck-vid">${ytVideoBox('plCkVid', ep, cv, '완성본')}</div>` : '';
+      if (ep.checkFixing) return `<p class="pl-ck-sum" role="status"><b>고치는 중이에요…</b> ${esc(st(ep.running).name || '')}</p><p class="small">끝나면 고친 항목만 다시 보고 여기에 알려 줘요.</p>`;
+      if (C.stale) return vv + '<p class="small"><b>점검한 뒤에 영상이 바뀌었어요.</b> 아래 버튼으로 다시 점검해 주세요.</p>';
+      const D = ckDraft(ep), inp = (k, v, lab) => `<input class="pl-input" data-ck="${esc(k)}" maxlength="120" aria-label="${esc(lab)}" value="${esc(D[k] ?? v)}">`;
+      const row = x => `<div class="pl-ck-item"><div class="pl-ck-h"><b>${esc(x.name)}</b>${x.at != null ? `<button type="button" class="pl-link" data-ck-seek="${+x.at}">${esc(ckTime(x.at))} 장면 보기</button>` : ''}</div><p>${esc(x.why)}</p>
+        ${(x.subs || []).map(q => `<div class="pl-ck-ed"><span class="small">지금 자막: <s>${esc(String(q.was || '').replace(/\[\[|\]\]/g, ''))}</s></span>${inp('s' + q.i, q.t, '새 자막')}${q.t ? '' : '<span class="small">비워 두면 이 자막을 빼요.</span>'}</div>`).join('')}
+        ${x.title ? `<div class="pl-ck-ed"><span class="small">지금 제목: <s>${esc([x.was?.l1, x.was?.l2].filter(Boolean).join(' / ').replace(/\[\[|\]\]/g, ''))}</s></span>${inp('l1', x.title.l1, '새 제목 첫 줄')}${inp('l2', x.title.l2, '새 제목 둘째 줄')}</div>` : ''}
+        ${x.thumb ? `<div class="pl-ck-ed"><span class="small">새 썸네일 글</span>${inp('top', x.thumb.top, '썸네일 위 글')}${inp('bot', x.thumb.bot, '썸네일 아래 글')}</div>` : ''}
+        ${x.sound ? '<p class="small">고치면 소리를 휴대폰에서 듣기 알맞은 크기로 맞춰요.</p>' : ''}
+        <div class="pl-ck-f">${x.go ? `<button type="button" class="btn" data-ck-go="${esc(x.go)}">${esc(CK_GO[x.go]?.[1] || '고치러 가기')}</button>` : ''}<button type="button" class="pl-link" data-ck-skip="${esc(x.id)}" ${ckOff ? 'disabled' : ''}>이대로 둘게요</button></div></div>`;
+      return `<div class="pl-ck-2">${vv}<div>${ckBad.length ? `<p class="pl-ck-sum"><b>고칠 것 ${ckBad.length}개</b> · 통과 ${ckGood.length}개</p><div class="pl-ck">${ckBad.map(row).join('')}</div>${ckFix.length ? `<button type="button" class="pl-primary" data-ck-fix ${ckOff ? 'disabled' : ''}>${ckFix.length === 1 ? '고치기' : `${ckFix.length}개 한 번에 고치기`}</button><p class="small">위 문구대로 다시 그리고, 고친 항목만 다시 봐요.</p>` : ''}`
+        : `<p class="pl-ck-sum ok"><b>✓ 올려도 돼요.</b> ${ckSkip.length ? `통과 ${ckGood.length}개 · 이대로 두기 ${ckSkip.length}개` : `${ckGood.length}개 모두 통과했어요.`}</p>`}
+        ${ckGood.length || ckSkip.length ? `<details class="pl-peek"><summary>통과한 항목 보기 (${ckGood.length + ckSkip.length})</summary><ul class="pl-ck-ok">${ckGood.map(x => `<li><b>${esc(x.name)}</b> ${esc(x.why)}</li>`).join('')}${ckSkip.map(x => `<li><b>${esc(x.name)}</b> 이대로 두기로 했어요 <button type="button" class="pl-link" data-ck-skip="${esc(x.id)}" data-on="0">되돌리기</button></li>`).join('')}</ul></details>` : ''}</div></div>`;
+    };
+    const cCk = { id: 'aicheck', name: '마지막 점검', title: '마지막 점검', run: () => {},
+      body: ckBody,
+      desc: !ckReady ? '영상이 완성되면 열려요.' : !ckOk ? '맥 실행기를 업데이트하면 쓸 수 있어요 (151 이상).' : C ? '' : '다 만든 영상을 한 번에 훑어봐요. 맞는 건 그대로 두고, 안 맞는 것만 여기서 바로 고쳐요. (1~3분)',
+      btn: () => runIn(CK) ? '실행 멈춤' : ep && ep.checkFixing ? '고치는 중…' : C ? '다시 점검' : '점검 시작',
+      attrs: stopOr(CK, 'data-ya-steps="aicheck"'), cls: runIn(CK) ? 'danger' : '',
+      hideBtn: () => !ckReady || !ckOk,
+      disabled: () => off || !ckReady || busyElse(CK),
+      isDone: () => ok('aicheck') && !!C && !C.stale && !ckBad.length, statusLine: runLine(CK),
+      result: () => !ep || !ckReady ? '' : errOf(CK) + (runIn(CK) ? ytStepLive(ep, 'aicheck', true) : '') + (C || st('aicheck').status === 'failed' ? logs(CK) : ''),
+    };
     // ⑦ 업로드: AI가 쓴 제목 3안(한국어 + 영어판)·설명란·고정 댓글·태그를 칸마다 복사 → YouTube Studio 에 붙여 넣기
     const UP = ['aiupload'], upOk = runnerApi >= 59, U = ep && ep.upload, upDone = ok('aiupload') && !!U;
     const cp = (id, val, rows) => `<div style="display:flex;gap:6px;align-items:flex-start">${rows ? `<textarea class="pl-input" id="${id}" readonly rows="${rows}" style="flex:1;font-size:14px;line-height:1.5">${esc(val)}</textarea>` : `<input class="pl-input" id="${id}" readonly value="${esc(val)}" style="flex:1">`}<button type="button" class="btn" data-up-copy="${id}">복사</button></div>`;
@@ -3007,7 +3063,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
       isDone: () => upDone, statusLine: runLine(UP),
       result: () => fin ? errOf(UP) + (runnerApi >= 19 && runIn(UP) ? ytStepLive(ep, UP[0], true) : '') + `<div class="pl-files">${['편집/AI최종.mp4', '편집/AI썸네일.jpg', '편집/AI인트로.mp4', subDone ? '편집/AI완성.mp4' : '편집/AI스타일본.mp4', '편집/AI아웃트로.mp4'].map(dl).join(' ')}</div>` : '',
     });
-    return [cDr, c1, c2, c3, cMk, c4, cPic, cMk2, c5, c6, c7];
+    return [cDr, c1, c2, c3, cMk, c4, cPic, cMk2, c5, c6, cCk, c7];
   }
   // ===== ④ 1차 편집 · ⑤ 자막 넣기 · ⑥ 2차 편집 · ⑦ 최종 편집안 다운로드 =====
   function ytEditCards(it, ep, off) {
@@ -3421,94 +3477,6 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
 
   // ===== 그리기 =====
   // Stable checklist IDs belong to the video idea, including before the runner creates an episode.
-  const kimTasks = [["0", "첫 장면에 승부가 걸린 동작을 보여주기", "정지현·류한수 편은 약 3.6초 뒤 본 경기가 시작된다. 첫 컷에 파테르 공격을 먼저 보여주고 로고 컷은 줄인다.", "소리를 끈 채 1초만 봐도 누가 무엇을 시도하는지 보인다.", "1-11 · 2-2"],
-    ["0", "제목에서 관전 포인트 하나를 약속하기", "‘레전드가 레전드를 만나면?’은 긴장감은 있지만 기술이 드러나지 않는다. 예시 ‘류한수, 여기서 / 어떻게 버틸까?’", "첫 줄은 흰색, 둘째 줄은 노란색. 선수와 상황이 맞고 영상 안에서 답을 보여준다.", "1-9 · 1-11"],
-    ["0", "해설에 내가 본 단서 넣기", "‘무조건 방어해야 함’만으로는 무엇을 봐야 할지 모른다. 리플레이에서 확인한 손 위치나 몸통 방향 하나를 직접 설명한다.", "정지 화면에서 해설이 가리킨 지점을 짚을 수 있다. 확신이 없는 판정과 동기는 단정하지 않는다.", "1-9 · 1-10"],
-    ["0", "점수판과 워터마크 겹침 확인하기", "이전 모바일 시안에서 하단 정보가 점수판을 덮었다. 원본에 김대리가 있으면 중복 삽입하지 않는다. 오른쪽 아래에서 버튼 안쪽으로 조정한다.", "휴대폰에서 시작·기술 순간·끝을 정지해 검사한다. 로고가 한 개이고 핵심 점수와 선수 손발이 보인다.", "1-11 · 1-13"],
-    ["0", "김대리의 눈과 손을 필요한 순간만 움직이기", "이전 리액션에서 눈과 손이 튀었다. 설명 도중에는 시선을 유지하고 강조할 때 한 번 손을 든다. 반복 클립의 연결부도 본다.", "보통 속도에서 손이 갑자기 나타나지 않고 장면 전환과 겹쳐 시선이 분산되지 않는다.", "1-13 · 2-5"],
-    ["0", "해설과 입 모양을 마지막에 대조하기", "현재 스튜디오 템플릿은 미리 만든 동작을 반복한다. 실제 발화에 자동으로 맞는다고 가정하지 않는다. 말이 끊기는 곳은 입을 닫거나 리플레이로 전환한다.", "음성을 켜고 첫 문장·중간 쉼·마지막 문장을 본다. 한국어 해설과 화면의 반응이 어긋나지 않는다.", "1-3 · 1-12"],
-    ["1", "구독 요청을 넣을 순간 하나 정하기", "기존 엔딩 카드와 비교할 후보는 첫 기술의 원리가 드러난 직후다. 예시 ‘이런 수비, 다음에도 같이 보시려면 구독해 두세요.’", "기술을 가리지 않는다. 짧은 영상이면 생략하고 중간 요청과 엔딩 요청을 중복하지 않는다.", "2-1"],
-    ["1", "채널 소유와 운영 구조 확인", "현재 채널의 소유자와 관리 권한을 기록한다. 새 채널이라면 브랜드 계정이 필요한지 따져 본다.", "관리 역할이 명확하다. 글만 보고 기존 채널을 이전하거나 새로 만들지 않는다.", "1-1"],
-    ["1", "개인 계정과 업무용 연락처 분리", "채널 소개·문의 메일·SNS 공개 아이디에서 개인용 별명과 과거 계정 흔적을 점검한다.", "로그아웃해서 공개 정보를 확인한다. 비밀번호나 복구 코드는 이 표에 쓰지 않는다.", "1-2"],
-    ["1", "SNS 이름과 프로필 통일", "유튜브·인스타그램·틱톡에서 쓸 채널 전용 핸들의 사용 가능 여부를 확인한다.", "각 플랫폼의 표시 이름, 핸들, 링크, 운영 여부를 메모한다.", "1-5"],
-    ["1", "작은 프로필에서 알아볼 수 있는지 확인", "픽셀 김대리의 안경과 삐죽머리를 살린다. 작은 글자나 지나친 장식을 빼고 원형으로 잘라 본다.", "작은 원형에서도 김대리임을 알아볼 수 있다. 제작 도구만으로 합격 여부를 정하지 않는다.", "1-6 · 1-7"],
-    ["2", "채널 배너 문구 줄이기", "예시 ‘퇴근 후, 레슬링 한 수’. 템플릿을 쓰면 이미지와 글꼴 사용 범위도 확인한다.", "모바일과 PC에서 채널명과 한 줄 소개가 읽힌다.", "1-7"],
-    ["1", "채널 이름과 줄임말 검토", "‘만두귀 김대리’, ‘만두귀’, ‘김대리’를 유튜브·검색·관련 커뮤니티에서 찾아본다.", "검색 결과에서 어떤 이름이 다른 채널과 섞이는지 기록한다. 확인 전 개명은 보류한다.", "1-8"],
-    ["1", "채널의 약속 한 문장 쓰기", "예시 ‘퇴근 후 레슬링을 배우는 직장인이 경기에서 놓친 한 수를 짚어드립니다.’", "프로필과 영상 첫 문장이 같은 시청자에게 같은 가치를 약속한다.", "1-13"],
-    ["1", "한국어 제작 경로 확인", "Digital Studio 자막·대본·목소리 단계에서 ‘① 김대리 스튜디오 · 한국어 전용’을 선택한다. 영어판은 별도 제작한다.", "왼쪽 두 줄 제목, 오른쪽 스튜디오, 빨간 마이크, 전체 폭 경기, 우측 하단 명패를 확인한다.", "채널 합의"],
-    ["2", "장비는 소리부터 시험", "현재 휴대폰과 마이크로 같은 문장을 두 번 녹음한다. 방 울림·옷 마찰·파열음을 비교한다.", "기존 장비로 해결되지 않는 문제가 있을 때만 구매 예산을 정한다.", "1-3"],
-    ["2", "편집 도구를 한 세트로 고정", "현재 Digital Studio로 가능한 작업을 표시한다. 필요하면 컷은 캡컷·프리미어, 썸네일은 캔바·미리캔버스·포토샵, 자막은 브루, 음성은 타입캐스트·일레븐랩스를 비교한다.", "기능별 주 도구 한 개와 월비용을 기록한다. 중복 구독을 점검한다.", "1-12"],
-    ["1", "쇼츠로 검증할 질문 정하기", "이번 편에서 답할 질문 하나와 답이 보이는 장면 시각을 먼저 적는다.", "한 영상에 관심사 하나만 남긴다. 추가 설명이 필요한 주제는 롱폼 후보로 기록한다.", "1-4"],
-    ["1", "대본 쓰기 전에 직접 경기 보기", "원속도와 느린 재생으로 보고 내가 발견한 지점과 궁금한 지점을 구분한다.", "타임코드, 선수 이름, 기술, 직접 본 근거가 적혀 있다.", "1-10"],
-    ["1", "AI 초안에서 상투어 빼기", "‘놀라운 기술입니다’ 대신 실제 동작과 자신의 경험을 한 줄 넣는다. 예시 ‘저라면 여기서 이미 굴렀어요. 손 보세요.’", "실제로 하지 않은 경험은 쓰지 않는다. 소리 내 읽어 어색한 문장을 줄인다.", "1-9"],
-    ["1", "최종 판단 직접 하기", "AI가 낸 제목과 해설 후보 중 무엇을 채택하거나 버렸는지 이유를 적는다.", "경기 결과·인명·대회·룰은 출처로 재확인한다. 사실과 의견이 구분된다.", "1-10"],
-    ["1", "완성 기준과 제작 시간 정하기", "기획 전에 마감과 작업 예산을 정한다. 예시 ‘핵심 장면·자막·소리·가림 검사 통과 후 마감’.", "추가 색보정이나 캐릭터 수정은 다음 실험 목록으로 옮길 수 있다.", "2-2"],
-    ["1", "소스 사용 범위 확인", "경기 영상, 음악, 효과음, 사진, 선수 인터뷰별로 출처와 사용 가능한 근거를 적는다.", "허용 범위가 불명확한 자료는 교체하거나 게시를 보류한다. 출처 표기와 사용 권한을 따로 확인한다.", "운영 보완"],
-    ["1", "첫 10초 순서 점검", "첫 컷의 동작, 궁금증, 해설 시작, 첫 답이 나온 시각을 적는다.", "선수 소개와 인트로 때문에 핵심 장면이 늦어지지 않는다.", "1-11"],
-    ["1", "화면 변화가 필요한 지점 고르기", "3~5초 단위로 지루한 구간을 찾아본다. 원속도 → 멈춤과 표시 → 리플레이 중 필요한 것만 쓴다.", "태클 진입부터 마무리까지 한 번은 끊지 않고 볼 수 있다. 억지 줌과 효과음은 뺀다.", "2-5"],
-    ["1", "자막과 기술 표시 분리", "설명은 한 번에 한 문장, 강조색은 핵심어 하나에 쓴다. 화살표는 손이나 발 옆에 둔다.", "두 줄 제목과 대사가 같은 말을 반복하지 않는다. 흰 매트와 어두운 관중석에서 모두 읽힌다.", "1-11 · 2-5"],
-    ["1", "음량과 발음 검수", "휴대폰 스피커와 이어폰에서 해설·현장음·배경음악·효과음을 비교한다.", "선수 이름과 기술이 들린다. 말이 시작되면 배경음이 대사를 덮지 않는다.", "1-3 · 1-11"],
-    ["1", "마지막 장면 정리", "제목의 질문에 답이 나온 뒤 바로 마친다. 댓글 질문을 쓰면 하나로 좁힌다.", "예시 ‘여기서 먼저 풀어야 하는 건 어느 손일까요?’ 결과를 보기도 전에 엔딩이 나오지 않는다.", "2-1 · 1-11"],
-    ["1", "표지 후보 두 개 준비", "표정 중심과 기술 접촉점 중심을 비교한다. 휴대폰에서 작은 크기로 확인한다.", "같은 제목으로 두 표지를 구분할 수 있다. 바꿀 수 있는 노출면에서만 시험한다.", "2-4"],
-    ["1", "설명란과 검색어 정리", "선수·대회·체급·기술명을 자연스럽게 넣고 필요한 출처를 쓴다.", "제목·설명·화면의 고유명사가 일치한다. 태그는 관련어와 표기 변형 위주로 짧게 정리한다.", "1-11 · 1-15"],
-    ["2", "고정 댓글과 답글 계획", "경기 해석 질문 하나와 정정 요청에 답할 문장을 준비한다.", "하트와 답글 기준을 정하고, 선수 비하나 일부러 싸움을 부르는 문구는 제외한다.", "1-11 · 2-3"],
-    ["1", "최종 업로드 파일 확인", "모바일 버튼을 합성한 미리보기와 게시용 파일을 구분한다.", "게시용에는 가짜 버튼이 없다. 처음·중간·마지막에 검은 프레임이나 잘린 음성이 없다.", "운영 보완"],
-    ["1", "비교 대상 10개 선정", "레슬링 해설·선수 분석·격투기 기술 채널을 나눠 고른다. 채널마다 성과가 좋은 편과 평소 수준인 편을 같은 기간에서 찾는다.", "아래 비교 기록에 채널과 두 영상 링크를 적는다. 공개 조회수만으로 수익이나 원인을 단정하지 않는다.", "1-11"],
-    ["2", "썸네일 해체", "폰트, 크기, 위치, 그림자, 밝기, 인물 크기, 배경 분리, 사진 출처, 최근 변화까지 기록한다.", "잘된 편과 평소 편의 차이 한 가지를 캡처로 남긴다.", "1-11"],
-    ["2", "제목 문장 분석", "글자 수, 띄어쓰기, 구어체, 반복 단어, 숫자, 질문형, 선수 이름 위치를 적는다.", "내 채널 말투로 바꾼 후보 두 개가 있다.", "1-11"],
-    ["2", "첫 10초와 끝 장면 분석", "시작 컷, 첫 대사, 첫 기술, 구독 요청, 결말의 초를 기록한다.", "오프닝과 엔딩 중 각각 가져올 점과 버릴 점을 쓴다.", "1-11 · 2-1"],
-    ["2", "화면과 음향 분석", "구도, 조명, 컷 간격, 자막 위치·폰트·크기, 강조 효과, 현장음과 음악의 상대 크기를 본다.", "마이크·카메라·편집툴·정확한 볼륨처럼 영상만으로 모르는 항목은 미확인으로 표시한다.", "1-11"],
-    ["2", "배포와 댓글 분석", "확인 가능한 업로드 시각과 시간대, 설명란, 키워드, 태그, 고정 댓글, 하트, 답글을 기록한다.", "관찰한 내용과 추측을 구분하고 따라 해 볼 운영 방식 하나만 고른다.", "1-11 · 1-15"],
-    ["1", "참고한 기법을 김대리 방식으로 바꾸기", "다른 영상에서 배울 편집 원리 하나를 고른다. 대사와 그래픽은 김대리의 언어와 자산으로 만든다.", "무엇을 참고했고 어떻게 바꿨는지 한 문장으로 설명할 수 있다.", "1-14"],
-    ["1", "업로드 후 같은 경과 시간에 비교", "예시로 게시 24시간 뒤와 7일 뒤를 정한다. 시청 선택, 초반 이탈, 평균 시청률, 구독자 증가를 적는다.", "길이와 소재가 비슷한 영상끼리 비교하고 자료가 없는 값은 빈칸으로 둔다.", "2-2"],
-    ["1", "이탈이 큰 구간 원인 찾기", "시청 지속 그래프에서 첫 하락, 최고 반복, 구독 요청 전후를 실제 영상과 대조한다.", "시각과 보이는 현상을 기록한 뒤 다음 편에서 바꿀 한 가지를 고른다.", "2-1 · 2-2"],
-    ["1", "구독 요청 위치 비교", "비슷한 영상에서 중간 요청과 엔딩 요청을 따로 시험한다. 제목과 편집 방식은 최대한 유지한다.", "영상별 구독자 증가 ÷ 같은 기간 조회수 × 1,000과 요청 직후 이탈을 함께 본다. 한 편으로 결론내리지 않는다.", "2-1"],
-    ["2", "표지 교체와 게시 시간 시험", "표지의 영향을 받는 노출면과 쇼츠 피드를 나눠 본다. 올린 시간은 시간대까지 기록한다.", "한 번에 한 변수만 바꾸고 변경 전후의 기간·노출면·결과를 남긴다.", "2-4 · 1-11"],
-    ["1", "실제 팬이 기대하는 것 확인", "연령·성별 집계와 반복 댓글을 참고해 초보자·생활체육인·경기 팬이 묻는 것을 구분한다.", "다음 주제에 반영할 질문 세 개를 골랐다. 정치 성향 추정이나 사생활 연출은 하지 않는다.", "2-3"],
-    ["2", "채널 밖에서 지킬 기준 정하기", "개인 SNS와 채널의 공개 범위, 협업 기준, 선수에 대한 표현과 오류 정정 기준을 정한다.", "개인 취향을 꾸미지 않고도 일관되게 지킬 문장으로 적는다.", "2-3 · 1-13"],
-    ["2", "실제 제작 비용 계산", "월 구독료, 장비비, 편집 외주비, 제작 시간, 광고·협찬 수입을 구분한다.", "수익 순위 주장 대신 내 정산과 비용으로 월별 결과를 확인한다. 교육 상품은 필요한 기술과 비교한다.", "1-11"],
-    ["2", "광고 제안 기준 만들기", "레슬링 장비, 운동용품, 촬영 장비처럼 시청자에게 설명할 수 있는 품목을 고른다. 제공 범위·보상·표시 방식을 정리한다.", "직접 확인한 장점과 한계를 말할 수 있고 협찬 사실이 분명하다. 재투자할 항목도 정한다.", "1-13 · 2-6"]];
-  const kimStage = {topic:[23,8,9,10,13],ai0:[18,19,21,22,33,36,44],ai1:[1,24],ai2:[14,17,39],ai3:[2,25,37],ai4:[3],ai5:[15,20,26,6],ai6:[16,27],ai7:[4,5],ai8:[7,28],ai9:[29,34,35,11,12],ai10:[30,31,32,38,40,41,42,43,45,46,47]};
-  const kimStates=['미확인','완료','보류','해당 없음'];
-  function kimCount(ids,rows) {
-    const active=ids.filter(i=>rows[i]?.state!==3);
-    return active.filter(i=>rows[i]?.state===1).length+'/'+active.length;
-  }
-  function kimPanel(idea,stage) {
-    if(!idea || !kimStage[stage]) return '';
-    const kimWr=['yt-wrestling','yt-wrestling-kr'].includes(ytCh(idea));
-    const rows=idea.kimReview||{}, ids=kimStage[stage];
-    const group=(list,title)=>`<details style="margin:9px 0"><summary style="cursor:pointer;font-weight:650">${title} <span data-kcount="${list.join(',')}">${kimCount(list,rows)}</span></summary>${list.map(i=>{
-      const [level,title,how,goal,ref]=kimTasks[i-1], r=rows[i]||{};
-      return `<div data-krow="${i}" style="border-top:1px solid var(--line);padding:10px 0">
-        <div style="display:flex;align-items:center;gap:9px;flex-wrap:wrap">
-        <label style="flex:1;min-width:168px;cursor:pointer"><input type="checkbox" data-kfield="done" ${r.state===1?'checked':''} style="vertical-align:middle;width:18px;height:18px;accent-color:#138376"> <b>${esc(title)}</b></label>
-        <small>${['먼저 수정','이번 주','정기 점검'][level]}</small>
-        <select class="pl-input" style="width:auto" aria-label="${esc(title)} 상태" data-kfield="state">${kimStates.map((x,n)=>`<option value="${n}" ${r.state===n?'selected':''}>${x}</option>`).join('')}</select></div>
-        <p class="small" style="margin:6px 0">${esc(how)}</p><p class="small" style="margin:5px 0"><b>완료 기준</b>　${esc(goal)}</p>
-        <textarea data-kfield="note" rows="1" maxlength="1800" class="pl-input" style="width:100%;box-sizing:border-box;resize:vertical" aria-label="${esc(title)} 메모" placeholder="수정 내용, 확인 시각, 비교 결과">${esc(r.note||'')}</textarea></div>`;
-    }).join('')}</details>`;
-    const all=kimTasks.map((_,i)=>i+1);
-    return `<div data-kreview="${esc(idea.id)}" style="border:1px solid var(--line);border-radius:12px;padding:12px 16px;margin:12px 0">
-      <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><b>${kimWr?'김대리 제작 체크리스트':'제작 체크리스트'}</b><span class="small">이 영상 전체 <b data-kcount="${all.join(',')}">${kimCount(all,rows)}</b> · <span data-ksave aria-live="polite">영상별 자동 저장</span></span></div>
-      ${group(ids.filter(i=>i<40||i>43),'이 단계 점검')}${stage==='ai10'?group([40,41,42,43],'게시 후 24시간 · 7일 점검'):''}
-      ${kimWr?'':'<small style="display:block;margin-bottom:4px">레슬링 채널 기준으로 만든 항목이에요. 이 채널에 안 맞는 항목은 \'해당 없음\'으로 바꾸면 합계에서 빠져요.</small>'}<small>해당 없음은 합계에서 제외합니다. 미확인 항목이 있어도 다음 단계로 이동할 수 있어요.</small></div>`;
-  }
-  function kimInput(t) {
-    const panel=t.closest('[data-kreview]'), row=t.closest('[data-krow]');
-    if(!panel || !row)return;
-    const idea=db.ideas.find(i=>String(i.id)===panel.dataset.kreview);
-    if(!idea)return;
-    const rows=idea.kimReview??={}, item=rows[row.dataset.krow]??={state:0,note:''};
-    if(t.dataset.kfield==='note')item.note=t.value;
-    else {
-      item.state=t.dataset.kfield==='done'?Number(t.checked):Number(t.value);
-      row.querySelector('[data-kfield=done]').checked=item.state===1;
-      row.querySelector('[data-kfield=state]').value=item.state;
-      for(const e of panel.querySelectorAll('[data-kcount]')) e.textContent=kimCount(e.dataset.kcount.split(','),rows);
-    }
-    panel.querySelector('[data-ksave]').textContent=persist()?'저장됨':'브라우저 저장 확인 필요';
-  }
   function evalSteps(c) {
     const A = adapter(c), it = A.item(), steps = A.steps(it), done = steps.map(s => !!s.isDone(it));
     const now = done.indexOf(false), lastIdx = steps.length - 1;
@@ -3544,7 +3512,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
     return `<section class="pl ${c === 'youtube' ? 'pl-yt' : ''}" id="plRoot" data-c="${c}" data-v="${v}" style="--pc:${pc}">${c === 'youtube' ? '<i id="ytAuto" hidden></i>' : ''}
       <div class="pl-top">${items}${insta}</div>${c === 'insta' && window.CodexImg ? CodexImg.refsHtml(igCur()) : ''}${c === 'youtube' ? ytPlayerHtml(it) : ''}${c === 'youtube' && window.runnerEnginePanel ? runnerEnginePanel() : ''}${prog}${bar}
       <article class="pl-card" aria-live="polite"><div class="pl-steplabel">${v + 1} / ${N} 단계 ${lastLabel}</div>
-        <h2>${esc(val(s.title, it))}</h2><p class="pl-desc">${esc(val(s.desc, it))}</p>${yt ? runBox : ''}${yt && it.ep && AI_CH[it.ep.channel] && it.ep.channel!=='yt-asia' && steps.some(x=>x.id==='ai0') && ytSubDraft(it.ep).techLang==='ko' ? `<p class="small">${runnerApi>=140?'한국어 쇼츠 자동 구성 · 첫 1초에 핵심 장면 → 구체적인 질문 → 근거를 짚는 해설. 직접 입력한 내용과 음성·색상은 유지합니다.':'한국어 쇼츠 자동 구성은 실행기 140 이상에서 적용됩니다.'}</p>`:''}${yt && steps.some(x=>x.id==='ai0') ? kimPanel(it.idea,s.id) : ''}
+        <h2>${esc(val(s.title, it))}</h2>${val(s.desc, it) ? `<p class="pl-desc">${esc(val(s.desc, it))}</p>` : ''}${yt ? runBox : ''}${yt && it.ep && AI_CH[it.ep.channel] && it.ep.channel!=='yt-asia' && steps.some(x=>x.id==='ai0') && s.id!=='aicheck' && ytSubDraft(it.ep).techLang==='ko' ? `<p class="small">${runnerApi>=140?'한국어 쇼츠 자동 구성 · 첫 1초에 핵심 장면 → 구체적인 질문 → 근거를 짚는 해설. 직접 입력한 내용과 음성·색상은 유지합니다.':'한국어 쇼츠 자동 구성은 실행기 140 이상에서 적용됩니다.'}</p>`:''}
         ${c === 'youtube' && !AI_CH[it.idea ? ytCh(it.idea) : ytTab()] ? ytOutHtml(it) : ''}${val(s.body || '', it) || ''}${err}
         ${btn}${yt ? '' : runBox}
         ${yt && !res ? '' : `<div class="pl-result" aria-label="이 단계의 결과"><div class="pl-result-h">결과</div>${res || '<span class="small">아직 없어요. 위 버튼을 누르면 여기에 나와요.</span>'}</div>`}
@@ -3813,7 +3781,6 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
   document.addEventListener('input', e => {
     const t = e.target, c = t.closest && t.closest('#plRoot') && t.closest('#plRoot').dataset.c;
     if (!c) return;
-    if(c==='youtube' && t.dataset.kfield) return kimInput(t);
     if (t.id === 'plLinkUrl') LK(c).url = t.value;
     else if (t.id === 'plLinkPaste') LK(c).paste = t.value;
     else if (t.id === 'plLinkAnswer') LK(c).answer = t.value;
@@ -4161,6 +4128,12 @@ span.pl-fxlink{color:var(--muted)}
 .pl-yl-url{font-size:16px;padding:12px}
 .pl-yl-orig:empty{display:none}
 .pl-ya-form{display:grid;gap:10px;grid-template-columns:1fr 1fr;margin:10px 0}
+.pl-ck-2{display:grid;grid-template-columns:240px minmax(0,1fr);gap:20px;align-items:start;margin:4px 0 14px}.pl-ck-vid{max-width:250px;position:sticky;top:12px}.pl-ck-vid .pl-vid{margin:0}@media (max-width:760px){.pl-ck-2{grid-template-columns:1fr}.pl-ck-vid{position:static;max-width:200px}}
+.pl-ck-vid video{width:100%;border-radius:10px;background:#000}
+.pl-ck-sum{font-size:17px;margin:6px 0 10px}.pl-ck-sum.ok b{color:#2fcf8f}
+.pl-ck{display:grid;gap:12px;margin:0 0 14px}.pl-ck-item{border:1px solid var(--line);border-radius:12px;padding:14px 16px;display:grid;gap:10px}
+.pl-ck-item p{margin:0}.pl-ck-h,.pl-ck-f{display:flex;gap:12px;align-items:center;flex-wrap:wrap}.pl-ck-h b{font-size:16px}.pl-ck-ed{display:grid;gap:6px}
+.pl-ck-ok{margin:6px 0 0;padding:0;list-style:none;display:grid;gap:6px;font-size:14px;line-height:1.5}
 .pl-ya-form label{display:grid;gap:4px;font-size:13px;color:#c3c8cf}
 .pl-ytabs{margin:0 0 8px}
 .pl-gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-bottom:10px}

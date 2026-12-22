@@ -29,6 +29,7 @@ export const STEP_DEFS = [
   { id: 'aibrand', name: 'AI 인트로·아웃트로' },
   { id: 'aien', name: 'AI 영어판' },
   { id: 'aithumb', name: 'AI 썸네일' },
+  { id: 'aicheck', name: '마지막 점검' },
   { id: 'aiupload', name: '업로드 글 (제목·설명란)' },
 ];
 // 스튜디오 카드(9칸) 와 실행기 단계의 짝: 링크·룩 = 실행기 단계 없음 / 영상 다운 = research+download / 컷 편집 = 구간+clip+plan+rough /
@@ -341,7 +342,7 @@ export function outputsFor(id, E) {
     case 'subs': return ['편집/자막본.mp4', ...(exists(E.p('편집/원본자막.ass')) ? ['편집/원본자막.ass'] : [])];
     case 'fx': return ['편집/완성본.mp4'];
     case 'mix': return ['편집/최종본.mp4'];
-    case 'aidraft': case 'aicut': case 'aistyle': case 'aisubs': case 'aibrand': case 'aithumb': case 'aiupload': return AI_OUT[id];
+    case 'aidraft': case 'aicut': case 'aistyle': case 'aisubs': case 'aibrand': case 'aithumb': case 'aicheck': case 'aiupload': return AI_OUT[id];
     case 'upload': return ['업로드/업로드.txt', '업로드/업로드.json', '업로드/영상.mp4', '업로드/썸네일.jpg'];
     default: return [];
   }
