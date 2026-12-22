@@ -2,7 +2,18 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
   "rewrites": [
-    { "source": "/assets/kim-header-v1.jpg", "destination": "/outputs/assets/kim-header-v1.jpg" },
+    {
+      "source": "/fieldnote-inbox.js",
+      "destination": "/outputs/fieldnote-inbox.js"
+    },
+    {
+      "source": "/inbox/:file",
+      "destination": "/outputs/inbox/:file"
+    },
+    {
+      "source": "/assets/kim-header-v1.jpg",
+      "destination": "/outputs/assets/kim-header-v1.jpg"
+    },
     {
       "source": "/refs/thumb/:file",
       "destination": "/outputs/refs/thumb/:file"
