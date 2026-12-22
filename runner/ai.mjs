@@ -177,7 +177,7 @@ export const ASIA_BRAND = {
 };
 // ASIAN WRESTLING 영어 채널 기본 틀 (12/18, 영어권 조사): 제목 띠·큰 자막·도장 없이 경기 화면을 꽉 채우고, 작은 라벨만 (왼쪽 위 대회 한 줄, 기술 이름 초록 상자, 점수).
 // 이야기는 캡션·제목이 맡아요. 색은 먹·초록·크림 3색. 인트로·아웃트로 캐릭터는 @asianwrestlingfilm.
-AI_STYLES['yt-asia'] = { ...MAT, ...ASIA_BRAND, lay: 'full', skin: 'clean', name: '', watermark: null, glow: false, grade: 'eq=saturation=0.8:contrast=1.05',
+AI_STYLES['yt-asia'] = { ...MAT, ...ASIA_BRAND, lay: 'full', skin: 'clean', name: '', watermark: null, glow: false, gray: false, grade: 'eq=saturation=0.8:contrast=1.05',
   yellow: '2ED47A', red: 'F4F1EA', ring: '2ED47A', cta: '2ED47A',
   title: 'frame: l1 = small context line, UPPERCASE, under 32 chars: who vs who · event (e.g. "IRAN vs RUSSIA · 2026 WORLDS"), only what the footage or research confirms. l2 = the story hook in one short sentence under 30 chars (e.g. "Down 12-3. Then this."). No hype words like INSANE.',
   fx: `For each technique, one label (type label, k = technique name in UPPERCASE, 1-3 words, e.g. "ANKLE PICK"; s = score change if visible, e.g. "+4"). One ring at the decisive moment (type ring, x, y) ${PT}. No pops.`,

@@ -5,8 +5,10 @@ import path from 'node:path';
 import assert from 'node:assert/strict';
 process.env.FIELDNOTE_FFMPEG ||= '/opt/homebrew/bin/ffmpeg';
 const { ff } = await import('../runner/util.mjs');
-const { AI_FN, palAss, CH_PAL } = await import('../runner/ai.mjs');
+const { AI_FN, palAss, CH_PAL, styleOf } = await import('../runner/ai.mjs');
 const P = CH_PAL['yt-asia'], G = '7AD42E';   // 초록 2ED47A 의 BBGGRR
+// 0) 경기 화면은 컬러: yt-asia 는 yt-mat(BREAKDOWN 흑백)을 펼쳐 만들지만 gray 는 물려받지 않아요
+for (const look of ['yt-asia', '']) assert.equal(styleOf({ s: { channel: 'yt-asia', look } }).gray, false, 'yt-asia 는 컬러');
 // 1) 변환 규칙: 유채색 → 초록, 흰·검·회색은 그대로, 투명도 앞자리 유지
 assert.equal(palAss('&H00302BFF& &H80FFFFFF& &H00C4C4C4& {\\c&H0000E6FF&}', P), `&H00${G}& &H80FFFFFF& &H00C4C4C4& {\\c&H00${G}&}`);
 assert.equal(palAss('\\3c&H302BFF&', P), `\\3c&H${G}&`);
