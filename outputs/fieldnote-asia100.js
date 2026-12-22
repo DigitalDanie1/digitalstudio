@@ -211,7 +211,7 @@ const ASIA100_BOARD = ['H1VLkVWrWYg','R43sT9gCvac','rwQh3AvRTwA','cZuTCMxCIo8','
   'Ou44LFmOACI','0q4-YtB2eFU','7eLLDc78gn0','jOQaBuQ1ygA','bTZ5P-YyQK0','MEENkEE-ExA','m0EnlElJYL4','Bhrri5-HqT8','oiXLhPHqmQ4','xnl9aupgy7A'];
 function asia100Seed(manual) {
   if (typeof db !== 'object' || !db || !Array.isArray(db.ideas) || typeof persist !== 'function') return 0;
-  const have = new Set(db.ideas.flatMap(i => (String(i.sources || '').match(/(?:youtu\.be\/|[?&]v=|\/shorts\/)([\w-]{11})/g) || []).map(m => m.slice(-11))));
+  const have = new Set(db.ideas.filter(i => i.ytChannel === 'yt-asia').flatMap(i => (String(i.sources || '').match(/(?:youtu\.be\/|[?&]v=|\/shorts\/)([\w-]{11})/g) || []).map(m => m.slice(-11))));
   const now = Date.now(); let n = 0;
   ASIA100_BOARD.forEach((vid, k) => {
     const v = ASIA100.find(x => x[1] === vid); if (!v || have.has(vid)) return;
@@ -220,13 +220,13 @@ function asia100Seed(manual) {
       sources: 'https://www.youtube.com/watch?v=' + vid, preferredChannel: 'youtube', ytChannel: 'yt-asia', ytFormat: 'shorts', sample: false, created: now - k, ytStarted: now - k });
     n++;
   });
-  try { localStorage.setItem('fieldnote-asia100-seeded', '1'); } catch (_) {}
+  try { localStorage.setItem('fieldnote-asia100-seeded-2', '1'); } catch (_) {}
   if (n) { persist(); if (typeof render === 'function') render(); }
   if (typeof toast === 'function' && (n || manual)) toast(n ? `Asia wrestling 작업판에 새 작업 ${n}개를 만들어 뒀어요.` : '20개 모두 이미 작업판에 있어요.');
   return n;
 }
 (function () {
-  let seeded; try { seeded = localStorage.getItem('fieldnote-asia100-seeded'); } catch (_) {}
+  let seeded; try { seeded = localStorage.getItem('fieldnote-asia100-seeded-2'); } catch (_) {}
   if (seeded) return;
   let waited = 0;
   const ready = () => typeof db === 'object' && db && Array.isArray(db.ideas) && typeof cloud === 'object' && !cloud.booting && (!cloud.on || cloud.loaded || (cloud.state === 'offline' && waited > 16));
