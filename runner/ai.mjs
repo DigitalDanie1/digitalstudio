@@ -3213,43 +3213,39 @@ export function kimTitles(height, lookId, dur = 60) {
       big(a,b,t,y,lim) { text(3,a,b,t,'gm',size(t,'gm',lim,590),X,y,'FFD93D','\\bord3\\shad5'); },
       invite(a,b,steps) { text(5,a,b,'다음 기술도 함께 보려면 구독','gm',31,X,steps?H-27:H-36,'FFFFFF','\\bord2\\fad(100,140)'); },
     },
-    hype: {   // 터지는 햇살 + 눈에서 광선 쏘는 초대형 김대리 + 기울어진 초대형 글씨
+    hype: {   // 불길을 등지고 선 거대한 검은 김대리, 눈만 타오름
       scene() {
-        const cx=838, cy=mid-6, R=1300, n=22, spin=`\\org(${cx},${Math.round(cy)})\\t(0,${Math.round(dur*1000)},\\frz${Math.round(dur*9)})`;
-        out=back; poly(0,0,dur,'FFC800',box(0,0,1080,H));
-        for (let i=0;i<n;i+=2) poly(1,0,dur,'E3121B',[[cx,cy],[cx+Math.cos(i/n*2*Math.PI)*R,cy+Math.sin(i/n*2*Math.PI)*R],[cx+Math.cos((i+1)/n*2*Math.PI)*R,cy+Math.sin((i+1)/n*2*Math.PI)*R]],spin);
-        const star=(r1,r2,k)=>[...Array(k*2)].map((_,i)=>{const r=(i%2?r2:r1)*(1+.13*Math.sin(i*2.7)),q=i/k*Math.PI;return [cx+Math.cos(q)*r*1.25,cy+Math.sin(q)*r];});
-        poly(2,0,dur,'0A0204',star(330,235,15)); poly(2,0,dur,'FF6A00',star(296,208,15)); poly(2,0,dur,'FFF3B0',star(236,165,15));
+        const cy = Math.round(H*.36), flick = (lo,hi,k) => { let q=''; for (let t=0;t<dur*1000;t+=900) q+=`\\t(${t+k},${t+k+380},${alpha(lo)})\\t(${t+k+380},${t+k+900},${alpha(hi)})`; return q; };
+        out=back; poly(0,0,dur,'0A0101',box(0,0,1080,H)); poly(1,0,dur,'8E0B06',oval(540,cy+30,640,H*.72),'\\blur70'+alpha(.15)); poly(1,0,dur,'FF3B0A',oval(540,cy+10,350,H*.5),'\\blur50'+alpha(.25)+flick(.12,.32,0)); poly(2,0,dur,'FFB45A',oval(540,cy,215,H*.36),'\\blur38'+alpha(.3)+flick(.15,.4,200));
+        for (let i=0;i<18;i++) { const q=i/18*2*Math.PI+.1, w=.02+.018*(i%3), R=900; poly(2,0,dur,'FF6A22',[[540,cy],[540+Math.cos(q-w)*R,cy+Math.sin(q-w)*R],[540+Math.cos(q+w)*R,cy+Math.sin(q+w)*R]],'\\blur8'+alpha(.8)); }
         out=front;
-        for (const [x,y,ty] of [[763,mid+10,mid-128],[911,mid+16,mid+150]]) {
-          for (let t=0;t<dur;t+=.24) { const e=Math.min(dur,t+.24), w=1+.25*((Math.round(t/.24))%2); poly(1,t,e,'FF2A00',[[x,y-6],[-20,ty-34*w],[-20,ty+34*w],[x,y+6]],alpha(.12)+'\\blur6'); poly(2,t,e,'FFF6C8',[[x,y-3],[-20,ty-13*w],[-20,ty+13*w],[x,y+3]],'\\blur2'); }
-        }
+        for (const [x,y] of [[438,cy],[643,cy+8]]) { poly(1,0,dur,'FF2A00',oval(x,y,78,56),'\\blur24'+alpha(.35)+flick(.25,.5,0)); poly(2,0,dur,'FF7A1E',oval(x,y,46,38),'\\blur7'); poly(3,0,dur,'FFF4CF',oval(x,y,30,24),'\\blur4'); poly(2,0,dur,'FF5A14',[[x-190,y],[x,y-5],[x+190,y],[x,y+5]],'\\blur5'+alpha(.25)); }
+        for (let i=0;i<34;i++) poly(4,0,dur,'0A0101',box(0,H-170+i*2.6,1080,2.8),alpha(1-(i+1)/36*.92)); poly(4,0,dur,'0A0101',box(0,H-82,1080,82),alpha(.08));
+        for (let k=0;k<30;k++) { const x=(k*389)%1080, z=2+k%4, life=2.6+(k%3)*.7; for (let t=-(k*.61%life);t<dur;t+=life) { const a=Math.max(0,t), e=Math.min(dur,t+life); if (e-a>.3) put(5,a,e,`{\\an7\\move(${x},${H+10},${x+((k%7)-3)*40},-20,${Math.round((t-a)*1000)},${Math.round((t+life-a)*1000)})${col(k%3?'FF7A2A':'FFD08A')}${alpha(.15+.12*(k%4))}\\bord0\\shad0\\blur1.2\\p1}m 0 0 l ${z} 0 ${z} ${z*2} 0 ${z*2}{\\p0}`); } }
       },
-      tag(a,b,t,y,lim) { const f=size(t,'gm',lim-4,470), w=span(t,'gm',f)+46, r=`\\org(300,${Math.round(mid)})\\frz5`; poly(4,a,b,'0A0204',[[X-14,y-f*.68],[X+w,y-f*.76],[X+w-12,y+f*.7],[X-24,y+f*.76]],r); text(5,a,b,t,'gm',f,X+6,y+2,'FFE21A',r); },
-      sub(a,b,t,y) { text(5,a,b,t,'gm',size(t,'gm',62,540),X,y,'FFFFFF',`\\org(300,${Math.round(mid)})\\frz5\\bord9${col('0A0204',3)}`); },
-      big(a,b,t,y,lim) { const f=size(t,'gm',lim*1.34,640), pop=`\\org(300,${Math.round(mid)})\\frz5\\fscx220\\fscy220\\t(0,110,\\fscx94\\fscy94)\\t(110,190,\\fscx100\\fscy100)`; text(6,a,b,t,'gm',f,X-16,y+8,'0A0204',pop+'\\bord17'+col('0A0204',3)); text(7,a,b,t,'gm',f,X-16,y,'FFFFFF',pop+'\\bord8'+col('E3121B',3)); },
-      invite(a,b) { poly(8,a,b,'0A0204',box(0,H-46,470,46)); text(9,a,b,'다음 기술도 함께 보려면 구독','gm',30,24,H-22,'FFFFFF'); },
-      ys: k => k ? [mid-122,mid+60,92] : [mid-98,mid+30,100],
-      kim: { pose: () => 13, chain: () => `scale=600:-1:flags=neighbor`, at: [`538+9*sin(43*t)*exp(-5*mod(t\\,3))`, `${mid-290}+9*cos(37*t)*exp(-5*mod(t\\,3))`] },
+      tag(a,b,t,y,lim) { out=front; text(7,a,b,t,'gm',size(t,'gm',lim-14,900),540,y,'FFB45A','\\bord4\\blur1'+col('0A0101',3),5); },
+      sub(a,b,t,y) { text(7,a,b,t,'gm',size(t,'gm',52,900),540,y,'FFFFFF','\\bord4'+col('0A0101',3),5); },
+      big(a,b,t,y,lim) { const f=size(t,'gm',lim*1.12,1010), pop='\\fscx135\\fscy135\\t(0,130,\\fscx97\\fscy97)\\t(130,210,\\fscx100\\fscy100)'; text(7,a,b,t,'gm',f,540,y,'FF3B0A',pop+'\\blur16\\bord9'+col('E0200A',3)+alpha(.35,3),5); text(8,a,b,t,'gm',f,540,y,'FFFFFF',pop+'\\bord4'+col('1A0302',3),5); },
+      invite(a,b) { poly(8,a,b,'0A0101',box(300,0,480,44),alpha(.2)); text(9,a,b,'다음 기술도 함께 보려면 구독','gm',29,540,22,'FFFFFF','',5); },
+      ys: k => k ? [mid+42,mid+168,86] : [H-128,H-60,96],
+      kim: { pose: () => 0, chain: () => 'scale=840:-1:flags=neighbor,format=gbrap,colorchannelmixer=rr=.085:gg=.02:bb=.02', at: ['129', `${Math.round(H*.36)-414}`] },
     },
-    explain: {   // 칠판을 꽉 채운 TMI 필기 + 손들고 있는 작은 김대리
+    explain: {   // 불 꺼진 강의실, 칠판에 조명 하나. 뒤에는 희미한 분필 풀이, 구석에 초록빛으로 물든 김대리
       scene() {
-        out=back; const C='F1F4EA', Y='FFE27A', P='FF9D9D';
-        poly(0,0,dur,'1D4B3C',box(0,0,1080,H)); for (const [x,y,w,h,v] of [[90,40,420,90,.93],[380,170,520,110,.94],[20,220,300,80,.94]]) poly(0,0,dur,'FFFFFF',oval(x+w/2,y+h/2,w/2,h/2),alpha(v)+'\\blur20');
-        for (const b of [box(0,0,1080,13),box(0,H-15,1080,15),box(0,0,13,H),box(1067,0,13,H)]) poly(3,0,dur,'9A6536',b);
-        // 낙서: 태클 거는 졸라맨 둘
-        const man=(x,y,l)=>{ poly(2,0,dur,C,oval(x,y,15,15)); poly(2,0,dur,'1D4B3C',oval(x,y,11,11)); for (const q of l) poly(2,0,dur,C,line(x+q[0],y+q[1],x+q[2],y+q[3],5)); };
-        const dy=H>400?70:0; if (H>400) text(2,0,dur,'잠깐!! 이거 모르면 손해','pen',44,40,52,P,'\\frz2');
-        man(706,62+dy-14,[[0,15,6,58],[3,28,-24,48],[3,28,28,40],[6,58,-10,96],[6,58,26,94]]); man(622,104+dy-14,[[14,6,62,18],[14,10,66,34],[8,14,-30,34],[-30,34,-22,60],[-30,34,-62,54]]);
-        for (const q of [[560,52+dy,606,42+dy],[606,42+dy,594,34+dy],[606,42+dy,598,52+dy]]) poly(2,0,dur,P,line(...q,5));
-        text(2,0,dur,'시험에 나옴','doh',34,590,H-42,P,'\\frz4\\bord0'); for (const [r,hex] of [[1,P]]) { const e=oval(666,H-46,98,27); e.forEach((p,i)=>{const n=e[(i+1)%e.length];poly(2,0,dur,hex,line(p[0],p[1],n[0],n[1],4*r));}); }
+        out=back; const C='BFE8CF'; poly(0,0,dur,'020B07',box(0,0,1080,H)); poly(1,0,dur,'0A4A30',oval(430,mid-10,560,H*.55),'\\blur80'+alpha(.25)); poly(1,0,dur,'1F8257',oval(420,mid-20,330,H*.32),'\\blur70'+alpha(.5));
+        poly(2,0,dur,'D9FFE8',[[430,-20],[570,-20],[1000,H+20],[0,H+20]],'\\blur26'+alpha(.9));
+        const F=alpha(.74), ln=(...q)=>poly(3,0,dur,C,line(...q),F+'\\blur.8'), ring=(x,y,r)=>{const e=oval(x,y,r,r,30);e.forEach((p,i)=>{const n=e[(i+1)%30];if(i%3<2)poly(3,0,dur,C,line(p[0],p[1],n[0],n[1],3),F+'\\blur.8');});};
+        const man=(x,y,z,l)=>{ const e=oval(x,y,15*z,15*z,16); e.forEach((p,i)=>{const n=e[(i+1)%16];ln(p[0],p[1],n[0],n[1],4);}); for (const q of l) ln(x+q[0]*z,y+q[1]*z,x+q[2]*z,y+q[3]*z,4); };
+        man(196,H*.24,1.25,[[0,15,6,58],[3,28,-24,48],[3,28,28,40],[6,58,-10,96],[6,58,26,94]]); man(92,H*.24+52,1.25,[[14,6,62,18],[14,10,66,34],[8,14,-30,34],[-30,34,-22,60],[-30,34,-62,54]]); ring(196,H*.24+70,96);
+        for (const q of [[300,58,410,34,4],[410,34,394,28,4],[410,34,398,48,4]]) ln(...q); text(3,0,dur,'F = m × a','pen',58,770,46,C,F+'\\frz-3'); text(3,0,dur,'중심 ↓  각도 45°','pen',46,60,H-34,C,F+'\\frz2'); ln(690,H-30,860,H-30,3); ln(690,H-30,812,H-116,3); for (let i=0;i<6;i++) { const u=i/6*.62,v=(i+1)/6*.62; ln(690+Math.cos(u)*60,H-30-Math.sin(u)*60,690+Math.cos(v)*60,H-30-Math.sin(v)*60,3); }
+        out=front; for (let k=0;k<16;k++) { const x=140+(k*263)%760, life=7; for (let t=-(k*1.9%life);t<dur;t+=life) { const a=Math.max(0,t), e=Math.min(dur,t+life); if (e-a>.4) put(2,a,e,`{\\an7\\move(${x},-10,${x+30},${H+10},${Math.round((t-a)*1000)},${Math.round((t+life-a)*1000)})${col('E9FFF2')}${alpha(.55)}\\bord0\\shad0\\blur1.5\\p1}m 0 0 l 4 0 4 4 0 4{\\p0}`); } }
       },
-      tag(a,b,t,y,lim) { out=front; const f=size(t,'pen',lim*1.35,500); text(5,a,b,'※ '+t,'pen',f,X-2,y,'F1F4EA'); },
-      sub(a,b,t,y) { text(5,a,b,t,'pen',size(t,'pen',88,520),X,y,'F1F4EA'); },
-      big(a,b,t,y,lim) { const f=size(t,'pen',lim*1.38,690), w=Math.min(700,span(t,'pen',f)), u=y+f*.36, grow=`\\clip(0,0,0,${H})\\t(250,900,\\clip(0,0,1080,${H}))`; text(5,a,b,t,'pen',f,X,y,'FFE27A','\\bord1.5'+col('FFE27A',3)); poly(4,a,b,'FF7F7F',[[X-4,u],[X+w*.5,u-6],[X+w,u-2],[X+w,u+4],[X+w*.5,u],[X-4,u+7]],grow); poly(4,a,b,'FF7F7F',[[X+14,u+13],[X+w*.5,u+7],[X+w-20,u+11],[X+w-20,u+16],[X+w*.5,u+13],[X+14,u+19]],grow); },
-      invite(a,b) { text(6,a,b,'★ 다음 기술도 보려면 구독 (밑줄 쫙)','pen',44,X,H-40,'FF9D9D','\\fad(100,140)'); },
-      ys: k => k ? [mid-120,mid+66,92] : [mid-96,mid+24,100],
-      kim: { pose: (p,m) => (p === 3 ? 3 : 2)*3+m, chain: () => 'scale=285:-1:flags=neighbor', at: ['782', `${H-13-279}`] },
+      tag(a,b,t,y,lim) { out=front; const f=size(t,'gm',lim-14,700), w=span(t,'gm',f); text(6,a,b,t,'gm',f,420,y,'FFE27A','\\bord4\\blur1'+col('020B07',3),5); },
+      sub(a,b,t,y) { text(6,a,b,t,'gm',size(t,'gm',52,730),420,y,'EFFFF5','\\bord4'+col('020B07',3),5); },
+      big(a,b,t,y,lim) { const f=size(t,'doh',lim*1.18,740), w=Math.min(740,span(t,'doh',f)), u=y+f*.6, x=420-w/2; text(6,a,b,t,'doh',f,420,y,'8CFFC4','\\blur14\\bord7'+col('1D8A58',3)+alpha(.45,3),5); text(7,a,b,t,'doh',f,420,y,'F6FFF9','\\bord3'+col('03150D',3),5); poly(6,a,b,'FFE27A',[[x,u+2],[x+w*.5,u-3],[x+w,u],[x+w,u+5],[x+w*.5,u+4],[x,u+8]],`\\blur.8\\clip(0,0,0,${H})\\t(250,800,\\clip(0,0,1080,${H}))`); },
+      invite(a,b) { poly(8,a,b,'020B07',box(180,0,480,44),alpha(.2)); text(9,a,b,'다음 기술도 함께 보려면 구독','gm',29,420,22,'FFFFFF','',5); },
+      ys: k => k ? [mid-130,mid+50,86] : [mid-72,mid+26,96],
+      kim: { pose: (p,m) => (p === 3 ? 3 : 2)*3+m, chain: () => 'scale=258:-1:flags=neighbor,format=gbrap,colorchannelmixer=rr=.24:rg=.18:rb=.03:gr=.30:gg=.44:gb=.08:br=.20:bg=.30:bb=.10', at: ['822', `${H-252}`] },
     },
     analyst: {   // 화면 가득 안경 클로즈업. 렌즈가 하얗게 빛나고 글씨는 아래 가운데
       scene() {
@@ -3281,18 +3277,20 @@ export function kimTitles(height, lookId, dur = 60) {
       ys: k => k ? [mid-160,mid+10,92] : [44,mid-30,100],
       kim: { pose: () => 0, chain: () => `scale=132:-1:flags=neighbor,format=gbrap,colorchannelmixer=rr=.62:gg=.50:bb=.36`, at: ['474', `${H-122}`] },
     },
-    laugh: {   // 핫핑크 + 날아다니는 ㅋㅋㅋ + 웃다 우는 김대리 셋
+    laugh: {   // 불 꺼진 코미디 무대: ㅋㅋㅋ 네온 간판 앞에서 웃다 우는 김대리 (분홍 한 색)
       scene() {
-        out=back; poly(0,0,dur,'FF2E88',box(0,0,1080,H)); for (let y=0;y*62<H+60;y++) for (let x=0;x<19;x++) poly(0,0,dur,'FF5BA6',oval(x*62+(y%2)*31,y*62,15,15,10));
-        const row=(y,fs,sp,rev,hex)=>{ const t='ㅋㅋㅋㅋㅋㅋㅋㅋㅋㅋㅋㅋㅋㅋㅋㅋㅋㅋㅋㅋㅋㅋㅋㅋ', cyc=9; for (let q=0;q<dur;q+=cyc) put(1,q,Math.min(dur,q+cyc),`{\\an4\\move(${rev?-sp*cyc:0},${y},${rev?0:-sp*cyc},${y},0,${cyc*1000})\\fn${KIM_FONTS.doh[0]}\\fs${fs}${col(hex)}\\frz${rev?-3:3}\\bord0}${t}`); };
-        row(H*.14,120,60,false,'FFD400'); row(H*.86,130,70,true,'FF86BD');
+        const cy=Math.round(H*.38); out=back; poly(0,0,dur,'0C020C',box(0,0,1080,H)); poly(1,0,dur,'8A0F63',oval(540,cy,620,H*.6),'\\blur70'+alpha(.2)); poly(1,0,dur,'FF4FB0',oval(540,cy+10,230,H*.36),'\\blur46'+alpha(.4));
+        const neon=(x,t,fs,rot,k)=>{ let fl=''; for (let q=0;q<dur*1000;q+=2400) fl+=`\\t(${q+k},${q+k+40},${alpha(.75)}${alpha(.75,3)})\\t(${q+k+90},${q+k+130},${alpha(0)}${alpha(0,3)})`;
+          text(2,0,dur,t,'doh',fs,x,cy,'FF2E9A',`\\frz${rot}\\blur16\\bord8${col('FF2E9A',3)}${fl}`,5); text(3,0,dur,t,'doh',fs,x,cy,'FFD9EF',`\\frz${rot}\\blur1.2\\bord3${col('FF4FB0',3)}${fl}`,5); };
+        neon(162,'ㅋㅋㅋ',128,7,300); neon(918,'ㅋㅋㅋ',128,-7,1500);
+        out=front; for (let i=0;i<34;i++) poly(4,0,dur,'0C020C',box(0,H-170+i*2.6,1080,2.8),alpha(1-(i+1)/36*.94)); poly(4,0,dur,'0C020C',box(0,H-82,1080,82),alpha(.06));
       },
-      tag(a,b,t,y,lim) { out=front; const f=size(t,'doh',lim,430), w=span(t,'doh',f)+40; poly(4,a,b,'111111',[[X-16,y-f*.66],[X+w-6,y-f*.76],[X+w,y+f*.6],[X-10,y+f*.7]]); text(5,a,b,t,'doh',f,X+6,y,'FFFFFF','\\frz1.5'); },
-      sub(a,b,t,y) { text(5,a,b,t,'doh',size(t,'doh',62,560),X,y,'FFFFFF','\\bord7'+col('111111',3)); },
-      big(a,b,t,y,lim) { const f=size(t,'doh',lim*1.36,640); let w=''; for (let q=0;q<(b-a)*1000;q+=700) w+=`\\t(${q},${q+350},\\frz3\\fscx104\\fscy104)\\t(${q+350},${q+700},\\frz-3\\fscx98\\fscy98)`; const x=X+span(t,'doh',f)/2-10; text(5,a,b,t,'doh',f,x+7,y+9,'111111','\\frz-3\\bord14'+col('111111',3)+w,5); text(6,a,b,t,'doh',f,x,y,'FFE500','\\frz-3\\bord10'+col('111111',3)+w,5); },
-      invite(a,b) { poly(7,a,b,'111111',box(0,H-46,470,46)); text(8,a,b,'다음 기술도 함께 보려면 구독','gm',30,24,H-22,'FFE500'); },
-      ys: k => k ? [mid-118,mid+62,92] : [mid-92,mid+30,100],
-      kim: { pose: () => 12, chain: null, multi: h => { const m=h/2, w=(s,f,p)=>`scale=${s}:-1:flags=neighbor,format=rgba,pad=iw*1.3:ih*1.3:(ow-iw)/2:(oh-ih)/2:color=black@0,rotate='.16*sin(${f}*t+${p})':c=black@0`; return [[w(210,9,0),'560',`${m-190}+10*abs(sin(8*t))`],[w(210,9,2),'860',`${m-190}+10*abs(sin(8*t+1))`],[w(330,7,1),'655',`${m-198}+14*abs(sin(7*t))`]]; } },
+      tag(a,b,t,y,lim) { out=front; text(7,a,b,t,'gm',size(t,'gm',lim-14,900),540,y,'FF9AD2','\\bord4\\blur1'+col('0C020C',3),5); },
+      sub(a,b,t,y) { text(7,a,b,t,'gm',size(t,'gm',52,900),540,y,'FFFFFF','\\bord4'+col('0C020C',3),5); },
+      big(a,b,t,y,lim) { const f=size(t,'doh',lim*1.16,1010); let w=''; for (let q=0;q<(b-a)*1000;q+=900) w+=`\\t(${q},${q+450},\\frz1.2)\\t(${q+450},${q+900},\\frz-1.2)`; text(7,a,b,t,'doh',f,540,y,'FF4FB0','\\frz-1.2\\blur14\\bord8'+col('FF2E9A',3)+alpha(.4,3)+w,5); text(8,a,b,t,'doh',f,540,y,'FFFFFF','\\frz-1.2\\bord4'+col('1C0418',3)+w,5); },
+      invite(a,b) { poly(8,a,b,'0C020C',box(300,0,480,44),alpha(.2)); text(9,a,b,'다음 기술도 함께 보려면 구독','gm',29,540,22,'FFFFFF','',5); },
+      ys: k => k ? [mid+42,mid+168,86] : [H-128,H-60,96],
+      kim: { pose: () => 12, bg: '0C020C', chain: () => 'scale=410:-1:flags=neighbor,format=gbrap,colorchannelmixer=rr=.44:rg=.28:rb=.06:gr=.05:gg=.13:gb=.06:br=.26:bg=.22:bb=.16', at: ['335', `${Math.round(H*.38)-240}+5*abs(sin(9*t))`] },
     },
   }[look];
   D.scene();
