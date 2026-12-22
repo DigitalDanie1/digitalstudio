@@ -1516,6 +1516,7 @@ function ytSourcesPage() {
     : '';
   return head('소스', `${esc(chDef ? chDef.name : '이 채널')}의 소스만 모았어요. '⬇ 제작 라인'을 누르면 영상 주소가 구간 정하기 단계에 들어가요.`, false)
     + (chId === 'yt-wrestling' ? mustAthletesPanel() : '')
+    + (chId === 'yt-asia' && typeof asia100Panel === 'function' ? asia100Panel() : '')
     + `<section class="panel"><div class="sectionhead" style="margin-top:0"><h2>${title}</h2><span class="small">${(cur ? cur.sources.length : 0) + mine.length}곳</span></div>${body}${ytMySourcesHtml(chId, mine)}</section>`
     + common
     + `<div class="actions" style="margin-top:14px"><button class="btn ghost" data-workflow="import">쇼츠 백업 가져오기</button></div>`;

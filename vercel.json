@@ -23,6 +23,10 @@
       "destination": "/outputs/fieldnote-thumbstudio.js"
     },
     {
+      "source": "/fieldnote-asia100.js",
+      "destination": "/outputs/fieldnote-asia100.js"
+    },
+    {
       "source": "/fieldnote-manual-ai.js",
       "destination": "/outputs/fieldnote-manual-ai.js"
     },
