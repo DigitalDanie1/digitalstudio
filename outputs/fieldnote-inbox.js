@@ -22,9 +22,19 @@
       seen.add(x.id); n++;
     }
     try { localStorage.setItem(SEEN, JSON.stringify([...seen])); } catch (_) {}
+    let st; try { st = new Set(JSON.parse(localStorage.getItem('fieldnote-inbox-started') || '[]')); } catch (_) { st = new Set(); }
+    let started = 0;
+    for (const [k, x] of (j.items || []).entries()) {
+      if (!x.start || st.has(x.id)) continue;
+      const i = db.ideas.find(d => d.id === 'inbox-' + x.id) || db.ideas.find(d => String(d.sources || '').includes(x.id));
+      if (!i) continue;
+      st.add(x.id); if (!i.ytStarted) { i.ytStarted = now - k; delete i.ytHidden; started++; }
+    }
+    try { localStorage.setItem('fieldnote-inbox-started', JSON.stringify([...st])); } catch (_) {}
+    up += started;
     if (!n && !up) return;
     persist(); if (typeof render === 'function') render();
-    if (typeof toast === 'function') toast(n ? `원본 링크 후보 ${n}개를 '저장된 주제'에 넣었어요.` : `후보 ${up}개에 1차 주제를 붙였어요.`);
+    if (typeof toast === 'function') toast(started ? `작업판에 새 작업 ${started}개를 만들어 뒀어요.` : n ? `원본 링크 후보 ${n}개를 '저장된 주제'에 넣었어요.` : `후보 ${up}개를 고쳤어요.`);
   }
   let tries = 0; const t = setInterval(() => { waited++; if (ready()) { clearInterval(t); merge(); } else if (++tries > 120) clearInterval(t); }, 500);
 })();
