@@ -28,6 +28,8 @@ export const SPORT_LEN = 30;
 // 한 문장이 위 고정 제목 → 0~1초 인트로 글자 → 업로드 제목으로 그대로 이어져요 (제목으로 들어온 사람을 첫 1초에 잡게).
 const HOOK_TITLE = `제목 훅 규칙 (경기 쇼츠): 설명형("레슬링의 꽃 / 그레코로만", "레전드의 정수") 금지. 의문형(예 "여자들이 이렇게 한다고?") 또는 과장 주장형(예 "남자 99% 정리하는 여자 레슬러")으로 쓴다. 남녀 대결·체급 차이·해외 레전드면 그 대비를 숫자나 한 단어로 앞에 세운다 (예 "60kg가 100kg를 던졌다?"). 영상에 실제로 나오는 장면만 약속한다.`;
 const hookTitleOk = st => st.kind === 'sport' && !/TOP/.test(st.title || '');
+// 썸네일 → 인트로 → 위 제목은 시청자가 이 순서로 읽는 한 이야기 (api 154)
+const ONE_STORY = '시청자는 썸네일 → 인트로 문장 → 위 제목 순서로 읽는다. 셋이 같은 대상과 같은 핵심 단어 하나를 붙잡고 이어져야 한다: 썸네일이 궁금증을 걸고, 인트로가 그 말을 받아 키우고, 위 제목이 무엇을 보면 되는지 말한다. 중간에 다른 이야기로 바꾸지 않는다 (나쁜 예: "최강 압박" → "걸리면 죽습니다" → "가장 강한 남자들"). 똑같은 문장을 되풀이하지도 않는다.';
 const SPORT = {
   kind: 'sport',
   pick: '한 번에 보이는 결정적 기술(들어 던지기, 테이크다운, 폴, 역전), 점수판이 크게 바뀌는 순간, 관중/중계가 터지는 순간',
@@ -3408,7 +3410,7 @@ Main short: frame ${JSON.stringify(fin.frame)}, captions ${JSON.stringify(fin.ca
 First-cut info: ${JSON.stringify({ moments: plan.moments, who: plan.who })}
 ${storyTxt(plan)}
 Facts: only A/B verified facts from ${E.p('조사/research.md')} (Read to verify). Never invent unverified names/stats.
-- Intro: stops scrolling in 0.1s over the opening action. l1 = short setup (under 20 chars), l2 = sharp punch/hook (under 22 chars), wrap ONE key word in [[word]] for green tape highlight.
+- Intro: stops scrolling in 0.1s over the opening action. l1 = short setup (under 20 chars), l2 = sharp punch/hook (under 22 chars), wrap ONE key word in [[word]] for green tape highlight. Viewers read thumbnail, then intro, then the top title: keep one subject and reuse the title's key word, never switch to a new claim.${thumbNow(E) ? ` Existing thumbnail copy: ${JSON.stringify(thumbNow(E))}.` : ''}
 - Outro: lands the takeaway. l1 = callback/insight (under 24 chars), l2 = training takeaway or next watch (under 24 chars), cta = "" (channel default "${st.outroLine}" is filled automatically).
 Reply with ONE JSON object only: {"intro":{"l1":"","l2":""},"outro":{"l1":"","l2":"","cta":""}}${fixed}`
     : `${skills(ctx, ['shorts-blueprint'])}너는 한국어 ${st.genre} 쇼츠 채널${st.name ? ` "${st.name}"` : ''}${st.handle ? ` (${st.handle})` : ''}의 편집 작가다.
@@ -3424,6 +3426,7 @@ ${afterWork ? `[만두귀 김대리] 오프닝과 엔딩을 한 쌍으로 쓴다
 사실은 조사 파일 ${E.p('조사/research.md')} 의 A·B 등급만 쓴다 (Read 로 확인). ${st.check}
 말투: ${st.tone}
 ${st.voice ? '화자: ' + st.voice + '\n' : ''}${SER ? `시리즈: ${SER.tag}${serNo ? ' #' + serNo : ''} (${SER.name}) — ${SER.tone} 인트로 화면에 시리즈 이름이 따로 붙으니 문장에 시리즈 이름은 쓰지 않는다.\n` : ''}- 인트로: 0.1초 만에 스크롤을 멈추게 하는 한 방. 결과·숫자·반전·질문 중 하나. 인사·채널 소개·"오늘은" 금지. l1 은 짧은 도발(10자 이내), l2 는 핵심 한 방(12자 이내). 강조 단어 하나만 [[단어]].${introOver(st) ? `
+  [이어지는 말] ${ONE_STORY} 위 제목의 핵심 단어를 인트로에도 쓴다.${thumbNow(E) ? ` 이미 만든 썸네일 카피: ${JSON.stringify(thumbNow(E))}` : ''}
   이 인트로 문장은 영상 0~1초에 경기 동작 위로 크게 뜨는 제목 훅이다 (따로 된 정지 카드가 아니다). 위 제목 ${JSON.stringify(fin.frame || {})} 과 같은 훅 문장을 l1·l2 길이에 맞게 그대로 옮긴다 (업로드 제목도 이 문장으로 만든다). 위 제목이 설명형이면 같은 뜻을 의문형·과장형으로 바꾼다. ${HOOK_TITLE} 남녀 대결·체급 차이·레전드면 그 대비를 숫자로 (예: "남자 99% / [[정리하는]] 여자 레슬러", "60kg가 / [[100kg]]를 던졌다?").` : ''}
 ${afterWork ? '- 아웃트로 l1·l2는 14자 이내로 각각 채운다. cta는 빈 문자열로 둔다.' : `- 아웃트로: 끝까지 본 사람이 다시 보거나 구독하게 만드는 한 방. l1 은 여운/반전/질문(12자 이내), l2 는 다음 편 예고나 떡밥(12자 이내), ${st.outroLine && !String(myO.cta || '').trim() ? `cta 는 채널 고정 문장 "${st.outroLine}" 이 들어간다 (빈 문자열로 둔다)` : 'cta 는 구독 유도 한 줄(14자 이내, 예: "구독하고 다음 기술 보기")'}.`}
 JSON 하나만 답해라: {"intro":{"l1":"","l2":""},"outro":{"l1":"","l2":"","cta":""}}${fixed}`;
@@ -3786,6 +3789,8 @@ JSON: {"scenes":[{"t":원본초,"x":0.5,"why":"강렬한 이유"}]}`, x => {
   for (const f of j.scenes) scenes.push(await thumbSceneFrame(E, f, ctx));
   return { scenes, duration: dur, at: Date.now() };
 }
+const brandNow = E => { try { return readJson(E.p('편집/AI인트로아웃트로.json')).intro || null; } catch { return null; } };
+const thumbNow = E => { try { const t = readJson(E.p('편집/AI썸네일.json')); return { top: t.top, bot: t.bot }; } catch { return null; } };
 async function aithumb(E, ctx) {
   const info = source(E), plan = readJson(E.p('편집/AI컷.json')), dur = (await probe(info.file, ctx)).duration;
   let fin = {}; try { fin = readJson(E.p('편집/AI완성.json')); } catch {}
@@ -3819,6 +3824,8 @@ async function aithumb(E, ctx) {
 본편 컷: ${JSON.stringify(plan.cuts)}. left/right 는 이 컷 a <= t < b 안에서만 고른다.
 원본: "${info.title}" (${info.channel}), 길이 ${Math.round(dur)}초.
 본편 제목·자막: ${JSON.stringify({ frame: fin.frame, captions: fin.captions })}
+인트로 문장 (썸네일을 누르면 바로 나오는 말): ${JSON.stringify(brandNow(E))}
+[이어지는 말] ${ONE_STORY} 이미 정해진 인트로와 위 제목의 핵심 단어를 상단이나 하단 카피에 꼭 쓴다.
 장면 정보: ${JSON.stringify({ moments: plan.moments, who: plan.who })}
 ${plan.story ? `[편집 뇌] 이 쇼츠의 질문: "${plan.story.question}" (${plan.story.engineName || plan.story.engine}). 상단 = 그 질문의 MONEY 순간, 왼쪽 = MONEY 컷, 오른쪽 = REACT 컷, 하단 = 답을 숨긴 반전/궁금증.` : ''}
 사실은 조사 파일 ${E.p('조사/research.md')} 의 A·B 등급만 (Read 로 확인). ${st.check}
@@ -3889,8 +3896,14 @@ export function upTitle(ko, tags, short) {   // 제목 끝에 해시태그 (띄�
 }
 // ---------- 마지막 점검 (api 151) ----------
 // 완성본을 한 번에 봐요: 모양·검은 화면·소리·자막 속도는 재고, 나머지는 AI 가 화면을 보고 판단. 통과한 항목은 그대로 두고 안 맞는 것만 고칠 문구와 함께 내놔요.
-export const CHECKS = { file: '영상 모양', black: '검은 화면', sound: '소리 크기', read: '자막 읽는 속도', hook: '첫 3초', title: '위 제목', fact: '이름·사실', cover: '가림', words: '오타·상투어', dup: '겹치는 말', end: '끝맺음', thumb: '썸네일' };
-const AI_CHECKS = ['hook', 'title', 'fact', 'cover', 'words', 'dup', 'end', 'thumb'], CHECK_GO = ['cut', 'marks', 'subs', 'brand', 'thumb'];
+export const CHECKS = { file: '영상 모양', black: '검은 화면', sound: '소리 크기', read: '자막 읽는 속도', hook: '첫 3초', link: '이어지는 말', title: '위 제목', fact: '이름·사실', cover: '가림', words: '오타·상투어', dup: '겹치는 말', end: '끝맺음', thumb: '썸네일' };
+const AI_CHECKS = ['link', 'hook', 'title', 'fact', 'cover', 'words', 'dup', 'end', 'thumb'], CHECK_GO = ['cut', 'marks', 'subs', 'brand', 'thumb'];
+// 평가표 (api 154): 완성본을 본 AI 의 예상 점수. 통과·불합격과는 따로라 업로드를 막지 않아요.
+export const SCORES = { fresh: '소재 신선도', chara: '캐릭터 개성', feel: '시청자 공감도', story: '스토리 개연성', next: '다음 화 기대감' };
+export const scoreFix = list => { const a = Array.isArray(list) ? list : [], out = [];
+  for (const [id, name] of Object.entries(SCORES)) { const q = a.find(y => y && y.id === id); if (!q || typeof q.n !== 'number' || !(q.n >= 0 && q.n <= 10) || !String(q.why || '').trim()) return null;
+    out.push({ id, name, n: Math.round(q.n * 2) / 2, why: String(q.why).trim().slice(0, 120), up: String(q.up || '').trim().slice(0, 120) }); }
+  return out; };
 export const checkRows = E => { let j; try { j = readJson(E.p('편집/AI자막.json')); } catch { return []; }
   return [...(j.speech || []).map(x => ({ s: x.s, e: x.e, kind: 'sp', ko: x.ko || '', en: x.en || '', look: x.look, pos: x.pos })),
     ...(j.ai || []).map(q => ({ s: q[0], e: q[1], kind: 'ai', ko: q[2] || '', en: q[3] || '', look: q[4]?.look, pos: q[4]?.pos })), ...(j.mine || []).map(q => ({ s: q[0], e: q[1], kind: 'my', ko: q[2] || '', en: '' }))]; };
@@ -3919,7 +3932,7 @@ function mediaScan(file, ctx, audio) {
 async function aicheck(E, ctx) {
   const vid = checkVideo(E); if (!vid) throw new StepError('완성 영상이 먼저예요. 자막까지 끝내세요.');
   const rd = (f, d) => { try { return readJson(E.p(f)); } catch { return d; } };
-  const prev = rd('편집/AI점검.json', null), only = Array.isArray(E.s.checkOnly) && prev ? E.s.checkOnly : null; delete E.s.checkOnly;
+  const prev = rd('편집/AI점검.json', null), only = Array.isArray(E.s.checkOnly) && prev ? [...E.s.checkOnly, ...(E.s.checkOnly.includes('link') ? ['hook', 'title', 'thumb'] : [])] : null; delete E.s.checkOnly;
   const prog = progOf(E, 'aicheck', [['scan', '화면·소리 재기'], ['look', '완성본 보기'], ['done', '끝']]);
   let pr = await probe(E.p(vid), ctx), m = await mediaScan(E.p(vid), ctx, pr.hasAudio);
   const loudOk = x => x == null || (x >= -20 && x <= -10);
@@ -3930,6 +3943,7 @@ async function aicheck(E, ctx) {
   }
   const fin = rd('편집/AI완성.json', {}), plan = rd('편집/AI컷.json', {}), br = rd('편집/AI인트로아웃트로.json', {}), th = rd('편집/AI썸네일.json', {}), hasTh = exists(E.p('편집/AI썸네일.jpg'));
   const rows = checkRows(E), hard = hardRows(rows), st = styleOf(E), short = E.s.format !== 'long', W = short ? 1080 : 1920, H = short ? 1920 : 1080;
+  let score = prev?.score || null;
   const items = {}, put = (id, ok, why, x = {}) => { items[id] = { id, name: CHECKS[id], ok, why, ...x }; };
   const fileBad = [pr.width !== W || pr.height !== H ? `${pr.width}×${pr.height} 이에요 (${W}×${H} 이어야 해요)` : '', short && pr.duration > 180 ? `${Math.round(pr.duration)}초예요. 쇼츠는 180초까지예요` : ''].filter(Boolean).join(' · ');
   put('file', !fileBad, fileBad || `${pr.width}×${pr.height} · ${r1(pr.duration)}초`, fileBad ? { go: 'cut' } : {});
@@ -3937,12 +3951,13 @@ async function aicheck(E, ctx) {
   const quiet = !pr.hasAudio || m.lufs != null && m.lufs <= -50;
   put('sound', !quiet && loudOk(m.lufs), quiet ? '소리가 거의 없어요' : loudOk(m.lufs) ? '휴대폰에서 듣기 알맞은 크기예요' : m.lufs < -20 ? '소리가 작아요' : '소리가 너무 커요', quiet ? { go: 'subs' } : loudOk(m.lufs) ? {} : { sound: true });
   put('read', !hard.length, hard.length ? `읽기 전에 지나가는 줄이 ${hard.length}개 있어요` : '모두 읽을 시간이 있어요');
-  const ask = [...AI_CHECKS.filter(id => (id !== 'thumb' || hasTh) && (id !== 'words' && id !== 'dup' || rows.length)), ...(hard.length ? ['read'] : [])].filter(id => !only || only.includes(id) || id === 'read' || !prev.items.some(x => x.id === id));
+  const ask = [...AI_CHECKS.filter(id => (id !== 'thumb' || hasTh) && (id !== 'link' || br.intro && fin.frame) && (id !== 'words' && id !== 'dup' || rows.length)), ...(hard.length ? ['read'] : [])].filter(id => !only || only.includes(id) || id === 'read' || !prev.items.some(x => x.id === id));
   if (only) for (const x of prev.items) if (AI_CHECKS.includes(x.id) && !ask.includes(x.id)) items[x.id] = x;
   if (ask.length) {
     prog({ stage: 'look' });
     const fps = pr.duration <= 60 ? 2 : 1, list = await sheets(E, ctx, E.p(vid), 'final', 0, pr.duration, fps, 5, 4, 270);
     const RULE = {
+      link: `${ONE_STORY} 셋이 다른 이야기를 하면 불합격. 고칠 때는 thumb·intro·title 을 한 세트로 모두 쓴다 (고칠 필요 없는 칸은 지금 문구 그대로, 화면에 실제로 나오는 내용만).${hasTh ? '' : ' 썸네일이 아직 없으니 인트로와 위 제목만 본다.'}`,
       hook: '첫 3초 안에 핵심 동작이나 궁금증이 나온다. 소개·로고 때문에 늦어지면 불합격. (go: cut 또는 brand)',
       title: '화면 위 두 줄 제목이 관전 포인트 하나를 구체적으로 약속하고, 영상 안에 그 답이 있다. (title 로 새 제목)',
       fact: '화면·자막의 선수 이름·대회·기록·기술 이름이 아래 확인된 정보와 맞는다. 확인된 정보에 없는 이름·기록을 단정하면 불합격. 주인이 직접 적은 이름일 수 있으니 why 는 "OO 이름이 맞는지 확인해 주세요"처럼 쓴다. 고칠 문구는 새 이름을 지어내지 말고 그 이름·수치만 뺀 자연스러운 말로. 옷 색이나 차림으로 사람을 부르지 않는다 (예: "남색 싱글릿" 금지). (subs 또는 title)',
@@ -3965,10 +3980,18 @@ ${list}
 자막 (i = 줄 번호, 시각은 인트로 빼고): ${JSON.stringify(rows.map((r, i) => ({ i, s: r.s, e: r.e, t: r.ko || r.en, 말: r.kind === 'sp' })))}
 항목:
 ${ask.map(id => `- ${id}: ${RULE[id]}`).join('\n')}
-답 규칙: why = 무엇이 문제인지(또는 왜 괜찮은지) 쉬운 한국어 한 문장 50자 이하. at = 문제가 보이는 완성본 시각(초, 없으면 null). ok=false 면 고칠 방법을 하나 꼭 넣는다: subs [{"i":줄 번호,"t":"새 문구"}] / title {"l1":"","l2":""} (각 14자 안팎, 지금 제목과 같은 언어) / thumb {"top":"","bot":""} / go ("cut" 컷, "marks" 동그라미, "subs" 자막, "brand" 인트로·아웃트로, "thumb" 썸네일). 문구로 고칠 수 있으면 go 대신 문구를 쓴다. 강조 표시 [[ ]] 는 유지한다.
-JSON 하나만: {"items":[{"id":"","ok":true,"why":"","at":null}]}`, x => {
+답 규칙: why = 무엇이 문제인지(또는 왜 괜찮은지) 쉬운 한국어 한 문장 50자 이하. at = 문제가 보이는 완성본 시각(초, 없으면 null). ok=false 면 고칠 방법을 하나 꼭 넣는다: subs [{"i":줄 번호,"t":"새 문구"}] / title {"l1":"","l2":""} (각 14자 안팎, 지금 제목과 같은 언어) / intro {"l1":"","l2":""} (link 만, 각 12자 안팎, 지금 인트로와 같은 언어) / thumb {"top":"","bot":""} (공백 빼고 top 12자·bot 16자 이하) / go ("cut" 컷, "marks" 동그라미, "subs" 자막, "brand" 인트로·아웃트로, "thumb" 썸네일). 문구로 고칠 수 있으면 go 대신 문구를 쓴다. 강조 표시 [[ ]] 는 유지한다.
+평가표: 위 항목과 별개로, 완성본 전체를 처음 보는 시청자 눈으로 채점한다 (0~10점, 0.5점 단위).
+- fresh 소재 신선도: 이미 많이 본 장면·주제인가, 처음 보는 볼거리인가
+- chara 캐릭터 개성: 화면의 선수나 진행자가 기억에 남는가
+- feel 시청자 공감도: 레슬링을 하거나 보는 사람이 "맞아"라고 느낄 부분이 있는가
+- story 스토리 개연성: 제목의 약속 → 장면 → 답이 자연스럽게 이어지는가
+- next 다음 화 기대감: 끝나고 이 채널의 다음 영상을 보고 싶어지는가
+채점 기준: 5 = 흔한 쇼츠 수준, 7 = 확실히 좋음, 9 이상 = 화면에서 근거를 바로 댈 수 있을 만큼 뛰어남. 후하게 주지 말고 항목끼리 차이를 둔다. why = 화면에서 본 근거 한 문장, up = 점수를 올릴 가장 쉬운 방법 하나 (둘 다 쉬운 한국어 50자 이하, 지어낸 이름·기록 금지, 옷 색으로 사람을 부르지 않기).
+JSON 하나만: {"items":[{"id":"","ok":true,"why":"","at":null}],"scores":[{"id":"fresh","n":6.5,"why":"","up":""}]}`, x => {
       if (!Array.isArray(x.items)) return 'items 배열이 있어야 해요.';
-      const used = new Set(); let title = false;
+      if (!scoreFix(x.scores)) return `scores 에 ${Object.keys(SCORES).join(', ')} 가 모두 있고 n(0~10 숫자)과 why 가 있어야 해요.`;
+      const used = new Set(); let title = false, linked = false;
       for (const id of ask) {
         const q = x.items.find(y => y && y.id === id); if (!q) return `${id} 항목이 빠졌어요.`;
         if (typeof q.ok !== 'boolean' || !String(q.why || '').trim()) return `${id} 에 ok(true/false)와 why 가 있어야 해요.`;
@@ -3977,19 +4000,23 @@ JSON 하나만: {"items":[{"id":"","ok":true,"why":"","at":null}]}`, x => {
         q.subs = (Array.isArray(q.subs) ? q.subs : []).filter(y => y && Number.isInteger(y.i) && rows[y.i] && typeof y.t === 'string' && y.t.trim() !== (rows[y.i].ko || rows[y.i].en) && !used.has(y.i)).map(y => ({ i: y.i, t: y.t.trim().slice(0, 120) })); q.subs.forEach(y => used.add(y.i));
         const two = (o, a, b, n) => o && (String(o[a] || '').trim() || String(o[b] || '').trim()) ? { [a]: String(o[a] || '').trim().slice(0, n), [b]: String(o[b] || '').trim().slice(0, n) } : null;
         q.title = title ? null : two(q.title, 'l1', 'l2', 30); if (q.title) title = true;
-        q.thumb = id === 'thumb' ? two(q.thumb, 'top', 'bot', 30) : null;
+        q.intro = id === 'link' ? two(q.intro, 'l1', 'l2', 24) : null; const claimed = linked && (id === 'title' || id === 'thumb');
+        q.thumb = (id === 'thumb' && !linked) || (id === 'link' && hasTh) ? two(q.thumb, 'top', 'bot', 30) : null;
+        if (id === 'link') { if (!q.intro || !q.title || (hasTh && !q.thumb)) return 'link 가 불합격이면 intro, title' + (hasTh ? ', thumb' : '') + ' 를 한 세트로 써야 해요.'; linked = true; q.subs = []; }
+        if (claimed && !q.subs.length) { q.ok = true; q.why = '"이어지는 말"에서 같이 고쳐요'; continue; }
         if (!CHECK_GO.includes(q.go)) q.go = '';
-        if (!q.subs.length && !q.title && !q.thumb && !q.go) q.go = { hook: 'cut', end: 'cut', cover: 'marks', thumb: 'thumb' }[id] || 'subs';
+        if (!q.subs.length && !q.title && !q.thumb && !q.intro && !q.go) q.go = { hook: 'cut', end: 'cut', cover: 'marks', thumb: 'thumb' }[id] || 'subs';
       }
       return '';
     });
+    score = scoreFix(j.scores);
     for (const id of ask) { const q = j.items.find(y => y.id === id), at = Number.isFinite(q.at) && q.at >= 0 && q.at <= pr.duration ? r1(q.at) : null;
-      put(id, q.ok, id === 'read' ? items.read.why : String(q.why).trim().slice(0, 120), { ...(at != null ? { at } : {}), ...(q.ok ? {} : { ...(q.subs.length ? { subs: q.subs.map(y => ({ ...y, was: rows[y.i].ko || rows[y.i].en })) } : {}), ...(q.title ? { title: q.title, was: { l1: fin.frame?.l1 || '', l2: fin.frame?.l2 || '' } } : {}), ...(q.thumb ? { thumb: q.thumb } : {}), ...(q.go && !q.subs.length && !q.title && !q.thumb ? { go: q.go } : {}) }) }); }
+      put(id, q.ok, id === 'read' ? items.read.why : String(q.why).trim().slice(0, 120), { ...(at != null ? { at } : {}), ...(q.ok ? {} : { ...(q.subs.length ? { subs: q.subs.map(y => ({ ...y, was: rows[y.i].ko || rows[y.i].en })) } : {}), ...(q.title ? { title: q.title, was: { l1: fin.frame?.l1 || '', l2: fin.frame?.l2 || '' } } : {}), ...(q.thumb ? { thumb: q.thumb, wasThumb: { top: th.top || '', bot: th.bot || '' } } : {}), ...(q.intro ? { intro: q.intro, wasIntro: { l1: br.intro?.l1 || '', l2: br.intro?.l2 || '' } } : {}), ...(q.go && !q.subs.length && !q.title && !q.thumb ? { go: q.go } : {}) }) }); }
   }
   for (const x of prev?.items || []) if (x.skip && items[x.id] && !items[x.id].ok) items[x.id].skip = true;   // "이대로 둘게요" 는 다시 점검해도 안 물어요
   const out = Object.keys(CHECKS).map(id => items[id]).filter(Boolean), bad = out.filter(x => !x.ok && !x.skip);
   if (exists(E.p('업로드/영상.mp4'))) { fs.copyFileSync(E.p(vid), E.p('업로드/영상.mp4')); if (hasTh) fs.copyFileSync(E.p('편집/AI썸네일.jpg'), E.p('업로드/썸네일.jpg')); }   // 업로드 글을 먼저 만들었으면 올릴 파일도 새것으로
-  writeJson(E.p('편집/AI점검.json'), { at: Date.now(), video: vid, videoM: Math.round(fs.statSync(E.p(vid)).mtimeMs), items: out });
+  writeJson(E.p('편집/AI점검.json'), { at: Date.now(), video: vid, videoM: Math.round(fs.statSync(E.p(vid)).mtimeMs), items: out, ...(score ? { score } : {}) });
   prog({ stage: 'done' });
   ctx.log(bad.length ? `고칠 것 ${bad.length}개: ${bad.map(x => x.name).join(', ')} · 통과 ${out.length - bad.length}개` : `모두 통과 (${out.length}개)`);
 }

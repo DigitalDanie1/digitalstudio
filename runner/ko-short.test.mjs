@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';import os from 'node:os';import path from 'node:path';
-import {CHECKS,buildAss,checkEdit,checkRows,hardRows,parseScan,styleOf,KIM_LOOKS,kimLookOf,koShort,shortBeat,shortBrief,enEpisode,kimTitles} from './ai.mjs';
+import {CHECKS,scoreFix,buildAss,checkEdit,checkRows,hardRows,parseScan,styleOf,KIM_LOOKS,kimLookOf,koShort,shortBeat,shortBrief,enEpisode,kimTitles} from './ai.mjs';
 import {ENGINE_NAMES} from './engines.mjs';
 for (const engine of Object.keys(ENGINE_NAMES)) {
  const s={engine,channel:'yt-wrestling',shortLang:'ko'};
@@ -30,7 +30,10 @@ assert.equal(kimLookOf('없는것'),'tape');assert.equal(kimTitles(330,'x').shee
  assert.equal(checkRows(E).length,4);assert.deepEqual(hardRows(checkRows(E)).map(x=>x.i),[2]);
  const o=checkEdit(E,[{i:1,t:'고친 말'},{i:2,t:''}]);assert.deepEqual(o.map(r=>[r.kind,r.ko]),[['sp','말 그대로'],['ai','고친 말'],['my','내 자막']]);assert.deepEqual([o[1].s,o[1].e],[4,6]);
  fs.rmSync(d,{recursive:true,force:true}); }
-assert.deepEqual(parseScan('black_start:0 black_end:0.52 black_duration:0.52\n  I:  -70.0 LUFS\n    I:         -14.2 LUFS'),{black:[[0,0.5]],lufs:-14.2});assert.equal(Object.keys(CHECKS).length,12);
+assert.deepEqual(parseScan('black_start:0 black_end:0.52 black_duration:0.52\n  I:  -70.0 LUFS\n    I:         -14.2 LUFS'),{black:[[0,0.5]],lufs:-14.2});assert.equal(Object.keys(CHECKS).length,13);
+// 평가표: 다섯 항목이 다 있어야 하고 0.5점 단위
+{ const five=['fresh','chara','feel','story','next'].map(id=>({id,n:7.3,why:'근거'}));assert.deepEqual(scoreFix(five).map(x=>x.n),[7.5,7.5,7.5,7.5,7.5]);
+ assert.equal(scoreFix(five.slice(1)),null);assert.equal(scoreFix([{...five[0],n:11},...five.slice(1)]),null);assert.equal(scoreFix([{...five[0],n:null},...five.slice(1)]),null); }
 // 레슬링 화면에는 왼쪽 위 이름표를 그리지 않음 (api 151)
 { const plan={duration:10,cuts:[{a:0,b:10,out:[0,10]}],who:''},fin={frame:{l1:'가',l2:'나'},captions:[],mine:[],credits:[],fx:[[2,4,{type:'label',k:'이름표시험',s:'소속시험'}]]};
  for(const look of ['yt-mat','yt-mat-c','yt-replay','yt-noway']){const st=styleOf({s:{channel:'yt-wrestling',look}});const a=buildAss(fin,plan,st,{});assert(!a.includes('이름표시험')&&!a.includes('소속시험'),look);} }
