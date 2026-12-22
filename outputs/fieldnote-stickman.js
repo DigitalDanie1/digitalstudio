@@ -224,7 +224,7 @@
       me.innerHTML='<span class="navicon"><i class="pf-dot"></i></span>Youtube - Stickman';
       me.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();open()},true);
     }
-    if(ref.nextElementSibling!==me)ref.after(me);
+    if(!me.isConnected)ref.after(me);
   }
 
   new MutationObserver(addSide).observe(document.body,{childList:true,subtree:true});

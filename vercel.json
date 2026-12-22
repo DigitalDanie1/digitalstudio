@@ -71,6 +71,10 @@
       "destination": "/outputs/fieldnote-stickman.js"
     },
     {
+      "source": "/fieldnote-navorder.js",
+      "destination": "/outputs/fieldnote-navorder.js"
+    },
+    {
       "source": "/fieldnote-ytrefs.js",
       "destination": "/outputs/fieldnote-ytrefs.js"
     },
