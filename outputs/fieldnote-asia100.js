@@ -4,24 +4,24 @@
 // views = 수집 당시 조회수 (0 = 확인 안 됨)
 const ASIA100_CATS = [
   ['ss', '📱 쇼츠 · 선수', '영어권에서 많이 본 선수 쇼츠. 스펜서 리·보 바셋·게이블·사둘라예프·하빕·메랍·스사키.'],
-  ['sr', '📱 쇼츠 · RAF', 'RAF 경기·워크아웃·기자회견 쇼츠.'],
-  ['st', '📱 쇼츠 · 기술', '테이크다운·앵클픽·던지기·핀. 짧고 저장 많이 되는 기술 쇼츠.'],
   ['sh', '📱 쇼츠 · 명장면', '대학·고교·올림픽 명장면과 화제 장면.'],
-  ['must', '⭐ 꼭 만들 선수', '소스 탭의 "반드시 만들 선수": 사둘라예프·로페스·메랍·심권호. 영어권에서도 이름값 큰 선수.'],
+  ['st', '📱 쇼츠 · 기술', '테이크다운·앵클픽·던지기·핀. 짧고 저장 많이 되는 기술 쇼츠.'],
+  ['sr', '📱 쇼츠 · RAF', 'RAF 경기·워크아웃·기자회견 쇼츠.'],
   ['raf', '🔥 RAF (Real American Freestyle)', '지금 영어권에서 가장 뜨거운 레슬링 리그. UFC 스타 vs 올림픽 선수.'],
   ['stars', '🇺🇸 지금 뜨는 미국 스타', '스펜서 리·게이블·스나이더·테일러·보 바셋·애런 브룩스. 아시아 선수와 붙은 경기 우선.'],
-  ['finalx', '🏆 2026 Final X', '올해 미국 대표 선발전. 최신이라 영어권 반응이 바로 와요.'],
-  ['iv', '🎤 선수 인터뷰·다큐', '나중에 직접 인터뷰할 때 참고할 질문·편집 방식. 경기 직후 인터뷰 위주.'],
-  ['jb', '🇺🇸 조던 버로우', '더블레그의 교과서. 아시아 선수와 붙은 경기도 있어요.'],
-  ['tech', '📚 기술 강좌', '입문자가 저장하는 영상.'],
-  ['sub', '📺 내 구독 채널', 'Purler Wrestling · Cary Kolat (구독 피드).'],
-  ['talk', '🎙 영어 해설·분석', '영어 기술 분석·규칙 설명. 영어 대본 참고용으로도 좋아요.'],
-  ['oly', '🏅 올림픽·세계선수권', '공식 하이라이트. 누구나 아는 큰 무대.'],
   ['ncaa', '🎓 미국 대학 레슬링(NCAA)', '영어권 레슬링 팬의 중심.'],
-  ['greco', '🤸 그레코로만·던지기', '카렐린, 수플렉스. 화면이 큰 기술.'],
+  ['talk', '🎙 영어 해설·분석', '영어 기술 분석·규칙 설명. 영어 대본 참고용으로도 좋아요.'],
   ['mma', '🎯 MMA 레슬링 분석', '하빕·이슬람 테이크다운 분석.'],
-  ['jp', '🇯🇵 일본 레슬링', '스사키 유이·히구치 레이. 아시아 선수가 미국 스타를 이기는 장면.'],
+  ['finalx', '🏆 2026 Final X', '올해 미국 대표 선발전. 최신이라 영어권 반응이 바로 와요.'],
+  ['jb', '🇺🇸 조던 버로우', '더블레그의 교과서. 아시아 선수와 붙은 경기도 있어요.'],
+  ['oly', '🏅 올림픽·세계선수권', '공식 하이라이트. 누구나 아는 큰 무대.'],
+  ['greco', '🤸 그레코로만·던지기', '카렐린, 수플렉스. 화면이 큰 기술.'],
+  ['tech', '📚 기술 강좌', '입문자가 저장하는 영상.'],
+  ['iv', '🎤 선수 인터뷰·다큐', '나중에 직접 인터뷰할 때 참고할 질문·편집 방식. 경기 직후 인터뷰 위주.'],
+  ['must', '⭐ 꼭 만들 선수', '소스 탭의 "반드시 만들 선수": 사둘라예프·로페스·메랍·심권호. 영어권에서도 이름값 큰 선수.'],
+  ['sub', '📺 내 구독 채널', 'Purler Wrestling · Cary Kolat (구독 피드).'],
   ['ir', '🇮🇷 이란', '야즈다니·골레이즈. 미국 팬과 라이벌 서사가 강해요.'],
+  ['jp', '🇯🇵 일본 레슬링', '스사키 유이·히구치 레이. 아시아 선수가 미국 스타를 이기는 장면.'],
   ['ca', '🌏 인도·중앙아시아', '인도·카자흐·키르기스·우즈벡 선수의 올림픽 명장면과 이변.'],
   ['dag', '🏔 다게스탄', '다게스탄 레슬러와 MMA 레슬링 기술.'],
 ];
@@ -459,7 +459,7 @@ function asia100Panel() {
     .map(([id, name, n]) => `<button type="button" class="filter ${asia100Cat === id ? 'on' : ''}" data-a100-cat="${id}" style="font-size:11px">${esc2(name)} <span class="small">${n}</span></button>`).join('');
   const cats = ASIA100_CATS.filter(([id]) => !asia100Cat || asia100Cat === id);
   const rows = cats.map(([id, name, why]) => {
-    const list = ASIA100.filter(v => v[0] === id);
+    const list = ASIA100.filter(v => v[0] === id).sort((a, b) => b[4] - a[4]);
     return `<div class="sectionhead" style="margin:14px 0 6px"><h3 style="margin:0;font-size:14px">${esc2(name)}</h3><span class="small">${esc2(why)}</span></div>
     <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:8px">${list.map(([, vid, title, ch, views, len, src]) => {
       const url = 'https://www.youtube.com/watch?v=' + vid, [srcName, srcCol] = ASIA100_SRC[src];
@@ -475,20 +475,26 @@ function asia100Panel() {
     }).join('')}</div>`;
   }).join('');
   return `<section class="panel" id="asia100"><div class="sectionhead" style="margin-top:0"><h2>🎬 영어권 레슬링 영상·쇼츠 후보 ${ASIA100.length}</h2><span class="small">2026-12-22 수집 · 조회수는 그때 기준 <button type="button" class="btn" style="padding:3px 8px;font-size:11px" data-a100-seed>작업판에 40개 만들기</button></span></div>
-    <p class="small" style="margin:0 0 8px">영어권에서 지금 뜨는 레슬링 경기·기술·선수 인터뷰만 골랐어요. 스모·씨름·유도·주짓수·프로레슬링은 뺐어요. ‘⬇ 이 링크로 시작’을 누르면 작업판의 링크 칸에 들어가요.
+    <p class="small" style="margin:0 0 8px">영어권 유튜브 시청자가 많이 보는 순서로 놓았어요(분류 안도 조회수 순). 맨 아래 이란·일본·인도·다게스탄은 영어권 반응이 작은 편이라 가끔 섞는 용도예요. 스모·씨름·유도·주짓수·프로레슬링은 뺐어요. ‘⬇ 이 링크로 시작’을 누르면 작업판의 링크 칸에 들어가요.
     <span style="color:#FF6B5A">모음·재업로드</span>는 원래 주인이 아닌 채널이라 받기 전에 원본을 찾아 주세요. <span style="color:#E8B53A">Flo</span>는 저작권 신고가 잦아요.</p>
     <div class="filters" style="display:flex;flex-wrap:wrap;gap:5px">${chips}</div>${rows}</section>`;
 }
 
 
 // 작업판에 미리 만들 20개 (Asia wrestling · 하이라이트·기술 위주). 브라우저마다 한 번 자동으로, 이미 있는 영상은 건너뜀
+const ASIA100_DROP = ['Bhrri5-HqT8', 'xnl9aupgy7A', 'oiXLhPHqmQ4']; // 영어권 반응이 약해 작업판에서 뺀 것 (손대지 않은 작업만)
 const ASIA100_BOARD = ['H1VLkVWrWYg','R43sT9gCvac','rwQh3AvRTwA','cZuTCMxCIo8','fSXPmihrX3c','wC4yiVfPf8M','8bEPCyy0iBM','X20SteWU4cs','WzrW4V1mCHE','Ks9kZlhHUts',
-  'Ou44LFmOACI','0q4-YtB2eFU','7eLLDc78gn0','jOQaBuQ1ygA','bTZ5P-YyQK0','MEENkEE-ExA','m0EnlElJYL4','Bhrri5-HqT8','oiXLhPHqmQ4','xnl9aupgy7A',
+  'Ou44LFmOACI','0q4-YtB2eFU','7eLLDc78gn0','jOQaBuQ1ygA','bTZ5P-YyQK0','MEENkEE-ExA','m0EnlElJYL4','uK_nkaN8pmU','mNN6yq1wgwE','5mPsnYN88Ek',
   // 쇼츠 20개 (조회수 높은 순)
   'D6YN54TbKss','gePQ0SotHME','Muqz8Ld7pwY','tI6xI_GLYfQ','BHXhk91ufT0','TWYflWRUtc8','Wgtet6Ld0F0','Z0S0HeshSvg','q673fYOGa-A','vUyPnGgsJUY','pkzmsJd1YLw','4ZVQUI61--c','AEKygn7ZsdA','dl_SvwPfpDc','y2ZtC5INWtw','nn-snD0OW80','UcwXibtuqZI','37WKyC0Yf4Q','mOG4j8VVvOI','LOi5KALccSc'];
 function asia100Seed(manual) {
   if (typeof db !== 'object' || !db || !Array.isArray(db.ideas) || typeof persist !== 'function') return 0;
   const have = new Set(db.ideas.filter(i => i.ytChannel === 'yt-asia').flatMap(i => (String(i.sources || '').match(/(?:youtu\.be\/|[?&]v=|\/shorts\/)([\w-]{11})/g) || []).map(m => m.slice(-11))));
+  const seedKeys = 'id title note sources preferredChannel ytChannel ytFormat sample created ytStarted'.split(' ');
+  const before = db.ideas.length;
+  db.ideas = db.ideas.filter(i => !(ASIA100_DROP.some(v => i.id === 'asia100-' + v) && Object.keys(i).every(k => seedKeys.includes(k))));
+  const dropped = before - db.ideas.length;
+  ASIA100_DROP.forEach(v => have.delete(v));
   const now = Date.now(); let n = 0;
   ASIA100_BOARD.forEach((vid, k) => {
     const v = ASIA100.find(x => x[1] === vid); if (!v || have.has(vid)) return;
@@ -497,13 +503,13 @@ function asia100Seed(manual) {
       sources: 'https://www.youtube.com/watch?v=' + vid, preferredChannel: 'youtube', ytChannel: 'yt-asia', ytFormat: 'shorts', sample: false, created: now - k, ytStarted: now - k });
     n++;
   });
-  try { localStorage.setItem('fieldnote-asia100-seeded-3', '1'); } catch (_) {}
-  if (n) { persist(); if (typeof render === 'function') render(); }
+  try { localStorage.setItem('fieldnote-asia100-seeded-4', '1'); } catch (_) {}
+  if (n || dropped) { persist(); if (typeof render === 'function') render(); }
   if (typeof toast === 'function' && (n || manual)) toast(n ? `Asia wrestling 작업판에 새 작업 ${n}개를 만들어 뒀어요.` : '후보 작업이 모두 이미 작업판에 있어요.');
   return n;
 }
 (function () {
-  let seeded; try { seeded = localStorage.getItem('fieldnote-asia100-seeded-3'); } catch (_) {}
+  let seeded; try { seeded = localStorage.getItem('fieldnote-asia100-seeded-4'); } catch (_) {}
   if (seeded) return;
   let waited = 0;
   const ready = () => typeof db === 'object' && db && Array.isArray(db.ideas) && typeof cloud === 'object' && !cloud.booting && (!cloud.on || cloud.loaded || (cloud.state === 'offline' && waited > 16));
