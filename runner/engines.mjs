@@ -16,8 +16,15 @@ export function selectEngine(id) {
   if (!Object.hasOwn(ENGINE_NAMES, id)) throw new StepError('Claude, Codex, Gemini 중에서 골라 주세요.');
   update(s => { s.selected = id; }); return id;
 }
+// Claude 데스크톱 앱이 받아 둔 Claude Code (버전 폴더가 업데이트마다 바뀌어서 최신 버전부터 찾아요)
+export function desktopClaudeBins(root = path.join(HOME, 'Library/Application Support/Claude/claude-code')) {
+  const ver = v => v.split('.').map(n => parseInt(n, 10) || 0);
+  const newer = (a, b) => { const x = ver(a), y = ver(b); for (let i = 0; i < Math.max(x.length, y.length); i++) if ((x[i] || 0) !== (y[i] || 0)) return (y[i] || 0) - (x[i] || 0); return 0; };
+  let vers = []; try { vers = fs.readdirSync(root).filter(v => /^\d+(\.\d+)*$/.test(v)).sort(newer); } catch { return []; }
+  return vers.flatMap(v => { let subs = []; try { subs = fs.readdirSync(path.join(root, v)); } catch {} return subs.map(h => path.join(root, v, h, 'claude.app/Contents/MacOS/claude')); });
+}
 export function engineBin(id) {
-  const candidates = id === 'claude' ? [process.env.FIELDNOTE_CLAUDE, path.join(HOME, '.local/bin/claude'), path.join(HOME, '.claude/local/claude')]
+  const candidates = id === 'claude' ? [process.env.FIELDNOTE_CLAUDE, path.join(HOME, '.local/bin/claude'), path.join(HOME, '.claude/local/claude'), ...desktopClaudeBins()]
     : id === 'codex' ? [process.env.FIELDNOTE_CODEX_BIN, '/Applications/ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex', '/Applications/ChatGPT.app/Contents/Resources/codex-cli/bin/codex']
     : [process.env.FIELDNOTE_GEMINI_BIN];
   candidates.push(...[path.join(HOME, '.local/bin'), '/opt/homebrew/bin', '/usr/local/bin', ...(process.env.PATH || '').split(':')].map(p => path.join(p, id === 'gemini' ? 'agy' : id)));
