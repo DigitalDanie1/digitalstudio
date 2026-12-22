@@ -14,12 +14,13 @@ import { FFMPEG, YTDLP, HOME, StopError, StepError, run, ff, probe, lastLines, e
 import { SRC_FORMAT } from './steps.mjs';
 import { AI_STYLES, askClaude, skills, CHROME } from './ai.mjs';
 import { engineOf } from './engines.mjs';
-import { tts, sayVoice, SAY_VOICES, EDGE_VOICES, ENGINES_TTS, VB_SEED, VB_INSTRUCT } from './voice.mjs';
+import { tts, cloneBatch, readSample, sayVoice, SAY_VOICES, EDGE_VOICES, ENGINES_TTS, CLONE_MODELS, SEED } from './voice.mjs';
 
 export const LF_VOICES = SAY_VOICES;   // 목록은 voice.mjs
 // 목소리를 다시 만들지 정하는 열쇠 (say 는 예전 그대로라 예전 작업이 그대로 써요)
-export const lfVoiceKey = s => !s.engine || s.engine === 'say' ? s.voice + s.rate
-  : [s.engine, s.engine === 'edge' ? s.edgeVoice : s.vbProfile, s.seed, s.engine === 'voicebox' ? s.instruct : '', s.engine === 'edge' ? s.rate : ''].join('|');
+// 다시 읽어야 하는지 가르는 열쇠. sampleAt = 저장한 내 녹음 시각 (새로 녹음하면 다시 읽어요)
+export const lfVoiceKey = (s, sampleAt = 0) => !s.engine || s.engine === 'say' ? s.voice + s.rate
+  : (s.engine === 'clone' ? [s.engine, s.cloneModel || 'hq', s.seed ?? SEED, sampleAt] : [s.engine, s.edgeVoice, s.rate]).join('|');
 export const CARD_KINDS = ['chapter', 'title', 'list', 'number', 'vs', 'quote'];
 export const PARTS = ['hook', 'intro', 'point', 'twist', 'summary', 'cta', 'sponsor'];
 export const LF_STYLES = ['youmat', 'maestro', 'baron', 'classic'];
@@ -166,7 +167,7 @@ export function createLongform({ root, homeRoot }) {
       bgReady: J.s.scenes.filter(s => (s.clipFile && exists(p(J, s.clipFile))) || (s.bgFile && exists(p(J, s.bgFile)))).length,
       dlDir: `~/Downloads/${J.id}`,
       research: exists(p(J, '조사/research.md')), outFile: exists(p(J, '결과/롱폼.mp4')) ? '결과/롱폼.mp4' : '', previewFile: exists(p(J, '결과/미리보기.mp4')) ? '결과/미리보기.mp4' : '',
-      thumbFile: exists(p(J, '결과/썸네일.jpg')) ? '결과/썸네일.jpg' : '', upload: rd('결과/업로드.txt'), voices: LF_VOICES, engine: J.s.engine || 'say', edgeVoice: J.s.edgeVoice || EDGE_VOICES[0], seed: J.s.seed ?? VB_SEED, instruct: J.s.instruct ?? VB_INSTRUCT, vbProfile: J.s.vbProfile || '', mascot: noBrand(J) || !!brand('matstory_mascot.png'), chrome: !!CHROME, mascotPath: path.join(homeRoot, '브랜드', 'matstory_mascot.png') };
+      thumbFile: exists(p(J, '결과/썸네일.jpg')) ? '결과/썸네일.jpg' : '', upload: rd('결과/업로드.txt'), voices: LF_VOICES, engine: lfEngine(J.s), edgeVoice: J.s.edgeVoice || EDGE_VOICES[0], seed: J.s.seed ?? SEED, cloneModel: J.s.cloneModel || 'hq', mascot: noBrand(J) || !!brand('matstory_mascot.png'), chrome: !!CHROME, mascotPath: path.join(homeRoot, '브랜드', 'matstory_mascot.png') };
   };
 
   // 시리즈 맥락 (롱폼 전용 사이트 /series/produce 가 넣어요): 채널·시리즈·회차
@@ -191,11 +192,9 @@ export function createLongform({ root, homeRoot }) {
     if ([3, 4, 5, 6, 7, 8].includes(+b.minutes)) J.s.minutes = +b.minutes;
     if (LF_VOICES.includes(b.voice)) J.s.voice = b.voice;
     if (ENGINES_TTS.includes(b.engine)) J.s.engine = b.engine;
-    if (typeof b.vbProfile === 'string' && /^[\w-]{0,80}$/.test(b.vbProfile)) J.s.vbProfile = b.vbProfile;
-    if (typeof b.vbName === 'string') J.s.vbName = b.vbName.slice(0, 60);
+    if (CLONE_MODELS[b.cloneModel]) J.s.cloneModel = b.cloneModel;
     if (EDGE_VOICES.includes(b.edgeVoice)) J.s.edgeVoice = b.edgeVoice;
     if (b.seed !== '' && b.seed != null && Number.isInteger(+b.seed) && +b.seed >= 0 && +b.seed <= 2147483647) J.s.seed = +b.seed;
-    if (typeof b.instruct === 'string') J.s.instruct = b.instruct.slice(0, 200);
     if (LF_STYLES.includes(b.style)) J.s.style = b.style;
     if (typeof b.noVoice === 'boolean') J.s.noVoice = b.noVoice;
     if (+b.rate >= 140 && +b.rate <= 240) J.s.rate = Math.round(+b.rate);
@@ -251,26 +250,42 @@ JSON 하나만 답해라:
     ctx.log(`대본 완성: 장면 ${J.s.scenes.length}개 · 카드 ${J.s.scenes.filter(s => s.show === 'card').length}개 · 영상 ${J.s.scenes.filter(s => s.show === 'clip').length}개`);
   }
 
-  // ---- 2 목소리 (맥 say 또는 Voicebox·edge-tts, 고친 장면만) ----
+  // ---- 2 목소리 (맥 say · 내 목소리 복제 · edge-tts, 고친 장면만) ----
+  // 아직 안 고른 작업: 옛 say 설정 그대로 (예전에 지운 엔진이 남아 있으면 내 녹음이 있을 때 clone, 없으면 edge)
+  const lfEngine = s => !s.engine ? 'say' : ENGINES_TTS.includes(s.engine) ? s.engine : readSample(homeRoot) ? 'clone' : 'edge';
   async function stepVoice(J, ctx) {
     if (!J.s.scenes.length) throw new StepError('대본을 먼저 만들어 주세요.');
-    const engine = J.s.engine || 'say', key = lfVoiceKey(J.s);
-    if (engine === 'voicebox' && !J.s.vbProfile) throw new StepError('Voicebox 목소리 프로필을 골라 주세요.');
-    const who = engine === 'say' ? J.s.voice : engine === 'edge' ? J.s.edgeVoice || EDGE_VOICES[0] : J.s.vbName || 'Voicebox';
+    const engine = lfEngine(J.s), sample = engine === 'clone' ? readSample(homeRoot) : null;
+    if (engine === 'clone' && !sample) throw new StepError('먼저 내 목소리를 녹음해 저장해 주세요 (유튜브 7번 자막 칸).');
+    const key = lfVoiceKey({ ...J.s, engine }, sample?.at);
+    const who = engine === 'say' ? J.s.voice : engine === 'edge' ? J.s.edgeVoice || EDGE_VOICES[0] : '내 목소리';
     const todo = J.s.scenes.filter(s => !(s.dur && s.vt === clean(s.say) && s.vf && exists(p(J, s.vf)) && s.vv === key));
     ctx.log(`목소리 ${todo.length}개 만들어요 (${who}, 고친 장면만)`);
-    for (const [i, s] of todo.entries()) {
-      if (ctx.aborted()) throw new StopError('멈췄어요');
-      const t = clean(s.say), f = `목소리/${s.id}_${sha(t + key)}.${engine === 'say' ? 'aiff' : 'wav'}`;
-      if (!exists(p(J, f))) {
-        if (engine === 'say') await run('/usr/bin/say', ['-v', sayVoice(J.s.voice), '-r', String(J.s.rate), '-o', p(J, f), '--', t], ctx);
-        else await tts({ engine, text: t, out: p(J, f), profile: J.s.vbProfile, profileName: J.s.vbName, voice: J.s.edgeVoice || EDGE_VOICES[0], seed: J.s.seed ?? VB_SEED, instruct: J.s.instruct ?? VB_INSTRUCT, lang: 'ko',
-          rate: Math.max(-50, Math.min(50, Math.round((J.s.rate / 205 - 1) * 100))) }, ctx);
-      }
-      const dd = (await probe(p(J, f), ctx)).duration || 0;
+    const fileOf = s => `목소리/${s.id}_${sha(clean(s.say) + key)}.${engine === 'say' ? 'aiff' : 'wav'}`;
+    let n = 0;
+    const took = async s => {
+      const t = clean(s.say), f = fileOf(s), dd = (await probe(p(J, f), ctx)).duration || 0;
       if (dd < Math.max(0.4, t.length / 25)) { fs.rmSync(p(J, f), { force: true }); throw new StepError(engine === 'say' ? `장면 ${s.id} 목소리가 비었어요 (${J.s.voice} 한국어 음성이 이 맥에 있는지 확인: 시스템 설정 → 손쉬운 사용 → 읽기 및 말하기).` : `장면 ${s.id} 목소리가 너무 짧아요. 다시 눌러 주세요.`); }
       s.vf = f; s.vt = t; s.vv = key; s.dur = Math.round(dd * 100) / 100;
-      ctx.pct(Math.round((i + 1) / todo.length * 100)); if (i % 8 === 7) save(J);
+      ctx.pct(Math.round(++n / todo.length * 100)); if (n % 8 === 0) save(J);
+    };
+    if (engine === 'clone') {   // 모델을 한 번만 올려서 한꺼번에
+      const make = todo.filter(s => !exists(p(J, fileOf(s))));
+      for (const s of todo) if (!make.includes(s)) await took(s);
+      if (make.length) {
+        let done = Promise.resolve(), failed = null;
+        await cloneBatch({ model: J.s.cloneModel, sample, items: make.map(s => ({ text: clean(s.say), seed: J.s.seed ?? SEED, out: p(J, fileOf(s)) })) }, ctx,
+          i => { done = done.then(() => took(make[i])).catch(e => { failed ||= e; }); }).finally(() => done);
+        if (failed) throw failed;
+      }
+    } else for (const s of todo) {
+      if (ctx.aborted()) throw new StopError('멈췄어요');
+      const t = clean(s.say), f = fileOf(s);
+      if (!exists(p(J, f))) {
+        if (engine === 'say') await run('/usr/bin/say', ['-v', sayVoice(J.s.voice), '-r', String(J.s.rate), '-o', p(J, f), '--', t], ctx);
+        else await tts({ engine, text: t, out: p(J, f), voice: J.s.edgeVoice || EDGE_VOICES[0], rate: Math.max(-50, Math.min(50, Math.round((J.s.rate / 205 - 1) * 100))) }, ctx);
+      }
+      await took(s);
     }
     const tl = timeline(J); ctx.log(`목소리 끝 · 전체 길이 약 ${mmss(tl.length ? tl[tl.length - 1].b : 0)}`);
   }

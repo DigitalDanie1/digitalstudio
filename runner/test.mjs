@@ -9,8 +9,7 @@ import { FFMPEG, probe, run } from './util.mjs';
 import { parseRanges, rangeSecs, rangeSpeed } from './util.mjs';
 import { pickHighlights, scoreSeries, graphicFactor, DT, GAP } from './highlights.mjs';
 import { parseTracklist, planSegments, thumbErrors } from './playlist.mjs';
-import http from 'node:http';
-import { tts, voiceLines, voiceMixFilter, voiceSettings } from './voice.mjs';
+import { tts, voiceLines, voiceMixFilter, voiceSettings, cloneBatch, saveSample, readSample, sampleDir } from './voice.mjs';
 import { humanizeCheck, srcOnlyRule, memoCaptionPrompt } from './ai.mjs';
 import { matItems, splitAnswer, CHANNEL_PROFILES, profileOf, promptFor, parseVtt, transcriptFor, parseScript, parseHook, hookFromTitle, parseLine, parseBanner, bannerFromTitle, bwSpans, buildAss, resolveLook, lookOf, LOOK_CHOICES, lookKeyOf, migrateState, srcCues, translateCues, buildSrcAss, STEP_DEFS, FX_PACKS, fxPackOf, buildFxEvents, fxVideoFilter, parseFxTimes, parseMark, chunkLine, stepLabels, clipMap, LOOK_PACK, SFX_SYNTH } from './steps.mjs';
 // 옛 버전과 비교하는 검사: backup-20261118-banner 폴더가 있는 맥에서만 실행 (없으면 건너뜀)
@@ -58,16 +57,23 @@ async function waitIdle(timeout = 120000) {
 }
 const step = (e, id) => e.steps.find(s => s.id === id);
 
-// ---------- 목소리 (api 141): 순수 함수 + 가짜 Voicebox ----------
+// ---------- 목소리 (api 142): 순수 함수 + 가짜 복제 일꾼 ----------
 async function voiceTests() {
   const sub = { speech: [{ s: 3, e: 4, en: 'nice shot', ko: '' }], ai: [[0.5, 2, '[[언더훅]] 잡고\n넘겨', ''], [2, 3, '끝', '']], mine: [[4, 5, '내 말']] };
   await check('목소리: 읽을 줄 (종류 고르기 · [[ ]] 와 줄바꿈 정리 · 같은 열쇠 · 화면에 없는 줄 빼기)', () => {
-    const v = voiceSettings(null, { profile: 'p1' }), a = voiceLines(sub, null, v);
+    const v = voiceSettings(null, { engine: 'clone' }, { at: 5 }), a = voiceLines(sub, null, v);
     assert.deepEqual(a.map(l => [l.k, l.kind, l.text]), [['ai-0.5', 'ai', '언더훅 잡고 넘겨'], ['ai-2', 'ai', '끝'], ['my-4', 'my', '내 말']]);
     assert.deepEqual(voiceLines(sub, null, { ...v, kinds: { ai: false, my: false, sp: true } }).map(l => [l.k, l.lang]), [['sp-3', 'en']]);
     const b = voiceLines(sub, null, { ...v, seed: 7 }); assert.deepEqual(b.map(l => l.k), a.map(l => l.k)); assert.notEqual(b[0].hash, a[0].hash);
     assert.deepEqual(voiceLines(sub, { captions: [[0.5, 2, '언더훅 잡고\\n넘겨', '']], mine: [] }, v).map(l => l.k), ['ai-0.5']);
-    assert.equal(v.seed, 1234); assert.equal(v.duck, 0.3); assert.match(v.instruct, /숨소리 없이/);
+    assert.equal(v.seed, 1234); assert.equal(v.duck, 0.3); assert.equal(v.model, 'hq'); assert.equal(v.sampleAt, 5);
+    assert.notEqual(voiceLines(sub, null, { ...v, sampleAt: 6 })[0].hash, a[0].hash, '새로 녹음하면 다시');
+    assert.notEqual(voiceLines(sub, null, { ...v, model: 'fast' })[0].hash, a[0].hash);
+  });
+  await check('목소리: 기본 엔진 (녹음 있으면 clone, 없으면 edge · 고른 엔진은 그대로 · 없어진 값은 기본)', () => {
+    assert.equal(voiceSettings(null).engine, 'edge'); assert.equal(voiceSettings(null, {}, { at: 1 }).engine, 'clone');
+    assert.equal(voiceSettings({ engine: 'say' }, {}, { at: 1 }).engine, 'say');
+    assert.equal(voiceSettings({ engine: 'voicebox' }, {}, { at: 1 }).engine, 'clone'); assert.equal(voiceSettings({ engine: 'voicebox' }).engine, 'edge');
   });
   await check('목소리: 섞기 필터 (입력 번호 · 지연 ms · 줄이기 식 · [ao] 로 끝)', () => {
     const m = voiceMixFilter([{ f: 'a.wav', s: 0.5, e: 2, dur: 1 }, { f: 'b.wav', s: 3, e: 4 }], 5, 0.25);
@@ -85,38 +91,60 @@ async function voiceTests() {
     const r = srcOnlyRule('메모', '/x/조사/research.md', [{ ko: '좋아' }]); assert.match(r, /research\.md/); assert.match(r, /좋아/);
     assert.ok(memoCaptionPrompt('메모', { duration: 5, cuts: [] }, 'ko', '반말', [], r).includes(r));
   });
-  const out = path.join(tmp, 'vo', 'a.wav'), wav = path.join(tmp, 'vo-src.wav');
-  await run(FFMPEG, ['-y', '-loglevel', 'error', '-f', 'lavfi', '-i', 'sine=d=0.6', wav]);
-  await check('목소리: 잘못된 입력은 쉬운 말로 거절', async () => {
-    await assert.rejects(tts({ engine: 'x', text: 'a', out }), /엔진/);
-    await assert.rejects(tts({ engine: 'say', text: ' ', out, voice: 'Eddy' }), /읽을 글/);
-    await assert.rejects(tts({ engine: 'say', text: 'a', out: 'rel.wav', voice: 'Eddy' }), /저장/);
-    await assert.rejects(tts({ engine: 'edge', text: 'a', out, voice: 'nope' }), /edge-tts 목소리/);
-    await assert.rejects(tts({ engine: 'voicebox', text: 'a', out }), /프로필/);
-  });
-  // 가짜 Voicebox: 첫 확인은 화면(html 200), 두 번째부터 진짜 소리. 'old' 모드는 /generate 가 없어요
-  const seen = { polls: {}, bodies: [] }; let mode = 'new', n = 0;
-  const vb = http.createServer((req, res) => { let raw = ''; req.on('data', d => { raw += d; }); req.on('end', () => {
-    const send = (code, type, body) => { res.writeHead(code, { 'content-type': type }); res.end(body); };
-    if (req.url === '/profiles') return send(200, 'application/json', JSON.stringify([{ id: 'p1', name: '내목소리', language: 'ko' }]));
-    if (req.url === '/generate' && mode === 'new') { seen.bodies.push(JSON.parse(raw)); return send(200, 'application/json', JSON.stringify({ id: 'g' + (++n), status: 'generating' })); }
-    if (req.url === '/v1/audio/speech') { seen.speech = JSON.parse(raw); return send(200, 'audio/wav', fs.readFileSync(wav)); }
-    const m = /^\/audio\/(g\d+)$/.exec(req.url);
-    if (m) { seen.polls[m[1]] = (seen.polls[m[1]] || 0) + 1; return seen.polls[m[1]] < 2 ? send(200, 'text/html', '<!doctype html><p>app</p>') : send(200, 'audio/wav', fs.readFileSync(wav)); }
-    send(404, 'text/plain', 'no'); }); });
-  await new Promise(r => vb.listen(0, '127.0.0.1', r));
-  const url = `http://127.0.0.1:${vb.address().port}`, keep = { url: process.env.FIELDNOTE_VOICEBOX_URL, data: env.FIELDNOTE_RUNNER_DATA, home: env.FIELDNOTE_RUNNER_HOME };
-  process.env.FIELDNOTE_VOICEBOX_URL = url;
+  const vt = path.join(tmp, 'vo-unit'), out = path.join(vt, 'line.wav'), wav = path.join(vt, 'sine.wav');
+  fs.mkdirSync(vt, { recursive: true });
+  const sine = (f, d) => run(FFMPEG, ['-y', '-loglevel', 'error', '-f', 'lavfi', '-i', `sine=f=300:d=${d}`, '-ac', '2', '-ar', '44100', f]);
+  await sine(wav, 8);
+  // 가짜 복제 일꾼: 받은 job 을 적어 두고 줄마다 1초 사인파를 써요. 글에 FAIL 이 있으면 ERROR
+  const stubFile = path.join(vt, 'stub.mjs'), jobsLog = path.join(vt, 'jobs.log');
+  fs.writeFileSync(stubFile, `#!${process.execPath}
+import fs from 'node:fs';
+const job = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
+fs.appendFileSync(${JSON.stringify(jobsLog)}, JSON.stringify(job) + '\\n');
+for (const [i, x] of job.items.entries()) {
+  if (x.text.includes('FAIL')) { console.log('ERROR 가짜 실패'); process.exit(1); }
+  const n = 24000, b = Buffer.alloc(44 + n * 2);
+  b.write('RIFF', 0); b.writeUInt32LE(36 + n * 2, 4); b.write('WAVEfmt ', 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22);
+  b.writeUInt32LE(24000, 24); b.writeUInt32LE(48000, 28); b.writeUInt16LE(2, 32); b.writeUInt16LE(16, 34); b.write('data', 36); b.writeUInt32LE(n * 2, 40);
+  for (let k = 0; k < n; k++) b.writeInt16LE(Math.round(8000 * Math.sin(k / 12)), 44 + k * 2);
+  fs.writeFileSync(x.out, b); console.log('PROGRESS ' + (i + 1) + ' ' + job.items.length);
+}
+console.log('DONE');
+`, { mode: 0o755 });
+  const jobs = () => fs.existsSync(jobsLog) ? fs.readFileSync(jobsLog, 'utf8').trim().split('\n').map(x => JSON.parse(x)) : [];
+  const keep = { py: process.env.FIELDNOTE_CLONE_PY, home: process.env.FIELDNOTE_CLONE_HOME, data: env.FIELDNOTE_RUNNER_DATA, rhome: env.FIELDNOTE_RUNNER_HOME };
+  Object.assign(process.env, { FIELDNOTE_CLONE_PY: stubFile, FIELDNOTE_CLONE_HOME: path.join(vt, 'clone') });
   try {
-    await check('목소리: 가짜 Voicebox 로 WAV 만들기 (html 답은 기다려요) · 옛 주소로 대신', async () => {
-      const r = await tts({ engine: 'voicebox', text: '안녕', out, profile: 'p1', seed: 1234, instruct: '또박', lang: 'ko' });
-      assert.ok(r.dur > 0.3); assert.equal((await probe(out)).hasAudio, true); assert.equal(seen.polls.g1, 2);
-      assert.deepEqual(seen.bodies[0], { text: '안녕', profile_id: 'p1', language: 'ko', seed: 1234, instruct: '또박' });
-      await assert.rejects(tts({ engine: 'voicebox', text: '안녕', out, profile: 'none' }), /프로필이 없어요/);
-      mode = 'old'; assert.ok((await tts({ engine: 'voicebox', text: '안녕', out, profile: 'p1' })).dur > 0.3); assert.equal(seen.speech.voice, '내목소리'); mode = 'new';
-      process.env.FIELDNOTE_VOICEBOX_URL = 'http://127.0.0.1:1'; await assert.rejects(tts({ engine: 'voicebox', text: '안녕', out, profile: 'p1' }), /꺼져 있어요/); process.env.FIELDNOTE_VOICEBOX_URL = url;
+    await check('목소리: tts 잘못된 요청 거절', async () => {
+      await assert.rejects(tts({ engine: 'x', text: 'a', out }), /엔진/);
+      await assert.rejects(tts({ engine: 'say', text: ' ', out, voice: 'Eddy' }), /읽을 글/);
+      await assert.rejects(tts({ engine: 'say', text: 'a', out: 'rel.wav', voice: 'Eddy' }), /저장/);
+      await assert.rejects(tts({ engine: 'edge', text: 'a', out, voice: 'nope' }), /edge-tts 목소리/);
+      await assert.rejects(tts({ engine: 'clone', text: 'a', out }), /녹음/);
     });
-    // 실행기 통째로: 만들기 → 영상에 넣기 → 빼기 (Claude 없이), 롱폼 목소리
+    const uhome = path.join(vt, 'home');
+    await check('내 목소리 저장: 24k 모노 · 30초까지 · 짧거나 글 없으면 거절', async () => {
+      const short = path.join(vt, 'short.wav'), long = path.join(vt, 'long.wav'); await sine(short, 3); await sine(long, 40);
+      await assert.rejects(saveSample(uhome, fs.readFileSync(short), '안녕'), /5초 넘게/);
+      await assert.rejects(saveSample(uhome, fs.readFileSync(wav), ' '), /읽은 글/);
+      await assert.rejects(saveSample(uhome, fs.readFileSync(wav), '가'.repeat(100)), /녹음이 글보다 짧아요/);
+      await assert.rejects(saveSample(uhome, Buffer.alloc(5000, 7), '안녕'), /읽지 못/);
+      assert.equal(readSample(uhome), null);
+      const r = await saveSample(uhome, fs.readFileSync(wav), ' 안녕  하세요 '); assert.equal(r.text, '안녕 하세요'); assert.ok(r.dur > 7.5 && r.dur < 8.5); assert.equal(r.cut, false);
+      const h = fs.readFileSync(path.join(sampleDir(uhome), 'sample.wav')); assert.equal(h.readUInt16LE(22), 1); assert.equal(h.readUInt32LE(24), 24000);
+      const l = await saveSample(uhome, fs.readFileSync(long), '긴 글'); assert.equal(l.cut, true); assert.equal(l.dur, 30);
+      assert.deepEqual(fs.readdirSync(sampleDir(uhome)).sort(), ['sample.json', 'sample.wav']);
+    });
+    await check('목소리 복제: 여러 줄을 일꾼 한 번에 (줄별 시드·저장 위치) · 실패는 짧은 말로', async () => {
+      const sample = readSample(uhome), items = [{ text: '하나', out: path.join(vt, 'a.wav'), seed: 1234 }, { text: '둘', out: path.join(vt, 'b.wav'), seed: 7 }], got = [];
+      await cloneBatch({ model: 'fast', sample, items }, {}, (i, r) => got.push([i, r.dur > 0.9]));
+      assert.deepEqual(got, [[0, true], [1, true]]); assert.equal(jobs().length, 1);
+      const j = jobs()[0]; assert.match(j.model, /0\.6B-Base/); assert.equal(j.ref_audio, sample.wav); assert.equal(j.ref_text, '긴 글');
+      assert.deepEqual(j.items.map(x => [x.text, x.seed, x.out]), [['하나', 1234, items[0].out + '.raw.wav'], ['둘', 7, items[1].out + '.raw.wav']]);
+      for (const x of items) { assert.ok(fs.existsSync(x.out)); assert.ok(!fs.existsSync(x.out + '.raw.wav')); }
+      await assert.rejects(cloneBatch({ sample, items: [{ text: 'FAIL', out: path.join(vt, 'c.wav') }] }), /가짜 실패/);
+    });
+    // 실행기 통째로: 녹음 저장 → 만들기 → 영상에 넣기 → 빼기 (Claude 없이), 롱폼 목소리
     const data = path.join(tmp, 'vo-data'), home = path.join(tmp, 'vo-home'), dir = path.join(data, 'voice-ep'), lf = path.join(home, '롱폼', 'lf1');
     fs.mkdirSync(path.join(dir, '편집'), { recursive: true }); fs.mkdirSync(path.join(lf, '목소리'), { recursive: true });
     const put = (f, o) => fs.writeFileSync(path.join(dir, f), JSON.stringify(o)), src = path.join(dir, 'src.mp4');
@@ -128,22 +156,35 @@ async function voiceTests() {
     put('편집/AI완성.json', { frame: { l1: '위', l2: '아래' }, capStyle: 'mat', fx: [], captions: [[0.5, 2, '안녕 [[테스트]]', '']], mine: [] });
     put('편집/AI자막.json', { speech: [], ai: [[0.5, 2, '안녕 [[테스트]]', '']], mine: [], humanized: [{ s: 0.5, before: '가', after: '나' }] });
     fs.writeFileSync(path.join(lf, 'job.json'), JSON.stringify({ created: 1, topic: '시험', voice: 'Eddy', rate: 205, style: 'classic', scenes: [{ id: 's1', part: 'hook', say: '안녕하세요', show: 'card', card: { kind: 'title', title: 't' }, clip: {} }], sources: [], done: {}, thumb: {}, tags: [], titles: [] }));
-    Object.assign(env, { FIELDNOTE_RUNNER_DATA: data, FIELDNOTE_RUNNER_HOME: home, FIELDNOTE_VOICEBOX_URL: url });
+    Object.assign(env, { FIELDNOTE_RUNNER_DATA: data, FIELDNOTE_RUNNER_HOME: home, FIELDNOTE_CLONE_PY: stubFile, FIELDNOTE_CLONE_HOME: path.join(vt, 'clone-srv') });
     await start();
     const until = async f => { for (let i = 0; i < 300; i++) { const x = await f(); if (x) return x; await new Promise(r => setTimeout(r, 300)); } throw new Error('시간 초과'); };
     const vo = async () => (await J('/vo/ep?ep=voice-ep')).d;
-    await check('목소리 /vo: 상태 → 만들기 → 영상에 넣기 → 빼기', async () => {
-      const s = (await J('/vo/status')).d; assert.equal(s.voicebox.ok, true); assert.equal(s.voicebox.profiles[0].id, 'p1');
+    const made = () => until(async () => { const x = await vo(); return !x.job.running && x; });
+    const upload = (file, text) => J('/vo/sample?text=' + encodeURIComponent(text), null, { method: 'POST', headers: { 'Content-Type': 'audio/wav' }, body: fs.readFileSync(file) });
+    await check('목소리 /vo/sample: 준비 전 상태 · 짧으면 400 · 저장하면 기본 엔진이 clone', async () => {
+      const s = (await J('/vo/status')).d; assert.equal(s.sample, null); assert.equal(s.clone.ok, true); assert.equal(s.clone.ready.hq, false);
+      assert.equal((await vo()).settings.engine, 'edge');
+      assert.equal((await J('/vo/sample')).d.ok, false); assert.equal((await J('/vo/samplefile')).r.status, 404);
+      assert.equal((await J('/vo/make', { ep: 'voice-ep', engine: 'clone' })).r.status, 400, '녹음 없이');
+      const short = path.join(vt, 'short.wav'), no = await upload(short, '안녕'); assert.equal(no.r.status, 400); assert.match(no.d.error, /5초 넘게/);
+      assert.equal((await upload(wav, '내가 읽은 글')).r.status, 200);
+      const g = (await J('/vo/sample')).d; assert.equal(g.ok, true); assert.equal(g.text, '내가 읽은 글'); assert.ok(g.dur > 7 && g.at > 0);
+      assert.equal((await J('/vo/samplefile')).r.headers.get('content-type'), 'audio/wav');
+      assert.equal((await vo()).settings.engine, 'clone');
+      await J('/vo/prepare', { model: 'hq' });
+      await until(async () => { const x = (await J('/vo/status')).d.clone; return !x.preparing && x.ready.hq; });
+    });
+    await check('목소리 /vo: 만들기 → 다시(새 시드) → 영상에 넣기 → 빼기 → 새로 녹음하면 다시 만들기', async () => {
       let d = await vo(); assert.equal(d.lines.length, 1); assert.equal(d.lines[0].ok, false); assert.equal(d.humanized.length, 1);
       assert.equal((await J('/vo/apply', { ep: 'voice-ep', on: true })).r.status, 409);
-      assert.equal((await J('/vo/make', { ep: 'voice-ep' })).r.status, 400, '프로필 없이');
-      assert.equal((await J('/vo/make', { ep: 'voice-ep', profile: 'p1' })).d.total, 1);
-      d = await until(async () => { const x = await vo(); return !x.job.running && x; });
-      assert.equal(d.job.error, ''); assert.equal(d.lines[0].ok, true); assert.ok(fs.existsSync(path.join(dir, d.lines[0].f)));
+      assert.equal((await J('/vo/make', { ep: 'voice-ep' })).d.total, 1);
+      d = await made(); assert.equal(d.job.error, ''); assert.equal(d.lines[0].ok, true); assert.ok(fs.existsSync(path.join(dir, d.lines[0].f)));
+      assert.equal(jobs().at(-1).items[0].seed, 1234);
       const first = d.lines[0].f;
       await J('/vo/make', { ep: 'voice-ep', only: [d.lines[0].k], reseed: true });
-      d = await until(async () => { const x = await vo(); return !x.job.running && x; });
-      assert.notEqual(d.lines[0].f, first); assert.notEqual(d.lines[0].seed, 1234); assert.equal(d.lines[0].ok, true);
+      d = await made(); assert.notEqual(d.lines[0].f, first); assert.notEqual(d.lines[0].seed, 1234); assert.equal(d.lines[0].ok, true);
+      assert.equal(jobs().at(-1).items[0].seed, d.lines[0].seed);
       for (const on of [true, false]) {
         const a = await J('/vo/apply', { ep: 'voice-ep', on }); assert.equal(a.r.status, 200, JSON.stringify(a.d));
         await until(async () => !(await J('/status')).d.episodes[0].running);
@@ -152,17 +193,18 @@ async function voiceTests() {
         assert.match(log, on ? /목소리 1줄 \(원래 소리 30%/ : /목소리를 빼고/); assert.equal((await vo()).on, on);
         assert.equal((await probe(path.join(dir, '편집/AI완성.mp4'))).hasAudio, true);
       }
+      await upload(wav, '새로 읽은 글'); assert.equal((await vo()).lines[0].ok, false);
     });
-    await check('롱폼 목소리: Voicebox 엔진으로 장면 읽기', async () => {
-      const r = await J('/lf/lf1/run', { step: 'voice' , engine: 'voicebox', vbProfile: 'p1', seed: 5 }); assert.equal(r.r.status, 200, JSON.stringify(r.d));
+    await check('롱폼 목소리: 내 목소리 엔진으로 장면 읽기', async () => {
+      const r = await J('/lf/lf1/run', { step: 'voice', engine: 'clone', cloneModel: 'fast', seed: 5 }); assert.equal(r.r.status, 200, JSON.stringify(r.d));
       const d = await until(async () => { const x = (await J('/lf/lf1')).d; return x.run?.status !== 'running' && x; });
-      assert.equal(d.run.status, 'done', d.run.msg); assert.match(d.scenes[0].vf, /\.wav$/); assert.equal(seen.bodies.at(-1).seed, 5);
+      assert.equal(d.run.status, 'done', d.run.msg); assert.match(d.scenes[0].vf, /\.wav$/);
+      assert.equal(jobs().at(-1).items[0].seed, 5); assert.equal(jobs().at(-1).ref_text, '새로 읽은 글');
     });
     await stop();
   } finally {
-    Object.assign(env, { FIELDNOTE_RUNNER_DATA: keep.data, FIELDNOTE_RUNNER_HOME: keep.home }); delete env.FIELDNOTE_VOICEBOX_URL;
-    if (keep.url === undefined) delete process.env.FIELDNOTE_VOICEBOX_URL; else process.env.FIELDNOTE_VOICEBOX_URL = keep.url;
-    vb.close(); vb.closeAllConnections();
+    Object.assign(env, { FIELDNOTE_RUNNER_DATA: keep.data, FIELDNOTE_RUNNER_HOME: keep.rhome }); delete env.FIELDNOTE_CLONE_PY; delete env.FIELDNOTE_CLONE_HOME;
+    for (const [k, v] of [['FIELDNOTE_CLONE_PY', keep.py], ['FIELDNOTE_CLONE_HOME', keep.home]]) if (v === undefined) delete process.env[k]; else process.env[k] = v;
   }
 }
 

@@ -1,13 +1,14 @@
-// 목소리 (api 141): 대본 한 줄 → WAV. Voicebox(내 목소리 클로닝) · edge-tts(무료) · 맥 say. 작업판 '🎙 대본 → 내 목소리'(/vo/*)와 롱폼이 같이 써요
+// 목소리 (api 142): 대본 한 줄 → WAV. clone(내 녹음을 맥에서 복제, Qwen3-TTS · mlx-audio) · edge-tts(무료) · 맥 say. 작업판 '🎙 대본 → 내 목소리'(/vo/*)와 롱폼이 같이 써요
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import { fileURLToPath } from 'node:url';
 import { HOME, StepError, StopError, run, ff, probe, lastLines, exists } from './util.mjs';
 
-export const vbUrl = () => String(process.env.FIELDNOTE_VOICEBOX_URL || 'http://127.0.0.1:17493').replace(/\/+$/, '');
-export const VB_INSTRUCT = '숨소리 없이 첫 음절부터 바로, 또박또박 자연스럽게';
-export const VB_SEED = 1234;
-export const ENGINES_TTS = ['voicebox', 'edge', 'say'];
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+export const SEED = 1234;
+export const ENGINES_TTS = ['clone', 'edge', 'say'];
+export const CLONE_MODELS = { hq: 'mlx-community/Qwen3-TTS-12Hz-1.7B-Base-bf16', fast: 'mlx-community/Qwen3-TTS-12Hz-0.6B-Base-bf16' };
 export const EDGE_VOICES = ['ko-KR-InJoonNeural', 'ko-KR-SunHiNeural', 'ko-KR-HyunsuMultilingualNeural', 'en-US-GuyNeural', 'en-US-JennyNeural', 'en-GB-RyanNeural'];
 export const SAY_VOICES = ['Eddy', 'Reed', 'Rocko', 'Yuna', 'Flo', 'Sandy'];
 // 맥 음성은 같은 이름이 여러 언어에 있어요 (Eddy = 영어·한국어…). 이름만 주면 영어 목소리가 골라져 한글을 안 읽어요 → 한국어 이름을 통째로
@@ -17,67 +18,154 @@ export function edgeBin() {
   const local = path.join(HOME, '.local/bin/edge-tts'); if (exists(local)) return local;
   return String(process.env.PATH || '').split(':').filter(Boolean).map(d => path.join(d, 'edge-tts')).find(exists) || '';
 }
-const VB_OFF = 'Voicebox 가 꺼져 있어요. 앱을 켜고 다시 눌러 주세요.';
 const EMPTY = '목소리가 비었어요.';
-
-async function vbFetch(p, opts = {}, ms = 30000) {
-  try { return await fetch(vbUrl() + p, { ...opts, signal: AbortSignal.timeout(ms) }); }
-  catch { throw new StepError(VB_OFF); }
-}
-async function vbProfiles(ms) {
-  const r = await vbFetch('/profiles', {}, ms);
-  let j; try { j = await r.json(); } catch {}
-  if (!r.ok || !Array.isArray(j)) throw new StepError('Voicebox 답이 이상해요. 앱을 다시 켜 주세요.');
-  return j.map(x => ({ id: String(x.id), name: String(x.name || x.id), language: String(x.language || '') }));
-}
-export async function voiceStatus() {
-  const vb = { ok: false, url: vbUrl(), profiles: [] };
-  try { vb.profiles = await vbProfiles(1500); vb.ok = true; } catch (e) { vb.error = e.message; }
-  return { voicebox: vb, edge: { ok: !!edgeBin(), voices: EDGE_VOICES }, say: { ok: process.platform === 'darwin' && exists('/usr/bin/say'), voices: SAY_VOICES } };
-}
-
-const pause = ms => new Promise(r => setTimeout(r, ms));
 const stopCheck = ctx => { if (ctx.aborted?.()) throw new StopError('멈췄어요'); };
-// Voicebox: /generate (비동기) → /audio/{id} 가 진짜 소리를 줄 때까지 기다려요. 옛/다른 버전이면 /v1/audio/speech
-async function voicebox(o, ctx) {
-  const list = await vbProfiles(5000), prof = list.find(p => p.id === o.profile);
-  if (!prof) throw new StepError('이 목소리 프로필이 없어요.');
-  const post = (p, body, ms) => vbFetch(p, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }, ms);
-  const r = await post('/generate', { text: o.text, profile_id: prof.id, language: o.lang === 'en' ? 'en' : 'ko', ...(Number.isInteger(o.seed) ? { seed: o.seed } : {}), ...(o.instruct ? { instruct: o.instruct } : {}) }, 180000);
-  if ([404, 405, 422].includes(r.status)) {
-    const s = await post('/v1/audio/speech', { model: 'tts-1', voice: o.profileName || prof.name, input: o.text }, 180000);
-    if (!s.ok || /text\/html|json/.test(s.headers.get('content-type') || '')) throw new StepError(`Voicebox 가 목소리를 못 만들었어요 (${s.status}).`);
-    return Buffer.from(await s.arrayBuffer());
-  }
-  let j; try { j = await r.json(); } catch {}
-  if (!r.ok || !j?.id) throw new StepError(`Voicebox 가 목소리를 못 만들었어요 (${r.status}).`);
-  const t0 = Date.now();
-  while (Date.now() - t0 < 180000) {
+// 앞쪽 무음을 잘라 48k WAV 로 → 길이(초)
+async function finish(raw, out, c) {
+  const tmp = `${out}.tmp.wav`;
+  try {
+    try { await ff(['-i', raw, '-af', 'silenceremove=start_periods=1:start_threshold=-45dB', '-ar', '48000', '-ac', '1', '-c:a', 'pcm_s16le', tmp], c); }
+    catch (e) { if (e instanceof StopError) throw e; throw new StepError(`${EMPTY} ${lastLines(e.err, 1)}`.trim()); }
+    const dur = (await probe(tmp, c)).duration || 0;
+    if (dur < 0.3) throw new StepError(EMPTY);
+    fs.renameSync(tmp, out);
+    return { dur: Math.round(dur * 100) / 100 };
+  } finally { fs.rmSync(tmp, { force: true }); }
+}
+
+// ---------- 내 목소리 녹음: <유투브 폴더>/소리/내목소리/sample.wav + sample.json ----------
+export const sampleDir = homeRoot => path.join(homeRoot, '소리/내목소리');
+export function readSample(homeRoot) {
+  const dir = sampleDir(homeRoot), wav = path.join(dir, 'sample.wav');
+  try { const j = JSON.parse(fs.readFileSync(path.join(dir, 'sample.json'), 'utf8')); return exists(wav) && j.text ? { wav, text: String(j.text), dur: +j.dur || 0, at: +j.at || 0 } : null; }
+  catch { return null; }
+}
+// 브라우저 녹음·올린 파일 → 24k 모노 WAV. 앞뒤 무음을 자르고 30초까지만
+export async function saveSample(homeRoot, buf, text) {
+  text = String(text || '').replace(/\s+/g, ' ').trim();
+  if (!text) throw new StepError('녹음할 때 읽은 글을 적어 주세요.');
+  if (text.length > 600) throw new StepError('읽은 글이 너무 길어요 (600자까지).');
+  if (!buf || buf.length < 1000) throw new StepError('녹음이 비어 있어요. 다시 녹음해 주세요.');
+  const dir = sampleDir(homeRoot); fs.mkdirSync(dir, { recursive: true });
+  const raw = path.join(dir, 'upload.raw'), tmp = path.join(dir, 'upload.tmp.wav'), trim = 'silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.1';
+  fs.writeFileSync(raw, buf);
+  try {
+    try { await ff(['-i', raw, '-vn', '-af', `${trim},areverse,${trim},areverse`, '-ar', '24000', '-ac', '1', '-c:a', 'pcm_s16le', tmp]); }
+    catch { throw new StepError('녹음 파일을 읽지 못했어요. wav·m4a·mp3 파일로 다시 해 주세요.'); }
+    const full = (await probe(tmp)).duration || 0;
+    if (full < 5) throw new StepError('5초 넘게 읽어 주세요.');
+    if (text.replace(/[^가-힣A-Za-z0-9]/g, '').length / Math.min(full, 30) > 9) throw new StepError('녹음이 글보다 짧아요. 글을 끝까지 읽었는지 확인하고, 덜 읽었으면 읽은 만큼만 남겨 주세요.');   // 글과 소리가 다르면 복제가 엉뚱한 말을 덧붙여요
+    const cut = full > 30.05;
+    if (cut) { await ff(['-i', tmp, '-t', '30', '-c:a', 'pcm_s16le', raw + '.wav']); fs.renameSync(raw + '.wav', tmp); }
+    const j = { text, at: Date.now(), dur: Math.round(Math.min(full, 30) * 100) / 100 };
+    fs.renameSync(tmp, path.join(dir, 'sample.wav'));
+    fs.writeFileSync(path.join(dir, 'sample.json'), JSON.stringify(j));
+    return { ...j, cut };
+  } finally { for (const f of [raw, tmp, raw + '.wav']) fs.rmSync(f, { force: true }); }
+}
+
+// ---------- 목소리 복제 도구: ~/.fieldnote/clone-tts (파이썬 환경 + 모델, iCloud 밖) ----------
+const cloneHome = () => process.env.FIELDNOTE_CLONE_HOME || path.join(HOME, '.fieldnote/clone-tts');
+const venvPy = () => path.join(cloneHome(), 'venv/bin/python');
+const stub = () => process.env.FIELDNOTE_CLONE_PY || '';   // 시험용 가짜 일꾼 (있으면 설치·모델 없이 이것만 불러요)
+const marker = n => path.join(cloneHome(), `${n}.ok`);
+const supported = () => !!stub() || (process.platform === 'darwin' && process.arch === 'arm64');
+const uvBin = () => [path.join(HOME, '.local/bin/uv'), '/opt/homebrew/bin/uv', ...String(process.env.PATH || '').split(':').filter(Boolean).map(d => path.join(d, 'uv'))].find(exists) || '';
+const log = (ctx, m) => ctx.log?.(m);
+export async function ensureClone(ctx = {}) {
+  if (stub()) return;
+  if (!supported()) throw new StepError('목소리 복제는 애플 칩(M1 이상) 맥에서만 돼요. edge-tts 를 골라 주세요.');
+  const py = venvPy(), check = () => run(py, ['-c', 'import mlx_audio.tts'], ctx);
+  if (exists(py)) { try { await check(); fs.writeFileSync(marker('installed'), ''); return; } catch (e) { if (e instanceof StopError) throw e; } }
+  const uv = uvBin();
+  if (!uv) throw new StepError('uv 가 없어요. 터미널에 curl -LsSf https://astral.sh/uv/install.sh | sh 를 한 번 실행해 주세요.');
+  log(ctx, '목소리 복제 도구를 처음 설치해요 (몇 분, 한 번만)…');
+  fs.mkdirSync(cloneHome(), { recursive: true });
+  try {
+    await run(uv, ['venv', '--python', '3.12', '--allow-existing', path.join(cloneHome(), 'venv')], ctx);
+    await run(uv, ['pip', 'install', '--python', py, 'mlx-audio'], ctx);
+    await check();
+  } catch (e) { if (e instanceof StopError) throw e; throw new StepError('목소리 복제 도구를 설치하지 못했어요: ' + (lastLines(e.err, 2) || e.message)); }
+  fs.writeFileSync(marker('installed'), '');
+}
+
+// 일꾼은 한 번에 하나만 (모델이 메모리를 많이 써요)
+let chain = Promise.resolve();
+const oneAtATime = fn => { const p = chain.then(fn, fn); chain = p.catch(() => {}); return p; };
+async function worker(job, ctx, onLine) {
+  const hf = path.join(cloneHome(), 'hf'); fs.mkdirSync(hf, { recursive: true });
+  const jobFile = path.join(cloneHome(), `job-${process.pid}-${crypto.randomBytes(4).toString('hex')}.json`);
+  fs.writeFileSync(jobFile, JSON.stringify(job));
+  let buf = '', said = '';
+  const onOut = d => { buf += d; const lines = buf.split(/\r?\n/); buf = lines.pop(); for (const l of lines) { if (l.startsWith('ERROR ')) said = l.slice(6); else onLine?.(l); } };
+  try {
+    const [cmd, args] = stub() ? [stub(), [jobFile]] : [venvPy(), [path.join(HERE, 'clone_tts.py'), jobFile]];
+    await run(cmd, args, ctx, { onOut, env: { HF_HOME: hf, HF_HUB_DISABLE_TELEMETRY: '1', PYTHONUNBUFFERED: '1' } });
+  } catch (e) { if (e instanceof StopError) throw e; throw new StepError('내 목소리를 못 만들었어요: ' + (said || lastLines(e.err, 2) || e.message)); }
+  finally { fs.rmSync(jobFile, { force: true }); }
+}
+// 모델을 처음 쓰면 알려 주고, 한 번 성공하면 표시해 둬요
+async function withModel(model, ctx, fn) {
+  const key = CLONE_MODELS[model] ? model : 'hq';
+  await ensureClone(ctx);
+  if (!exists(marker(key))) log(ctx, `목소리 모델을 처음 받아요 (약 ${key === 'hq' ? '4GB' : '2GB'}, 한 번만)…`);
+  await fn(CLONE_MODELS[key]);
+  fs.mkdirSync(cloneHome(), { recursive: true }); fs.writeFileSync(marker(key), '');
+}
+// 여러 줄을 모델 한 번 올려서: items [{text, out, seed}] → 줄마다 onItem(i, {dur})
+export function cloneBatch({ model, sample, items }, ctx = {}, onItem) {
+  if (!sample?.wav || !exists(sample.wav)) return Promise.reject(new StepError('먼저 내 목소리를 녹음해 저장해 주세요.'));
+  return oneAtATime(async () => {
     stopCheck(ctx);
-    const a = await vbFetch('/audio/' + encodeURIComponent(j.id), {}, 30000);
-    const type = a.headers.get('content-type') || '', buf = Buffer.from(await a.arrayBuffer());   // 없는 주소는 200 + 화면(html)이 올 수 있어요
-    if (a.ok && (buf.subarray(0, 4).toString() === 'RIFF' || (/^audio\//.test(type) && buf.length > 100))) return buf;
-    await pause(1000);
-  }
-  throw new StepError('Voicebox 가 3분 안에 소리를 안 줬어요. 앱을 확인해 주세요.');
+    const c = { aborted: ctx.aborted, setChild: ctx.setChild, log: ctx.log };
+    const list = items.map(x => ({ text: x.text, out: `${x.out}.raw.wav`, seed: Number.isInteger(x.seed) ? x.seed : SEED }));
+    for (const x of items) fs.mkdirSync(path.dirname(x.out), { recursive: true });
+    let done = Promise.resolve(), n = 0, failed = null;
+    const finishOne = () => { const i = n++; done = done.then(async () => { if (failed) return; try { onItem?.(i, await finish(list[i].out, items[i].out, { aborted: ctx.aborted })); } catch (e) { failed = e; } }); };
+    try {
+      try { await withModel(model, c, id => worker({ model: id, ref_audio: sample.wav, ref_text: sample.text, items: list }, c, l => { if (/^PROGRESS /.test(l) && n < items.length) finishOne(); })); }
+      finally { await done; }
+      if (failed) throw failed;
+      if (n < items.length) throw new StepError(EMPTY);
+    } finally { for (const x of list) fs.rmSync(x.out, { force: true }); }
+  });
+}
+// 미리 준비: 설치 + 모델 받기 (화면의 '처음 한 번 준비')
+const prep = { running: false, model: '', msg: '', error: '', child: null, aborted: false };
+export const clonePreparing = () => prep.running;
+export function prepareClone(model) {
+  if (prep.running) return false;
+  const key = CLONE_MODELS[model] ? model : 'hq';
+  Object.assign(prep, { running: true, model: key, msg: '준비하는 중이에요…', error: '', child: null, aborted: false });
+  const ctx = { log: m => { prep.msg = String(m); }, aborted: () => prep.aborted, setChild: c => { prep.child = c; } };
+  oneAtATime(() => withModel(key, ctx, id => worker({ model: id, items: [] }, ctx)))
+    .catch(e => { prep.error = e.message || String(e); }).finally(() => { prep.running = false; prep.msg = ''; });
+  return true;
+}
+export function stopPrepare() { prep.aborted = true; try { prep.child?.kill('SIGTERM'); } catch {} }
+
+export function voiceStatus(homeRoot) {
+  const s = readSample(homeRoot);
+  return { clone: { ok: supported(), ready: { hq: exists(marker('hq')), fast: exists(marker('fast')) }, preparing: prep.running, model: prep.model, msg: prep.msg, error: prep.error },
+    sample: s ? { text: s.text, dur: s.dur, at: s.at } : null,
+    edge: { ok: !!edgeBin(), voices: EDGE_VOICES }, say: { ok: process.platform === 'darwin' && exists('/usr/bin/say'), voices: SAY_VOICES } };
 }
 
 // 한 줄 만들기: out(절대 경로)에 48k WAV. 앞쪽 무음은 잘라요. → { dur }
-export async function tts({ engine, text, out, profile, profileName, voice, seed, instruct, lang, rate } = {}, ctx = {}) {
+export async function tts({ engine, text, out, model, sample, voice, seed, rate } = {}, ctx = {}) {
   text = String(text || '').trim();
   if (!ENGINES_TTS.includes(engine)) throw new StepError('모르는 목소리 엔진이에요.');
   if (!text) throw new StepError('읽을 글이 없어요.');
   if (text.length > 2000) throw new StepError('한 번에 읽을 글이 너무 길어요 (2000자까지).');
   if (!out || !path.isAbsolute(out)) throw new StepError('저장할 곳이 이상해요.');
-  if (engine === 'voicebox' && !profile) throw new StepError('목소리 프로필을 골라 주세요.');
   if (engine === 'edge' && !EDGE_VOICES.includes(voice)) throw new StepError('모르는 edge-tts 목소리예요.');
   if (engine === 'say' && !SAY_VOICES.includes(voice)) throw new StepError('모르는 맥 목소리예요.');
+  if (engine === 'clone') { let r; await cloneBatch({ model, sample, items: [{ text, out, seed }] }, ctx, (i, x) => { r = x; }); return r; }
   const c = { aborted: ctx.aborted, setChild: ctx.setChild };
-  const raw = `${out}.raw.${engine === 'say' ? 'aiff' : engine === 'edge' ? 'mp3' : 'wav'}`, tmp = `${out}.tmp.wav`;
+  const raw = `${out}.raw.${engine === 'say' ? 'aiff' : 'mp3'}`;
   fs.mkdirSync(path.dirname(out), { recursive: true });
   try {
-    if (engine === 'voicebox') fs.writeFileSync(raw, await voicebox({ text, profile, profileName, seed, instruct, lang }, c));
-    else if (engine === 'edge') {
+    if (engine === 'edge') {
       const bin = edgeBin(); if (!bin) throw new StepError('edge-tts 가 이 맥에 없어요.');
       const n = Math.round(+rate || 0), pct = Math.abs(n) <= 50 ? n : 0;
       try { await run(bin, ['--voice', voice, `--text=${text}`, `--rate=${pct < 0 ? '' : '+'}${pct}%`, '--write-media', raw], c); }
@@ -86,29 +174,24 @@ export async function tts({ engine, text, out, profile, profileName, voice, seed
       try { await run('/usr/bin/say', ['-v', sayVoice(voice), '-r', String(+rate >= 140 && +rate <= 240 ? Math.round(+rate) : 200), '-o', raw, '--', text], c); }
       catch (e) { if (e instanceof StopError) throw e; throw new StepError('맥 목소리를 못 만들었어요.'); }
     }
-    try { await ff(['-i', raw, '-af', 'silenceremove=start_periods=1:start_threshold=-45dB', '-ar', '48000', '-ac', '1', '-c:a', 'pcm_s16le', tmp], c); }
-    catch (e) { if (e instanceof StopError) throw e; throw new StepError(`${EMPTY} ${lastLines(e.err, 1)}`.trim()); }
-    const dur = (await probe(tmp, c)).duration || 0;
-    if (dur < 0.3) throw new StepError(EMPTY);
-    fs.renameSync(tmp, out);
-    return { dur: Math.round(dur * 100) / 100 };
-  } finally { fs.rmSync(raw, { force: true }); fs.rmSync(tmp, { force: true }); }
+    return await finish(raw, out, c);
+  } finally { fs.rmSync(raw, { force: true }); }
 }
 
 // ---------- 에피소드 대본 (순수 함수) ----------
 export const sayText = t => String(t ?? '').replace(/\[\[|\]\]|\{[^}]*\}/g, '').replace(/\\[nN]|\n/g, ' ').replace(/\s+/g, ' ').trim();
 const sha = x => crypto.createHash('sha1').update(x).digest('hex').slice(0, 10);
-// 작업판에서 온 설정 + 전에 저장한 설정 → 안전한 값
-export function voiceSettings(prev, body = {}) {
+// 작업판에서 온 설정 + 전에 저장한 설정 → 안전한 값. sample = 저장한 내 녹음 (있으면 기본 엔진이 clone)
+export function voiceSettings(prev, body = {}, sample = null) {
   const v = { ...(prev || {}) }, b = body || {};
-  for (const k of ['engine', 'profile', 'profileName', 'voice', 'spVoice', 'seed', 'instruct', 'kinds', 'duck']) if (b[k] !== undefined) v[k] = b[k];
-  const engine = ENGINES_TTS.includes(v.engine) ? v.engine : 'voicebox', seed = Math.floor(+v.seed), duck = +v.duck;
+  for (const k of ['engine', 'model', 'voice', 'spVoice', 'seed', 'kinds', 'duck']) if (b[k] !== undefined) v[k] = b[k];
+  const engine = ENGINES_TTS.includes(v.engine) ? v.engine : sample ? 'clone' : 'edge', seed = Math.floor(+v.seed), duck = +v.duck;
   return {
-    engine, profile: /^[\w-]{1,80}$/.test(v.profile || '') ? String(v.profile) : '', profileName: String(v.profileName || '').slice(0, 60),
+    engine, model: CLONE_MODELS[v.model] ? v.model : 'hq',
     voice: engine === 'say' ? (SAY_VOICES.includes(v.voice) ? v.voice : 'Eddy') : (EDGE_VOICES.includes(v.voice) ? v.voice : EDGE_VOICES[0]),
     spVoice: EDGE_VOICES.includes(v.spVoice) ? v.spVoice : 'ko-KR-SunHiNeural',
-    seed: v.seed !== '' && v.seed != null && seed >= 0 && seed <= 2147483647 ? seed : VB_SEED,
-    instruct: typeof v.instruct === 'string' ? v.instruct.slice(0, 200) : VB_INSTRUCT,
+    seed: v.seed !== '' && v.seed != null && seed >= 0 && seed <= 2147483647 ? seed : SEED,
+    sampleAt: sample?.at || 0,
     kinds: { ai: v.kinds?.ai !== false, my: v.kinds?.my !== false, sp: v.kinds?.sp === true },
     duck: v.duck != null && v.duck !== '' && duck >= 0 && duck <= 1 ? duck : 0.3,
     on: !!v.on, lines: v.lines && typeof v.lines === 'object' ? v.lines : {},
@@ -116,8 +199,8 @@ export function voiceSettings(prev, body = {}) {
 }
 // 이 줄을 만들 때 tts() 에 줄 값. 영상 원문(sp)은 edge-tts 의 다른 목소리로
 export const lineSpec = (v, l) => l.kind === 'sp' ? { engine: 'edge', voice: v.spVoice || 'ko-KR-SunHiNeural' }
-  : { engine: v.engine, profile: v.profile, profileName: v.profileName, voice: v.voice, seed: v.seed, instruct: v.instruct };
-const specKey = s => s.engine === 'voicebox' ? [s.engine, s.profile, s.seed, s.instruct] : [s.engine, s.voice];
+  : v.engine === 'clone' ? { engine: 'clone', model: v.model, seed: v.seed, sampleAt: v.sampleAt } : { engine: v.engine, voice: v.voice };
+const specKey = s => s.engine === 'clone' ? [s.engine, s.model, s.seed, s.sampleAt] : [s.engine, s.voice];
 // 편집/AI자막.json → 읽을 줄. fin(그리는 AI완성.json)을 주면 거기 실제로 있는 줄만 (자막을 바꾼 뒤 옛 목소리가 섞이지 않게)
 export function voiceLines(sub, fin, opt = {}) {
   const kinds = { ai: true, my: true, sp: false, ...(opt.kinds || {}) }, rows = [], seen = new Map();
