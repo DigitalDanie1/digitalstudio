@@ -13,6 +13,7 @@ if(a[0]==='auth'&&a[1]==='status'){console.log(JSON.stringify({loggedIn:process.
 else if(a[0]==='app-server'){
  let b='';process.stdin.on('data',d=>{b+=d;let i;while((i=b.indexOf('\\n'))>=0){const j=JSON.parse(b.slice(0,i));b=b.slice(i+1);if(j.id===1)console.log(JSON.stringify({id:1,result:{}}));if(j.id===2)console.log(JSON.stringify({id:2,result:{rateLimits:{primary:{usedPercent:29,windowDurationMins:300,resetsAt:1900000000}}}}));}});
 }else if(p.includes('LIMIT_TEST')){console.log(JSON.stringify({type:'result',is_error:true,result:'hit your limit · resets 11:20pm (Asia/Singapore)'}));}
+else if(p.includes('LIMIT_REAL:')){console.log(JSON.stringify({type:'result',is_error:true,result:"You've hit your "+p.split('LIMIT_REAL:')[1].split(':')[0]+" limit · resets 8:10pm (Asia/Singapore)"}));process.exit(1);}
 else if(p.includes('NUMBERS_TEST')){console.log(JSON.stringify({type:'rate_limit_event',rate_limit_info:{status:'allowed',resetsAt:1797140100,overageResetsAt:1797429000}}));console.error('boom');process.exit(1);}
 else if(p.includes('AUTH_TEST')){console.error('Failed to authenticate');process.exit(1);}
 else if(a[0]==='exec'){console.log(JSON.stringify({type:'item.completed',item:{type:'command_execution',text:'not the answer'}}));console.log(JSON.stringify({type:'item.completed',item:{type:'agent_message',text:'{"answer":"codex"}'}}));}
@@ -33,6 +34,9 @@ try {
   assert.equal(JSON.parse((await askEngine('answer with JSON', pinned, { cwd: tmp })).out).answer, 'codex');
   assert.equal(JSON.parse((await askEngine('answer with JSON', {}, { cwd: tmp })).out).answer, 'gemini', '새 작업은 새 엔진');
   selectEngine('claude');
+  // Claude Code 실제 문구: "hit your 5-hour limit" 처럼 가운데 말이 끼고 종료 코드 1 (12/22: 11개가 '종료 코드 1' 로만 보였어요)
+  for (const w of ['5-hour', 'session', 'weekly', 'Opus weekly'])
+    await assert.rejects(askEngine(`LIMIT_REAL:${w}:`, {}, { cwd: tmp }), e => /Claude 사용 한도/.test(e.message) && /resets 8:10pm/.test(e.message), w);
   await assert.rejects(askEngine('LIMIT_TEST', {}, { cwd: tmp }), /Claude 使用|Claude 사용 한도/);
   assert.equal((await engineStatus()).engines.find(e => e.id === 'claude').status, 'limited');
   assert.equal(engineOf(), 'claude', 'a limit never switches accounts automatically');

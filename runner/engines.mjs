@@ -90,7 +90,8 @@ export function claudeQuotaPatch(loggedIn, quota, prev = {}, now = Date.now()) {
 }
 function remember(id, patch) { update(s => { s.engines ||= {}; s.engines[id] = { ...s.engines[id], ...patch }; }); }
 // 숫자 401·429 는 'HTTP 429' 처럼 오류 문맥에 있을 때만 (resetsAt:1797140100 같은 시각 숫자에 걸리지 않게)
-const LIMIT_RE = /hit your limit|usage[_ ]limit|rate[_ -]?limit[_ ](?:exceeded|reached)|quota[_ ](?:exceeded|exhausted)|exhausted.*quota|RESOURCE_EXHAUSTED|TerminalQuotaError|exhausted your capacity|(?:HTTP|status|code|error)\W{0,3}429\b|\b429 Too Many|you.ve exceeded your|exceeded.*(?:quota|usage limit)/i;
+// 'hit your 5-hour limit'·'weekly limit' 처럼 가운데 말이 낄 수 있어요. 아는 말만 받아요 (답변 속 'hit your physical limit' 같은 글에 안 걸리게)
+const LIMIT_RE = /hit your (?:(?:\d+-hour|session|weekly|daily|monthly|usage|opus|sonnet|haiku|fable) ){0,2}limit|usage[_ ]limit|rate[_ -]?limit[_ ](?:exceeded|reached)|quota[_ ](?:exceeded|exhausted)|exhausted.*quota|RESOURCE_EXHAUSTED|TerminalQuotaError|exhausted your capacity|(?:HTTP|status|code|error)\W{0,3}429\b|\b429 Too Many|you.ve exceeded your|exceeded.*(?:quota|usage limit)/i;
 const AUTH_RE = /authentication_error|Failed to authenticate|Re-authenticate|not logged in|login required|unauthorized|invalid_grant|(?:HTTP|status|code|error)\W{0,3}401\b|\b401 Unauthorized|please.*(?:log|sign) ?in/i;
 // 오류 판정용 글: 스트림 JSON 줄은 결과·오류 문장만 남기고 나머지(rate_limit_event 의 시각 숫자 등)는 버려요
 export function errorText(...parts) {
@@ -103,7 +104,7 @@ export function errorText(...parts) {
 function failure(id, text, opts = {}) {
   const name = ENGINE_NAMES[id];
   if (LIMIT_RE.test(text)) {
-    const detail = (/hit your limit[^\n"]*|resets\s+[^\n"]*|retry after[^\n"]*/i.exec(text)?.[0] || '').slice(0, 250);
+    const detail = (/hit your (?:[\w-]+ ){0,2}limit[^\n"]*|resets\s+[^\n"]*|retry after[^\n"]*/i.exec(text)?.[0] || '').slice(0, 250);
     remember(id, { status: 'limited', limitedAt: Date.now(), limitDetail: detail });
     return new StepError(`${name} 사용 한도에 걸렸어요.${detail ? ' ' + detail : ''} AI 엔진에서 다른 AI를 고른 뒤 이 단계를 다시 실행하세요. 완료된 단계는 유지돼요.`);
   }
