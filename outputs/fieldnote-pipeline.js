@@ -2659,7 +2659,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
     b.playbackRate = 1; if (a.paused !== b.paused) { if (a.paused) b.pause(); else if (t >= (+m > 0 ? +m : 0)) b.play().catch(() => {}); } };
   for (const ev of ['play', 'pause', 'seeked', 'timeupdate']) document.addEventListener(ev, e => { const a = e.target; if (a && a.dataset && a.dataset.baRole === 'a') baFollow(a); }, true);
   function ytAiCards(it, ep, off) {
-    const names = ['가안 (장면 고르기)', '1차 컷 (영상 종류)', '스타일 선택', '스타일 입히기', '동그라미 고치기', '자막', '사진·밈·효과음', '최종 효과', '인트로·아웃트로', '썸네일', '업로드 (제목·설명란)'];
+    const names = ['가안 (장면 고르기)', '1차 컷 (영상 종류)', '스타일 선택', '스타일 입히기', '동그라미 고치기', '자막·대본·목소리', '사진·밈·효과음', '최종 효과', '인트로·아웃트로', '썸네일', '업로드 (제목·설명란)'];
     const chId = ep?.channel === 'yt-asia' ? 'yt-asia' : it.idea ? ytCh(it.idea) : ytTab(), sport = chId === 'yt-wrestling' || chId === 'yt-wrestling-kr' || chId === 'yt-asia', myLook = AI_CH[chId] || 'yt-mat';
     const st = id => (ep && (ep.steps || []).find(x => x.id === id)) || { status: 'todo', outputs: [] }, ok = id => st(id).status === 'done';
     const out = (id, p) => (st(id).outputs || []).find(o => o.path === p && o.exists);
@@ -2886,12 +2886,12 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
       <textarea id="plKeyMemo_${step}" class="pl-input" data-ya-keymemo data-ep="${esc(ep?.ep || '')}" rows="6"  maxlength="800" placeholder="${esc('예) 선수 소개가 목적이에요. 이름과 국가대표 경력, 대회 성적, 코치 활동 순으로 이야기해 주세요.')}" ${okM ? '' : 'disabled'}>${esc(it.idea.ytKeyMemo ?? ep?.keyMemo ?? '')}</textarea>${okM ? (changed ? `<p class="small">메모를 바꿨어요. 다시 만들면 반영돼요.</p>` : '') : '<p class="small">맥 실행기를 업데이트하면 쓸 수 있어요.</p>'}</div>`; };
     const c4 = card(5, {
       body: () => styDone ? memoBox('aisubs', '자막') + subForm : '',
-      desc: !styDone ? '스타일을 입히면 열려요.' : subSkip && !subDone ? '자막 없이 넘어갔어요. 넣고 싶으면 골라서 "자막 넣기"를 누르세요.' : subDone && runnerApi >= 141 ? '자막 → 대본 다듬기 → 목소리. 아래에서 자막을 다듬고 내 목소리를 입혀요.' : '핵심 메모로 자막을 만들려면 AI 해설 자막을 켜고 언어를 선택하세요.',
+      desc: !styDone ? '자막(대본) 만들기 → AI 티 빼기 → 내 목소리 넣기. 스타일을 입히면 열려요. 녹음은 지금 해도 돼요.' : subSkip && !subDone ? '자막 없이 넘어갔어요. 넣고 싶으면 골라서 "자막 넣기"를 누르세요.' : subDone ? '자막(대본) 만들기 → AI 티 빼기 → 내 목소리 넣기. 아래에서 자막을 다듬고 목소리를 입혀요.' : '자막(대본) 만들기 → AI 티 빼기 → 내 목소리 넣기. 먼저 AI 해설 자막을 켜고 언어를 골라 주세요.',
       btn: () => runIn(SU) ? '실행 멈춤' : nb ? (subDone ? '하단 비우고 다시 그리기' : '하단 비우고 그리기') : subDone ? '자막 다시 쓰기' : '자막 넣기',
       attrs: stopOr(SU, 'data-ya-steps="aisubs"'), cls: runIn(SU) ? 'danger' : '',
       disabled: () => off || !styDone || busyElse(SU),
       isDone: () => subDone || subSkip || ok('aibrand'), statusLine: runLine(SU),
-      result: () => ep ? errOf(SU) + (runnerApi >= 19 && (runIn(SU) || subDone) ? ytStepLive(ep, SU[0], runIn(SU)) : '') + (subDone ? ba('aistyle', '편집/AI스타일본.mp4', 'aisubs', '편집/AI완성.mp4', '스타일본 (자막 전)', '자막 넣은 뒤') + getf('aisubs', [['편집/AI완성.mp4', '자막 넣은 영상']]) + (ep && !SO.nobottom && runnerApi >= 21 ? '' : subTable()) : '') + (window.FNVoice && (subDone || (subJ && ['running', 'failed'].includes(st('aisubs').status))) ? FNVoice.html(ep, runnerApi) : '') + logs(SU) : '',
+      result: () => (ep ? errOf(SU) + (runnerApi >= 19 && (runIn(SU) || subDone) ? ytStepLive(ep, SU[0], runIn(SU)) : '') + (subDone ? ba('aistyle', '편집/AI스타일본.mp4', 'aisubs', '편집/AI완성.mp4', '스타일본 (자막 전)', '자막 넣은 뒤') + getf('aisubs', [['편집/AI완성.mp4', '자막 넣은 영상']]) + (ep && !SO.nobottom && runnerApi >= 21 ? '' : subTable()) : '') : '') + (window.FNVoice && runnerOnline ? FNVoice.html(ep, runnerApi, subDone || (!!subJ && ['running', 'failed'].includes(st('aisubs').status))) : '') + (ep ? logs(SU) : ''),
     });
     // ⑦ 최종 효과: 인물·영역을 붓으로 칠해 하이라이트(칠한 곳만 밝게, 나머지 어둡게) → Claude 없이 다시 그리기. 동그라미는 ⑤ 에서
     const fxDone = subDone || subSkip || ok('aibrand');
@@ -3106,7 +3106,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
       if (AI_CH[ytCh(i)]) {   // AI 작업판 9칸
         const subOk = ok('aisubs') || !!(db.ytSubSkip || {})[ep.ep] || ok('aibrand');
         const af = [true, ok('aidraft') || ok('aicut'), ok('aicut'), ok('aicut') && aiLookOk(ep.look), ok('aistyle'), ok('aistyle'), subOk, subOk, subOk, ok('aibrand'), ok('aithumb'), ok('aibrand') && ok('aithumb')], an = af.filter(Boolean).length, ak = af.findIndex(x => !x);
-        const AN = ['원본 링크', '가안', '1차 컷', '스타일 선택', '스타일 입히기', '동그라미 고치기', '자막', '사진·밈·효과음', '최종 효과', '인트로·아웃트로', '썸네일', '다운로드'], ab = [];
+        const AN = ['원본 링크', '가안', '1차 컷', '스타일 선택', '스타일 입히기', '동그라미 고치기', '자막·대본·목소리', '사진·밈·효과음', '최종 효과', '인트로·아웃트로', '썸네일', '다운로드'], ab = [];
         if (ep.running) ab.push('<i class="b run">실행 중</i>');
         if ((ep.steps || []).some(x => ['research', 'download', 'aicut', 'aistyle', 'aibrand', 'aithumb'].includes(x.id) && x.status === 'failed')) ab.push('<i class="b fail">실패</i>');
         return `${an}/${af.length} 단계 · ${esc(ak < 0 ? '끝' : AN[ak])}${ab.length ? `<span class="pl-wbs">${ab.join('')}</span>` : ''}`;
@@ -3432,7 +3432,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
     ["2", "채널 배너 문구 줄이기", "예시 ‘퇴근 후, 레슬링 한 수’. 템플릿을 쓰면 이미지와 글꼴 사용 범위도 확인한다.", "모바일과 PC에서 채널명과 한 줄 소개가 읽힌다.", "1-7"],
     ["1", "채널 이름과 줄임말 검토", "‘만두귀 김대리’, ‘만두귀’, ‘김대리’를 유튜브·검색·관련 커뮤니티에서 찾아본다.", "검색 결과에서 어떤 이름이 다른 채널과 섞이는지 기록한다. 확인 전 개명은 보류한다.", "1-8"],
     ["1", "채널의 약속 한 문장 쓰기", "예시 ‘퇴근 후 레슬링을 배우는 직장인이 경기에서 놓친 한 수를 짚어드립니다.’", "프로필과 영상 첫 문장이 같은 시청자에게 같은 가치를 약속한다.", "1-13"],
-    ["1", "한국어 제작 경로 확인", "Digital Studio 자막 단계에서 ‘① 김대리 스튜디오 · 한국어 전용’을 선택한다. 영어판은 별도 제작한다.", "왼쪽 두 줄 제목, 오른쪽 스튜디오, 빨간 마이크, 전체 폭 경기, 우측 하단 명패를 확인한다.", "채널 합의"],
+    ["1", "한국어 제작 경로 확인", "Digital Studio 자막·대본·목소리 단계에서 ‘① 김대리 스튜디오 · 한국어 전용’을 선택한다. 영어판은 별도 제작한다.", "왼쪽 두 줄 제목, 오른쪽 스튜디오, 빨간 마이크, 전체 폭 경기, 우측 하단 명패를 확인한다.", "채널 합의"],
     ["2", "장비는 소리부터 시험", "현재 휴대폰과 마이크로 같은 문장을 두 번 녹음한다. 방 울림·옷 마찰·파열음을 비교한다.", "기존 장비로 해결되지 않는 문제가 있을 때만 구매 예산을 정한다.", "1-3"],
     ["2", "편집 도구를 한 세트로 고정", "현재 Digital Studio로 가능한 작업을 표시한다. 필요하면 컷은 캡컷·프리미어, 썸네일은 캔바·미리캔버스·포토샵, 자막은 브루, 음성은 타입캐스트·일레븐랩스를 비교한다.", "기능별 주 도구 한 개와 월비용을 기록한다. 중복 구독을 점검한다.", "1-12"],
     ["1", "쇼츠로 검증할 질문 정하기", "이번 편에서 답할 질문 하나와 답이 보이는 장면 시각을 먼저 적는다.", "한 영상에 관심사 하나만 남긴다. 추가 설명이 필요한 주제는 롱폼 후보로 기록한다.", "1-4"],

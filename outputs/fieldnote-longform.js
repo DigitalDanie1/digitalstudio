@@ -104,12 +104,12 @@
   function voiceFields() {
     const sel = (f, list, cur, label) => `<label>${label}<select class="pl-input" data-ylf-f="${f}">${list.map(([v, l]) => `<option value="${esc(v)}" ${v === cur ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></label>`;
     const say = sel('voice', (J.voices || []).map(v => [v, v]), J.voice, '목소리');
-    if (!(runnerApi >= 142)) return say + '<p class="ylf-note">내 목소리·edge-tts: 맥 실행기 업데이트 필요</p>';
+    if (!(runnerApi >= 143)) return say + '<p class="ylf-note">내 목소리·edge-tts: 맥 실행기 업데이트 필요</p>';
     loadVo();
     const en = J.engine || 'say', eng = sel('engine', [['say', '맥 기본'], ['clone', '내 목소리 (맥에서 복제)'], ['edge', 'edge-tts']], en, '목소리 엔진');
     if (en === 'say') return eng + say;
     if (en === 'edge') return eng + sel('edgeVoice', (VO?.edge.voices || [J.edgeVoice]).map(v => [v, v]), J.edgeVoice, `edge-tts 목소리${VO && !VO.edge.ok ? ' (이 맥에 edge-tts 없음)' : ''}`);
-    const note = !VO ? '' : !VO.clone.ok ? '목소리 복제는 애플 칩 맥에서만 돼요.' : !VO.sample ? '유튜브 7번 자막 칸의 "① 내 목소리 녹음"에서 먼저 저장해 주세요.' : !VO.clone.ready[J.cloneModel] ? '처음에는 목소리 모델을 받아서 오래 걸려요.' : '';
+    const note = !VO ? '' : !VO.clone.ok ? '이 맥(인텔)에서는 내 목소리 복제가 안 돼요. edge-tts·맥 기본 목소리를 써 주세요.' : !VO.sample ? '유튜브 7번 "자막·대본·목소리" 칸의 "① 내 목소리 녹음"에서 먼저 저장해 주세요.' : !VO.clone.ready[J.cloneModel] ? '처음에는 목소리 모델을 받아서 오래 걸려요.' : '';
     return eng + sel('cloneModel', [['hq', '고품질 (1.7B)'], ['fast', '빠름 (0.6B)']], J.cloneModel, '품질')
       + `<label>시드 <span class="small">(고정하면 톤이 일정해요)</span><input class="pl-input" type="number" min="0" data-ylf-f="seed" value="${esc(J.seed)}"></label>`
       + (note ? `<p class="ylf-note" style="grid-column:1/-1">${esc(note)}</p>` : '');

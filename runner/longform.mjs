@@ -14,13 +14,13 @@ import { FFMPEG, YTDLP, HOME, StopError, StepError, run, ff, probe, lastLines, e
 import { SRC_FORMAT } from './steps.mjs';
 import { AI_STYLES, askClaude, skills, CHROME } from './ai.mjs';
 import { engineOf } from './engines.mjs';
-import { tts, cloneBatch, readSample, sayVoice, SAY_VOICES, EDGE_VOICES, ENGINES_TTS, CLONE_MODELS, SEED } from './voice.mjs';
+import { tts, cloneBatch, readSamples, pickSample, cloneSupported, sayVoice, SAY_VOICES, EDGE_VOICES, ENGINES_TTS, CLONE_MODELS, SEED } from './voice.mjs';
 
 export const LF_VOICES = SAY_VOICES;   // 목록은 voice.mjs
 // 목소리를 다시 만들지 정하는 열쇠 (say 는 예전 그대로라 예전 작업이 그대로 써요)
-// 다시 읽어야 하는지 가르는 열쇠. sampleAt = 저장한 내 녹음 시각 (새로 녹음하면 다시 읽어요)
-export const lfVoiceKey = (s, sampleAt = 0) => !s.engine || s.engine === 'say' ? s.voice + s.rate
-  : (s.engine === 'clone' ? [s.engine, s.cloneModel || 'hq', s.seed ?? SEED, sampleAt] : [s.engine, s.edgeVoice, s.rate]).join('|');
+// 다시 읽어야 하는지 가르는 열쇠. sampleAt = 저장한 내 녹음 시각 (새로 녹음하면 다시 읽어요), sampleLang = 쓴 녹음 (ko 는 예전 열쇠 그대로)
+export const lfVoiceKey = (s, sampleAt = 0, sampleLang = 'ko') => !s.engine || s.engine === 'say' ? s.voice + s.rate
+  : (s.engine === 'clone' ? [s.engine, s.cloneModel || 'hq', s.seed ?? SEED, sampleAt, ...(sampleLang === 'en' ? ['en'] : [])] : [s.engine, s.edgeVoice, s.rate]).join('|');
 export const CARD_KINDS = ['chapter', 'title', 'list', 'number', 'vs', 'quote'];
 export const PARTS = ['hook', 'intro', 'point', 'twist', 'summary', 'cta', 'sponsor'];
 export const LF_STYLES = ['youmat', 'maestro', 'baron', 'classic'];
@@ -252,21 +252,22 @@ JSON 하나만 답해라:
 
   // ---- 2 목소리 (맥 say · 내 목소리 복제 · edge-tts, 고친 장면만) ----
   // 아직 안 고른 작업: 옛 say 설정 그대로 (예전에 지운 엔진이 남아 있으면 내 녹음이 있을 때 clone, 없으면 edge)
-  const lfEngine = s => !s.engine ? 'say' : ENGINES_TTS.includes(s.engine) ? s.engine : readSample(homeRoot) ? 'clone' : 'edge';
+  const lfEngine = s => !s.engine ? 'say' : ENGINES_TTS.includes(s.engine) ? s.engine : pickSample(readSamples(homeRoot), '') && cloneSupported() ? 'clone' : 'edge';
   async function stepVoice(J, ctx) {
     if (!J.s.scenes.length) throw new StepError('대본을 먼저 만들어 주세요.');
-    const engine = lfEngine(J.s), sample = engine === 'clone' ? readSample(homeRoot) : null;
-    if (engine === 'clone' && !sample) throw new StepError('먼저 내 목소리를 녹음해 저장해 주세요 (유튜브 7번 자막 칸).');
-    const key = lfVoiceKey({ ...J.s, engine }, sample?.at);
+    const engine = lfEngine(J.s), samples = engine === 'clone' ? readSamples(homeRoot) : null;
+    if (engine === 'clone' && !pickSample(samples, '')) throw new StepError('먼저 내 목소리를 녹음해 저장해 주세요 (유튜브 7번 자막·대본·목소리 칸).');
+    // 장면마다: 한글이면 한국어 녹음, 영어면 English 녹음
+    const sampleOf = s => samples && pickSample(samples, clean(s.say)), keyOf = s => lfVoiceKey({ ...J.s, engine }, sampleOf(s)?.at, sampleOf(s)?.lang);
     const who = engine === 'say' ? J.s.voice : engine === 'edge' ? J.s.edgeVoice || EDGE_VOICES[0] : '내 목소리';
-    const todo = J.s.scenes.filter(s => !(s.dur && s.vt === clean(s.say) && s.vf && exists(p(J, s.vf)) && s.vv === key));
+    const todo = J.s.scenes.filter(s => !(s.dur && s.vt === clean(s.say) && s.vf && exists(p(J, s.vf)) && s.vv === keyOf(s)));
     ctx.log(`목소리 ${todo.length}개 만들어요 (${who}, 고친 장면만)`);
-    const fileOf = s => `목소리/${s.id}_${sha(clean(s.say) + key)}.${engine === 'say' ? 'aiff' : 'wav'}`;
+    const fileOf = s => `목소리/${s.id}_${sha(clean(s.say) + keyOf(s))}.${engine === 'say' ? 'aiff' : 'wav'}`;
     let n = 0;
     const took = async s => {
       const t = clean(s.say), f = fileOf(s), dd = (await probe(p(J, f), ctx)).duration || 0;
       if (dd < Math.max(0.4, t.length / 25)) { fs.rmSync(p(J, f), { force: true }); throw new StepError(engine === 'say' ? `장면 ${s.id} 목소리가 비었어요 (${J.s.voice} 한국어 음성이 이 맥에 있는지 확인: 시스템 설정 → 손쉬운 사용 → 읽기 및 말하기).` : `장면 ${s.id} 목소리가 너무 짧아요. 다시 눌러 주세요.`); }
-      s.vf = f; s.vt = t; s.vv = key; s.dur = Math.round(dd * 100) / 100;
+      s.vf = f; s.vt = t; s.vv = keyOf(s); s.dur = Math.round(dd * 100) / 100;
       ctx.pct(Math.round(++n / todo.length * 100)); if (n % 8 === 0) save(J);
     };
     if (engine === 'clone') {   // 모델을 한 번만 올려서 한꺼번에
@@ -274,7 +275,7 @@ JSON 하나만 답해라:
       for (const s of todo) if (!make.includes(s)) await took(s);
       if (make.length) {
         let done = Promise.resolve(), failed = null;
-        await cloneBatch({ model: J.s.cloneModel, sample, items: make.map(s => ({ text: clean(s.say), seed: J.s.seed ?? SEED, out: p(J, fileOf(s)) })) }, ctx,
+        await cloneBatch({ model: J.s.cloneModel, items: make.map(s => ({ text: clean(s.say), seed: J.s.seed ?? SEED, out: p(J, fileOf(s)), sample: sampleOf(s) })) }, ctx,
           i => { done = done.then(() => took(make[i])).catch(e => { failed ||= e; }); }).finally(() => done);
         if (failed) throw failed;
       }

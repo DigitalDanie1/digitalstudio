@@ -9,7 +9,7 @@ import { FFMPEG, probe, run } from './util.mjs';
 import { parseRanges, rangeSecs, rangeSpeed } from './util.mjs';
 import { pickHighlights, scoreSeries, graphicFactor, DT, GAP } from './highlights.mjs';
 import { parseTracklist, planSegments, thumbErrors } from './playlist.mjs';
-import { tts, voiceLines, voiceMixFilter, voiceSettings, cloneBatch, saveSample, readSample, sampleDir } from './voice.mjs';
+import { tts, voiceLines, voiceMixFilter, voiceSettings, cloneBatch, saveSample, readSample, readSamples, sampleDir, textLang, pickSample, cloneSupported, ensureUv, lineSpec, CLONE_NO } from './voice.mjs';
 import { humanizeCheck, srcOnlyRule, memoCaptionPrompt } from './ai.mjs';
 import { matItems, splitAnswer, CHANNEL_PROFILES, profileOf, promptFor, parseVtt, transcriptFor, parseScript, parseHook, hookFromTitle, parseLine, parseBanner, bannerFromTitle, bwSpans, buildAss, resolveLook, lookOf, LOOK_CHOICES, lookKeyOf, migrateState, srcCues, translateCues, buildSrcAss, STEP_DEFS, FX_PACKS, fxPackOf, buildFxEvents, fxVideoFilter, parseFxTimes, parseMark, chunkLine, stepLabels, clipMap, LOOK_PACK, SFX_SYNTH } from './steps.mjs';
 // 옛 버전과 비교하는 검사: backup-20261118-banner 폴더가 있는 맥에서만 실행 (없으면 건너뜀)
@@ -61,19 +61,42 @@ const step = (e, id) => e.steps.find(s => s.id === id);
 async function voiceTests() {
   const sub = { speech: [{ s: 3, e: 4, en: 'nice shot', ko: '' }], ai: [[0.5, 2, '[[언더훅]] 잡고\n넘겨', ''], [2, 3, '끝', '']], mine: [[4, 5, '내 말']] };
   await check('목소리: 읽을 줄 (종류 고르기 · [[ ]] 와 줄바꿈 정리 · 같은 열쇠 · 화면에 없는 줄 빼기)', () => {
-    const v = voiceSettings(null, { engine: 'clone' }, { at: 5 }), a = voiceLines(sub, null, v);
+    const v = voiceSettings(null, { engine: 'clone' }, { ko: { at: 5 } }), a = voiceLines(sub, null, v);
     assert.deepEqual(a.map(l => [l.k, l.kind, l.text]), [['ai-0.5', 'ai', '언더훅 잡고 넘겨'], ['ai-2', 'ai', '끝'], ['my-4', 'my', '내 말']]);
     assert.deepEqual(voiceLines(sub, null, { ...v, kinds: { ai: false, my: false, sp: true } }).map(l => [l.k, l.lang]), [['sp-3', 'en']]);
     const b = voiceLines(sub, null, { ...v, seed: 7 }); assert.deepEqual(b.map(l => l.k), a.map(l => l.k)); assert.notEqual(b[0].hash, a[0].hash);
     assert.deepEqual(voiceLines(sub, { captions: [[0.5, 2, '언더훅 잡고\\n넘겨', '']], mine: [] }, v).map(l => l.k), ['ai-0.5']);
-    assert.equal(v.seed, 1234); assert.equal(v.duck, 0.3); assert.equal(v.model, 'hq'); assert.equal(v.sampleAt, 5);
-    assert.notEqual(voiceLines(sub, null, { ...v, sampleAt: 6 })[0].hash, a[0].hash, '새로 녹음하면 다시');
+    assert.equal(v.seed, 1234); assert.equal(v.duck, 0.3); assert.equal(v.model, 'hq'); assert.deepEqual(v.sampleAts, { ko: 5, en: 0 });
+    assert.notEqual(voiceLines(sub, null, { ...v, sampleAts: { ko: 6, en: 0 } })[0].hash, a[0].hash, '새로 녹음하면 다시');
     assert.notEqual(voiceLines(sub, null, { ...v, model: 'fast' })[0].hash, a[0].hash);
   });
   await check('목소리: 기본 엔진 (녹음 있으면 clone, 없으면 edge · 고른 엔진은 그대로 · 없어진 값은 기본)', () => {
-    assert.equal(voiceSettings(null).engine, 'edge'); assert.equal(voiceSettings(null, {}, { at: 1 }).engine, 'clone');
-    assert.equal(voiceSettings({ engine: 'say' }, {}, { at: 1 }).engine, 'say');
-    assert.equal(voiceSettings({ engine: 'voicebox' }, {}, { at: 1 }).engine, 'clone'); assert.equal(voiceSettings({ engine: 'voicebox' }).engine, 'edge');
+    assert.equal(voiceSettings(null).engine, 'edge'); assert.equal(voiceSettings(null, {}, { ko: { at: 1 } }).engine, 'clone'); assert.equal(voiceSettings(null, {}, { en: { at: 1 } }).engine, 'clone');
+    assert.equal(voiceSettings({ engine: 'say' }, {}, { ko: { at: 1 } }).engine, 'say');
+    assert.equal(voiceSettings({ engine: 'voicebox' }, {}, { ko: { at: 1 } }).engine, 'clone'); assert.equal(voiceSettings({ engine: 'voicebox' }).engine, 'edge');
+  });
+  await check('목소리: 줄 언어로 녹음 고르기 (한글 → ko · 영어 → en · 하나뿐이면 그것 · 예전 설정·열쇠 그대로)', () => {
+    assert.deepEqual(['안녕 takedown', 'Clean takedown!', '3-0 !', 'ㅋㅋ'].map(textLang), ['ko', 'en', 'ko', 'ko']);
+    const ko = { lang: 'ko', at: 5 }, en = { lang: 'en', at: 9 };
+    assert.equal(pickSample({ ko, en }, '싱글렉'), ko); assert.equal(pickSample({ ko, en }, 'Nice'), en);
+    assert.equal(pickSample({ ko, en: null }, 'Nice'), ko); assert.equal(pickSample({ ko: null, en }, '싱글렉'), en); assert.equal(pickSample({ ko: null, en: null }, '가'), null);
+    const s2 = { ai: [[0, 1, '싱글렉 연습', ''], [2, 3, 'Clean takedown', '']] }, both = voiceSettings(null, { engine: 'clone' }, { ko, en }), a = voiceLines(s2, null, both);
+    assert.deepEqual(a.map(l => [l.lang, l.use]), [['ko', 'ko'], ['en', 'en']]);
+    const newEn = voiceLines(s2, null, { ...both, sampleAts: { ko: 5, en: 10 } });
+    assert.equal(newEn[0].hash, a[0].hash, 'English 를 새로 녹음해도 한국어 줄은 그대로'); assert.notEqual(newEn[1].hash, a[1].hash);
+    const only = voiceLines(s2, null, { ...both, sampleAts: { ko: 5, en: 0 } }), old = voiceLines(s2, null, { ...both, sampleAts: undefined, sampleAt: 5 });
+    assert.deepEqual(only.map(l => l.use), ['ko', 'ko']); assert.equal(only[0].hash, a[0].hash); assert.notEqual(only[1].hash, a[1].hash);
+    assert.deepEqual(old.map(l => l.hash), only.map(l => l.hash));
+    assert.deepEqual([lineSpec(both, a[1]).sampleLang, lineSpec(both, a[1]).sampleAt], ['en', 9]);
+  });
+  await check('목소리: 인텔 맥은 복제 대신 edge · uv 는 없을 때만 한 번 설치', async () => {
+    assert.equal(cloneSupported('darwin', 'arm64'), true); assert.equal(cloneSupported('darwin', 'x64'), false); assert.equal(cloneSupported('linux', 'arm64'), false);
+    assert.equal(voiceSettings(null, {}, { ko: { at: 1 } }, false).engine, 'edge'); assert.equal(voiceSettings({ engine: 'clone' }, {}, null, false).engine, 'edge');
+    assert.match(CLONE_NO, /인텔.*edge-tts·맥 기본 목소리/);
+    let n = 0, have = '';
+    assert.equal(await ensureUv({}, { find: () => '/x/uv', install: async () => { n++; } }), '/x/uv'); assert.equal(n, 0);
+    assert.equal(await ensureUv({}, { find: () => have, install: async () => { n++; have = '/y/uv'; } }), '/y/uv'); assert.equal(n, 1);
+    await assert.rejects(ensureUv({}, { find: () => '', install: async () => { n++; throw new Error('인터넷 없음'); } }), /uv 를 설치하지 못했어요.*인터넷 없음/); assert.equal(n, 2);
   });
   await check('목소리: 섞기 필터 (입력 번호 · 지연 ms · 줄이기 식 · [ao] 로 끝)', () => {
     const m = voiceMixFilter([{ f: 'a.wav', s: 0.5, e: 2, dur: 1 }, { f: 'b.wav', s: 3, e: 4 }], 5, 0.25);
@@ -130,19 +153,40 @@ console.log('DONE');
       await assert.rejects(saveSample(uhome, fs.readFileSync(wav), '가'.repeat(100)), /녹음이 글보다 짧아요/);
       await assert.rejects(saveSample(uhome, Buffer.alloc(5000, 7), '안녕'), /읽지 못/);
       assert.equal(readSample(uhome), null);
+      await assert.rejects(saveSample(uhome, fs.readFileSync(wav), 'hi', 'jp'), /ko 나 en/);
       const r = await saveSample(uhome, fs.readFileSync(wav), ' 안녕  하세요 '); assert.equal(r.text, '안녕 하세요'); assert.ok(r.dur > 7.5 && r.dur < 8.5); assert.equal(r.cut, false);
-      const h = fs.readFileSync(path.join(sampleDir(uhome), 'sample.wav')); assert.equal(h.readUInt16LE(22), 1); assert.equal(h.readUInt32LE(24), 24000);
+      const h = fs.readFileSync(path.join(sampleDir(uhome), 'sample-ko.wav')); assert.equal(h.readUInt16LE(22), 1); assert.equal(h.readUInt32LE(24), 24000);
       const l = await saveSample(uhome, fs.readFileSync(long), '긴 글'); assert.equal(l.cut, true); assert.equal(l.dur, 30);
-      assert.deepEqual(fs.readdirSync(sampleDir(uhome)).sort(), ['sample.json', 'sample.wav']);
+      assert.deepEqual(fs.readdirSync(sampleDir(uhome)).sort(), ['sample-ko.json', 'sample-ko.wav']);
+    });
+    await check('내 목소리 옮기기: 예전 sample.wav → 한국어 녹음 (시각·글 그대로)', async () => {
+      const h = path.join(vt, 'old-home'), d = sampleDir(h); fs.mkdirSync(d, { recursive: true });
+      fs.copyFileSync(wav, path.join(d, 'sample.wav')); fs.writeFileSync(path.join(d, 'sample.json'), JSON.stringify({ text: '예전 글', at: 77, dur: 8 }));
+      const s = readSamples(h); assert.deepEqual([s.ko.text, s.ko.at, s.ko.lang, s.en], ['예전 글', 77, 'ko', null]);
+      assert.deepEqual(fs.readdirSync(d).sort(), ['sample-ko.json', 'sample-ko.wav']); assert.equal(readSample(h).at, 77);
+    });
+    await check('English 녹음: 따로 저장 · 영어는 단어 빠르기로 확인', async () => {
+      const h = path.join(vt, 'en-home'), script = 'Hey, it is me again, straight from the office to the wrestling room. My legs feel heavy tonight.';
+      const r = await saveSample(h, fs.readFileSync(wav), script, 'en'); assert.equal(r.lang, 'en');   // 8초에 18단어: 글자 수로는 한국어 한도를 넘어요
+      await assert.rejects(saveSample(h, fs.readFileSync(wav), script, 'ko'), /글보다 짧아요/);
+      await assert.rejects(saveSample(h, fs.readFileSync(wav), 'go '.repeat(60), 'en'), /글보다 짧아요/);
+      assert.equal(readSample(h, 'ko'), null); assert.equal(readSample(h, 'en').text, script);
     });
     await check('목소리 복제: 여러 줄을 일꾼 한 번에 (줄별 시드·저장 위치) · 실패는 짧은 말로', async () => {
       const sample = readSample(uhome), items = [{ text: '하나', out: path.join(vt, 'a.wav'), seed: 1234 }, { text: '둘', out: path.join(vt, 'b.wav'), seed: 7 }], got = [];
       await cloneBatch({ model: 'fast', sample, items }, {}, (i, r) => got.push([i, r.dur > 0.9]));
       assert.deepEqual(got, [[0, true], [1, true]]); assert.equal(jobs().length, 1);
-      const j = jobs()[0]; assert.match(j.model, /0\.6B-Base/); assert.equal(j.ref_audio, sample.wav); assert.equal(j.ref_text, '긴 글');
+      const j = jobs()[0]; assert.match(j.model, /0\.6B-Base/); assert.equal(j.ref_audio, sample.wav); assert.equal(j.ref_text, '긴 글'); assert.deepEqual(j.items.map(x => x.ref_audio), [sample.wav, sample.wav]);
       assert.deepEqual(j.items.map(x => [x.text, x.seed, x.out]), [['하나', 1234, items[0].out + '.raw.wav'], ['둘', 7, items[1].out + '.raw.wav']]);
       for (const x of items) { assert.ok(fs.existsSync(x.out)); assert.ok(!fs.existsSync(x.out + '.raw.wav')); }
       await assert.rejects(cloneBatch({ sample, items: [{ text: 'FAIL', out: path.join(vt, 'c.wav') }] }), /가짜 실패/);
+      await saveSample(uhome, fs.readFileSync(wav), 'my English line', 'en');
+      const two = readSamples(uhome), before = jobs().length;
+      await cloneBatch({ samples: two, items: [{ text: '한국어 줄', out: path.join(vt, 'k.wav') }, { text: 'English line', out: path.join(vt, 'e.wav') }] });
+      assert.equal(jobs().length, before + 1, '일꾼 한 번');
+      assert.deepEqual(jobs().at(-1).items.map(x => [x.ref_audio, x.ref_text]), [[two.ko.wav, '긴 글'], [two.en.wav, 'my English line']]);
+      assert.equal(jobs().at(-1).ref_audio, two.ko.wav);
+      await assert.rejects(cloneBatch({ samples: { ko: null, en: null }, items: [{ text: '하나', out: path.join(vt, 'n.wav') }] }), /녹음/);
     });
     // 실행기 통째로: 녹음 저장 → 만들기 → 영상에 넣기 → 빼기 (Claude 없이), 롱폼 목소리
     const data = path.join(tmp, 'vo-data'), home = path.join(tmp, 'vo-home'), dir = path.join(data, 'voice-ep'), lf = path.join(home, '롱폼', 'lf1');
@@ -161,7 +205,7 @@ console.log('DONE');
     const until = async f => { for (let i = 0; i < 300; i++) { const x = await f(); if (x) return x; await new Promise(r => setTimeout(r, 300)); } throw new Error('시간 초과'); };
     const vo = async () => (await J('/vo/ep?ep=voice-ep')).d;
     const made = () => until(async () => { const x = await vo(); return !x.job.running && x; });
-    const upload = (file, text) => J('/vo/sample?text=' + encodeURIComponent(text), null, { method: 'POST', headers: { 'Content-Type': 'audio/wav' }, body: fs.readFileSync(file) });
+    const upload = (file, text, lang) => J('/vo/sample?' + (lang ? `lang=${lang}&` : '') + 'text=' + encodeURIComponent(text), null, { method: 'POST', headers: { 'Content-Type': 'audio/wav' }, body: fs.readFileSync(file) });
     await check('목소리 /vo/sample: 준비 전 상태 · 짧으면 400 · 저장하면 기본 엔진이 clone', async () => {
       const s = (await J('/vo/status')).d; assert.equal(s.sample, null); assert.equal(s.clone.ok, true); assert.equal(s.clone.ready.hq, false);
       assert.equal((await vo()).settings.engine, 'edge');
@@ -169,7 +213,8 @@ console.log('DONE');
       assert.equal((await J('/vo/make', { ep: 'voice-ep', engine: 'clone' })).r.status, 400, '녹음 없이');
       const short = path.join(vt, 'short.wav'), no = await upload(short, '안녕'); assert.equal(no.r.status, 400); assert.match(no.d.error, /5초 넘게/);
       assert.equal((await upload(wav, '내가 읽은 글')).r.status, 200);
-      const g = (await J('/vo/sample')).d; assert.equal(g.ok, true); assert.equal(g.text, '내가 읽은 글'); assert.ok(g.dur > 7 && g.at > 0);
+      const g = (await J('/vo/sample')).d; assert.equal(g.ok, true); assert.equal(g.ko.text, '내가 읽은 글'); assert.ok(g.ko.dur > 7 && g.ko.at > 0); assert.equal(g.en, null);
+      assert.equal((await J('/vo/samplefile?lang=en')).r.status, 404); assert.equal((await J('/vo/samplefile?lang=xx')).r.status, 404);
       assert.equal((await J('/vo/samplefile')).r.headers.get('content-type'), 'audio/wav');
       assert.equal((await vo()).settings.engine, 'clone');
       await J('/vo/prepare', { model: 'hq' });
@@ -195,11 +240,25 @@ console.log('DONE');
       }
       await upload(wav, '새로 읽은 글'); assert.equal((await vo()).lines[0].ok, false);
     });
+    await check('목소리 /vo: 두 녹음 → 줄 언어대로 한 번에 읽기', async () => {
+      assert.equal((await upload(wav, 'new English script', 'en')).r.status, 200);
+      const g = (await J('/vo/sample')).d; assert.deepEqual([g.ko.text, g.en.text], ['새로 읽은 글', 'new English script']);
+      assert.equal((await J('/vo/samplefile?lang=en')).r.headers.get('content-type'), 'audio/wav');
+      assert.equal((await J('/vo/status')).d.samples.en.text, 'new English script');
+      const two = [[0.5, 2, '안녕 [[테스트]]', ''], [2.2, 3.5, 'Clean takedown', '']];
+      put('편집/AI완성.json', { frame: { l1: '위', l2: '아래' }, capStyle: 'mat', fx: [], captions: two, mine: [] });
+      put('편집/AI자막.json', { speech: [], ai: two, mine: [] });
+      const before = jobs().length;
+      assert.equal((await J('/vo/make', { ep: 'voice-ep', engine: 'clone' })).r.status, 200);
+      const d = await made(); assert.equal(d.job.error, ''); assert.deepEqual(d.lines.map(l => [l.use, l.ok]), [['ko', true], ['en', true]]);
+      assert.equal(jobs().length, before + 1);
+      assert.deepEqual(jobs().at(-1).items.map(x => [path.basename(x.ref_audio), x.ref_text]), [['sample-ko.wav', '새로 읽은 글'], ['sample-en.wav', 'new English script']]);
+    });
     await check('롱폼 목소리: 내 목소리 엔진으로 장면 읽기', async () => {
       const r = await J('/lf/lf1/run', { step: 'voice', engine: 'clone', cloneModel: 'fast', seed: 5 }); assert.equal(r.r.status, 200, JSON.stringify(r.d));
       const d = await until(async () => { const x = (await J('/lf/lf1')).d; return x.run?.status !== 'running' && x; });
       assert.equal(d.run.status, 'done', d.run.msg); assert.match(d.scenes[0].vf, /\.wav$/);
-      assert.equal(jobs().at(-1).items[0].seed, 5); assert.equal(jobs().at(-1).ref_text, '새로 읽은 글');
+      assert.equal(jobs().at(-1).items[0].seed, 5); assert.equal(jobs().at(-1).items[0].ref_text, '새로 읽은 글');
     });
     await stop();
   } finally {

@@ -47,6 +47,20 @@ if [ "$NO_TOOLS" = 0 ]; then
     fi
   fi
 
+  say "uv 확인"
+  if [ -x "$BIN/uv" ] || command -v uv >/dev/null 2>&1; then
+    echo "  있어요"
+  elif [ "$(uname -m)" != "arm64" ]; then
+    echo "  이 맥(인텔)에서는 내 목소리 복제가 안 돼요. edge-tts·맥 기본 목소리를 써 주세요."
+  else
+    echo "  없어서 설치해요 (내 목소리 복제에 써요)"
+    if (set -o pipefail; curl -LsSf https://astral.sh/uv/install.sh | sh); then
+      echo "  설치했어요"
+    else
+      echo "  uv 를 설치하지 못했어요. 인터넷을 확인하고 다시 눌러 보세요. (내 목소리 복제만 안 돼요)"
+    fi
+  fi
+
   say "ffmpeg 확인"
   if [ -x "$BIN/ffmpeg" ]; then
     echo "  있어요"

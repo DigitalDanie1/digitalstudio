@@ -1,4 +1,4 @@
-// 목소리 (api 142): 대본 한 줄 → WAV. clone(내 녹음을 맥에서 복제, Qwen3-TTS · mlx-audio) · edge-tts(무료) · 맥 say. 작업판 '🎙 대본 → 내 목소리'(/vo/*)와 롱폼이 같이 써요
+// 목소리 (api 143): 대본 한 줄 → WAV. clone(내 녹음을 맥에서 복제, Qwen3-TTS · mlx-audio) · edge-tts(무료) · 맥 say. 작업판 '🎙 대본 → 내 목소리'(/vo/*)와 롱폼이 같이 써요
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -33,34 +33,59 @@ async function finish(raw, out, c) {
   } finally { fs.rmSync(tmp, { force: true }); }
 }
 
-// ---------- 내 목소리 녹음: <유투브 폴더>/소리/내목소리/sample.wav + sample.json ----------
+// ---------- 내 목소리 녹음: <유투브 폴더>/소리/내목소리/sample-ko.wav·json (한국어) + sample-en.wav·json (English) ----------
 export const sampleDir = homeRoot => path.join(homeRoot, '소리/내목소리');
-export function readSample(homeRoot) {
-  const dir = sampleDir(homeRoot), wav = path.join(dir, 'sample.wav');
-  try { const j = JSON.parse(fs.readFileSync(path.join(dir, 'sample.json'), 'utf8')); return exists(wav) && j.text ? { wav, text: String(j.text), dur: +j.dur || 0, at: +j.at || 0 } : null; }
+export const SAMPLE_LANGS = ['ko', 'en'];
+// 줄의 언어: 한글이 있으면 ko, 없고 영어 글자가 있으면 en (숫자·기호뿐이면 ko)
+export const textLang = t => /[가-힣ㄱ-ㅎㅏ-ㅣ]/.test(t) ? 'ko' : /[A-Za-z]/.test(t) ? 'en' : 'ko';
+// 예전 sample.wav·json (하나뿐일 때) → 한국어 녹음으로
+function migrateSample(dir) {
+  const at = f => path.join(dir, f);
+  if (exists(at('sample-ko.json')) || !exists(at('sample.wav')) || !exists(at('sample.json'))) return;
+  try { fs.renameSync(at('sample.wav'), at('sample-ko.wav')); fs.renameSync(at('sample.json'), at('sample-ko.json')); } catch {}
+}
+export function readSample(homeRoot, lang = 'ko') {
+  if (!SAMPLE_LANGS.includes(lang)) return null;
+  const dir = sampleDir(homeRoot), wav = path.join(dir, `sample-${lang}.wav`);
+  migrateSample(dir);
+  try { const j = JSON.parse(fs.readFileSync(path.join(dir, `sample-${lang}.json`), 'utf8')); return exists(wav) && j.text ? { lang, wav, text: String(j.text), dur: +j.dur || 0, at: +j.at || 0 } : null; }
   catch { return null; }
 }
+export const readSamples = homeRoot => ({ ko: readSample(homeRoot, 'ko'), en: readSample(homeRoot, 'en') });
+// 이 글을 읽을 녹음: 같은 언어 → 없으면 있는 것 하나
+export function pickSample(samples, text) {
+  const lang = textLang(text);
+  return samples?.[lang] || samples?.[lang === 'ko' ? 'en' : 'ko'] || null;
+}
+// 글과 소리 길이가 맞는지 (글이 훨씬 길면 덜 읽은 것). 한국어 = 1초에 글자, 영어 = 1초에 단어·글자
+function tooShort(text, lang, sec) {
+  const letters = text.replace(/[^가-힣A-Za-z0-9]/g, '').length;
+  if (lang !== 'en') return letters / sec > 9;
+  return (text.match(/[A-Za-z0-9가-힣'’]+/g) || []).length / sec > 4.5 || letters / sec > 22;
+}
 // 브라우저 녹음·올린 파일 → 24k 모노 WAV. 앞뒤 무음을 자르고 30초까지만
-export async function saveSample(homeRoot, buf, text) {
+export async function saveSample(homeRoot, buf, text, lang = 'ko') {
+  if (!SAMPLE_LANGS.includes(lang)) throw new StepError('녹음 언어는 ko 나 en 이어야 해요.');
   text = String(text || '').replace(/\s+/g, ' ').trim();
   if (!text) throw new StepError('녹음할 때 읽은 글을 적어 주세요.');
   if (text.length > 600) throw new StepError('읽은 글이 너무 길어요 (600자까지).');
   if (!buf || buf.length < 1000) throw new StepError('녹음이 비어 있어요. 다시 녹음해 주세요.');
   const dir = sampleDir(homeRoot); fs.mkdirSync(dir, { recursive: true });
-  const raw = path.join(dir, 'upload.raw'), tmp = path.join(dir, 'upload.tmp.wav'), trim = 'silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.1';
+  migrateSample(dir);
+  const raw = path.join(dir, `upload-${lang}.raw`), tmp = path.join(dir, `upload-${lang}.tmp.wav`), trim = 'silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.1';
   fs.writeFileSync(raw, buf);
   try {
     try { await ff(['-i', raw, '-vn', '-af', `${trim},areverse,${trim},areverse`, '-ar', '24000', '-ac', '1', '-c:a', 'pcm_s16le', tmp]); }
     catch { throw new StepError('녹음 파일을 읽지 못했어요. wav·m4a·mp3 파일로 다시 해 주세요.'); }
     const full = (await probe(tmp)).duration || 0;
     if (full < 5) throw new StepError('5초 넘게 읽어 주세요.');
-    if (text.replace(/[^가-힣A-Za-z0-9]/g, '').length / Math.min(full, 30) > 9) throw new StepError('녹음이 글보다 짧아요. 글을 끝까지 읽었는지 확인하고, 덜 읽었으면 읽은 만큼만 남겨 주세요.');   // 글과 소리가 다르면 복제가 엉뚱한 말을 덧붙여요
+    if (tooShort(text, lang, Math.min(full, 30))) throw new StepError('녹음이 글보다 짧아요. 글을 끝까지 읽었는지 확인하고, 덜 읽었으면 읽은 만큼만 남겨 주세요.');   // 글과 소리가 다르면 복제가 엉뚱한 말을 덧붙여요
     const cut = full > 30.05;
     if (cut) { await ff(['-i', tmp, '-t', '30', '-c:a', 'pcm_s16le', raw + '.wav']); fs.renameSync(raw + '.wav', tmp); }
     const j = { text, at: Date.now(), dur: Math.round(Math.min(full, 30) * 100) / 100 };
-    fs.renameSync(tmp, path.join(dir, 'sample.wav'));
-    fs.writeFileSync(path.join(dir, 'sample.json'), JSON.stringify(j));
-    return { ...j, cut };
+    fs.renameSync(tmp, path.join(dir, `sample-${lang}.wav`));
+    fs.writeFileSync(path.join(dir, `sample-${lang}.json`), JSON.stringify(j));
+    return { ...j, lang, cut };
   } finally { for (const f of [raw, tmp, raw + '.wav']) fs.rmSync(f, { force: true }); }
 }
 
@@ -69,16 +94,28 @@ const cloneHome = () => process.env.FIELDNOTE_CLONE_HOME || path.join(HOME, '.fi
 const venvPy = () => path.join(cloneHome(), 'venv/bin/python');
 const stub = () => process.env.FIELDNOTE_CLONE_PY || '';   // 시험용 가짜 일꾼 (있으면 설치·모델 없이 이것만 불러요)
 const marker = n => path.join(cloneHome(), `${n}.ok`);
-const supported = () => !!stub() || (process.platform === 'darwin' && process.arch === 'arm64');
+export const CLONE_NO = '이 맥(인텔)에서는 내 목소리 복제가 안 돼요. edge-tts·맥 기본 목소리를 써 주세요.';
+export const cloneSupported = (platform = process.platform, arch = process.arch) => platform === 'darwin' && arch === 'arm64';
+const supported = () => !!stub() || cloneSupported();
 const uvBin = () => [path.join(HOME, '.local/bin/uv'), '/opt/homebrew/bin/uv', ...String(process.env.PATH || '').split(':').filter(Boolean).map(d => path.join(d, 'uv'))].find(exists) || '';
 const log = (ctx, m) => ctx.log?.(m);
+// uv 가 없으면 공식 설치 파일을 한 번 돌려요 (~/.local/bin 에 깔려요). find·install 은 시험용
+const installUv = ctx => run('/bin/bash', ['-c', 'set -o pipefail; curl -LsSf https://astral.sh/uv/install.sh | sh'], ctx);
+export async function ensureUv(ctx = {}, { find = uvBin, install = installUv } = {}) {
+  let uv = find(), why = '';
+  if (uv) return uv;
+  log(ctx, 'uv 를 설치해요 (한 번만)…');
+  try { await install(ctx); } catch (e) { if (e instanceof StopError) throw e; why = lastLines(e.err, 1) || e.message || ''; }
+  uv = find();
+  if (!uv) throw new StepError(`uv 를 설치하지 못했어요. 인터넷을 확인하고 다시 눌러 주세요. ${why}`.trim());
+  return uv;
+}
 export async function ensureClone(ctx = {}) {
   if (stub()) return;
-  if (!supported()) throw new StepError('목소리 복제는 애플 칩(M1 이상) 맥에서만 돼요. edge-tts 를 골라 주세요.');
+  if (!supported()) throw new StepError(CLONE_NO);
   const py = venvPy(), check = () => run(py, ['-c', 'import mlx_audio.tts'], ctx);
   if (exists(py)) { try { await check(); fs.writeFileSync(marker('installed'), ''); return; } catch (e) { if (e instanceof StopError) throw e; } }
-  const uv = uvBin();
-  if (!uv) throw new StepError('uv 가 없어요. 터미널에 curl -LsSf https://astral.sh/uv/install.sh | sh 를 한 번 실행해 주세요.');
+  const uv = await ensureUv(ctx);
   log(ctx, '목소리 복제 도구를 처음 설치해요 (몇 분, 한 번만)…');
   fs.mkdirSync(cloneHome(), { recursive: true });
   try {
@@ -112,18 +149,21 @@ async function withModel(model, ctx, fn) {
   await fn(CLONE_MODELS[key]);
   fs.mkdirSync(cloneHome(), { recursive: true }); fs.writeFileSync(marker(key), '');
 }
-// 여러 줄을 모델 한 번 올려서: items [{text, out, seed}] → 줄마다 onItem(i, {dur})
-export function cloneBatch({ model, sample, items }, ctx = {}, onItem) {
-  if (!sample?.wav || !exists(sample.wav)) return Promise.reject(new StepError('먼저 내 목소리를 녹음해 저장해 주세요.'));
+// 여러 줄을 모델 한 번 올려서: items [{text, out, seed, sample?}] → 줄마다 onItem(i, {dur})
+// 줄마다 쓸 녹음: item.sample → samples(ko/en)에서 글 언어로 → sample(하나)
+export function cloneBatch({ model, sample, samples, items }, ctx = {}, onItem) {
+  const refs = items.map(x => x.sample || pickSample(samples, x.text) || sample);
+  const base = sample || samples?.ko || samples?.en || refs[0];
+  if (!base || [base, ...refs].some(r => !r?.wav || !exists(r.wav))) return Promise.reject(new StepError('먼저 내 목소리를 녹음해 저장해 주세요.'));
   return oneAtATime(async () => {
     stopCheck(ctx);
     const c = { aborted: ctx.aborted, setChild: ctx.setChild, log: ctx.log };
-    const list = items.map(x => ({ text: x.text, out: `${x.out}.raw.wav`, seed: Number.isInteger(x.seed) ? x.seed : SEED }));
+    const list = items.map((x, i) => ({ text: x.text, out: `${x.out}.raw.wav`, seed: Number.isInteger(x.seed) ? x.seed : SEED, ref_audio: refs[i].wav, ref_text: refs[i].text }));
     for (const x of items) fs.mkdirSync(path.dirname(x.out), { recursive: true });
     let done = Promise.resolve(), n = 0, failed = null;
     const finishOne = () => { const i = n++; done = done.then(async () => { if (failed) return; try { onItem?.(i, await finish(list[i].out, items[i].out, { aborted: ctx.aborted })); } catch (e) { failed = e; } }); };
     try {
-      try { await withModel(model, c, id => worker({ model: id, ref_audio: sample.wav, ref_text: sample.text, items: list }, c, l => { if (/^PROGRESS /.test(l) && n < items.length) finishOne(); })); }
+      try { await withModel(model, c, id => worker({ model: id, ref_audio: base.wav, ref_text: base.text, items: list }, c, l => { if (/^PROGRESS /.test(l) && n < items.length) finishOne(); })); }
       finally { await done; }
       if (failed) throw failed;
       if (n < items.length) throw new StepError(EMPTY);
@@ -145,14 +185,14 @@ export function prepareClone(model) {
 export function stopPrepare() { prep.aborted = true; try { prep.child?.kill('SIGTERM'); } catch {} }
 
 export function voiceStatus(homeRoot) {
-  const s = readSample(homeRoot);
-  return { clone: { ok: supported(), ready: { hq: exists(marker('hq')), fast: exists(marker('fast')) }, preparing: prep.running, model: prep.model, msg: prep.msg, error: prep.error },
-    sample: s ? { text: s.text, dur: s.dur, at: s.at } : null,
+  const all = readSamples(homeRoot), pub = s => s ? { text: s.text, dur: s.dur, at: s.at } : null;
+  return { clone: { ok: supported(), why: supported() ? '' : CLONE_NO, ready: { hq: exists(marker('hq')), fast: exists(marker('fast')) }, preparing: prep.running, model: prep.model, msg: prep.msg, error: prep.error },
+    samples: { ko: pub(all.ko), en: pub(all.en) }, sample: pub(all.ko || all.en),   // sample = 하나라도 있는지 (롱폼 화면)
     edge: { ok: !!edgeBin(), voices: EDGE_VOICES }, say: { ok: process.platform === 'darwin' && exists('/usr/bin/say'), voices: SAY_VOICES } };
 }
 
 // 한 줄 만들기: out(절대 경로)에 48k WAV. 앞쪽 무음은 잘라요. → { dur }
-export async function tts({ engine, text, out, model, sample, voice, seed, rate } = {}, ctx = {}) {
+export async function tts({ engine, text, out, model, sample, samples, voice, seed, rate } = {}, ctx = {}) {
   text = String(text || '').trim();
   if (!ENGINES_TTS.includes(engine)) throw new StepError('모르는 목소리 엔진이에요.');
   if (!text) throw new StepError('읽을 글이 없어요.');
@@ -160,7 +200,7 @@ export async function tts({ engine, text, out, model, sample, voice, seed, rate 
   if (!out || !path.isAbsolute(out)) throw new StepError('저장할 곳이 이상해요.');
   if (engine === 'edge' && !EDGE_VOICES.includes(voice)) throw new StepError('모르는 edge-tts 목소리예요.');
   if (engine === 'say' && !SAY_VOICES.includes(voice)) throw new StepError('모르는 맥 목소리예요.');
-  if (engine === 'clone') { let r; await cloneBatch({ model, sample, items: [{ text, out, seed }] }, ctx, (i, x) => { r = x; }); return r; }
+  if (engine === 'clone') { let r; await cloneBatch({ model, sample, samples, items: [{ text, out, seed }] }, ctx, (i, x) => { r = x; }); return r; }
   const c = { aborted: ctx.aborted, setChild: ctx.setChild };
   const raw = `${out}.raw.${engine === 'say' ? 'aiff' : 'mp3'}`;
   fs.mkdirSync(path.dirname(out), { recursive: true });
@@ -181,26 +221,35 @@ export async function tts({ engine, text, out, model, sample, voice, seed, rate 
 // ---------- 에피소드 대본 (순수 함수) ----------
 export const sayText = t => String(t ?? '').replace(/\[\[|\]\]|\{[^}]*\}/g, '').replace(/\\[nN]|\n/g, ' ').replace(/\s+/g, ' ').trim();
 const sha = x => crypto.createHash('sha1').update(x).digest('hex').slice(0, 10);
-// 작업판에서 온 설정 + 전에 저장한 설정 → 안전한 값. sample = 저장한 내 녹음 (있으면 기본 엔진이 clone)
-export function voiceSettings(prev, body = {}, sample = null) {
+// 작업판에서 온 설정 + 전에 저장한 설정 → 안전한 값. samples = 저장한 내 녹음 {ko, en} (있으면 기본 엔진이 clone)
+export function voiceSettings(prev, body = {}, samples = null, can = supported()) {
   const v = { ...(prev || {}) }, b = body || {};
   for (const k of ['engine', 'model', 'voice', 'spVoice', 'seed', 'kinds', 'duck']) if (b[k] !== undefined) v[k] = b[k];
-  const engine = ENGINES_TTS.includes(v.engine) ? v.engine : sample ? 'clone' : 'edge', seed = Math.floor(+v.seed), duck = +v.duck;
+  const sampleAts = { ko: samples?.ko?.at || 0, en: samples?.en?.at || 0 };
+  let engine = ENGINES_TTS.includes(v.engine) ? v.engine : sampleAts.ko || sampleAts.en ? 'clone' : 'edge';
+  if (engine === 'clone' && !can) engine = 'edge';   // 인텔 맥
+  const seed = Math.floor(+v.seed), duck = +v.duck;
   return {
     engine, model: CLONE_MODELS[v.model] ? v.model : 'hq',
     voice: engine === 'say' ? (SAY_VOICES.includes(v.voice) ? v.voice : 'Eddy') : (EDGE_VOICES.includes(v.voice) ? v.voice : EDGE_VOICES[0]),
     spVoice: EDGE_VOICES.includes(v.spVoice) ? v.spVoice : 'ko-KR-SunHiNeural',
     seed: v.seed !== '' && v.seed != null && seed >= 0 && seed <= 2147483647 ? seed : SEED,
-    sampleAt: sample?.at || 0,
+    sampleAts,
     kinds: { ai: v.kinds?.ai !== false, my: v.kinds?.my !== false, sp: v.kinds?.sp === true },
     duck: v.duck != null && v.duck !== '' && duck >= 0 && duck <= 1 ? duck : 0.3,
     on: !!v.on, lines: v.lines && typeof v.lines === 'object' ? v.lines : {},
   };
 }
+// 이 글에 쓸 녹음 언어 (예전에 저장한 설정은 sampleAt 하나 = 한국어 녹음)
+const sampleFor = (v, text) => {
+  const ats = v.sampleAts || { ko: v.sampleAt }, lang = textLang(text), use = ats[lang] ? lang : lang === 'ko' ? 'en' : 'ko';
+  return { sampleLang: ats[use] ? use : '', sampleAt: ats[use] || 0 };
+};
 // 이 줄을 만들 때 tts() 에 줄 값. 영상 원문(sp)은 edge-tts 의 다른 목소리로
 export const lineSpec = (v, l) => l.kind === 'sp' ? { engine: 'edge', voice: v.spVoice || 'ko-KR-SunHiNeural' }
-  : v.engine === 'clone' ? { engine: 'clone', model: v.model, seed: v.seed, sampleAt: v.sampleAt } : { engine: v.engine, voice: v.voice };
-const specKey = s => s.engine === 'clone' ? [s.engine, s.model, s.seed, s.sampleAt] : [s.engine, s.voice];
+  : v.engine === 'clone' ? { engine: 'clone', model: v.model, seed: v.seed, ...sampleFor(v, l.text) } : { engine: v.engine, voice: v.voice };
+// 한국어 녹음은 예전 열쇠 그대로 (만들어 둔 소리를 계속 써요), English 녹음이면 'en' 을 붙여요
+const specKey = s => s.engine === 'clone' ? [s.engine, s.model, s.seed, s.sampleAt, ...(s.sampleLang === 'en' ? ['en'] : [])] : [s.engine, s.voice];
 // 편집/AI자막.json → 읽을 줄. fin(그리는 AI완성.json)을 주면 거기 실제로 있는 줄만 (자막을 바꾼 뒤 옛 목소리가 섞이지 않게)
 export function voiceLines(sub, fin, opt = {}) {
   const kinds = { ai: true, my: true, sp: false, ...(opt.kinds || {}) }, rows = [], seen = new Map();
@@ -212,7 +261,8 @@ export function voiceLines(sub, fin, opt = {}) {
     .filter(l => l.text && Number.isFinite(l.s) && (!shown || shown.some(([a, x]) => Math.abs(a - l.s) < 0.05 && x === l.text)))
     .sort((a, b) => a.s - b.s)
     .map(l => { const base = `${l.kind}-${l.s}`, n = (seen.get(base) || 0) + 1; seen.set(base, n);
-      return { k: n > 1 ? `${base}-${n}` : base, ...l, lang: /[가-힣]/.test(l.text) ? 'ko' : 'en', hash: sha(JSON.stringify([l.text, ...specKey(lineSpec(opt, l))])) }; });
+      const use = l.kind === 'sp' ? '' : sampleFor(opt, l.text).sampleLang;   // 이 줄을 읽을 내 녹음 (ko·en)
+      return { k: n > 1 ? `${base}-${n}` : base, ...l, lang: textLang(l.text), ...(use ? { use } : {}), hash: sha(JSON.stringify([l.text, ...specKey(lineSpec(opt, l))])) }; });
 }
 // 영상 소리([vcx] = 원래 [ao]) 를 말하는 동안 줄이고 목소리를 얹어요. lines: [{f, s, e, dur}] · i0 = 첫 목소리 입력 번호
 export function voiceMixFilter(lines, i0, duck = 0.3) {
