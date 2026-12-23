@@ -12,7 +12,7 @@ import crypto from 'node:crypto';
 import { spawn } from 'node:child_process';
 import { FFMPEG, YTDLP, HOME, StopError, StepError, run, ff, probe, lastLines, exists, sanitize, FONT_DIR, FONT_NAME } from './util.mjs';
 import { SRC_FORMAT } from './steps.mjs';
-import { AI_STYLES, askClaude, skills, CHROME, brandClip, ASIA_INTRO_16, ASIA_INTRO_16_SHA, ASIA_OUTRO_16, ASIA_OUTRO_16_SHA } from './ai.mjs';
+import { AI_STYLES, askClaude, skills, CHROME, brandClip, ASIA_INTRO_16, ASIA_INTRO_16_SHA, ASIA_OUTRO_16, ASIA_OUTRO_16_SHA, KO_INTRO_16, KO_INTRO_16_SHA, KO_OUTRO_16, KO_OUTRO_16_SHA } from './ai.mjs';
 import { engineOf } from './engines.mjs';
 import { tts, cloneBatch, readSamples, pickSample, cloneSupported, sayVoice, SAY_VOICES, EDGE_VOICES, ENGINES_TTS, CLONE_MODELS, SEED } from './voice.mjs';
 
@@ -146,6 +146,14 @@ export async function wrapClips(file, intro, outro, ctx) {
   return { intro: info[0].duration, outro: info[2].duration };
 }
 
+// 채널별 롱폼 인트로·아웃트로 [파일, sha256]. 여기 없는 채널은 본편만
+const KO_WRAP = { label: '한국 레슬링', intro: [KO_INTRO_16, KO_INTRO_16_SHA], outro: [KO_OUTRO_16, KO_OUTRO_16_SHA] };
+export const LF_WRAPS = {
+  'yt-asia': { label: '아시아', intro: [ASIA_INTRO_16, ASIA_INTRO_16_SHA], outro: [ASIA_OUTRO_16, ASIA_OUTRO_16_SHA] },
+  'yt-wrestling': KO_WRAP,
+  'yt-wrestling-kr': KO_WRAP,
+};
+
 export function createLongform({ root, homeRoot }) {
   fs.mkdirSync(root, { recursive: true });
   const jobs = new Map();
@@ -201,11 +209,14 @@ export function createLongform({ root, homeRoot }) {
     return { ch: t(c.ch, 40), chName: t(c.chName, 60), persona: t(c.persona, 900), brand: c.brand === 'matstory' ? 'matstory' : '', seriesId: t(c.seriesId, 16), series: t(c.series, 60), logline: t(c.logline, 300), format: t(c.format, 400), n: Math.max(0, Math.round(+c.n || 0)), total: Math.max(0, Math.round(+c.total || 0)), nextTitle: t(c.nextTitle, 80) };
   }
   const chOf = J => J.s.ch || J.s.ctx?.ch || '';   // 작업의 채널 (예전 작업은 ch 가 없어요)
-  // yt-asia 롱폼만 김대리 인트로·아웃트로. 영상을 못 구하면 본편 그대로 둬요
-  async function wrapAsia(J, out, ctx) {
-    const intro = await brandClip(homeRoot, ctx, ASIA_INTRO_16, ASIA_INTRO_16_SHA, '아시아 롱폼 인트로를', '본편 그대로 둬요.');
-    const outro = intro && await brandClip(homeRoot, ctx, ASIA_OUTRO_16, ASIA_OUTRO_16_SHA, '아시아 롱폼 아웃트로를', '본편 그대로 둬요.');
-    if (!outro) return { intro: 0, outro: 0 };
+  // LF_WRAPS 에 있는 채널 롱폼만 인트로·아웃트로. 영상을 못 구하면 본편 그대로 둬요
+  async function wrapChannel(J, out, ctx) {
+    const none = { intro: 0, outro: 0 }, ch = chOf(J);
+    if (!Object.hasOwn(LF_WRAPS, ch)) return none;
+    const w = LF_WRAPS[ch];
+    const intro = await brandClip(homeRoot, ctx, ...w.intro, `${w.label} 롱폼 인트로를`, '본편 그대로 둬요.');
+    const outro = intro && await brandClip(homeRoot, ctx, ...w.outro, `${w.label} 롱폼 아웃트로를`, '본편 그대로 둬요.');
+    if (!outro) return none;
     ctx.log('김대리 인트로·아웃트로를 붙이는 중…');
     return wrapClips(out, intro, outro, ctx);
   }
@@ -660,7 +671,7 @@ JSON 하나만 답해라:
       const af = bgm ? `;[${bi}:a]volume=0.07,atrim=0:${total.toFixed(2)},afade=t=out:st=${Math.max(0, total - 3).toFixed(2)}:d=3[bg];[0:a][bg]amix=inputs=2:duration=first:normalize=0[a]` : ';[0:a]anull[a]';
       await ff(['-y', ...ins, '-filter_complex', vf + af, '-map', '[v]', '-map', '[a]', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20', '-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart', '-t', total.toFixed(2), out], ctx);
     }
-    const added = !opts.preview && chOf(J) === 'yt-asia' ? await wrapAsia(J, out, ctx) : { intro: 0, outro: 0 };
+    const added = !opts.preview ? await wrapChannel(J, out, ctx) : { intro: 0, outro: 0 };
     exportToDownloads(J, outRel, opts.preview ? '' : meta.dl);
     if (!opts.preview && outRel !== '결과/롱폼.mp4' && !opts.keepMain) {
       fs.copyFileSync(out, p(J, '결과/롱폼.mp4'));

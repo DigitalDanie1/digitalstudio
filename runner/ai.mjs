@@ -3340,6 +3340,11 @@ export const ASIA_INTRO_16 = 'asianwrestling-intro-16x9-v1.mp4';
 export const ASIA_INTRO_16_SHA = '19f4900ee5bd6a1f2cc1ecd34823bc3a38da83570f37c757da910e6c17f29162';
 export const ASIA_OUTRO_16 = 'asianwrestling-outro-16x9-v1.mp4';
 export const ASIA_OUTRO_16_SHA = '8a6ad9d20ae765e5fc8147062b7b4fe255aed0b65e17b4cad2883e1ee86d1ac1';
+// 한국 레슬링(yt-wrestling · yt-wrestling-kr) 롱폼용 만두귀 김대리 16:9 인트로 3초 + 아웃트로 8초 (소리 있음, 아웃트로 오른쪽 절반은 유튜브 최종 화면 자리)
+export const KO_INTRO_16 = 'mandu-kim-intro-16x9-v1.mp4';
+export const KO_INTRO_16_SHA = '0205fe634b145e36ae470428e3969f88a25ffd108e726f7921583758542d7900';
+export const KO_OUTRO_16 = 'mandu-kim-outro-16x9-v1.mp4';
+export const KO_OUTRO_16_SHA = '2c782fc3aea3b9c09243494beebd9dc5d1720a412e0fdcea5072ab27f0df9228';
 // 브랜드 영상 찾기: <root>/브랜드 → 저장소 outputs/assets·실행기 옆에 받아 둔 것 → GitHub 에서 받아 확인(sha256) 후 실행기 옆에 저장. 못 구하면 null
 export async function brandClip(root, ctx, name, sha, label, fallback = '기존 인트로로 이어가요.', timeout = 20000) {
   const local = brandFile(root, `브랜드/${name}`) || brandFile(HERE, `../outputs/assets/${name}`, name);

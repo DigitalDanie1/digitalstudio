@@ -123,6 +123,14 @@
       "destination": "/outputs/assets/mandu-ear-intro-v1.mp4"
     },
     {
+      "source": "/assets/mandu-kim-intro-16x9-v1.mp4",
+      "destination": "/outputs/assets/mandu-kim-intro-16x9-v1.mp4"
+    },
+    {
+      "source": "/assets/mandu-kim-outro-16x9-v1.mp4",
+      "destination": "/outputs/assets/mandu-kim-outro-16x9-v1.mp4"
+    },
+    {
       "source": "/assets/asianwrestling-intro-16x9-v1.mp4",
       "destination": "/outputs/assets/asianwrestling-intro-16x9-v1.mp4"
     },
