@@ -1358,9 +1358,13 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
   const ST_LAY = { mat: { vy: 470, vh: 970, bg: '#0B0B0C' }, full: { vy: 0, vh: 1920, bg: '#000' }, rank: { vy: 430, vh: 608, bg: '#111' }, post: { vy: 540, vh: 800, bg: '#F3EAD6' },
     card: { vy: 320, vh: 1286, vx: 60, vw: 960, r: 128, bg: '#000' } };   // card = 💬 수다 리액션(yt-talk): 검은 바탕 + 둥근 영상 카드 (실행기 LAY.card)
   const lookLay = id => ({ 'yt-asia': 'full', 'yt-beast': 'full', 'yt-player': 'full', 'yt-queen': 'full', 'yt-girl': 'full', 'yt-replay': 'full', 'yt-wordpop': 'full', 'yt-top5': 'rank', 'yt-post': 'post', 'yt-talk': 'card', 'yt-replay-c': 'full', 'yt-breakdown-c': 'full', 'yt-wordpop-c': 'full', 'yt-top5-c': 'rank', 'yt-post-c': 'post' })[id] || 'mat';
+  // 카드에서 골랐지만 아직 저장(/look) 안 한 스타일. 없으면 ''
+  function ytPendLook(ep, idea) { idea = idea || (typeof runnerIdea === 'function' ? runnerIdea() : null); return ep && idea && ytPipe.look && ytPipe.lookIdea === idea.id && ytPipe.look !== ep.look ? ytPipe.look : ''; }
+  // 미리보기·버튼은 고른 스타일 기준으로 보여요 (refStyle 은 예전 스타일 것이라 빼요)
+  function ytEpPick(ep, idea) { const l = ytPendLook(ep, idea); return l ? { ...ep, look: l, refStyle: null } : ep; }
   function ytStPrevMount() {
     const box = document.getElementById('plStPrev'); if (!box) return;
-    const epId = box.dataset.ep, ep = (runnerData && runnerData.episodes || []).find(e => e.ep === epId); if (!ep) return;
+    const epId = box.dataset.ep, ep = ytEpPick((runnerData && runnerData.episodes || []).find(e => e.ep === epId)); if (!ep) return;
     const step = id => (ep.steps || []).find(x => x.id === id) || {}, has = (id, r) => (step(id).outputs || []).find(o => o.path === r && o.exists);
     const cut = has('aicut', '편집/AI1차컷.mp4'); if (!cut) { box.innerHTML = ''; return; }
     // 레퍼런스 룩(ref-…)은 실행기가 정한 바탕 틀(refStyle.base)로 그려요. 전엔 늘 BREAKDOWN(mat)으로 보여서 고른 스타일과 달랐어요.
@@ -2947,18 +2951,20 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
       },
     });
     const ST = ['aistyle'], styDone = ok('aistyle');
+    // 스타일 카드만 고르고 "이 스타일로 바꾸기"를 안 눌러도, 입히기를 누르면 고른 스타일부터 저장하고 입혀요 (전엔 예전 스타일로 다시 입혀졌어요)
+    const pend = ytPendLook(ep, it.idea), epS = ytEpPick(ep, it.idea), pendWait = !!pend && isRef(pend) && refWait(pend), pendName = pend ? ((refInfo(epS) || {}).name || aiLookName(pend)) : '';
     // 💬 수다 리액션은 쌓이는 자막이 곧 스타일이라, 스타일을 입히면 자막까지 이어서 넣어요 (자막을 껐거나 직접 고친 자막이 있으면 스타일만)
-    const autoSub = !!ep && (refInfo(ep) || {}).base === 'yt-talk' && !ytSubDraft(ep).nobottom && !(db.ytSubSkip || {})[ep.ep] && !ytSubPending(ep.ep);
+    const autoSub = !!ep && (refInfo(epS) || {}).base === 'yt-talk' && !ytSubDraft(ep).nobottom && !(db.ytSubSkip || {})[ep.ep] && !ytSubPending(ep.ep);
     const TI = ytTitleDraft(ep), FR0 = (ep && ep.aiFrame) || {}, tiOk = runnerApi >= 40;
     const c3 = card(3, {
-      body: () => lookOk && cutDone ? `${xrPanel(ep,out('aicut','편집/AI1차컷.mp4'))}<div class="pl-ya-form"><b>위 고정 제목 직접 쓰기</b> <span class="small">${tiOk ? '(영상 내내 위에 떠 있는 두 줄 · 비우면 AI가 써요 · [[단어]] 는 강조색)' : '(맥 실행기를 업데이트하면 쓸 수 있어요)'}</span>
+      body: () => (lookOk || pend) && cutDone ? `${pend ? `<p class="pl-error" role="status" data-pl-pend><b>고른 스타일: ${esc(pendName)}</b> · ${pendWait ? '아직 분석 전이에요. 스타일 선택 단계에서 <b>분석하기</b>를 먼저 눌러 주세요.' : `아직 영상에는 안 입혔어요. 아래 <b>${styDone ? '이 스타일로 다시 입히기' : '이 스타일로 입히기'}</b>를 누르면 이 스타일로 바뀌어요.${ok('aisubs') || ok('aibrand') ? ' 자막·인트로·아웃트로는 다시 만들어야 해요.' : ''}`}</p>` : ''}${xrPanel(ep,out('aicut','편집/AI1차컷.mp4'))}<div class="pl-ya-form"><b>위 고정 제목 직접 쓰기</b> <span class="small">${tiOk ? '(영상 내내 위에 떠 있는 두 줄 · 비우면 AI가 써요 · [[단어]] 는 강조색)' : '(맥 실행기를 업데이트하면 쓸 수 있어요)'}</span>
         <label>첫째 줄 <span class="small">(노랑)</span><input class="pl-input" id="plTiL1" data-pl-ti="l1" maxlength="30" ${tiOk ? '' : 'disabled'} placeholder="${esc(FR0.l1 || '예: 키르기스 거한 슈플렉스')}" value="${esc(TI.l1)}"></label>
         <label>둘째 줄 <span class="small">(빨강)</span><input class="pl-input" id="plTiL2" data-pl-ti="l2" maxlength="30" ${tiOk ? '' : 'disabled'} placeholder="${esc(FR0.l2 || '예: 누구 붙어도 이기나 ㄷㄷ')}" value="${esc(TI.l2)}"></label>
-        ${tiOk && styDone ? '<p style="margin:2px 0 0"><button type="button" class="btn" data-pl-retitle ' + (runIn(ST) || busyElse(ST) ? 'disabled' : '') + '>제목만 바꿔 다시 그리기</button> <span class="small">조사·라벨은 그대로, Claude 없이 바로 (자막·인트로는 다시 만들어야 해요)</span></p>' : ''}</div>${isTop5(ep) ? ytTopForm(ep, styDone, runIn(ST) || busyElse(ST)) : ''}${ep ? `<div data-keep-id="stpv-${esc(ep.ep)}" id="plStPrev" data-ep="${esc(ep.ep)}"></div>` : ''}` : '',
-      desc: !lookOk ? '스타일을 고르면 열려요.' : (sport ? 'AI가 경기·선수·기록을 조사하고(A·B 등급 사실만), 위 2줄 제목(인트로 후크)·점수 팝업·기술 동그라미를 정해서 고른 스타일로 입혀요.' + (autoSub ? ' 이 스타일은 자막까지 자동으로 넣어요.' : '') : 'AI가 화자·발언·배경을 조사하고(A·B 등급 사실만), 위 2줄 제목(인트로 후크)·화자 라벨을 정해서 고른 스타일로 입혀요.'),
-      btn: () => runIn(ST) ? '실행 멈춤' : (styDone ? '다시 입히기' : '스타일 입히기') + (autoSub ? ' + 자막 넣기' : ''),
-      attrs: stopOr(ST, `data-ya-steps="${autoSub ? 'aistyle,aisubs' : 'aistyle'}"`), cls: runIn(ST) ? 'danger' : '',
-      disabled: () => off || !lookOk || !cutDone || busyElse(ST),
+        ${tiOk && styDone && !pend ? '<p style="margin:2px 0 0"><button type="button" class="btn" data-pl-retitle ' + (runIn(ST) || busyElse(ST) ? 'disabled' : '') + '>제목만 바꿔 다시 그리기</button> <span class="small">조사·라벨은 그대로, Claude 없이 바로 (자막·인트로는 다시 만들어야 해요)</span></p>' : ''}</div>${isTop5(epS) ? ytTopForm(ep, styDone, runIn(ST) || busyElse(ST)) : ''}${ep ? `<div data-keep-id="stpv-${esc(ep.ep)}" id="plStPrev" data-ep="${esc(ep.ep)}"></div>` : ''}` : '',
+      desc: !lookOk && !pend ? '스타일을 고르면 열려요.' : (sport ? 'AI가 경기·선수·기록을 조사하고(A·B 등급 사실만), 위 2줄 제목(인트로 후크)·점수 팝업·기술 동그라미를 정해서 고른 스타일로 입혀요.' + (autoSub ? ' 이 스타일은 자막까지 자동으로 넣어요.' : '') : 'AI가 화자·발언·배경을 조사하고(A·B 등급 사실만), 위 2줄 제목(인트로 후크)·화자 라벨을 정해서 고른 스타일로 입혀요.'),
+      btn: () => runIn(ST) ? '실행 멈춤' : (pend ? (styDone ? '이 스타일로 다시 입히기' : '이 스타일로 입히기') : styDone ? '다시 입히기' : '스타일 입히기') + (autoSub ? ' + 자막 넣기' : ''),
+      attrs: stopOr(ST, `data-ya-steps="${autoSub ? 'aistyle,aisubs' : 'aistyle'}"${pend ? ` data-ya-setlook="${esc(pend)}"` : ''}`), cls: runIn(ST) ? 'danger' : '',
+      disabled: () => off || (!lookOk && !pend) || pendWait || !cutDone || busyElse(ST),
       isDone: () => styDone, statusLine: runLine(ST),
       result: () => ep ? errOf(ST) + (runnerApi >= 19 && (runIn(ST) || styDone) ? ytStepLive(ep, ST[0], runIn(ST)) : '') + (styDone ? ba('aicut', '편집/AI1차컷.mp4', 'aistyle', '편집/AI스타일본.mp4', '1차 컷', '스타일 입힌 뒤 (자막 전)') + getf('aistyle', [['편집/AI스타일본.mp4', '스타일본 영상']]) + (out('aistyle', '조사/research.md') ? `<p class="small">${ytFileLink(ep.ep, { path: '조사/research.md' })} · 제목·라벨에 쓴 사실의 근거</p>` : '') : '') + logs(ST) : '',
     });

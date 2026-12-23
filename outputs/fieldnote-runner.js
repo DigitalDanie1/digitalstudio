@@ -374,10 +374,13 @@ document.addEventListener('click', async e => {
   const run = e.target.closest('button[data-ya-run], button[data-ya-steps]'), act = e.target.closest('button[data-ya-act]');
   if ((!run && !act) || runnerBusy) return;
   if (run && run.dataset.yaConfirm && !confirm(run.dataset.yaConfirm)) return;
-  const cur = runnerEp();
+  let cur = runnerEp();
   runnerBusy = true;
   try {
-    if (run && run.dataset.yaSteps) { const ids = run.dataset.yaSteps.split(',').filter(Boolean); await runnerFetch('/run', { ep: cur.ep, steps: ids, ...(typeof window.ytAiExtra === 'function' ? window.ytAiExtra(cur, ids) : {}) }); runnerOpenLog = ids[0]; toast('실행을 시작했어요.'); }
+    if (run && run.dataset.yaSteps) { const ids = run.dataset.yaSteps.split(',').filter(Boolean);
+      // 고르기만 하고 저장 안 한 스타일이 있으면 먼저 저장해요. 저장이 안 되면 예전 스타일로 입히지 않고 멈춰요
+      if (run.dataset.yaSetlook && ids.includes('aistyle')) { const look = run.dataset.yaSetlook; await runnerFetch('/look', { ep: cur.ep, look }); cur = { ...cur, look, refStyle: null }; if (typeof ytPipe === 'object' && ytPipe.look === look) { ytPipe.look = ''; ytPipe.lookIdea = ''; } }
+      await runnerFetch('/run', { ep: cur.ep, steps: ids, ...(typeof window.ytAiExtra === 'function' ? window.ytAiExtra(cur, ids) : {}) }); runnerOpenLog = ids[0]; toast('실행을 시작했어요.'); }
     else if (run) { await runnerFetch('/run', { ep: cur.ep, step: run.dataset.yaRun }); runnerOpenLog = run.dataset.yaRun; toast('실행을 시작했어요.'); }
     else {
       const a = act.dataset.yaAct;
