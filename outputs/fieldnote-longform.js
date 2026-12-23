@@ -163,7 +163,7 @@
       const topic = (document.getElementById('ylfTopic')?.value || '').trim() || TOPIC_EX, angle = (document.getElementById('ylfAngle')?.value || '').trim();
       const minutes = +(document.getElementById('ylfMin')?.value || 5), voice = document.getElementById('ylfVoice')?.value || 'Eddy';
       msg = ''; const btn = b('[data-ylf-start]'); btn.disabled = true; btn.textContent = '시작하는 중…';
-      try { J = await api('/lf/start', { topic, angle, minutes, voice }); mem().jobId = J.id; mem().draftTopic = ''; mem().draftAngle = ''; persist(); jobs = null; J = await api(`/lf/${encodeURIComponent(J.id)}/run`, { step: 'script' }); poll(); } catch (err) { msg = err.message; }
+      try { J = await api('/lf/start', { topic, angle, minutes, voice, ch: ch() }); mem().jobId = J.id; mem().draftTopic = ''; mem().draftAngle = ''; persist(); jobs = null; J = await api(`/lf/${encodeURIComponent(J.id)}/run`, { step: 'script' }); poll(); } catch (err) { msg = err.message; }
       rerender(); return;
     }
     if (b('[data-ylf-new]')) { mem().jobId = ''; persist(); J = null; jobs = null; rerender(); return; }

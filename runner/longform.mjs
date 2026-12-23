@@ -12,7 +12,7 @@ import crypto from 'node:crypto';
 import { spawn } from 'node:child_process';
 import { FFMPEG, YTDLP, HOME, StopError, StepError, run, ff, probe, lastLines, exists, sanitize, FONT_DIR, FONT_NAME } from './util.mjs';
 import { SRC_FORMAT } from './steps.mjs';
-import { AI_STYLES, askClaude, skills, CHROME } from './ai.mjs';
+import { AI_STYLES, askClaude, skills, CHROME, brandClip, ASIA_INTRO_16, ASIA_INTRO_16_SHA, ASIA_OUTRO_16, ASIA_OUTRO_16_SHA } from './ai.mjs';
 import { engineOf } from './engines.mjs';
 import { tts, cloneBatch, readSamples, pickSample, cloneSupported, sayVoice, SAY_VOICES, EDGE_VOICES, ENGINES_TTS, CLONE_MODELS, SEED } from './voice.mjs';
 
@@ -122,6 +122,30 @@ html,body{margin:0;width:1280px;height:720px;overflow:hidden;background:#07080a}
 <div class="T"><div class="l l1">${hesc(t.l1)}</div><div class="l l2">${hesc(t.l2)}</div></div></body></html>`;
 }
 
+// 업로드 글 챕터. off = 본편 앞에 붙인 인트로 길이(초). '0:00 시작'은 그대로 두고 나머지만 밀어요 (8초 기준은 본편 시각이라 고르는 챕터는 같아요)
+export function chapterList(scenes, tl, off = 0) {
+  const ch = [['0:00', '시작']];
+  scenes.forEach((s, i) => { if (s.show === 'card' && s.card.kind === 'chapter' && tl[i].a > 8) ch.push([mmss(tl[i].a + off), clean(`${s.card.title} ${s.card.sub}`)]); });
+  const sum = scenes.findIndex(s => s.part === 'summary'); if (sum > 0 && tl[sum].a > 8) ch.push([mmss(tl[sum].a + off), '정리']);
+  return ch;
+}
+
+// 완성본 앞뒤에 16:9 인트로·아웃트로를 붙여 같은 파일에 다시 써요 (1920x1080 30fps). 본편에 소리가 없으면 본편 길이만큼 무음을 넣어요
+export async function wrapClips(file, intro, outro, ctx) {
+  const list = [intro, file, outro], info = [];
+  for (const f of list) info.push(await probe(f, ctx));
+  const silent = info.map((x, i) => x.hasAudio ? '' : i).filter(i => i !== '');
+  const inputs = [...list.flatMap(f => ['-i', f]), ...silent.flatMap(i => ['-f', 'lavfi', '-t', info[i].duration.toFixed(3), '-i', 'anullsrc=r=48000:cl=stereo'])];
+  const chains = list.map((f, i) => `[${i}:v]scale=1920:1080,setsar=1,fps=30,format=yuv420p[v${i}];[${silent.includes(i) ? list.length + silent.indexOf(i) : i}:a]aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo[a${i}]`);
+  const temp = file + '.wrap.mp4';
+  try {
+    await ff(['-y', ...inputs, '-filter_complex', `${chains.join(';')};${list.map((f, i) => `[v${i}][a${i}]`).join('')}concat=n=${list.length}:v=1:a=1[v][a]`,
+      '-map', '[v]', '-map', '[a]', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20', '-c:a', 'aac', '-b:a', '192k', '-ar', '48000', '-ac', '2', '-movflags', '+faststart', temp], ctx);
+    fs.renameSync(temp, file);
+  } finally { fs.rmSync(temp, { force: true }); }
+  return { intro: info[0].duration, outro: info[2].duration };
+}
+
 export function createLongform({ root, homeRoot }) {
   fs.mkdirSync(root, { recursive: true });
   const jobs = new Map();
@@ -176,12 +200,21 @@ export function createLongform({ root, homeRoot }) {
     const t = (v, n) => str(v, n).replace(/\s+/g, ' ').trim();
     return { ch: t(c.ch, 40), chName: t(c.chName, 60), persona: t(c.persona, 900), brand: c.brand === 'matstory' ? 'matstory' : '', seriesId: t(c.seriesId, 16), series: t(c.series, 60), logline: t(c.logline, 300), format: t(c.format, 400), n: Math.max(0, Math.round(+c.n || 0)), total: Math.max(0, Math.round(+c.total || 0)), nextTitle: t(c.nextTitle, 80) };
   }
+  const chOf = J => J.s.ch || J.s.ctx?.ch || '';   // 작업의 채널 (예전 작업은 ch 가 없어요)
+  // yt-asia 롱폼만 김대리 인트로·아웃트로. 영상을 못 구하면 본편 그대로 둬요
+  async function wrapAsia(J, out, ctx) {
+    const intro = await brandClip(homeRoot, ctx, ASIA_INTRO_16, ASIA_INTRO_16_SHA, '아시아 롱폼 인트로를', '본편 그대로 둬요.');
+    const outro = intro && await brandClip(homeRoot, ctx, ASIA_OUTRO_16, ASIA_OUTRO_16_SHA, '아시아 롱폼 아웃트로를', '본편 그대로 둬요.');
+    if (!outro) return { intro: 0, outro: 0 };
+    ctx.log('김대리 인트로·아웃트로를 붙이는 중…');
+    return wrapClips(out, intro, outro, ctx);
+  }
   function start(b) {
     const topic = str(b.topic, 120).trim(); if (!topic) throw new StepError('주제를 적어 주세요.');
     const id = new Date().toISOString().slice(0, 16).replace(/[-:T]/g, '') + '_' + (sanitize(topic, 24) || 'longform');
     const J = { id, dir: path.join(root, id), s: {}, ctrl: {} };
     for (const d of ['조사', '목소리', '카드', '소스', '조각', '결과']) fs.mkdirSync(p(J, d), { recursive: true });
-    J.s = { created: Date.now(), topic, angle: str(b.angle, 400), minutes: [3, 4, 5, 6, 7, 8].includes(+b.minutes) ? +b.minutes : 5, voice: LF_VOICES.includes(b.voice) ? b.voice : 'Eddy', rate: 205,
+    J.s = { created: Date.now(), ch: String(b.ch || '').replace(/[^\w-]/g, '').slice(0, 40), topic, angle: str(b.angle, 400), minutes: [3, 4, 5, 6, 7, 8].includes(+b.minutes) ? +b.minutes : 5, voice: LF_VOICES.includes(b.voice) ? b.voice : 'Eddy', rate: 205,
       style: LF_STYLES.includes(b.style) ? b.style : 'maestro', noVoice: b.noVoice !== false,
       title: '', titles: [], thumb: { l1: '', l2: '' }, desc: '', tags: [], sources: [], scenes: [], done: {}, run: null, ctx: normCtx(b.ctx) };
     jobs.set(id, J); save(J); return detail(J);
@@ -627,13 +660,14 @@ JSON 하나만 답해라:
       const af = bgm ? `;[${bi}:a]volume=0.07,atrim=0:${total.toFixed(2)},afade=t=out:st=${Math.max(0, total - 3).toFixed(2)}:d=3[bg];[0:a][bg]amix=inputs=2:duration=first:normalize=0[a]` : ';[0:a]anull[a]';
       await ff(['-y', ...ins, '-filter_complex', vf + af, '-map', '[v]', '-map', '[a]', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20', '-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart', '-t', total.toFixed(2), out], ctx);
     }
+    const added = !opts.preview && chOf(J) === 'yt-asia' ? await wrapAsia(J, out, ctx) : { intro: 0, outro: 0 };
     exportToDownloads(J, outRel, opts.preview ? '' : meta.dl);
     if (!opts.preview && outRel !== '결과/롱폼.mp4' && !opts.keepMain) {
       fs.copyFileSync(out, p(J, '결과/롱폼.mp4'));
       exportToDownloads(J, '결과/롱폼.mp4');
     }
     ctx.pct(Math.round(pctBase + pctSpan));
-    return { total, outRel };
+    return { total: added.intro + total + added.outro, intro: added.intro, outRel };
   }
 
   async function stepRender(J, ctx, opts = {}) {
@@ -642,24 +676,24 @@ JSON 하나만 답해라:
     const req = (opts.style === 'all' || LF_STYLES.includes(opts.style)) ? opts.style : (LF_STYLES.includes(J.s.style) ? J.s.style : 'classic');
     if (req === 'all' && !opts.preview) {
       const list = ['youmat', 'maestro', 'baron'];
-      let total = 0;
+      let total = 0, intro = 0;
       for (const [k, st] of list.entries()) {
         const r = await renderOneStyle(J, ctx, st, { ...opts, keepMain: st !== 'maestro' }, k * 33, 33);
         total = r.total;
+        if (st === 'maestro') intro = r.intro;   // 챕터는 대표본(롱폼.mp4 = maestro) 기준
       }
-      writeUpload(J, timeline(J));
+      writeUpload(J, timeline(J), intro);
       ctx.log(`3종 스타일 완성 (${mmss(total)}) · ~/Downloads/${J.id}/ 에 모두 저장했어요`);
       return;
     }
     const st = LF_STYLES.includes(req) ? req : 'maestro';
     const r = await renderOneStyle(J, ctx, st, opts, 0, 100);
-    if (!opts.preview) { J.s.style = st; writeUpload(J, timeline(J)); }
+    if (!opts.preview) { J.s.style = st; writeUpload(J, timeline(J), r.intro); }
     ctx.log(`완성 (${mmss(r.total)}) · ~/Downloads/${J.id}/ 에 저장했어요`);
   }
   // 업로드 글: 제목 · 설명 두 줄 · 챕터(번호 카드 시각) · 출처
-  function writeUpload(J, tl) {
-    const ch = [['0:00', '시작']]; J.s.scenes.forEach((s, i) => { if (s.show === 'card' && s.card.kind === 'chapter' && tl[i].a > 8) ch.push([mmss(tl[i].a), clean(`${s.card.title} ${s.card.sub}`)]); });
-    const sum = J.s.scenes.findIndex(s => s.part === 'summary'); if (sum > 0 && tl[sum].a > 8) ch.push([mmss(tl[sum].a), '정리']);
+  function writeUpload(J, tl, off = 0) {
+    const ch = chapterList(J.s.scenes, tl, off);
     const clips = [...new Set(J.s.scenes.filter(s => s.show === 'clip' && s.clipFile && /^https?:/.test(s.clip.url)).map(s => s.clip.url))];
     const txt = [`제목: ${J.s.title}`, '', J.s.desc, '', ...(ch.length >= 3 ? ch.map(([t, n]) => `${t} ${n}`) : []), '',
       ...(J.s.sources.length ? ['참고 자료', ...J.s.sources.map(s => `- ${s.fact}${s.url ? ' ' + s.url : ''}`)] : []), '',

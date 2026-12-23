@@ -3331,13 +3331,17 @@ ${events.join('\n')}
 
 const MANDU_INTRO = 'mandu-ear-intro-v1.mp4';
 const MANDU_INTRO_SHA = '383c4bdac1fce266b01f77f645f3fca03404ed7da0600d89c3ab636a772d28a2';
-// Youtube-Asia wrestling(yt-asia) 김대리 인트로 컷 2초 + 아웃트로 4.8초 (둘 다 1080x1920, 소리 있음). 16:9 판(-16x9-v1)은 롱폼용으로 넣어만 두고 아직 안 써요
+// Youtube-Asia wrestling(yt-asia) 김대리 인트로 컷 2초 + 아웃트로 4.8초 (둘 다 1080x1920, 소리 있음). 16:9 판(-16x9-v1)은 롱폼(longform.mjs)이 앞뒤에 붙여요
 const ASIA_INTRO = 'asianwrestling-intro-v1.mp4';
 const ASIA_INTRO_SHA = '7fb39cedfcc8fc642c3515960bf321dfec546655f7c89e0032e4c619da33eacb';
 const ASIA_OUTRO = 'asianwrestling-outro-v1.mp4';
 const ASIA_OUTRO_SHA = '67aaceba5be042e547888657c6fbe135a264451702206d0836b64db7b29a7313';
+export const ASIA_INTRO_16 = 'asianwrestling-intro-16x9-v1.mp4';
+export const ASIA_INTRO_16_SHA = '19f4900ee5bd6a1f2cc1ecd34823bc3a38da83570f37c757da910e6c17f29162';
+export const ASIA_OUTRO_16 = 'asianwrestling-outro-16x9-v1.mp4';
+export const ASIA_OUTRO_16_SHA = '8a6ad9d20ae765e5fc8147062b7b4fe255aed0b65e17b4cad2883e1ee86d1ac1';
 // 브랜드 영상 찾기: <root>/브랜드 → 저장소 outputs/assets·실행기 옆에 받아 둔 것 → GitHub 에서 받아 확인(sha256) 후 실행기 옆에 저장. 못 구하면 null
-async function brandClip(root, ctx, name, sha, label, fallback = '기존 인트로로 이어가요.', timeout = 20000) {
+export async function brandClip(root, ctx, name, sha, label, fallback = '기존 인트로로 이어가요.', timeout = 20000) {
   const local = brandFile(root, `브랜드/${name}`) || brandFile(HERE, `../outputs/assets/${name}`, name);
   if (local) return local;
   try {
