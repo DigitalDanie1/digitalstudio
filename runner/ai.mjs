@@ -2482,7 +2482,7 @@ export async function applyHolds(src, holds, d, out, ctx, focusBase=null, moveOp
         try { ctx.log?.(`예상 동작 그리는 중 ${mv.t}초 (${mv.look === 'point' ? '선수만 컬러 · 화살표' : '빨강·파랑'})…`); await drawMove(mv, { ...moveOpt, full: src, out: mf }, ctx); h = 0; }
         catch (e) { if (e instanceof StopError) throw e; mv = null; ctx.log?.(`예상 동작을 못 그려서 ${holds[i].t}초는 그냥 멈춘 화면으로 둬요 (${e.message})`); }
       }
-      const f = path.join(dir, `p${i}.mp4`);
+      const f = path.join(dir, `p${i}.mp4`);   // exact(효과 입히기): 자르는 시각이 프레임 경계라, 길이 반올림으로 한 프레임이 더 들어오지 않게 0.01초 짧게
       let filters=h ? ['-vf', `tpad=stop_mode=clone:stop_duration=${h}`, '-af', `apad=pad_dur=${h}`] : [];
       if (h && focusBase) {
         try {
@@ -2494,7 +2494,7 @@ export async function applyHolds(src, holds, d, out, ctx, focusBase=null, moveOp
         }
       }
       await ff(['-ss', String(cuts[i]), '-t', String(len), '-i', src, ...filters,
-        '-c:v', 'libx264', '-crf', '19', '-preset', 'veryfast', '-pix_fmt', 'yuv420p', '-r', '30', '-c:a', 'aac', '-b:a', '160k', '-ar', '48000', '-ac', '2', '-t', String(Math.round((len + h) * 1000) / 1000), f], { ...ctx, onTime: null, liveJpg: null });
+        '-c:v', 'libx264', '-crf', '19', '-preset', 'veryfast', '-pix_fmt', 'yuv420p', '-r', '30', '-c:a', 'aac', '-b:a', '160k', '-ar', '48000', '-ac', '2', '-t', String(Math.round((len + h - (moveOpt?.exact ? 0.01 : 0)) * 1000) / 1000), f], { ...ctx, onTime: null, liveJpg: null });
       parts.push(f); if (mv) parts.push(mf); }
     const list = path.join(dir, 'list.txt'); fs.writeFileSync(list, parts.map(f => `file '${f.replace(/'/g, "'\\''")}'`).join('\n'));
     await ff(['-f', 'concat', '-safe', '0', '-i', list, '-c', 'copy', '-movflags', '+faststart', out], { ...ctx, onTime: null, liveJpg: null });

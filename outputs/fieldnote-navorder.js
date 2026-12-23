@@ -15,7 +15,7 @@ body.nav-sorting-body,body.nav-sorting-body *{cursor:grabbing!important}
 @media (hover:none){#sidebar .nav-label .nav-order-reset.on{visibility:visible}}`;
   document.head.appendChild(css);
 
-  const keyOf=b=>b.dataset.view||(b.dataset.stkSide?'stickman':b.dataset.ytfSide?'ytformula':b.textContent.trim());
+  const keyOf=b=>b.dataset.view||(b.dataset.fxvSide?'effects':b.dataset.stkSide?'stickman':b.dataset.ytfSide?'ytformula':b.textContent.trim());
   const nav=()=>document.querySelector('#sidebar nav');
   const items=()=>[...document.querySelectorAll('#sidebar nav .pf-nav')];
   const load=()=>{try{const a=JSON.parse(localStorage.getItem(KEY)||'null');return Array.isArray(a)?a:null}catch(e){return null}};

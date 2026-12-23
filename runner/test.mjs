@@ -1294,6 +1294,22 @@ try {
     const dsc = await J('/subclean/detect', { ep });
     assert.equal(dsc.r.status, 200, JSON.stringify(dsc.d)); assert.equal(dsc.d.found, true); assert.equal(dsc.d.boxes[0].kind, 'bar');
   });
+  await check('효과 입히기(/fxv): 허용 폴더 밖·영상 아님은 거절, 열면 작업용 영상 준비, 목록은 프레임 순서로 저장, 원본 그대로', async () => {
+    const up = path.join(tmp, 'home', '업로드'); fs.mkdirSync(up, { recursive: true });
+    const src = path.join(up, '202612230000_효과 시험.mp4');
+    await run(FFMPEG, ['-y', '-loglevel', 'error', '-f', 'lavfi', '-i', 'testsrc=s=640x360:r=25:d=2', '-c:v', 'libx264', '-preset', 'ultrafast', '-pix_fmt', 'yuv420p', src]); const size = fs.statSync(src).size;
+    assert.equal((await J('/fxv/open', { path: '/etc/hosts' })).r.status, 400);
+    const out = path.join(tmp, '밖.mp4'); fs.copyFileSync(src, out); assert.equal((await J('/fxv/open', { path: out })).r.status, 403);
+    assert.equal((await J('/fxv/없는것')).r.status, 404);
+    assert.ok((await J('/fxv/list')).d.videos.some(v => v.path === src && v.name === '효과 시험'));
+    const o = await J('/fxv/open', { path: src, name: '효과 시험' }); assert.equal(o.r.status, 200, JSON.stringify(o.d));
+    let x; for (let i = 0; i < 120; i++) { x = (await J('/fxv/' + o.d.id)).d; if (x.run?.status !== 'running') break; await new Promise(r => setTimeout(r, 250)); }
+    assert.equal(x.run.status, 'done', JSON.stringify(x.run)); assert.ok(x.frames > 20 && x.w > 0 && x.h > 0);
+    const who = [{ x: 100, y: 100, dx: 50, dy: 0 }], sv = await J(`/fxv/${o.d.id}/save`, { list: [{ f: 30, who }, { f: 5, who }] });
+    assert.equal(sv.r.status, 200, JSON.stringify(sv.d)); assert.deepEqual((await J('/fxv/' + o.d.id)).d.list.map(m => m.f), [5, 30]);
+    assert.equal((await J('/fxv/open', { path: src })).d.id, o.d.id, '같은 영상은 하던 작업을 이어서');
+    assert.equal(fs.statSync(src).size, size);
+  });
   await check('유튜브 초기화(/reset): 돌고 있으면 409로 아무것도 안 옮기고, 아니면 에피소드·하이라이트를 휴지통 한 폴더로 (+ 재시작해도 비어 있음)', async () => {
     await waitIdle();
     const trash = path.join(tmp, 'trash'), dataDir = path.join(tmp, 'data'), before = (await J('/status')).d.episodes.map(x => x.ep).sort();

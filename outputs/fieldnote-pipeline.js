@@ -1596,7 +1596,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
       const n = r.moves.filter(x => !S.list.some(y => Math.abs(y.t - x.t) < 0.5)); S.list = [...S.list, ...n].sort((a, c) => a.t - c.t).slice(0, 8); S.prev = ''; if (n.length) S.sel = Math.max(0, S.list.indexOf(n[0]));
       return n.length ? `${n.length}곳을 찾았어요. 마음에 안 드는 순간은 빼세요.` : r.moves.length ? '찾은 순간이 이미 다 들어 있어요.' : '두 선수가 따로 또렷하게 보이는 순간을 못 찾았어요. 영상을 멈추고 직접 넣어 보세요.'; })); return; }
     if (act === 'add') { v.pause(); const t = Math.round(v.currentTime * 100) / 100; if (S.list.length >= 8) { S.msg = '한 영상에 8번까지 넣을 수 있어요.'; mvRe(box); return; } if (S.list.some(x => Math.abs(x.t - t) < 0.5)) { S.msg = '이 근처에 이미 있어요.'; mvRe(box); return; }
-      const x = { t, hold: 2.8, look: m ? m.look : 'ghost', note: '', who: [] }; S.prev = '';
+      const x = { t, hold: 3.4, look: m ? m.look : 'ghost', note: '', who: [] }; S.prev = '';
       mvJob(box, S, '실제 움직임을 재는 중…', () => runnerFetch('/moves/look', { ep: id, t }).then(r => { if (!r.who.length) throw new Error('이 순간에는 선수를 못 찾았어요. 조금 앞뒤로 옮겨 보세요.');
         x.t = r.t; x.pic = r.pic; x.picAt = Date.now(); x.who = [0, 1].map(i => r.who[i] || { on: false, x: 540, y: S.d.vy + Math.round(S.d.vh / 2), dx: 0, dy: 0, rot: 0, part: 'all', r: 150 }); S.list = [...S.list, x].sort((a, c) => a.t - c.t); S.sel = S.list.indexOf(x);
         return r.who.length < 2 ? '한 명만 따로 잡혔어요. 두 선수가 엉켜 있으면 조금 앞 순간이 잘 돼요.' : ''; })); return; }

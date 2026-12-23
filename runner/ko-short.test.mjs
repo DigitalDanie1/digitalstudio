@@ -1,4 +1,5 @@
 import { movesClean, withMoves, pickMoments, colorOf, spread, inFrame } from './moves.mjs';
+import { cutOf, fxvClean } from './effects.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';import os from 'node:os';import path from 'node:path';
 import {movesFor,CHECKS,scoreFix,buildAss,checkEdit,checkRows,hardRows,parseScan,styleOf,KIM_LOOKS,kimLookOf,koShort,shortBeat,shortBrief,enEpisode,kimTitles} from './ai.mjs';
@@ -48,4 +49,8 @@ assert.deepEqual(['h264 (High), yuv420p(tv, bt709, progressive), 1x1','h264, yuv
 assert.deepEqual(spread([{x:300,dx:200,dy:10},{x:700,dx:-200,dy:0}]).map(p=>p.dx),[60,-60]);assert.deepEqual(spread([{x:300,dx:200,dy:0},{x:700,dx:200,dy:0}]).map(p=>p.dx),[200,200]);
 assert.equal(movesFor({s:{channel:'yt-wrestling',look:'yt-talk',moves:[{t:5,who:[{x:1,y:1}]}]}},20).length,0);assert.equal(movesFor({s:{channel:'yt-wrestling',look:'yt-mat',moves:[{t:5,who:[{x:1,y:1}]}]}},20).length,1);
 assert.deepEqual([inFrame(-220,{cutR:true}),inFrame(220,{cutR:true}),inFrame(220,{cutL:true}),inFrame(-220,{})],[-80,220,80,-220]);
+// 효과 입히기 (api 164): 프레임 번호 → 자르는 시각, 목록 다듬기 (가로 화면 좌표 · 너무 가까운 멈춤 · 끝)
+for(const f of [0,1,2,69,170,331,1799,53999]){const t=cutOf(f);assert(t>f/30&&t<=(f+1)/30,String(f));assert.equal(Math.ceil(t*30-1e-5)-1,f);}
+{const who=[{x:1700,y:500,dx:10}],l=fxvClean([{f:90,who},{f:95,who},{f:9999,who},{f:-5,who},{f:null,who},{f:50}],{frames:300,w:1920,h:1080});
+ assert.deepEqual(l.map(m=>m.f),[0,90,288]);assert.equal(l[0].who[0].x,1700);assert(!('t' in l[0]));}
 console.log('Korean Shorts policy OK',Object.keys(ENGINE_NAMES));

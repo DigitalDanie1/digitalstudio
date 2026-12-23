@@ -12,12 +12,12 @@ export const MOVE_HOLD = 3.4, MOVE_MAX = 8, MOVE_STEP = 0.12, MOVE_SHOTS = 6;
 const r2 = n => Math.round(n * 100) / 100, r1 = n => Math.round(n * 10) / 10;
 const lim = (v, lo, hi, d) => { const n = v == null || v === '' ? NaN : +v; return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : d; };
 // 저장할 값 다듬기. 자리는 완성 화면(1080x1920) 좌표, rot 은 상체가 기우는 각도(도, + = 오른쪽으로)
-export function movesClean(list, d, t0 = 2.2) {
+export function movesClean(list, d, t0 = 2.2, { W = 1080, H = 1920 } = {}) {
   const out = [];
   for (const m of Array.isArray(list) ? list : []) {
     if (!m || typeof m !== 'object' || !Number.isFinite(+m.t)) continue;
     const who = [0, 1].map(i => { const p = (Array.isArray(m.who) ? m.who[i] : null) || {};
-      return { on: p.on !== false && Number.isFinite(+p.x) && Number.isFinite(+p.y) && p.x != null && p.y != null, x: Math.round(lim(p.x, 0, 1080, 540)), y: Math.round(lim(p.y, 0, 1920, 960)),
+      return { on: p.on !== false && Number.isFinite(+p.x) && Number.isFinite(+p.y) && p.x != null && p.y != null, x: Math.round(lim(p.x, 0, W, W / 2)), y: Math.round(lim(p.y, 0, H, H / 2)),
         dx: Math.round(lim(p.dx, -500, 500, 0)), dy: Math.round(lim(p.dy, -500, 500, 0)), rot: Math.round(lim(p.rot, -60, 60, 0)), part: MOVE_PARTS.includes(p.part) ? p.part : 'all', r: Math.round(lim(p.r, 50, 400, 150)) }; });
     if (!who.some(p => p.on)) continue;
     const t = r2(lim(m.t, t0, Math.max(t0, d - 0.35), t0));
@@ -307,7 +307,7 @@ export async function drawMove(m, { base, full, L, subs, keep, out }, ctx) {
   try {
     const col = colorOf((await probe(full || base, quiet(ctx))).raw);
     const shot = (src, f, vf) => ff(['-ss', at, '-i', src, '-vf', vf, '-frames:v', '1', f], quiet(ctx));
-    const words = (c, f) => ff(['-f', 'lavfi', '-i', `color=c=${c}:s=1080x1920:r=30:d=0.1,format=rgb24`, '-vf', `setpts=PTS+${m.t}/TB,${subs ? subs + ',' : ''}${crop(v)}`, '-frames:v', '1', f], quiet(ctx));
+    const words = (c, f) => ff(['-f', 'lavfi', '-i', `color=c=${c}:s=${L.W || 1080}x${L.H || 1920}:r=30:d=0.1,format=rgb24`, '-vf', `setpts=PTS+${m.t}/TB,${subs ? subs + ',' : ''}${crop(v)}`, '-frames:v', '1', f], quiet(ctx));
     await Promise.all([shot(base, P('b.png'), crop(v)), shot(full || base, P('f.png'), crop(v)), shot(full || base, P('whole.png'), 'null'), words('black', P('k.png')), words('white', P('w.png'))]);
     const spec = { base: P('b.png'), full: P('f.png'), black: P('k.png'), white: P('w.png'), look: m.look, hold: m.hold, note: m.note, foot: v.h > 1300 ? 100 : 0, noteY: v.h > 1300 ? 0.2 : 0.13, ffmpeg: FFMPEG, keep: keep ? [keep[0] - v.x, keep[1] - v.y, keep[2] - v.x, keep[3] - v.y] : [],
       who: m.who.map(p => ({ ...p, x: p.x - v.x, y: p.y - v.y })),
