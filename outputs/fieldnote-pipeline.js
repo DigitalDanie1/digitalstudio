@@ -1177,6 +1177,14 @@
       if (JSON.stringify(RA.st) !== before) refPaint();
     }).catch(() => {});
   }
+  // 고른 레퍼런스의 바탕 틀·이름: 스타일을 입히기 전엔 ep.refStyle 이 없으니 실행기 분석(/ref/status)에서 읽어요
+  function refInfo(ep) {
+    if (!isRef(ep.look)) return null;
+    if (ep.refStyle) return ep.refStyle;
+    const id = ep.look.slice(4), s = RA.st[id] || {};
+    if (!RA.st[id]) refPoll(ep.channel, [id]);
+    return s.status === 'done' && s.base ? { base: s.base, name: s.name } : null;
+  }
   function refDetail(ch, id) {
     if (RA.det[id] === 0) return; RA.det[id] = 0;
     runnerFetch(`/ref/${id}?channel=${encodeURIComponent(ch)}`).then(d => { RA.det[id] = d.analysis; refPaint(); }).catch(e => { RA.det[id] = { err: e.message }; refPaint(); });
@@ -1356,7 +1364,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
     const step = id => (ep.steps || []).find(x => x.id === id) || {}, has = (id, r) => (step(id).outputs || []).find(o => o.path === r && o.exists);
     const cut = has('aicut', '편집/AI1차컷.mp4'); if (!cut) { box.innerHTML = ''; return; }
     // 레퍼런스 룩(ref-…)은 실행기가 정한 바탕 틀(refStyle.base)로 그려요. 전엔 늘 BREAKDOWN(mat)으로 보여서 고른 스타일과 달랐어요.
-    const REF = /^ref-/.test(ep.look || ''), BASE = (REF && ep.refStyle && ep.refStyle.base) || ep.look, NOFX = REF && /^(yt-talk|yt-post)$/.test(BASE);
+    const REF = /^ref-/.test(ep.look || ''), RI = refInfo(ep), BASE = (RI && RI.base) || ep.look, NOFX = REF && /^(yt-talk|yt-post)$/.test(BASE);
     const OLD = /-c$/.test(ep.look || ''), lay = lookLay(BASE), L = OLD ? { mat: { vy: 470, vh: 970, bg: '#000' }, full: ST_LAY.full, rank: ST_LAY.rank, post: { vy: 500, vh: 866, bg: '#fff' } }[lay] : ST_LAY[lay], T = ytTitleDraft(ep), FR = ep.aiFrame || {};
     const BL = ep.brandLook || {}, Y = '#' + ({ 'yt-asia': '2ED47A', 'yt-beast': 'FF2A1F', 'yt-player': '19D3A2', 'yt-queen': 'E8B53A', 'yt-girl': 'FF5FA2' }[ep.look] || BL.yellow || 'FFD600'), R = '#' + (BL.red || 'FF3B30');
     // MAT STORY 틀 색 (실행기 skin 과 같아요): 위 두 줄 색·강조색·정렬, 동그라미 색, 경기 화면 흑백
@@ -1370,7 +1378,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
     const hi = (t, base, acc) => esc(t || '').replace(/\[\[(.+?)\]\]/g, `<span style="color:${acc}">$1</span>`);
     const l1 = T.l1 || FR.l1 || '', l2 = T.l2 || FR.l2 || '', auto = !T.l1 && !T.l2;
     const credit = (String(ep.note || '').split('·').pop() || '').trim() || '원본 채널';
-    const key = cut.mtime + '|' + ep.slow + '|' + lay + '|' + (OLD ? 'c' : '');
+    const key = cut.mtime + '|' + ep.slow + '|' + lay + '|' + (OLD ? 'c' : '') + '|' + ep.look + '|' + (RI ? RI.name : '');
     if (box.dataset.k !== key) {   // 영상·틀이 바뀔 때만 다시 그려요 (제목은 아래에서 글자만 바꿔요)
       box.dataset.k = key;
       const k = Math.max(1, L.vh / 970), vw = 1080 * k, vh = 1920 * k;
@@ -1391,7 +1399,8 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
           </div></div>
         <div class="small" style="max-width:300px;display:grid;gap:6px">
           <b style="font-size:14px">스타일 입힌 모습 미리보기</b>
-          <span>스타일: <b>${esc(REF && ep.refStyle ? ep.refStyle.name : ep.look === 'yt-tech-focus' && ep.channel === 'yt-asia' ? '4-Step Breakdown' : aiLookName(ep.look))}</b>${lay === 'mat' ? '' : ' · 대략적인 모습'}</span>
+          <span>스타일: <b>${esc(RI ? RI.name : ep.look === 'yt-tech-focus' && ep.channel === 'yt-asia' ? '4-Step Breakdown' : aiLookName(ep.look))}</b>${lay === 'mat' ? '' : ' · 대략적인 모습'}</span>
+          <span><button type="button" class="btn" data-pl-golook>스타일 바꾸기</button></span>
           <span>위 두 줄은 <b>입력하는 대로 바로</b> 바뀌어요. <span data-sp="auto"></span></span>
           ${NOFX ? '<span>이 스타일은 동그라미·SLOW 없이 <b>쌓이는 자막·괄호 한마디</b>로 가요.</span>' : ''}<span style="${NOFX ? 'display:none' : ''}">동그라미${ep.slow === 'off' ? '' : '·SLOW'}는 <b>예시 자리</b>예요. 실제 기술 이름·점수 도장은 AI가 조사하고 장면을 보고 정해요.</span>
           <span>아래 빈칸은 다음 단계(자막)에서 채워요.</span></div></div>`;
@@ -3788,6 +3797,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
       return;
     }
     if (t.hasAttribute('data-pl-redo1')) { const { it, steps } = ctx(), k = steps.findIndex(x => x.id === 'e1'); if (k >= 0) { T.redo1[it.key] = true; go(c, k); } return; }
+    if (t.hasAttribute('data-pl-golook')) { const k = evalSteps('youtube').steps.findIndex(x => x.name === '스타일 선택'); if (k >= 0) { go('youtube', k); (document.querySelector('#plRoot [aria-current="step"]') || document.getElementById('plRoot'))?.scrollIntoView({ block: 'start' }); } return; }
     if (t.hasAttribute('data-pl-go')) { go(c, +t.dataset.plGo); return; }
     if (t.hasAttribute('data-pl-prev')) { go(c, Math.max(0, v - 1)); return; }
     if (t.hasAttribute('data-pl-next')) { go(c, v + 1); return; }
