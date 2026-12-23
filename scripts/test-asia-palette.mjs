@@ -4,8 +4,8 @@ import os from 'node:os';
 import path from 'node:path';
 import assert from 'node:assert/strict';
 process.env.FIELDNOTE_FFMPEG ||= '/opt/homebrew/bin/ffmpeg';
-const { ff } = await import('../runner/util.mjs');
-const { AI_FN, palAss, CH_PAL, styleOf } = await import('../runner/ai.mjs');
+const { ff, probe } = await import('../runner/util.mjs');
+const { AI_FN, palAss, CH_PAL, styleOf, enEpisode } = await import('../runner/ai.mjs');
 const P = CH_PAL['yt-asia'], G = '7AD42E';   // 초록 2ED47A 의 BBGGRR
 // 0) 경기 화면은 컬러: yt-asia 는 yt-mat(BREAKDOWN 흑백)을 펼쳐 만들지만 gray 는 물려받지 않아요
 for (const look of ['yt-asia', '']) assert.equal(styleOf({ s: { channel: 'yt-asia', look } }).gray, false, 'yt-asia 는 컬러');
@@ -29,8 +29,17 @@ try {
     const bad = ['편집/AI인트로.ass', '편집/AI아웃트로.ass'].filter(f => fs.existsSync(E.p(f))).flatMap(f => chromatic(fs.readFileSync(E.p(f), 'utf8')));
     if (ch === 'yt-asia') assert.deepEqual(bad, [], 'yt-asia 인트로·아웃트로에 다른 색: ' + bad.join(','));
     else assert.ok(bad.length > 0, '다른 채널은 원래 색 그대로');
+    // 길이: 훅 2.2 + 채널 컷 + 본편 나머지(3.5 - 2.2) + 아웃트로. yt-asia = 김대리 컷 2초 + 아웃트로 4.8초, yt-wrestling = 만두귀 1.4초 + 그린 아웃트로 3.2초 그대로
+    const len = async f => (await probe(E.p(f), ctx)).duration, near = (a, b, m) => assert.ok(Math.abs(a - b) < 0.2, `${ch} ${m}: ${a}초 (기대 ${b}초)`);
+    const [cut, out] = ch === 'yt-asia' ? [2, 4.8] : [1.4, 3.2];
+    near(await len('편집/AI인트로.mp4'), 2.2 + cut, '인트로');
+    near(await len('편집/AI아웃트로.mp4'), out, '아웃트로');
+    near(await len('편집/AI최종.mp4'), 3.5 + cut + out, '최종');
+    if (ch === 'yt-asia') { const E2 = enEpisode(E); E2.s.brandReuse = true; E2.s.brandText = E.s.brandText;
+      fs.mkdirSync(E.p('영어판/편집'), { recursive: true }); fs.writeFileSync(E2.p('편집/AI완성.json'), '{}'); fs.copyFileSync(E.p('편집/AI스타일본.mp4'), E.p('영어판/편집/AI완성.mp4')); await AI_FN.aibrand(E2, ctx);
+      near((await probe(E.p('영어판/편집/AI최종.mp4'), ctx)).duration, 3.5 + cut + out, '영어판 경로'); }
   }
-  console.log('통과: yt-asia 채널 고유 색 (먹·초록·크림)');
+  console.log('통과: yt-asia 채널 고유 색 (먹·초록·크림) + 김대리 인트로 컷·아웃트로 영상 길이');
 } finally { if (!process.env.KEEP) fs.rmSync(tmp, { recursive: true, force: true }); else console.log(tmp); }
 // 3) Asia 흰 상자 틀 요소 넣기/빼기: asiaOff 에 넣은 요소는 그리지 않아요
 {

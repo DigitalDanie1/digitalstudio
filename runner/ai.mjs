@@ -3331,25 +3331,32 @@ ${events.join('\n')}
 
 const MANDU_INTRO = 'mandu-ear-intro-v1.mp4';
 const MANDU_INTRO_SHA = '383c4bdac1fce266b01f77f645f3fca03404ed7da0600d89c3ab636a772d28a2';
-async function manduIntro(root, ctx) {
-  const local = brandFile(root, `브랜드/${MANDU_INTRO}`) || brandFile(HERE, `../outputs/assets/${MANDU_INTRO}`, MANDU_INTRO);
+// Youtube-Asia wrestling(yt-asia) 김대리 인트로 컷 2초 + 아웃트로 4.8초 (둘 다 1080x1920, 소리 있음). 16:9 판(-16x9-v1)은 롱폼용으로 넣어만 두고 아직 안 써요
+const ASIA_INTRO = 'asianwrestling-intro-v1.mp4';
+const ASIA_INTRO_SHA = '7fb39cedfcc8fc642c3515960bf321dfec546655f7c89e0032e4c619da33eacb';
+const ASIA_OUTRO = 'asianwrestling-outro-v1.mp4';
+const ASIA_OUTRO_SHA = '67aaceba5be042e547888657c6fbe135a264451702206d0836b64db7b29a7313';
+// 브랜드 영상 찾기: <root>/브랜드 → 저장소 outputs/assets·실행기 옆에 받아 둔 것 → GitHub 에서 받아 확인(sha256) 후 실행기 옆에 저장. 못 구하면 null
+async function brandClip(root, ctx, name, sha, label, fallback = '기존 인트로로 이어가요.', timeout = 20000) {
+  const local = brandFile(root, `브랜드/${name}`) || brandFile(HERE, `../outputs/assets/${name}`, name);
   if (local) return local;
   try {
-    const url = `https://raw.githubusercontent.com/DigitalDanie1/digitalstudio/main/outputs/assets/${MANDU_INTRO}`;
-    const response = await fetch(url, { signal: AbortSignal.timeout(5000) });
+    const url = `https://raw.githubusercontent.com/DigitalDanie1/digitalstudio/main/outputs/assets/${name}`;
+    const response = await fetch(url, { signal: AbortSignal.timeout(timeout) });
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     const data = Buffer.from(await response.arrayBuffer());
-    if (crypto.createHash('sha256').update(data).digest('hex') !== MANDU_INTRO_SHA) throw new Error('파일 검증 실패');
-    const cached = path.join(HERE, MANDU_INTRO);
+    if (crypto.createHash('sha256').update(data).digest('hex') !== sha) throw new Error('파일 검증 실패');
+    const cached = path.join(HERE, name);
     const temp = cached + '.' + crypto.randomUUID();
     fs.writeFileSync(temp, data);
     fs.renameSync(temp, cached);
     return cached;
   } catch (error) {
-    ctx.log(`만두귀 채널 컷을 불러오지 못했어요 (${error.message}). 기존 인트로로 이어가요.`);
+    ctx.log(`${label} 불러오지 못했어요 (${error.message}). ${fallback}`);
     return null;
   }
 }
+const manduIntro = (root, ctx) => brandClip(root, ctx, MANDU_INTRO, MANDU_INTRO_SHA, '만두귀 채널 컷을', '기존 인트로로 이어가요.', 5000);
 
 // 작업판 미리보기용: 인트로·아웃트로 글 색·테이프 (aibrand 와 같은 값)
 export function brandAssetOf(E, k) { const st = styleOf(E), B = st.brand || {}, root = E.homeRoot || path.join(HOME, 'Desktop/유투브');
@@ -3385,8 +3392,11 @@ async function aibrand(E, ctx) {
   const brandStyle = { intro: 'legacy', outro: 'legacy' }, SER = null, serNo = 0;   // 틀 고정 (위 BRAND_FONTS 설명)
   const afterWork = afterWorkBrand(st), replayOutro = false;
   // 만두귀 김대리: 훅 인트로(레퍼런스 틀 그대로) 뒤에 채널 컷 1.4초 (만두 → 귀 → 김대리, outputs/assets/mandu-ear-intro-v1.mp4) → 본편. api 100 때 잘못 꺼 둔 걸 다시 켬 (api 114)
-  const introLogo = null, signature = afterWork ? await manduIntro(root, ctx) : null;
-  const logoDuration = signature ? 1.4 : introLogo ? 0.9 : 0;
+  // yt-asia: 훅 인트로 뒤에 아시아 김대리 컷 2초, 아웃트로는 그려 만드는 대신 아웃트로 영상 (못 구하면 예전처럼)
+  const introLogo = null, signature = afterWork ? await manduIntro(root, ctx) : enBrand ? await brandClip(root, ctx, ASIA_INTRO, ASIA_INTRO_SHA, '아시아 인트로 컷을', '인트로 컷 없이 이어가요.') : null;
+  const logoDuration = signature ? (enBrand ? 2 : 1.4) : introLogo ? 0.9 : 0;
+  const outroClip = enBrand ? await brandClip(root, ctx, ASIA_OUTRO, ASIA_OUTRO_SHA, '아시아 아웃트로 영상을', '아웃트로를 직접 그려서 이어가요.') : null;
+  const outDur = outroClip ? r1((await probe(outroClip, ctx)).duration || 4.8) : OUT_D;
   const MY = E.s.brandText || {}, myI = MY.intro || {}, myO = MY.outro || {};
   const myAny = [myI.l1, myI.l2, myO.l1, myO.l2, myO.cta].some(t => String(t || '').trim());
   let prevB = null; try { prevB = readJson(E.p('편집/AI인트로아웃트로.json')); } catch {}
@@ -3574,7 +3584,7 @@ ${lines.filter(Boolean).map(([a, sty, txt, layer = 1, end = d]) => `Dialogue: ${
       '[hook][hooka][logo][sting]concat=n=2:v=1:a=1[v][a]',
       '-map', '[v]', '-map', '[a]', '-c:v', 'libx264', '-crf', '19', '-preset', 'veryfast', '-c:a', 'aac', '-b:a', '160k', tmpIntro], ctx);
     fs.renameSync(tmpIntro, introPath);
-    await prog.snap(ctx, '편집/AI인트로.mp4', IN_D + 1.15, '만두귀 채널 컷');
+    await prog.snap(ctx, '편집/AI인트로.mp4', IN_D + 1.15, enBrand ? '아시아 채널 컷' : '만두귀 채널 컷');
   } else if (introLogo) {
     const introPath = E.p('편집/AI인트로.mp4');
     const tmpIntro = E.p('편집/AI인트로_로고.mp4');
@@ -3606,7 +3616,11 @@ ${lines.filter(Boolean).map(([a, sty, txt, layer = 1, end = d]) => `Dialogue: ${
     await prog.snap(ctx, '편집/AI인트로.mp4', IN_D + logoDuration / 2, '채널 로고 컷');
   }
   prog({ stage: 'outro' });
-  if (replayOutro) {
+  if (outroClip) {
+    ctx.log(`아웃트로 영상 붙일 준비 중… (${outDur}초)`);
+    await ff(['-i', outroClip, '-vf', `scale=${W}:${H}:flags=lanczos,fps=30,setsar=1,format=yuv420p`, '-af', 'aresample=48000,aformat=channel_layouts=stereo',
+      '-map', '0:v:0', '-map', '0:a:0', '-c:v', 'libx264', '-crf', '19', '-preset', 'veryfast', '-c:a', 'aac', '-b:a', '160k', E.p('편집/AI아웃트로.mp4')], liveCtx(ctx, E, 'aibrand', '아웃트로 영상 준비 중', outDur, prog));
+  } else if (replayOutro) {
     const outAss = E.p('편집/AI아웃트로.ass');
     const beat = 0.95;
     const caption = (text, size) => String.raw`{\an5\pos(540,690)\fs${fit(text, size)}}` + hiR(text);
@@ -3641,7 +3655,7 @@ ${lines.filter(Boolean).map(([a, sty, txt, layer = 1, end = d]) => `Dialogue: ${
     `[1:v]${logoF(TAPE ? 420 : 660, 0.3)}[lg];[bg][lg]overlay=x='(W-w)/2':y='${TAPE ? 810 : 930}-h/2':eval=frame[o0];${outOv}[o${outX.length}]subtitles=filename='${q(outAss)}':fontsdir='${fd}',fade=out:st=${OUT_D - 0.25}:d=0.25,format=yuv420p[v]`,
     '-map', '[v]', '-map', '2:a', '-t', String(OUT_D), '-c:v', 'libx264', '-crf', '19', '-preset', 'veryfast', '-c:a', 'aac', '-b:a', '160k', E.p('편집/AI아웃트로.mp4')], liveCtx(ctx, E, 'aibrand', '아웃트로 그리는 중', OUT_D, prog));
   }
-  await prog.snap(ctx, '편집/AI아웃트로.mp4', OUT_D * 0.7, '아웃트로');
+  await prog.snap(ctx, '편집/AI아웃트로.mp4', outDur * 0.7, '아웃트로');
   prog({ stage: 'join' });
   // 동작 위 인트로(OVER)는 본편 첫 2.2초를 대신해요. 인트로 장면을 다른 곳에서 골랐으면 본편은 처음부터 다 붙여요 (첫 장면을 잃지 않게)
   const directStart = koShort(E.s) && !st.en && !(inAt>0) && !myI.l1 && !myI.l2;
@@ -3661,9 +3675,9 @@ ${lines.filter(Boolean).map(([a, sty, txt, layer = 1, end = d]) => `Dialogue: ${
   const norm = i => `[${i}:v]fps=30,scale=${W}:${H},setsar=1,format=yuv420p[v${i}];[${i}:a]aresample=48000,aformat=channel_layouts=stereo[a${i}]`;
   await ff(['-i', E.p('편집/AI인트로.mp4'), ...(overCut ? ['-ss', String(IN_D)] : []), '-i', E.p(MAIN), '-i', E.p('편집/AI아웃트로.mp4'), '-filter_complex',
     `${norm(0)};${norm(1)};${norm(2)};[v0][a0][v1][a1][v2][a2]concat=n=3:v=1:a=1[v][a]`,
-    '-map', '[v]', '-map', '[a]', '-c:v', 'libx264', '-crf', '19', '-preset', 'veryfast', '-c:a', 'aac', '-b:a', '160k', '-movflags', '+faststart', E.p('편집/AI최종.mp4')], liveCtx(ctx, E, 'aibrand', '인트로 + 본편 + 아웃트로 붙이는 중', (overCut ? 0 : IN_D) + logoDuration + OUT_D + plan.duration, prog));
-  const lenTxt = overCut ? `본편 ${plan.duration}초 (첫 ${IN_D}초에 훅 글자) + 아웃트로 ${OUT_D}초` : `인트로 ${IN_D}초 + 본편 ${plan.duration}초 + 아웃트로 ${OUT_D}초`;
-  const totalTxt = logoDuration ? `${lenTxt} · 인트로 뒤 로고 ${logoDuration}초 추가` : lenTxt;
+    '-map', '[v]', '-map', '[a]', '-c:v', 'libx264', '-crf', '19', '-preset', 'veryfast', '-c:a', 'aac', '-b:a', '160k', '-movflags', '+faststart', E.p('편집/AI최종.mp4')], liveCtx(ctx, E, 'aibrand', '인트로 + 본편 + 아웃트로 붙이는 중', (overCut ? 0 : IN_D) + logoDuration + outDur + plan.duration, prog));
+  const lenTxt = overCut ? `본편 ${plan.duration}초 (첫 ${IN_D}초에 훅 글자) + 아웃트로 ${outDur}초` : `인트로 ${IN_D}초 + 본편 ${plan.duration}초 + 아웃트로 ${outDur}초`;
+  const totalTxt = logoDuration ? `${lenTxt} · 인트로 뒤 ${enBrand ? '채널 컷' : '로고'} ${logoDuration}초 추가` : lenTxt;
   ctx.log(`완성: 편집/AI최종.mp4 (${totalTxt})`);
   prog({ stage: 'done', live: null, info: [['길이', totalTxt]] });
 }
