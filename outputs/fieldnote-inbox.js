@@ -2,20 +2,26 @@
 // 후보 1만여 개는 브라우저 저장 공간(약 5MB)에 넣지 않아요. 페이지를 열 때마다 파일에서 읽어 목록에만 붙이고,
 // 저장(브라우저·클라우드·백업)할 때는 빼요. 작업판에 올린 것(ytStarted)이나 고친 것만 저장돼요.
 (function () {
-  const STARTED = 'fieldnote-inbox-started';
+  const STARTED = 'fieldnote-inbox-started', WORK = 'fieldnote-inbox-work';
+  const readSet = k => { try { return new Set(JSON.parse(localStorage.getItem(k) || '[]')); } catch (_) { return new Set(); } };
+  const isCand = i => i && String(i.id || '').startsWith('inbox-');
+  const noteWork = () => { const w = readSet(WORK); for (const i of db.ideas) if (isCand(i) && i.ytStarted && !i.ytHidden) w.add(i.id); try { localStorage.setItem(WORK, JSON.stringify([...w])); } catch (_) {} };
   let waited = 0, cand = new Map();
   const ready = () => typeof db === 'object' && db && Array.isArray(db.ideas) && typeof cloud === 'object' && !cloud.booting && (!cloud.on || cloud.loaded || (cloud.state === 'offline' && waited > 16));
-  const isTemp = i => i && i.inbox && !i.ytStarted && cand.has(i.id) && cand.get(i.id) === sig(i);
+  const isTemp = i => isCand(i) && !i.ytStarted && cand.has(i.id) && cand.get(i.id) === sig(i);
   const sig = i => (i.title || '') + '\u0001' + (i.note || '') + '\u0001' + (i.sources || '');
-  const lean = fn => function (...a) { const all = db.ideas; db.ideas = all.filter(i => !isTemp(i)); try { return fn.apply(this, a); } finally { db.ideas = all; } };
-  for (const name of ['persist', 'cacheLocal', 'syncPayload', 'backupData']) if (typeof window[name] === 'function') window[name] = lean(window[name]);
+  // 이 파일은 스튜디오 본 스크립트보다 먼저 읽혀요 → 저장 함수 감싸기는 준비된 뒤(merge 시작)에 해요
+  const lean = fn => function (...a) { if (fn === window.__inboxPersist) noteWork(); const all = db.ideas; db.ideas = all.filter(i => !isTemp(i)); try { return fn.apply(this, a); } finally { db.ideas = all; } };
+  const wrap = () => { for (const name of ['persist', 'cacheLocal', 'syncPayload', 'backupData']) { const f = window[name]; if (typeof f === 'function' && !f.__lean) { if (name === 'persist') window.__inboxPersist = f; const w = lean(f); w.__lean = true; window[name] = w; } } };
   try { localStorage.removeItem('fieldnote-inbox-seen'); } catch (_) {}
 
   async function merge() {
+    wrap();
     let j; try { const r = await fetch('./inbox/yt-candidates.json?t=' + Date.now(), { cache: 'no-store' }); if (!r.ok) return; j = await r.json(); } catch (_) { return; }
     const drop = new Set((j.drop || []).map(id => 'inbox-' + id));
     // 예전에 저장 공간에 넣어 둔 후보(작업판에 안 올린 것)는 빼고 파일에서 다시 붙여요 → 저장 공간이 가벼워져요
-    const before = db.ideas.length; db.ideas = db.ideas.filter(i => !drop.has(i.id) && !(i.inbox && !i.ytStarted)); let changed = before !== db.ideas.length;
+    const before = db.ideas.length; const work = readSet(WORK);
+    db.ideas = db.ideas.filter(i => !drop.has(i.id) && !(isCand(i) && !i.ytStarted && !work.has(i.id))); let changed = before !== db.ideas.length;
     const have = new Set(db.ideas.flatMap(i => (String(i.sources || '').match(/(?:youtu\.be\/|[?&]v=|\/shorts\/)([\w-]{11})/g) || []).map(m => m.slice(-11))));
     const now = Date.now(), add = [];
     for (const [k, x] of (j.items || []).entries()) {
@@ -25,6 +31,8 @@
       cand.set(i.id, sig(i)); add.push(i); have.add(x.id);
     }
     db.ideas.push(...add);
+    // 작업판에 올렸던 후보는 언제든 다시 '작업 중'으로 (다른 탭이 덮어써도 되살아나요)
+    for (const i of db.ideas) if (work.has(i.id) && !i.ytStarted) { i.ytStarted = now; delete i.ytHidden; changed = true; }
     let st; try { st = new Set(JSON.parse(localStorage.getItem(STARTED) || '[]')); } catch (_) { st = new Set(); }
     for (const [k, x] of (j.items || []).entries()) {
       if (!x.start || st.has(x.id)) continue;
