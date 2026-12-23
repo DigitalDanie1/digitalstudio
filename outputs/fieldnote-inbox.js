@@ -17,7 +17,7 @@
 
   async function merge() {
     wrap();
-    let j; try { const r = await fetch('./inbox/yt-candidates.json?t=' + Date.now(), { cache: 'no-store' }); if (!r.ok) return; j = await r.json(); } catch (_) { return; }
+    let j; try { const r = await fetch('./inbox/yt-candidates.json', { cache: 'no-cache' }); if (!r.ok) return; j = await r.json(); } catch (_) { return; }
     const drop = new Set((j.drop || []).map(id => 'inbox-' + id));
     // 예전에 저장 공간에 넣어 둔 후보(작업판에 안 올린 것)는 빼고 파일에서 다시 붙여요 → 저장 공간이 가벼워져요
     const before = db.ideas.length; const work = readSet(WORK);

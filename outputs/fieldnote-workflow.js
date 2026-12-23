@@ -1291,7 +1291,7 @@ function platformPage(c) {
     <dl class="pf-stats">${c === 'youtube' ? `<div><dt>쇼츠</dt><dd>${ideas.filter(i => ytFormatOf(i) === 'shorts').length}</dd></div><div><dt>롱폼</dt><dd>${ideas.filter(i => ytFormatOf(i) === 'long').length}</dd></div>` : `<div><dt>주제</dt><dd>${ideas.length}</dd></div>`}<div><dt>작성 중</dt><dd>${n('draft')}</dd></div><div><dt>검수 대기</dt><dd class="orange">${n('review')}</dd></div><div><dt>승인</dt><dd class="green">${n('approved')}</dd></div></dl>
     <div class="pf-hero-actions"><button class="btn ${ideaGenOpen[c] ? 'active' : ''}" data-idea-gen="${c}" aria-expanded="${!!ideaGenOpen[c]}">💡 아이디어 생성</button><button class="btn primary" data-action="newIdea">＋ 새 주제</button></div></section>${ideaGenOpen[c] ? ideaGenPanel(c) : ''}`;
   let board = `<section class="ps-board" style="--pc:${pc}"><div class="ps-cols">
-    <div class="ps-col"><h3><span>①</span> 주제 <em>${ideas.length}</em></h3>${ideas.length ? `<ul class="ps-topics">${ideas.map(topic).join('')}</ul>` : '<p class="small">아직 주제가 없습니다. ＋ 새 주제로 추가하세요.</p>'}</div>
+    <div class="ps-col"><h3><span>①</span> 주제 <em>${ideas.length}</em></h3>${ideas.length ? `<ul class="ps-topics">${c === 'youtube' ? '' : ideas.map(topic).join('')}</ul>` : '<p class="small">아직 주제가 없습니다. ＋ 새 주제로 추가하세요.</p>'}</div>
     <div class="ps-col"><h3><span>②</span> 제작 방법</h3><ol class="ps-steps">${book.make.map(x => `<li>${esc(x)}</li>`).join('')}</ol>
       ${guide ? `<details class="ps-template"><summary>📄 원고 틀 보기</summary><textarea readonly aria-label="${esc(p)} 원고 틀">${esc(guide.example)}</textarea></details>` : ''}</div>
     <div class="ps-col"><h3><span>③</span> 잘 만드는 법</h3><ul class="ps-good">${book.good.map(x => `<li>${esc(x)}</li>`).join('')}</ul>
@@ -1308,7 +1308,8 @@ function platformPage(c) {
   if (c === 'youtube') {
     const fmtPick = i => `<label class="idea-pf-pick yt-fmt-pick"><span>형식</span><select data-yt-format-set="${esc(i.id)}"><option value="shorts" ${ytFormatOf(i) === 'shorts' ? 'selected' : ''}>쇼츠</option><option value="long" ${ytFormatOf(i) === 'long' ? 'selected' : ''}>롱폼</option></select></label>`;
     const ytTopic = i => topic(i).replace(ideaPlatformPicker(i), ideaPlatformPicker(i) + fmtPick(i));
-    const group = f => { const l = ytFmtIdeas(f); return `<div class="yt-fmt-group ${f}"><h4>${f === 'long' ? '🎬 롱폼' : '📱 쇼츠'} <em>${l.length}</em><span>${esc(YT_FORMAT_TEXT[f])}</span></h4>${l.length ? `<ul class="ps-topics">${l.map(ytTopic).join('')}</ul>` : '<p class="small">아직 없습니다.</p>'}</div>`; };
+    ytTopicItem = ytTopic;
+    const group = f => { const n = ytFmtIdeas(f).length; return `<div class="yt-fmt-group ${f}"><h4>${f === 'long' ? '🎬 롱폼' : '📱 쇼츠'} <em>${n}</em><span>${esc(YT_FORMAT_TEXT[f])}</span></h4>${n > YT_TOPIC_PAGE ? `<input class="input" type="search" data-yt-topic-q="${f}" value="${esc(ytTopicView[f].q)}" placeholder="제목·선수·링크로 찾기" aria-label="${f === 'long' ? '롱폼' : '쇼츠'} 주제 찾기">` : ''}<div data-yt-topic-list="${f}">${ytTopicListHtml(f)}</div></div>`; };
     board = board.replace(/<div class="ps-col"><h3><span>①<\/span> 주제 <em>\d+<\/em><\/h3>[\s\S]*?<\/div>\s*<div class="ps-col"><h3><span>②/, `<div class="ps-col"><h3><span>①</span> 주제 <em>${ideas.length}</em></h3><div class="yt-fmt-groups">${group('shorts')}${group('long')}</div></div>\n    <div class="ps-col"><h3><span>②`);
     const ytBoard = board.replace(/<div class="ps-col"><h3><span>②<\/span> 제작 방법<\/h3>[\s\S]*?<\/div>\s*<div class="ps-col"><h3><span>③/, '<div class="ps-col"><h3><span>③').replace('<div class="ps-cols">', '<div class="ps-cols ps-cols2">');
     return ytPipeline()
@@ -1373,6 +1374,21 @@ function ytFmtIdeas(f) { return db.ideas.filter(i => ideaPlatform(i) === 'YouTub
 function ytRank(i) { const id = String(i.id); return !id.startsWith('pf-starter-') ? 0 : /^pf-starter-gt-/.test(id) ? 1 : /^pf-starter-g[sl]-/.test(id) ? 2 : 3; }
 function ytPipeIdea() { const list = ytFmtIdeas(ytPipe.format); return list.find(i => i.id === ytPipe.ideaId) || list[0] || null; }
 function ytFirstUrl(i) { const src = String(i?.sources || ''), m = src.match(/https?:\/\/(?:www\.)?(?:youtube\.com\/(?:watch\?v=|shorts\/)|youtu\.be\/)[\w-]+[^\s]*/), f = src.match(/^(?:\/|~\/).+$/m); return m ? m[0] : f ? f[0].trim() : ''; }   // 내 파일(맥 경로)도 소스
+// 주제가 1만 개가 넘어서 한꺼번에 그리면 화면이 멈춰요 → 한 쪽(50개)씩만 그리고, 나머지는 찾기·쪽 넘기기로
+const YT_TOPIC_PAGE = 50, YT_SELECT_MAX = 100, ytTopicView = { shorts: { page: 0, q: '' }, long: { page: 0, q: '' } };
+let ytTopicItem = null;   // 주제 한 줄 그리기 (platformPage 가 채워요)
+function ytTopicListHtml(f) {
+  const v = ytTopicView[f], all = ytFmtIdeas(f), q = all.length > YT_TOPIC_PAGE ? v.q.trim().toLowerCase() : '';
+  const l = q ? all.filter(i => `${i.title}\n${i.note || ''}\n${i.sources || ''}`.toLowerCase().includes(q)) : all;
+  const pages = Math.max(1, Math.ceil(l.length / YT_TOPIC_PAGE)); v.page = Math.min(Math.max(0, v.page), pages - 1);
+  if (!l.length) return `<p class="small">${q ? '찾는 주제가 없어요.' : '아직 없습니다.'}</p>`;
+  const nav = pages > 1 ? `<div class="actions" data-yt-topic-nav><button type="button" class="btn ghost" data-yt-topic-go="-1" data-f="${f}" ${v.page ? '' : 'disabled'}>← 이전</button><span class="small">${v.page + 1} / ${pages}쪽 · ${l.length.toLocaleString()}개</span><button type="button" class="btn ghost" data-yt-topic-go="1" data-f="${f}" ${v.page < pages - 1 ? '' : 'disabled'}>다음 →</button></div>` : '';
+  return `<ul class="ps-topics">${l.slice(v.page * YT_TOPIC_PAGE, (v.page + 1) * YT_TOPIC_PAGE).map(ytTopicItem).join('')}</ul>${nav}`;
+}
+function ytTopicListPaint(f) { const box = document.querySelector(`[data-yt-topic-list="${f}"]`); if (box) box.innerHTML = ytTopicListHtml(f); }
+let ytTopicTimer = 0;
+document.addEventListener('input', e => { const q = e.target.closest?.('[data-yt-topic-q]'); if (!q) return; const f = q.dataset.ytTopicQ; ytTopicView[f].q = q.value; ytTopicView[f].page = 0; clearTimeout(ytTopicTimer); ytTopicTimer = setTimeout(() => ytTopicListPaint(f), 150); });
+document.addEventListener('click', e => { const b = e.target.closest?.('[data-yt-topic-go]'); if (!b) return; ytTopicView[b.dataset.f].page += Number(b.dataset.ytTopicGo); ytTopicListPaint(b.dataset.f); });
 function ytRanges() { return ytPipe.ranges.split(/[,\s]+/).map(x => x.trim()).filter(x => /^\d{1,2}(:\d{2}){1,2}-\d{1,2}(:\d{2}){1,2}$/.test(x)); }
 function ytPipeText(kind) {
   const i = ytPipeIdea(), title = i ? i.title : '주제', dir = ytFolder(title), D = `~/Movies/FIELDNOTE/${dir}`, url = ytPipe.url || '<영상 URL>', rg = ytRanges(), sh = ytPipe.format !== 'long';
@@ -1411,7 +1427,8 @@ function ytPipeline() {
   const cur = ytPipeIdea(), sh = ytPipe.format !== 'long';
   if (cur && !ytPipe.url) ytPipe.url = ytFirstUrl(cur);
   const fmtBtn = f => `<button class="yp-fmt ${ytPipe.format === f ? 'active' : ''}" data-yp-format="${f}" aria-pressed="${ytPipe.format === f}">${f === 'long' ? '🎬 롱폼' : '📱 쇼츠'} <b>${ytFmtIdeas(f).length}</b></button>`;
-  const sel = `<div class="yp-fmts">${fmtBtn('shorts')}${fmtBtn('long')}</div><label class="yp-topic"><span>작업할 주제</span><select data-yp-idea aria-label="작업할 주제">${ytFmtIdeas(ytPipe.format).map(i => `<option value="${esc(i.id)}" ${cur && i.id === cur.id ? 'selected' : ''}>${esc(i.title)}</option>`).join('')}</select></label>`;
+  const all = ytFmtIdeas(ytPipe.format), opts = all.slice(0, YT_SELECT_MAX); if (cur && !opts.includes(cur)) opts.unshift(cur);
+  const sel = `<div class="yp-fmts">${fmtBtn('shorts')}${fmtBtn('long')}</div><label class="yp-topic"><span>작업할 주제</span><select data-yp-idea aria-label="작업할 주제">${opts.map(i => `<option value="${esc(i.id)}" ${cur && i.id === cur.id ? 'selected' : ''}>${esc(i.title)}</option>`).join('')}</select></label>${all.length > opts.length ? `<p class="small">나머지 ${(all.length - opts.length).toLocaleString()}개는 아래 '주제 관리 · 원고'에서 찾을 수 있어요.</p>` : ''}`;
   const skillRow = ([label, kind]) => { const sk = ytSkillOf(kind); return `<div class="yp-skill"><span class="yp-skill-name">${esc(label)} · <button class="linkbtn" data-view="ytSkills">/${esc(sk.id)}</button></span><code data-yp-cmd="${kind}">${esc(ytPipeText(kind))}</code><button class="btn primary" data-yp-copy="${kind}">명령 복사</button></div>`; };
   const card = (st, idx) => `<li class="yp-stage"><div class="yp-head"><span class="yp-n">${String(idx + 1).padStart(2, '0')}</span><h3>${esc(st.title)}</h3></div>
     <p class="yp-what">${esc(st.what)}</p>${ytStageTools(idx)}<p class="yp-out"><b>결과물</b>${esc(st.out)}</p>
