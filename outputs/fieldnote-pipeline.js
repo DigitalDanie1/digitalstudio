@@ -3312,11 +3312,11 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
   function ytWipHtml(curId) {
     const list = ytWipList();
     const card = i => { const th = ytThumb(i);
-      return `<div class="pl-wc ${i.id === curId ? 'on' : ''}"><button type="button" class="pl-wc-main" data-pl-wip="${esc(i.id)}" ${i.id === curId ? 'aria-current="true"' : ''}>${th ? `<img src="${esc(th)}" alt="" loading="lazy">` : '<span class="pl-wc-ph" aria-hidden="true">🎬</span>'}<span class="pl-wc-t">${esc(i.title)}</span><span class="pl-wc-s">${ytWipStatus(i)}</span></button><button type="button" class="pl-wc-x" data-pl-wiphide="${esc(i.id)}" aria-label="완전히 지우기" title="완전히 지우기">×</button></div>`; };
+      return `<div class="pl-wc ${i.id === curId ? 'on' : ''}"><button type="button" class="pl-wc-main" data-pl-wip="${esc(i.id)}" ${i.id === curId ? 'aria-current="true"' : ''}>${th ? `<img src="${esc(th)}" alt="" loading="lazy" draggable="false">` : '<span class="pl-wc-ph" aria-hidden="true">🎬</span>'}<span class="pl-wc-t">${esc(i.title)}</span><span class="pl-wc-s">${ytWipStatus(i)}</span></button><button type="button" class="pl-wc-x" data-pl-wiphide="${esc(i.id)}" aria-label="완전히 지우기" title="완전히 지우기">×</button></div>`; };
     const pubs = db.ideas.filter(i => ideaPlatform(i) === 'YouTube' && ytCh(i) === ytTab() && i.publicationCheck);
     const pubHtml = pubs.length ? `<details class="pl-wpub"><summary>올린 영상 ${pubs.length}개</summary><ul>${pubs.map(i => { const u = typeof i.publicationCheck === 'string' ? i.publicationCheck : (i.publicationCheck && i.publicationCheck.url) || ''; return `<li>${/^https?:/.test(u) ? `<a class="pl-link" href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(i.title)} ↗</a>` : esc(i.title)}</li>`; }).join('')}</ul></details>` : '';
     const stale = typeof runnerStale !== 'undefined' && runnerStale ? `<p class="pl-error" role="alert"><b>맥 실행기에 새 버전이 들어와 있어요.</b> 다시 켜야 새 기능(내 영상 올리기 등)이 돼요. ${runnerStale.api >= 15 ? '<button type="button" class="pl-link" data-pl-ytrestart>실행기 다시 켜기</button>' : '이번 한 번만 맥에서 <code>~/Desktop/유투브/실행기/자동실행 켜기.command</code> 를 더블클릭하세요. 다음부터는 여기 버튼으로 돼요.'}</p>` : '';
-    return stale + `<div class="pl-wip" aria-label="작업 중인 영상"><div class="pl-wip-h"><b>작업 중 ${list.length}개</b>${runnerApi >= 20 ? '<button type="button" class="pl-wip-reset" data-pl-ytupdate title="GitHub 의 최신 실행기 파일을 맥에 받고 다시 켜요">실행기 업데이트</button>' : ''}<button type="button" class="pl-wip-reset" data-pl-ytreset title="유튜브 작업 기록을 모두 지워요 (영상 파일은 휴지통으로)">유튜브 초기화</button>${list.length ? '' : '<span class="small">작업 중인 영상이 없어요. 링크를 넣어 시작하세요.</span>'}</div><div class="pl-wip-row"><button type="button" class="pl-wc pl-wc-new" data-pl-ytchange>＋ 새 링크로 시작</button>${list.map(card).join('')}</div>${pubHtml}</div>`;
+    return stale + `<div class="pl-wip" aria-label="작업 중인 영상"><div class="pl-wip-h"><b>작업 중 ${list.length}개</b>${runnerApi >= 20 ? '<button type="button" class="pl-wip-reset" data-pl-ytupdate title="GitHub 의 최신 실행기 파일을 맥에 받고 다시 켜요">실행기 업데이트</button>' : ''}<button type="button" class="pl-wip-reset" data-pl-ytreset title="유튜브 작업 기록을 모두 지워요 (영상 파일은 휴지통으로)">유튜브 초기화</button>${list.length ? '' : '<span class="small">작업 중인 영상이 없어요. 링크를 넣어 시작하세요.</span>'}</div><div class="pl-wip-row" id="plWipRow" data-ch="${ytTab()}"><button type="button" class="pl-wc pl-wc-new" data-pl-ytchange>＋ 새 링크로 시작</button>${list.map(card).join('')}</div>${pubHtml}</div>`;
   }
   // 이 브라우저의 기록 지우기 (× 와 '유튜브 초기화'가 같이 써요): 주제 + 그 주제의 YouTube 글·초안 + 선택·열림·단계 기록
   function ytCleanLocal(ids) {
@@ -3678,7 +3678,19 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
   }
 
   // 다시 그리기 (타이핑 중이면 건드리지 않음)
+  // 작업 중 카드 목록: 다시 그려도 보던 자리를 지켜요 (맨 위로 튀면 누르려던 카드가 바뀌어요)
+  const wipTop = {};
+  document.addEventListener('scroll', e => { if (e.target.id === 'plWipRow') wipSave(); }, true);
+  function wipSave() { const r = document.getElementById('plWipRow'); if (r) wipTop[r.dataset.ch] = r.scrollTop; }
+  function wipKeep() { const r = document.getElementById('plWipRow'), y = r ? wipTop[r.dataset.ch] || 0 : 0; if (r && y && r.scrollTop !== y) r.scrollTop = y; }
+  // 누르고 있는 동안 배경 갱신이 버튼을 갈아 끼우면 클릭이 사라져요 → 손을 뗀 뒤에 갱신
+  let pressAt = 0, pressWait = false;
+  document.addEventListener('pointerdown', e => { if (e.target.closest?.('#plRoot')) pressAt = Date.now(); }, true);
+  const pressEnd = () => { if (!pressAt) return; pressAt = 0; if (pressWait) { pressWait = false; setTimeout(() => repaint('youtube'), 50); } };
+  ['pointerup', 'pointercancel', 'dragend'].forEach(n => document.addEventListener(n, pressEnd, true));
+  window.addEventListener('blur', pressEnd);
   function repaint(c, force) {
+    if (!force && pressAt && Date.now() - pressAt < 5000) { pressWait = true; return; }
     const root = document.getElementById('plRoot');
     if (!root || (c && root.dataset.c !== c)) return;
     const a = document.activeElement;
@@ -3690,12 +3702,15 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
     const tmp = document.createElement('div'); tmp.innerHTML = html;
     const next = tmp.firstElementChild; next.dataset.sig = html;
     [...next.querySelectorAll('details')].forEach((d, k) => { if (open[k]) d.open = true; });
+    const rowOld = root.querySelector('#plWipRow'), rowNew = next.querySelector('#plWipRow'), rowTop = rowOld ? rowOld.scrollTop : 0;
     // (옮기기 전에 재야 해요: 옮기는 순간 0 이 돼요)
     const scr = [...root.querySelectorAll('*')].filter(e => e.scrollTop > 0 || e.scrollLeft > 0).map(e => [e, e.scrollTop, e.scrollLeft, e.id]);
     for (const nk of next.querySelectorAll('[data-keep-id]')) { const ok = root.querySelector('[data-keep-id="' + nk.dataset.keepId + '"]'); if (ok && ok.childElementCount) nk.replaceWith(ok); }   // 자막 편집기처럼 손으로 만지는 부분은 그대로 둔다
     for (const nv of next.querySelectorAll('video[id]')) { const ov = root.querySelector('video[id="' + nv.id + '"]'); if (ov && ov.getAttribute('src') === nv.getAttribute('src')) nv.replaceWith(ov); }   // 보고 있던 영상은 끊지 않는다
     // 자막 목록처럼 안에서 스크롤하는 칸은 옮겨 붙이면 맨 위로 돌아가요 → 위치를 기억했다가 되돌려요 (자막 칠 때 목록이 위로 튀던 것)
+    if (rowOld && rowNew && rowOld.innerHTML === rowNew.innerHTML) rowNew.replaceWith(rowOld);   // 카드가 그대로면 썸네일을 다시 그리지 않아요
     root.replaceWith(next);
+    { const r = document.getElementById('plWipRow'); if (r && rowTop) r.scrollTop = rowTop; }
     for (const [e, t, l, id] of scr) { const g = e.isConnected ? e : id && document.getElementById(id); if (g) { g.scrollTop = t; g.scrollLeft = l; } }
     afterPaint(root.dataset.c);
   }
@@ -3703,6 +3718,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
   window.ytGoScript = function () { const { steps } = evalSteps('youtube'), k = steps.findIndex(x => x.id === 'g-voice'); if (k >= 0) { T.view.youtube = k; repaint('youtube', true); } };
   window.ytRepaint = function () { repaint('youtube'); };
   function afterPaint(c) {
+    if (c === 'youtube') wipKeep();
     if (c === 'youtube') { ytDeskRefresh(); setTimeout(ytPrevSync, 0); setTimeout(ytUpTextHydrate, 0); setTimeout(ytSubEdMount, 0); setTimeout(ytThPrevMount, 0); setTimeout(ytBrPrevMount, 0); setTimeout(ytDraftMount, 0); setTimeout(() => window.FNVoice && FNVoice.hydrate(), 0); setTimeout(ytCutEdMount, 0); setTimeout(ytSfxMount, 0); setTimeout(ytMvMount, 0); setTimeout(ytStPrevMount, 0); setTimeout(ytMkMount, 0); }
     if (window.CodexImg) setTimeout(() => CodexImg.hydrate(), 0);
     if (c === 'insta') setTimeout(() => window.InstaToon && window.InstaToon.hydrateArt(), 0);
@@ -3718,6 +3734,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
   // ===== 플랫폼 화면 / 오늘 할 일 =====
   const basePlatformPage = platformPage;
   platformPage = function (c) {
+    wipSave();   // 화면을 갈아 끼우기 직전에 카드 목록 위치를 기억
     ensurePlatformStarters();
     let base;
     if (c === 'youtube') { const keep = window.ytAutoPanel; window.ytAutoPanel = () => ''; try { base = basePlatformPage(c); } finally { window.ytAutoPanel = keep; } } else base = basePlatformPage(c);
@@ -3808,7 +3825,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
     if (t.hasAttribute('data-pl-new')) { adapter(c).fresh(); T.link[c] = null; T.view[c] = 0; T.err[c] = ''; T.manual[c] = false; T.askCopied[c] = false; repaint(c, true); return; }
     if (t.dataset.plPick) { T.pick[c] = t.dataset.plPick; T.custom[c] = ''; repaint(c, true); return; }
     if (t.hasAttribute('data-pl-more')) { T.page[c] = (T.page[c] || 0) + 1; repaint(c, true); return; }
-    if (t.dataset.plWip) { selectYt(t.dataset.plWip); T.view.youtube = null; T.err.youtube = ''; render(); showStep(); return; }
+    if (t.dataset.plWip) { selectYt(t.dataset.plWip); T.view.youtube = null; T.err.youtube = ''; render(); wipKeep(); showStep(); return; }
     if (t.hasAttribute('data-pl-ytupdate')) {
       if (!confirm('맥 실행기를 GitHub 최신 버전으로 업데이트하고 다시 켤까요? (30초쯤 걸려요)')) return;
       t.disabled = true; t.textContent = '업데이트 중…';
@@ -3990,6 +4007,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
 .pl-wip{flex:1 1 100%;min-width:0}.pl-wip-h{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;margin-bottom:8px}.pl-wip-h b{font-size:16px}.pl-wip-reset{margin-left:auto;font:inherit;font-size:12px;padding:3px 10px;border-radius:999px;border:1px solid #c0392b;background:transparent;color:#c0392b;cursor:pointer}.pl-wip-reset:hover{background:#c0392b;color:#fff}.pl-wip-reset:focus-visible{outline:2px solid #c0392b;outline-offset:2px}
 .pl-wip-row{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px;align-items:start;max-height:min(620px,70vh);overflow-y:auto;padding:2px 4px 6px 2px}
 .pl-wc{position:relative;min-width:0;border:2px solid var(--line);border-radius:12px;background:var(--panel2);overflow:hidden}
+.pl-wc-main{touch-action:manipulation;-webkit-user-select:none;user-select:none}.pl-wc:hover{border-color:#4a5563}.pl-wc:has(.pl-wc-main:active){border-color:var(--pc);opacity:.75}
 .pl-wc.on{border-color:var(--pc);box-shadow:0 0 0 1px var(--pc)}
 .pl-wc-main{display:flex;flex-direction:column;gap:4px;width:100%;text-align:left;padding:0 0 8px;border:0;background:transparent;color:var(--text);cursor:pointer;font:inherit}
 .pl-wc-main img,.pl-wc-ph{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;background:#1b2027}.pl-wc-ph{display:grid;place-items:center;font-size:26px}
