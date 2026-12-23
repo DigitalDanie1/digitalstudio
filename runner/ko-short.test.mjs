@@ -1,4 +1,4 @@
-import { movesClean, withMoves, pickMoments, colorOf, spread } from './moves.mjs';
+import { movesClean, withMoves, pickMoments, colorOf, spread, inFrame } from './moves.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';import os from 'node:os';import path from 'node:path';
 import {movesFor,CHECKS,scoreFix,buildAss,checkEdit,checkRows,hardRows,parseScan,styleOf,KIM_LOOKS,kimLookOf,koShort,shortBeat,shortBrief,enEpisode,kimTitles} from './ai.mjs';
@@ -41,10 +41,11 @@ assert.deepEqual(parseScan('black_start:0 black_end:0.52 black_duration:0.52\n  
 // 예상 동작 멈춤 (api 155): 값 다듬기 · 동그라미 멈춤과 합치기 · 후보 고르기
 { const who=[{x:300,y:900,dx:9999,dy:-20,rot:80,part:'x'},{x:700,y:900}],m=movesClean([{t:5,hold:9,look:'?',note:'a{b}\nc',who},{t:5.2,who},{t:1,who},{t:9,who:[{on:false,x:1,y:1}]},null,{t:'x',who}],20);
  assert.deepEqual(m.map(x=>x.t),[2.2,5]);assert.deepEqual([m[1].hold,m[1].look,m[1].note,m[1].who[0].dx,m[1].who[0].rot,m[1].who[0].part],[4,'ghost','a b c',500,60,'all']);assert.deepEqual(movesClean(m,20),m);
- const h=withMoves([{t:5.1,h:1.5},{t:8,h:1.5}],m);assert.deepEqual(h.map(x=>[x.t,x.h,!!x.move]),[[2.2,2.8,true],[5,4,true],[8,1.5,false]]);
+ const h=withMoves([{t:5.1,h:1.5},{t:8,h:1.5}],m);assert.deepEqual(h.map(x=>[x.t,x.h,!!x.move]),[[2.2,3.4,true],[5,4,true],[8,1.5,false]]);
  const P=(t,...a)=>({t,people:a.map(area=>({area}))});assert.deepEqual(pickMoments([P(3,.2,.2),P(3.5,.2,.19),P(6,.3,.05),P(7,.3),P(9.8,.2,.2),P(12,.2,.15)],[[0,10],[10,20]]).map(x=>x.t),[3,12]); }
 assert.deepEqual(['h264 (High), yuv420p(tv, bt709, progressive), 1x1','h264, yuv420p(tv, unknown/bt709/smpte170m), 1','h264, yuv420p(progressive), 1'].map(x=>colorOf('Video: '+x).tag),
  ['setparams=range=tv:colorspace=bt709:color_primaries=bt709:color_trc=bt709','setparams=range=tv:colorspace=unknown:color_primaries=bt709:color_trc=smpte170m','setparams=range=unspecified:colorspace=unknown:color_primaries=unknown:color_trc=unknown']);
 assert.deepEqual(spread([{x:300,dx:200,dy:10},{x:700,dx:-200,dy:0}]).map(p=>p.dx),[60,-60]);assert.deepEqual(spread([{x:300,dx:200,dy:0},{x:700,dx:200,dy:0}]).map(p=>p.dx),[200,200]);
 assert.equal(movesFor({s:{channel:'yt-wrestling',look:'yt-talk',moves:[{t:5,who:[{x:1,y:1}]}]}},20).length,0);assert.equal(movesFor({s:{channel:'yt-wrestling',look:'yt-mat',moves:[{t:5,who:[{x:1,y:1}]}]}},20).length,1);
+assert.deepEqual([inFrame(-220,{cutR:true}),inFrame(220,{cutR:true}),inFrame(220,{cutL:true}),inFrame(-220,{})],[-80,220,80,-220]);
 console.log('Korean Shorts policy OK',Object.keys(ENGINE_NAMES));
