@@ -188,7 +188,7 @@
 <script src="./fieldnote-codex-img.js?v=plan1"></script>
 <script src="./fieldnote-plan.js?v=plan2"></script>
 <script src="./fieldnote-voice.js?v=3"></script>
-<script src="./fieldnote-pipeline.js?v=talksub164"></script>
+<script src="./fieldnote-pipeline.js?v=showstep1"></script>
 <script src="./fieldnote-shortspv.js?v=1"></script>
 <script src="./fieldnote-ytformula.js?v=2"></script>
 <script src="./fieldnote-stickman.js?v=2"></script>
@@ -1233,11 +1233,11 @@ async function cloudLoad(){
  let res,data=null;
  try{res=await jfetch('/api/data',{},20000);try{data=await res.json()}catch(_){}}catch(_){setCloud('offline');scheduleRetry();return}
  if(res.status===401){setCloud('offline');goLogin();return}
- if(!res.ok||!data||!data.ok){setCloud('offline');toast('클라우드 데이터를 불러오지 못했습니다: '+((data&&data.message)||'HTTP '+res.status));scheduleRetry();return}
+ if(!res.ok||!data||!data.ok){setCloud('offline');const why=(data&&data.message)||'HTTP '+res.status;if(cloud.warned!==why){cloud.warned=why;toast('클라우드 데이터를 불러오지 못했습니다: '+why)}scheduleRetry();return}  /* 30초마다 다시 시도하지만 같은 오류는 한 번만 알려요 */
  if(data.data==null){cloud.version=Number(data.version)||0;cloud.loaded=true;cloud.editedBeforeLoad=false;cloud.dirty=true;await syncNow();return}
  if(cloud.editedBeforeLoad){cloud.loaded=true;showConflict(data);return}
  try{adoptServer(data.data)}catch(err){setCloud('offline');toast('서버 데이터를 읽지 못했습니다: '+err.message);scheduleRetry();return}
- cloud.version=Number(data.version)||0;cloud.loaded=true;cloud.at=Date.now();setCloud('saved')
+ cloud.version=Number(data.version)||0;cloud.loaded=true;cloud.at=Date.now();cloud.warned='';setCloud('saved')
 }
 function loadingOverlay(on){let el=$('#cloudLoading');if(on&&!el){el=document.createElement('div');el.id='cloudLoading';el.setAttribute('role','status');el.textContent='클라우드에서 불러오는 중…';document.body.append(el)}else if(!on&&el)el.remove()}
 async function cloudInit(){
@@ -1254,10 +1254,22 @@ async function cloudLogout(){
  try{await jfetch('/api/logout',{method:'POST'},10000)}catch(_){}
  location.href='/login.html'
 }
+/* 새 버전 알림: 배포해도 열려 있던 탭은 예전 코드로 돌아요. 페이지 파일의 ETag 가 바뀌면 새로고침 띠를 띄워요 */
+const appVer={first:'',at:0,busy:false};
+async function checkNewVersion(){
+ if(appVer.busy||document.getElementById('newVerBanner')||document.visibilityState!=='visible'||Date.now()-appVer.at<60000)return;
+ appVer.busy=true;appVer.at=Date.now();
+ try{const r=await fetch(location.pathname,{method:'HEAD',cache:'no-store'}),tag=r.ok&&!r.redirected?r.headers.get('etag'):'';
+  if(tag&&!appVer.first)appVer.first=tag;
+  else if(tag&&tag!==appVer.first){const b=document.createElement('div');b.id='newVerBanner';b.className='draft-banner';b.setAttribute('role','status');b.style.cssText='position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:9999;margin:0;max-width:92vw';
+   b.innerHTML='<span>작업판이 새 버전으로 바뀌었어요. 새로고침해야 적용돼요.</span><button type="button" class="btn primary">새로고침</button>';b.querySelector('button').onclick=()=>location.reload();document.body.append(b)}
+ }catch(_){}finally{appVer.busy=false}
+}
 function cloudBoot(){
  $('#logoutBtn').addEventListener('click',cloudLogout);
  if(!canCloud())return;
  cloud.booting=true;loadingOverlay(true);cloudInit();
+ checkNewVersion();setInterval(checkNewVersion,300000);document.addEventListener('visibilitychange',checkNewVersion);
  window.addEventListener('online',retryNow);
  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'&&cloud.on&&cloud.timer&&cloud.state==='syncing')syncNow()})
 }

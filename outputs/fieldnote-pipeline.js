@@ -2796,7 +2796,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
     const b = e.target.closest && e.target.closest('#plRoot [data-ck-fix],#plRoot [data-ck-skip],#plRoot [data-ck-go],#plRoot [data-ck-seek]'); if (!b || b.disabled) return;
     const { it, steps } = evalSteps('youtube'), ep = it.ep; if (!ep) return;
     if (b.dataset.ckSeek != null) { const v = document.getElementById('plCkVid'); if (v) { v.currentTime = +b.dataset.ckSeek; v.pause(); v.scrollIntoView({ behavior: 'smooth', block: 'center' }); } return; }
-    if (b.dataset.ckGo) { const k = steps.findIndex(x => x.id === (CK_GO[b.dataset.ckGo] || [])[0]); if (k >= 0) { go('youtube', k); document.getElementById('plRoot')?.scrollIntoView({ block: 'start' }); } return; }
+    if (b.dataset.ckGo) { const k = steps.findIndex(x => x.id === (CK_GO[b.dataset.ckGo] || [])[0]); if (k >= 0) { go('youtube', k); showStep(); } return; }
     if (b.dataset.ckSkip) { b.disabled = true; runnerFetch('/check', { ep: ep.ep, id: b.dataset.ckSkip, skip: b.dataset.on !== '0' }).then(() => runnerRefresh()).then(() => repaint('youtube', true)).catch(err => { b.disabled = false; toast('저장하지 못했어요: ' + (err.message || err)); }); return; }
     const P = ytSubPending(ep.ep), f = ckFixBody(ep);
     if ((f.subs.length || f.title) && P && P.unrendered) { toast('자막 편집기에서 고친 자막이 아직 영상에 안 들어갔어요. 자막 단계에서 먼저 그린 뒤 다시 점검해 주세요.'); return; }
@@ -3764,6 +3764,8 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
 
   // ===== 이벤트 =====
   function go(c, v) { T.view[c] = v; repaint(c, true); }
+  // 단계 내용은 작업 카드·AI 엔진 칸 아래에 있어요. 맨 위(plRoot)로 옮기면 바뀐 내용이 화면 밖이라 안 눌린 것처럼 보여요 → 단계 줄부터 보이게
+  function showStep() { (document.querySelector('#plRoot .pl-prog') || document.querySelector('#plRoot .pl-bar') || document.getElementById('plRoot'))?.scrollIntoView({ block: 'start' }); }
   document.addEventListener('click', e => {
     const home = e.target.closest('[data-pl-goto]');
     if (home) {
@@ -3774,7 +3776,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
     const desk = e.target.closest('#plYtDesk [data-pl-deskgo]');
     if (desk && !desk.disabled) {
       const k = Number(desk.dataset.plDeskgo), { steps, now } = evalSteps('youtube');
-      if (Number.isInteger(k) && k >= 0 && k < steps.length && true) { go('youtube', k); document.getElementById('plRoot')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+      if (Number.isInteger(k) && k >= 0 && k < steps.length && true) { go('youtube', k); showStep(); }
       return;
     }
     const root = e.target.closest('#plRoot'); if (!root) return;
@@ -3806,7 +3808,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
     if (t.hasAttribute('data-pl-new')) { adapter(c).fresh(); T.link[c] = null; T.view[c] = 0; T.err[c] = ''; T.manual[c] = false; T.askCopied[c] = false; repaint(c, true); return; }
     if (t.dataset.plPick) { T.pick[c] = t.dataset.plPick; T.custom[c] = ''; repaint(c, true); return; }
     if (t.hasAttribute('data-pl-more')) { T.page[c] = (T.page[c] || 0) + 1; repaint(c, true); return; }
-    if (t.dataset.plWip) { selectYt(t.dataset.plWip); T.view.youtube = null; T.err.youtube = ''; render(); return; }
+    if (t.dataset.plWip) { selectYt(t.dataset.plWip); T.view.youtube = null; T.err.youtube = ''; render(); showStep(); return; }
     if (t.hasAttribute('data-pl-ytupdate')) {
       if (!confirm('맥 실행기를 GitHub 최신 버전으로 업데이트하고 다시 켤까요? (30초쯤 걸려요)')) return;
       t.disabled = true; t.textContent = '업데이트 중…';
