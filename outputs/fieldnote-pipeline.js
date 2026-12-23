@@ -1356,7 +1356,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
   // ===== 스타일 입히기 미리보기: 1차 컷 영상 위에 고른 스타일의 틀·위 제목 2줄(입력하는 대로)·예시 라벨·동그라미·SLOW·로고·출처 =====
   // 좌표는 실행기 ai.mjs 와 같아요 (1080x1920, mat: 경기 화면 y470~1440, 제목 y262·354 84px, 로고 1050,1424, 출처 y1466)
   const ST_LAY = { mat: { vy: 470, vh: 970, bg: '#0B0B0C' }, full: { vy: 0, vh: 1920, bg: '#000' }, rank: { vy: 430, vh: 608, bg: '#111' }, post: { vy: 540, vh: 800, bg: '#F3EAD6' },
-    card: { vy: 330, vh: 1264, vx: 34, vw: 1012, r: 46, bg: '#000' } };   // card = 💬 수다 리액션(yt-talk): 검은 바탕 + 둥근 영상 카드 (실행기 LAY.card)
+    card: { vy: 320, vh: 1286, vx: 60, vw: 960, r: 128, bg: '#000' } };   // card = 💬 수다 리액션(yt-talk): 검은 바탕 + 둥근 영상 카드 (실행기 LAY.card)
   const lookLay = id => ({ 'yt-asia': 'full', 'yt-beast': 'full', 'yt-player': 'full', 'yt-queen': 'full', 'yt-girl': 'full', 'yt-replay': 'full', 'yt-wordpop': 'full', 'yt-top5': 'rank', 'yt-post': 'post', 'yt-talk': 'card', 'yt-replay-c': 'full', 'yt-breakdown-c': 'full', 'yt-wordpop-c': 'full', 'yt-top5-c': 'rank', 'yt-post-c': 'post' })[id] || 'mat';
   function ytStPrevMount() {
     const box = document.getElementById('plStPrev'); if (!box) return;
@@ -1371,7 +1371,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
     const SK = { mat: { c1: '#fff', a1: '#D3242E', c2: '#c4c4c4', a2: '#D3242E', left: 60, imp: 1, s2: 50, ring: '#D3242E', lab: '#D3242E', gray: 1 },
       full: { c1: '#fff', a1: Y, c2: Y, a2: '#fff', imp: 1, ring: ep.look === 'yt-asia' ? '#2ED47A' : '#FFD600', lab: ep.look === 'yt-asia' ? '#2ED47A' : R }, post: { c1: '#0B0B0C', a1: '#2F6BFF', c2: '#0B0B0C', a2: '#2F6BFF', left: 72, ring: '#2F6BFF', lab: '#2F6BFF' },
       rank: { c1: '#fff', a1: '#EE1F21', c2: '#F3EAD6', a2: '#EE1F21', left: 60, imp: 1, s2: 62, ring: '#EE1F21', lab: '#EE1F21' },
-      card: { c1: '#fff', a1: '#FFE600', c2: '#FFE600', a2: '#fff', ring: '#FFE600', lab: R } }[lay];
+      card: { c1: '#fff', a1: '#FFE600', c2: '#3DFF4F', a2: '#fff', ring: '#FFE600', lab: R } }[lay];
     if (/^ref-/.test(ep.look || '')) SK.gray = 0;   // 레퍼런스 스타일은 경기 화면 컬러 (실행기 api 107)
     if (OLD) Object.assign(SK, { c1: lay === 'post' ? '#111' : Y, a1: '#fff', c2: lay === 'post' ? '#111' : R, a2: Y, left: 0, imp: 0, s2: 0, ring: lay === 'full' ? '#fff' : Y, lab: R, gray: 0 });
     const IMPF = "font-family:Impact,'Anton','Arial Narrow',sans-serif;font-weight:400;letter-spacing:0;";

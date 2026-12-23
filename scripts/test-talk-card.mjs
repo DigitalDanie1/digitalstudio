@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { AI_STYLES, styleOf, readRefAnalysis, renderCut, render, talkParse, talkBeats, talkCheck, TALK_TAIL, aibrand } from '../runner/ai.mjs';
+import { AI_STYLES, styleOf, readRefAnalysis, renderCut, render, talkParse, talkBeats, talkCheck, TALK_TAIL, aibrand, cutFrames, wordsFrom, wordsOnCuts, capsByWord } from '../runner/ai.mjs';
 import { probe } from '../runner/util.mjs';
 
 const SRC = process.argv[2] || '/private/tmp/claude-501/s/456638471285/scratchpad/talk/src/wj_full.mp4';
@@ -21,18 +21,41 @@ const BEATS = [[0, 678.60, 'L', '수지쌤 평가 들어감', ['기초 체력']]
   [5, 765.24, 'C', '그날 WOD 후기', ['발목 괜찮아서']], [5, 766.80, 'C', '그날 WOD 후기', ['발목 괜찮아서', '[[~해봤는데]]']],
   [6, 767.52, 'C', '국대 무릎 꿇음ㅋ', ['와']], [6, 767.88, 'C', '국대 무릎 꿇음ㅋ', ['와', '[[!죽는 줄 알았네]]']],
   [7, 769.64, '■', '국대 피셜ㅋㅋ', ['아 크로스핏은 못 하겠다…']], [7, 771.32, '■', '국대 피셜ㅋㅋ', ['아 크로스핏은 못 하겠다…', '[[!그냥 레슬링 하겠습니다!!]]']]];
-const capText = ([, , side, aside, lines]) => `${side === '■' ? '■' : `[${side}]`} (${aside}) ${lines.join('\n')}`;
+const capText = ([g, , side, aside, lines]) => `${side === '■' ? '■' : `[${side}${g % 2 ? 'B' : 'T'}]`} (${aside}) ${lines.join('\n')}`;
 
 // ---------- 파서·박자·검사 ----------
-assert.deepEqual(talkParse('■ (국대 피셜ㅋㅋ) 아\\n[[!그냥]]'), { dark: true, side: '', aside: '국대 피셜ㅋㅋ', lines: ['아', '[[!그냥]]'] });
-assert.deepEqual(talkParse('[R] 피지컬\n[[~뛰어남]]'), { dark: false, side: 'R', aside: '', lines: ['피지컬', '[[~뛰어남]]'] });
+assert.deepEqual(talkParse('■ (국대 피셜ㅋㅋ) 아\\n[[!그냥]]'), { dark: true, side: '', top: false, aside: '국대 피셜ㅋㅋ', lines: ['아', '[[!그냥]]'] });
+assert.deepEqual(talkParse('[R] 피지컬\n[[~뛰어남]]'), { dark: false, side: 'R', top: false, aside: '', lines: ['피지컬', '[[~뛰어남]]'] });
+assert.equal(talkParse('[LT] (가) 하나').top, true, '위 자리');
+assert.equal(talkBeats([[0, 1, '[LT] (가) 하나'], [1, 2, '[LB] (가) 하나\n둘']], 2)[1].top, true, '한 박자는 자리 고정');
 const caps0 = [[0, 1, '(가) 하나'], [1, 2, '(가) 하나\n둘'], [2, 3, '(나) 셋'], [3, 4, '(다) 넷']];
 assert.deepEqual(talkBeats(caps0, 4).map(r => r.side), ['L', 'L', 'R', 'L'], '태그 없음: 박자마다 번갈아');
 assert.deepEqual(talkBeats(caps0, 4, 1).map(r => r.side), ['C', 'C', 'C', 'C'], '한 사람: 가운데');
 assert.deepEqual(talkBeats(caps0, 4).map(r => r.keep), [0, 1, 0, 0], '쌓일 때 앞 줄은 그대로');
-assert.match(talkCheck([[0, 1, '(가) 하나'], [1, 2, '(가) 둘'], [2, 3, '(나) 셋'], [3, 4, '(다) 넷']], 4), /■/);
+assert.match(talkCheck([[0, 1, '[LT] (가) 하나'], [1, 2, '[LT] (가) 둘'], [2, 3, '[RB] (나) 셋'], [3, 4, '[LB] (다) 넷']], 4), /■/);
+assert.match(talkCheck(caps0, 4), /자리 태그/);
+assert.match(talkCheck([1, 2, 3, 4].map(i => [i - 1, i, `[LB] (가${i}) 말${i}`]), 4), /같은 자리/);
 assert.equal(AI_STYLES['yt-talk'].lay, 'card');
+assert.match(talkCheck([[0, 1, '[LT] (가) 하나\n둘\n셋'], [1, 2, '[RB] (나) 둘'], [2, 3, '[LB] (다) 셋'], [3, 4, '■ 넷']], 4), /2줄까지만/);
 console.log('파서·박자·검사 통과');
+
+// ---------- 말과 자막 시각 ----------
+{ // 컷이 많아도 계획한 시각과 1프레임 넘게 안 벌어져요 (전에는 컷마다 0.05~0.1초씩 밀렸어요)
+  const cuts = Array.from({ length: 40 }, (_, i) => ({ a: 0, b: 1.37 + (i % 3) * 0.11 })); let t = 0, n = 0;
+  cutFrames(cuts).forEach((k, i) => { t += cuts[i].b; n += k; assert.ok(Math.abs(n / 30 - t) <= 1 / 60 + 1e-6, `${i + 1}번 컷 밀림`); });
+  assert.deepEqual(cutFrames([{ a: 1, b: 2, speed: 0.5 }]), [60]);
+  // 토큰 → 단어: 바로 앞에 말 시작이 있으면 거기, 없으면 0.1초 당김
+  const ws = wordsFrom([{ t: 1, x: ' 안' }, { t: 1.2, x: '녕' }, { t: 2, x: ' 레슬링' }, { t: 2.2, x: '.' }, { t: 3, x: '[_TT_1]' }], [0.85]);
+  assert.deepEqual(ws, [{ t: 0.85, w: '안녕' }, { t: 1.9, w: '레슬링.' }]);
+  const lat = t => Buffer.from(t).toString('latin1');
+  assert.equal(Buffer.from(wordsFrom([{ t: 1, x: ' ' + lat('선') }, { t: 1.1, x: lat('수들') }])[0].w, 'latin1').toString('utf8'), '선수들', '글자 조각이 안 지워져요');
+  // 컷 순서로 옮기기 + 컷 시작에 걸친 단어
+  const on = wordsOnCuts([{ t: 0.9, w: '걸침' }, { t: 1.5, w: '안' }, { t: 9, w: '밖' }], [{ a: 5, b: 6, out: [0, 1] }, { a: 1, b: 2, out: [1, 2] }]);
+  assert.deepEqual(on, [{ id: 1, t: 1, w: '걸침' }, { id: 2, t: 1.5, w: '안' }]);
+  assert.deepEqual(capsByWord([[1, '가'], [2, '나']], on, 2).captions, [[1, 1.5, '가'], [1.5, 2, '나']]);
+  assert.match(capsByWord([[9, '가']], on, 2).err, /번호/); assert.match(capsByWord([[2, '가'], [1, '나']], on, 2).err, /0\.4초/);
+  console.log('말·자막 시각 통과');
+}
 
 // ---------- 인트로·아웃트로 단계: 수다 리액션은 본편 그대로 (ffmpeg 없이 확인) ----------
 const talkE = d => ({ p: r => path.join(d, r), homeRoot: path.join(d, 'home'), s: { channel: 'yt-wrestling', look: 'ref-32BtVOUel_U', refStyle: { look: 'ref-32BtVOUel_U', ...readRefAnalysis('32BtVOUel_U', 'sport').style }, brandReuse: true } });
@@ -70,7 +93,7 @@ const plan0 = { speakers: 2, burned: [[0.79, 0.99]], tail: { a: 721.60, b: 723.2
   cuts: SEGS.map(([a, d, x0], i) => ({ a, b: +(a + d).toFixed(2), speed: 1, role: !i ? 'intro' : i === SEGS.length - 1 ? 'outro' : 'main', panX: +(x0 / (1920 - 1080 * 1012 / 1264)).toFixed(4) })) };
 fs.writeFileSync(E.p('편집/AI컷.json'), JSON.stringify(plan0));
 const ctx = { log: s => console.log('  ' + s) };
-// render 가 틀 컷(AI1차컷_card.mp4)을 스스로 그리는지 보려고, 컷 시각(out)·길이를 먼저 일반 1차 컷으로 만들어요
+// render 가 틀 컷(AI1차컷_card2.mp4)을 스스로 그리는지 보려고, 컷 시각(out)·길이를 먼저 일반 1차 컷으로 만들어요
 await renderCut(E, ctx, { file });
 const plan = JSON.parse(fs.readFileSync(E.p('편집/AI컷.json'), 'utf8'));
 const at = ([g, t]) => +(plan.cuts[g].out[0] + Math.max(0, t - SEGS[g][0])).toFixed(2);
@@ -79,7 +102,7 @@ captions[0][0] = 0.2;
 assert.equal(talkCheck(captions, plan.duration), '');
 const fin = { frame: { l1: '코치가 극찬한 레슬링 국대가', l2: '크로스핏 끝나고 한 말ㅋㅋ' }, fx: [], captions };
 await render(E, ctx, st, plan, fin, '편집/AI완성.mp4');
-assert.ok(fs.existsSync(E.p('편집/AI1차컷_card.mp4')), '카드 틀 컷');
+assert.ok(fs.existsSync(E.p('편집/AI1차컷_card2.mp4')), '카드 틀 컷');
 const got = await probe(E.p('편집/AI완성.mp4'), ctx);
 assert.ok(Math.abs(got.duration - (plan.duration + TALK_TAIL)) < 0.15, `길이 ${got.duration} ≠ ${plan.duration} + ${TALK_TAIL}`);
 assert.ok(got.hasAudio);
