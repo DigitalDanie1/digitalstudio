@@ -217,3 +217,33 @@ console.log('Memo caption prompt, source excerpts and timing passed.');
   for (const t of [1, 6.5, 9, 12]) assert.ok(Math.abs(toPreT(toPostT(t, h), h) - t) < 1e-9, 'round trip ' + t);
   console.log('Caption times across ring freezes passed.');
 }
+
+// AI 는 엔진마다 한 줄: 같은 엔진은 하나씩, Claude·Codex 는 동시에, 기다리는 중 멈추기 (api 156)
+{
+  const { askEngine, aiQueueState } = await import('../runner/engines.mjs');
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'fieldnote-lanes-')), slow = path.join(d, 'slow.mjs');
+  fs.writeFileSync(slow, `#!/usr/bin/env node
+import fs from 'node:fs';
+const eng = process.argv[2] === 'exec' ? 'codex' : 'claude', lock = ${JSON.stringify(d)} + '/lock-' + eng;
+try { fs.mkdirSync(lock); } catch { fs.appendFileSync(${JSON.stringify(d)} + '/overlap', eng + '\\n'); }
+setTimeout(() => { fs.rmSync(lock, { recursive: true, force: true });
+  console.log(JSON.stringify(eng === 'codex' ? { type: 'item.completed', item: { type: 'agent_message', text: '{"ok":1}' } } : { type: 'result', result: '{"ok":1}' })); }, 400);
+`, { mode: 0o755 });
+  const keep = [process.env.FIELDNOTE_CLAUDE, process.env.FIELDNOTE_CODEX_BIN];
+  process.env.FIELDNOTE_CLAUDE = process.env.FIELDNOTE_CODEX_BIN = slow;
+  const logs = [], ctx = (eng, stop = () => false) => ({ log: l => logs.push(l), aborted: stop, setChild() {}, aiEngine: eng });
+  try {
+    const t0 = Date.now();
+    await Promise.all(['claude', 'claude', 'codex', 'codex'].map(e => askEngine('x', ctx(e), { cwd: d, noTools: true })));
+    const secs = (Date.now() - t0) / 1000;
+    assert.ok(!fs.existsSync(path.join(d, 'overlap')), 'same engine never runs twice at once');
+    assert.ok(secs < 1.5, `Claude and Codex lanes run together (took ${secs}s, one-at-a-time would be ~1.6s+)`);
+    assert.ok(logs.some(l => /Claude 를 쓰는 중이라 차례를 기다려요/.test(l)) && logs.some(l => /Codex 차례가 왔어요/.test(l)));
+    let stop = false; const first = askEngine('x', ctx('claude'), { cwd: d, noTools: true });
+    const waiting = askEngine('x', ctx('claude', () => stop), { cwd: d, noTools: true });
+    setTimeout(() => { stop = true; }, 50);
+    await assert.rejects(waiting, e => e.constructor.name === 'StopError'); await first;
+    assert.deepEqual(aiQueueState().claude, { busy: false, waiting: 0 });
+  } finally { [process.env.FIELDNOTE_CLAUDE, process.env.FIELDNOTE_CODEX_BIN] = keep; }
+  console.log('AI engine lanes passed.');
+}

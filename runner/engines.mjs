@@ -132,35 +132,39 @@ export function engineAnswer(id, out) {
   if (result?.is_error) throw new StepError(result.result || result.errors?.join(' / ') || 'Claude 실행 오류');
   return String(result?.result ?? out);
 }
-// AI 한 번에 하나씩: 여러 영상을 동시에 돌려도 AI 엔진(Claude·Codex·Gemini) 호출은 줄을 서서 하나씩 해요.
-// 동시에 부르면 구독 사용 한도가 금방 차서 모든 영상이 한꺼번에 멈춰요. 영상 자르기(ffmpeg) 같은 다른 일은 그대로 같이 돌아요.
-const AI_QUEUE = [];
-let aiBusy = false;
-export const aiQueueState = () => ({ busy: aiBusy, waiting: AI_QUEUE.length });
-function aiAcquire(ctx) {
-  if (!aiBusy) { aiBusy = true; return Promise.resolve(); }
+// AI 는 엔진마다 한 줄씩: 같은 엔진(Claude·Codex·Gemini)은 줄을 서서 하나씩, 다른 엔진끼리는 동시에 돌아요.
+// 구독 한도는 엔진마다 따로라서, 영상 A 를 Claude 로·영상 B 를 Codex 로 시작하면 둘이 같이 돌고 한쪽 한도가 차도 다른 쪽은 계속 돌아요.
+// 같은 엔진으로 여러 개를 한꺼번에 부르면 한도가 금방 차서 전부 중간에 멈춰요. 영상 자르기(ffmpeg) 같은 다른 일은 늘 같이 돌아요.
+const AI_LANES = {};   // 엔진 id → { busy, queue: [{ resolve, ctx, timer }] }
+const laneOf = id => (AI_LANES[id] ||= { busy: false, queue: [] });
+export const aiQueueState = () => Object.fromEntries(Object.keys(ENGINE_NAMES).map(id => [id, { busy: !!AI_LANES[id]?.busy, waiting: AI_LANES[id]?.queue.length || 0 }]));
+function aiAcquire(id, ctx) {
+  const L = laneOf(id);
+  if (!L.busy) { L.busy = true; return Promise.resolve(); }
   return new Promise((resolve, reject) => {
     const w = { resolve, ctx, timer: null };
-    AI_QUEUE.push(w);
-    ctx.log?.(`  다른 영상이 AI를 쓰는 중이라 차례를 기다려요 (대기 ${AI_QUEUE.length}번째). 한도를 아끼려고 AI는 하나씩 돌아요.`);
+    L.queue.push(w);
+    const other = Object.keys(ENGINE_NAMES).filter(x => x !== id).map(x => ENGINE_NAMES[x]).join('·');
+    ctx.log?.(`  다른 영상이 ${ENGINE_NAMES[id]} 를 쓰는 중이라 차례를 기다려요 (대기 ${L.queue.length}번째). 같은 엔진은 한도를 아끼려고 하나씩 돌아요. 바로 돌리려면 AI 엔진을 ${other} 로 바꿔 새로 시작하세요.`);
     w.timer = setInterval(() => {
       if (!ctx.aborted?.()) return;
       clearInterval(w.timer);
-      const i = AI_QUEUE.indexOf(w); if (i >= 0) AI_QUEUE.splice(i, 1);
+      const i = L.queue.indexOf(w); if (i >= 0) L.queue.splice(i, 1);
       reject(new StopError('사용자가 멈췄어요.'));
     }, 500);
   });
 }
-function aiRelease() {
-  const w = AI_QUEUE.shift();
-  if (!w) { aiBusy = false; return; }
+function aiRelease(id) {
+  const L = laneOf(id), w = L.queue.shift();
+  if (!w) { L.busy = false; return; }
   clearInterval(w.timer);
-  w.ctx.log?.('  AI 차례가 왔어요.');
+  w.ctx.log?.(`  ${ENGINE_NAMES[id]} 차례가 왔어요.`);
   w.resolve();
 }
 export async function askEngine(prompt, ctx = {}, opts = {}) {
-  await aiAcquire(ctx);
-  try { return await askEngineNow(prompt, ctx, opts); } finally { aiRelease(); }
+  const id = engineOf(ctx);
+  await aiAcquire(id, ctx);
+  try { return await askEngineNow(prompt, ctx, opts); } finally { aiRelease(id); }
 }
 async function askEngineNow(prompt, ctx = {}, opts = {}) {
   const id = engineOf(ctx), bin = engineBin(id), name = ENGINE_NAMES[id];
