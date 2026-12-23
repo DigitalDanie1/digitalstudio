@@ -1644,7 +1644,7 @@ async function refStyle(E, ctx) {
   if (!isRefLook(E.s.look)) return;
   const id = E.s.look.slice(4);
   let a = readRefAnalysis(id, refKind(E.s.channel));
-  if (E.s.refStyle && E.s.refStyle.look === E.s.look && (!a || E.s.refStyle.at === a.at)) return;   // 다시 분석했으면 새 분석으로 바꿔요
+  if (E.s.refStyle && E.s.refStyle.look === E.s.look && (!a || (E.s.refStyle.at === a.at && E.s.refStyle.base === a.style.base))) return;   // 다시 분석했거나 내장 레퍼런스의 바탕 틀이 바뀌었으면(예: yt-post → yt-talk) 새 것으로 바꿔요
   if (a) ctx.log(`레퍼런스 분석을 그대로 적용해요: ${a.name} (작업판에 보여 준 것)`); else a = await analyzeRef(id, E.s.channel, ctx);
   E.s.refStyle = { look: E.s.look, id, at: a.at, title: a.title, base: a.style.base, lay: a.style.lay, name: a.name, desc: a.desc, over: a.style.over };
 }
