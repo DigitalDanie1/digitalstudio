@@ -3387,12 +3387,15 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
       return `<div class="pl-wc ${i.id === curId ? 'on' : ''}"><button type="button" class="pl-wc-main" data-pl-wip="${esc(i.id)}" ${i.id === curId ? 'aria-current="true"' : ''}>${th ? `<img src="${esc(th)}" alt="" loading="lazy" draggable="false">` : '<span class="pl-wc-ph" aria-hidden="true">🎬</span>'}<span class="pl-wc-t">${esc(i.title)}</span><span class="pl-wc-s">${ytWipStatus(i)}</span></button><button type="button" class="pl-wc-x" data-pl-wiphide="${esc(i.id)}" aria-label="완전히 지우기" title="완전히 지우기">×</button></div>`; };
     const pubs = db.ideas.filter(i => ideaPlatform(i) === 'YouTube' && ytCh(i) === ytTab() && i.publicationCheck);
     const pubHtml = pubs.length ? `<details class="pl-wpub"><summary>올린 영상 ${pubs.length}개</summary><ul>${pubs.map(i => { const u = typeof i.publicationCheck === 'string' ? i.publicationCheck : (i.publicationCheck && i.publicationCheck.url) || ''; return `<li>${/^https?:/.test(u) ? `<a class="pl-link" href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(i.title)} ↗</a>` : esc(i.title)}</li>`; }).join('')}</ul></details>` : '';
+    const gone = ytGoneList().filter(x => ytCh(x.idea) === ytTab());
+    const goneHtml = gone.length ? `<details class="pl-wpub"><summary>🗑 지운 영상 ${gone.length}개</summary><ul class="pl-gone">${gone.map(x => `<li><span>${esc(x.idea.title || '제목 없음')}</span><button type="button" class="btn small" data-yt-restore="${esc(x.id)}">복구해</button></li>`).join('')}</ul></details>` : '';
     const stale = typeof runnerStale !== 'undefined' && runnerStale ? `<p class="pl-error" role="alert"><b>맥 실행기에 새 버전이 들어와 있어요.</b> 다시 켜야 새 기능(내 영상 올리기 등)이 돼요. ${runnerStale.api >= 15 ? '<button type="button" class="pl-link" data-pl-ytrestart>실행기 다시 켜기</button>' : '이번 한 번만 맥에서 <code>~/Desktop/유투브/실행기/자동실행 켜기.command</code> 를 더블클릭하세요. 다음부터는 여기 버튼으로 돼요.'}</p>` : '';
-    return stale + `<div class="pl-wip" aria-label="작업 중인 영상"><div class="pl-wip-h"><b>작업 중 ${list.length}개</b>${runnerApi >= 20 ? '<button type="button" class="pl-wip-reset" data-pl-ytupdate title="GitHub 의 최신 실행기 파일을 맥에 받고 다시 켜요">실행기 업데이트</button>' : ''}<button type="button" class="pl-wip-reset" data-pl-ytreset title="유튜브 작업 기록을 모두 지워요 (영상 파일은 휴지통으로)">유튜브 초기화</button>${list.length ? '' : '<span class="small">작업 중인 영상이 없어요. 링크를 넣어 시작하세요.</span>'}</div><div class="pl-wip-row" id="plWipRow" data-ch="${ytTab()}"><button type="button" class="pl-wc pl-wc-new" data-pl-ytchange>＋ 새 링크로 시작</button>${list.map(card).join('')}</div>${pubHtml}</div>`;
+    return stale + `<div class="pl-wip" aria-label="작업 중인 영상"><div class="pl-wip-h"><b>작업 중 ${list.length}개</b>${runnerApi >= 20 ? '<button type="button" class="pl-wip-reset" data-pl-ytupdate title="GitHub 의 최신 실행기 파일을 맥에 받고 다시 켜요">실행기 업데이트</button>' : ''}<button type="button" class="pl-wip-reset" data-pl-ytreset title="유튜브 작업 기록을 모두 지워요 (영상 파일은 휴지통으로)">유튜브 초기화</button>${list.length ? '' : '<span class="small">작업 중인 영상이 없어요. 링크를 넣어 시작하세요.</span>'}</div><div class="pl-wip-row" id="plWipRow" data-ch="${ytTab()}"><button type="button" class="pl-wc pl-wc-new" data-pl-ytchange>＋ 새 링크로 시작</button>${list.map(card).join('')}</div>${pubHtml}${goneHtml}</div>`;
   }
   // 이 브라우저의 기록 지우기 (× 와 '유튜브 초기화'가 같이 써요): 주제 + 그 주제의 YouTube 글·초안 + 선택·열림·단계 기록
   function ytCleanLocal(ids) {
     const idset = new Set(ids), keys = new Set(ids.map(id => 'y:' + id));
+    ytGoneAdd(db.ideas.filter(x => idset.has(x.id)));   // 지운 기록: '복구해'를 누를 때까지 안 돌아와요
     const gone = new Set(db.posts.filter(p => idset.has(p.ideaId) && p.channel === 'youtube').map(p => p.id));
     gone.forEach(pid => { try { clearTimeout(draftTimer); draftDel(pid); } catch (_) {} delete S.opened[pid]; });
     db.posts = db.posts.filter(p => !gone.has(p.id));
@@ -3425,7 +3428,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
         }
         if (runnerData && runnerData.episodes) runnerData.episodes = runnerData.episodes.filter(e => e.ideaId !== id);
       } else {
-        msg = '실행기가 꺼져 있어서 맥의 영상 파일은 그대로예요. 실행기를 켜면 바탕화면 유투브/에피소드 에서 직접 지우세요.';
+        msg = '지웠어요. 다시 안 나와요. 실행기가 꺼져 있어서 맥의 영상 파일만 바탕화면 유투브/에피소드 에 남아 있어요.';
       }
       ytCleanLocal([id]);
       save(); persist(); render(); toast(msg);
@@ -3448,7 +3451,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
         runnerData = Object.assign({}, runnerData || {}, { episodes: [] });
         msg = res && res.trashed ? `초기화했어요. 영상 파일은 휴지통 '${res.trashed.split('/').pop()}' 폴더에 있어요.` : '초기화했어요. 옮길 영상 파일은 없었어요.';
       } else {
-        msg = api === -1 ? '이 화면의 기록만 지웠어요. 실행기가 꺼져 있어서 맥의 영상 파일은 그대로예요. 실행기를 켠 뒤 다시 초기화를 눌러 주세요. 안 그러면 실행기의 영상이 카드로 되살아나요.'
+        msg = api === -1 ? '이 화면의 기록만 지웠어요. 실행기가 꺼져 있어서 맥의 영상 파일은 그대로예요. 지운 카드는 다시 안 나와요.'
           : '이 화면의 기록만 지웠어요. 실행기가 옛 버전이라 맥의 영상 파일은 그대로예요. 실행기를 새로 켠 뒤 다시 초기화를 눌러 주세요.';
       }
       ytCleanLocal(ids);
@@ -4106,7 +4109,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
 .pl-wbs .run{border-color:#3ddc84;color:#3ddc84}.pl-wbs .gate{border-color:#f2c94c;color:#f2c94c}.pl-wbs .fail{border-color:#ff6b6b;color:#ff6b6b}.pl-wbs .vid{border-color:var(--pc,#9ad);color:var(--text);background:#1d2630}
 .pl-wc-x{position:absolute;top:4px;right:4px;width:28px;height:28px;border-radius:50%;border:0;background:rgba(0,0,0,.65);color:#fff;font-size:16px;line-height:1;cursor:pointer}
 .pl-wc-new{display:grid;place-items:center;min-height:120px;border-style:dashed;border-color:var(--pc);background:transparent;color:var(--pc);font-weight:700;font-size:15px;cursor:pointer;padding:0 10px}
-.pl-wpub{margin-top:6px;font-size:13px;color:var(--muted)}.pl-wpub ul{margin:6px 0 0;padding-left:18px}
+.pl-wpub{margin-top:6px;font-size:13px;color:var(--muted)}.pl-wpub ul{margin:6px 0 0;padding-left:18px}.pl-wpub ul.pl-gone{padding:0;list-style:none;max-height:300px;overflow:auto}.pl-gone li{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--line)}.pl-gone li span{min-width:0;overflow-wrap:anywhere}.pl-gone .btn{flex:none}
 @media(max-width:760px){.pl-wip-row{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}}
 .pl-newbtn:hover{background:color-mix(in srgb,var(--pc) 12%,transparent)}
 .pl-chips{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 10px}

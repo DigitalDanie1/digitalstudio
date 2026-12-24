@@ -518,6 +518,7 @@ function asia100Seed(manual) {
   db.ideas = db.ideas.filter(i => !(ASIA100_DROP.some(v => i.id === 'asia100-' + v) && Object.keys(i).every(k => seedKeys.includes(k))));
   const dropped = before - db.ideas.length;
   ASIA100_DROP.forEach(v => have.delete(v));
+  if (typeof ytGoneVids === 'function') ytGoneVids().forEach(v => have.add(v));   // 지운 영상은 다시 안 넣어요
   const now = Date.now(); let n = 0;
   ASIA100_BOARD.forEach((vid, k) => {
     const v = ASIA100.find(x => x[1] === vid); if (!v || have.has(vid)) return;
@@ -526,7 +527,7 @@ function asia100Seed(manual) {
       sources: 'https://www.youtube.com/watch?v=' + vid, preferredChannel: 'youtube', ytChannel: 'yt-asia', ytFormat: 'shorts', sample: false, created: now - k, ytStarted: now - k });
     n++;
   });
-  if (!db.ideas.some(i => i.id === 'asia100-sim-madmovie')) {
+  if (!db.ideas.some(i => i.id === 'asia100-sim-madmovie') && !(typeof ytGoneIds === 'function' && ytGoneIds().has('asia100-sim-madmovie'))) {
     const ids = ['1sC_0ebPSKI', 'IxOQXW10ikI', 'ai70Vpde9is', 'FNAywV9NtGI', 'yuG7cVihg5E', 'MSOVrg9DcEs', 'Gcu-4BxjVU8', 'LYBrySHpHUo', 'xUT3CMTydwk', 'ev70XKMLm0k'];
     db.ideas.push({ id: 'asia100-sim-madmovie', title: 'Sim Kwon-ho mad movie — the 160cm Korean who never lost for 8 years',
       note: '심권호 매드무비 · 올림픽 2연패(애틀랜타 48kg·시드니 54kg), 두 체급 그랜드슬램.\n애틀랜타·시드니 경기 원본에서 득점 장면만 잘라 빠른 음악에 맞추기. 영어 자막·영어 내레이션으로 영어권에 처음 소개하는 느낌.\n소스 탭 Asia wrestling → 🇰🇷 심권호 매드무비에 쇼츠까지 22개.',

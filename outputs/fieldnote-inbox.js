@@ -18,14 +18,15 @@
   async function merge() {
     wrap();
     let j; try { const r = await fetch('./inbox/yt-candidates.json', { cache: 'no-cache' }); if (!r.ok) return; j = await r.json(); } catch (_) { return; }
+    const gone = typeof ytGoneIds === 'function' ? ytGoneIds() : new Set(), goneV = typeof ytGoneVids === 'function' ? ytGoneVids() : new Set();   // 지운 영상은 '복구해'를 누를 때만 돌아와요
     const drop = new Set((j.drop || []).map(id => 'inbox-' + id));
     // 예전에 저장 공간에 넣어 둔 후보(작업판에 안 올린 것)는 빼고 파일에서 다시 붙여요 → 저장 공간이 가벼워져요
-    const before = db.ideas.length; const work = readSet(WORK);
-    db.ideas = db.ideas.filter(i => !drop.has(i.id) && !(isCand(i) && !i.ytStarted && !work.has(i.id))); let changed = before !== db.ideas.length;
+    const before = db.ideas.length; const work = new Set([...readSet(WORK)].filter(id => !gone.has(id)));
+    db.ideas = db.ideas.filter(i => !gone.has(i.id) && !drop.has(i.id) && !(isCand(i) && !i.ytStarted && !work.has(i.id))); let changed = before !== db.ideas.length;
     const have = new Set(db.ideas.flatMap(i => (String(i.sources || '').match(/(?:youtu\.be\/|[?&]v=|\/shorts\/)([\w-]{11})/g) || []).map(m => m.slice(-11))));
     const now = Date.now(), add = [];
     for (const [k, x] of (j.items || []).entries()) {
-      if (!/^[\w-]{11}$/.test(x.id) || have.has(x.id)) continue;
+      if (!/^[\w-]{11}$/.test(x.id) || have.has(x.id) || gone.has('inbox-' + x.id) || goneV.has(x.id)) continue;
       const i = { id: 'inbox-' + x.id, title: x.t ? `[${x.who}] ${x.t}` : `[${x.who}] ${x.title}`, note: [x.a ? `1차 주제 · ${x.a}` : '', `원본 · ${x.title} (${x.channel})${x.dur ? ' · ' + x.dur : ''}${x.views ? ' · 조회수 ' + Number(x.views).toLocaleString() : ''}`, `후보 묶음 · ${x.batch || j.batch || ''}`].filter(Boolean).join('\n'),
         sources: 'https://www.youtube.com/watch?v=' + x.id, preferredChannel: 'youtube', ytChannel: j.ch || 'yt-wrestling', ytFormat: 'shorts', sample: false, created: now - 100000 - k, fromLinks: true, inbox: true };
       cand.set(i.id, sig(i)); add.push(i); have.add(x.id);
@@ -35,7 +36,7 @@
     for (const i of db.ideas) if (work.has(i.id) && !i.ytStarted) { i.ytStarted = now; delete i.ytHidden; changed = true; }
     let st; try { st = new Set(JSON.parse(localStorage.getItem(STARTED) || '[]')); } catch (_) { st = new Set(); }
     for (const [k, x] of (j.items || []).entries()) {
-      if (!x.start || st.has(x.id)) continue;
+      if (!x.start || st.has(x.id) || gone.has('inbox-' + x.id) || goneV.has(x.id)) continue;
       const i = db.ideas.find(d => d.id === 'inbox-' + x.id) || db.ideas.find(d => String(d.sources || '').includes(x.id));
       if (!i) continue;
       st.add(x.id); if (!i.ytStarted) { i.ytStarted = now - k; delete i.ytHidden; changed = true; }

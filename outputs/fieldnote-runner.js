@@ -12,6 +12,49 @@ function runnerEp() {
   const idea = runnerIdea(); if (!idea) return null;
   return (runnerData?.episodes || []).find(e => e.ideaId === idea.id) || null;
 }
+// 지운 영상 (12/24 Daniel: "복구해 버튼을 누를 때까진 복구하지 마"): 지우면 여기에 적고, 적힌 것은 후보 파일·실행기·다른 탭 어디서 와도 다시 안 넣어요.
+// 빼는 길은 ytGoneRestore('복구해' 버튼) 하나. 실행기의 기록(deleted)도 같이 봐서 다른 브라우저에서 지운 것도 안 살아나요.
+const YT_GONE = 'fieldnote-yt-deleted';
+const ytVids = t => (String(t || '').match(/(?:youtu\.be\/|[?&]v=|\/shorts\/)([\w-]{11})/g) || []).map(m => m.slice(-11));
+function ytGoneLocal() { try { const a = JSON.parse(localStorage.getItem(YT_GONE) || '[]'); return Array.isArray(a) ? a.filter(x => x && x.id) : []; } catch (_) { return []; } }
+function ytGoneList() {
+  const m = new Map(ytGoneLocal().map(x => [x.id, x]));
+  for (const x of runnerData?.deleted || []) if (!m.has(x.id)) m.set(x.id, { id: x.id, at: x.at, idea: { id: x.id, title: x.title, note: x.note || '', sources: x.sources || '', preferredChannel: 'youtube', ytChannel: x.channel || 'yt-wrestling', ytFormat: x.format === 'long' ? 'long' : 'shorts', ...(x.resub ? { ytResub: true } : {}), sample: false, created: x.at } });
+  return [...m.values()].sort((a, b) => b.at - a.at);
+}
+const ytGoneIds = () => new Set(ytGoneList().map(x => x.id));
+const ytGoneVids = () => new Set(ytGoneList().flatMap(x => ytVids(x.idea?.sources)));
+function ytGoneSave(a) {
+  try { localStorage.setItem(YT_GONE, JSON.stringify(a)); }
+  catch (_) { try { localStorage.setItem(YT_GONE, JSON.stringify(a.map(({ id, at, idea }) => ({ id, at, idea: { id, title: idea.title, sources: idea.sources, ytChannel: idea.ytChannel, ytFormat: idea.ytFormat } })))); } catch (_) {} }
+}
+function ytGoneAdd(ideas) {
+  if (!ideas.length) return;
+  const ids = new Set(ideas.map(i => i.id)), at = Date.now();
+  ytGoneSave([...ideas.map(i => ({ id: i.id, at, idea: { ...i }, posts: db.posts.filter(p => p.ideaId === i.id && p.channel === 'youtube') })), ...ytGoneLocal().filter(x => !ids.has(x.id))]);
+}
+// 다른 탭·클라우드가 옛 목록을 들고 와도 지운 것은 다시 빼요
+function ytGoneSweep() {
+  if (typeof db !== 'object' || !db || !Array.isArray(db.ideas)) return false;
+  const ids = ytGoneIds(), n = db.ideas.length; if (!ids.size) return false;
+  db.ideas = db.ideas.filter(i => !ids.has(i.id)); return db.ideas.length !== n;
+}
+async function ytGoneRestore(id) {
+  const g = ytGoneList().find(x => x.id === id); if (!g) return;
+  let files = 0, off = false;
+  if ((runnerData?.deleted || []).some(x => x.id === id)) {
+    try { files = (await runnerFetch('/episode/restore', { id })).files; runnerData.deleted = runnerData.deleted.filter(x => x.id !== id); }
+    catch (e) { toast('복구하지 못했어요: ' + e.message); return; }
+  } else if (runnerOnline === false) off = true;
+  ytGoneSave(ytGoneLocal().filter(x => x.id !== id));
+  if (!db.ideas.some(i => i.id === id)) db.ideas.unshift({ ...g.idea, id, ytStarted: g.idea.ytStarted || Date.now() });
+  for (const p of g.posts || []) if (!db.posts.some(q => q.id === p.id)) db.posts.push(p);
+  persist(); await runnerRefresh(); render();
+  toast(files ? '복구했어요. 영상 파일도 돌아왔어요.' : off ? '카드를 복구했어요. 실행기가 꺼져 있어 영상 파일은 확인하지 못했어요.' : runnerEpOf(id) ? '복구했어요.' : '카드만 복구했어요. 영상 파일은 휴지통에서 찾지 못했어요.');
+}
+const runnerEpOf = id => (runnerData?.episodes || []).some(e => e.ideaId === id);
+window.addEventListener('storage', e => { if (e.key === YT_GONE && ytGoneSweep()) render(); });
+document.addEventListener('click', e => { const b = e.target.closest?.('[data-yt-restore]'); if (!b || b.disabled) return; b.disabled = true; ytGoneRestore(b.dataset.ytRestore).finally(() => { b.disabled = false; }); });
 // 실행기에만 있는 에피소드(주제 없이 만든 것)는 주제로 올려 연결한다
 let runnerSyncing = false;
 async function runnerSyncIdeas() {
@@ -25,7 +68,8 @@ async function runnerSyncIdeas() {
     const idea = db.ideas.find(i => i.id === e.ideaId);
     if (idea && ch !== 'yt-wrestling' && (idea.ytChannel === 'yt-wrestling' || idea.topicId === 'yt-wrestling-athletes')) { idea.ytChannel = ch; idea.topicId = epTopic(ch); fixed = true; }
   }
-  const lost = runnerData.episodes.filter(e => !e.ideaId || !db.ideas.some(i => i.id === e.ideaId));
+  const gone = ytGoneIds(); if (ytGoneSweep()) fixed = true;
+  const lost = runnerData.episodes.filter(e => !gone.has(e.ideaId || 'ep-' + e.ep) && (!e.ideaId || !db.ideas.some(i => i.id === e.ideaId)));
   if (!lost.length) { if (fixed) { persist(); render(); } return; }
   runnerSyncing = true;
   try {

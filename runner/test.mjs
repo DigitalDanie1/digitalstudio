@@ -1166,6 +1166,11 @@ try {
     assert.ok(!fs.existsSync(dir), '데이터 폴더에서 빠져야 해요'); assert.equal(fs.readFileSync(path.join(d.trashed, '원본', 'keep.txt'), 'utf8'), 'hi');
     assert.ok(!(await J('/status')).d.episodes.some(x => x.ep === name));
     assert.equal((await J('/episode/delete', { ep: name })).r.status, 404, '두 번째는 없는 에피소드');
+    { const g = (await J('/status')).d.deleted.find(x => x.ep === name); assert.equal(g.id, 'ep-' + name); assert.equal(g.trash, d.trashed); }
+    // '복구해'를 눌러야만 폴더가 돌아와요 · 다시 지우면 또 빠져요
+    { const b = await J('/episode/restore', { id: 'ep-' + name }); assert.equal(b.d.files, 1, JSON.stringify(b.d)); assert.equal(fs.readFileSync(path.join(dir, '원본', 'keep.txt'), 'utf8'), 'hi');
+      const s = (await J('/status')).d; assert.ok(s.episodes.some(x => x.ep === name)); assert.ok(!s.deleted.some(x => x.ep === name));
+      assert.equal((await J('/episode/delete', { ep: name })).r.status, 200); assert.ok(!fs.existsSync(dir)); }
     // 다시 켜도 안 살아나요
     await stop(); await start(); assert.ok(!(await J('/status')).d.episodes.some(x => x.ep === name));
   });
