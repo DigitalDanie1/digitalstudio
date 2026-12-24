@@ -925,7 +925,7 @@ JSON 하나만 답해라:
   prog({ stage: 'render', story: plan.story, why: `[${plan.story.engineName}] ${plan.story.question}`, cuts: plan.cuts.map(c => ({ a: r1(+c.a), b: r1(+c.b), role: c.role || '', beat: c.beat || '', tag: c.tag || '', speed: +c.speed || 1, note: String(c.step || c.note || c.why || '').slice(0, 60) })) });
   for (const f of ['편집/AI완성.json', '편집/AI스타일본.mp4', '편집/AI완성.mp4']) fs.rmSync(E.p(f), { force: true });
   if (E.s.subClean?.auto) delete E.s.subClean;
-  for (const id of ['aistyle', 'aisubs', 'aibrand', 'aithumb']) if (E.s.steps[id]) E.s.steps[id] = { status: 'todo' };
+  for (const id of ['aistyle', 'aisubs', 'aibrand', ...(thumbAsIs(E.s.thumbText) ? [] : ['aithumb'])]) if (E.s.steps[id]) E.s.steps[id] = { status: 'todo' };   // 내 이미지 썸네일은 컷이 바뀌어도 그대로
   await renderCut(E, liveCtx(ctx, E, 'aicut', '1차 컷 그리는 중', plan.cuts.reduce((t, c) => t + (c.b - c.a) / Math.min(1, Math.max(0.1, +c.speed || 1)), 0), prog), info);
   prog({ stage: 'done', live: null });
 }
@@ -4212,8 +4212,18 @@ JSON: {"scenes":[{"t":원본초,"x":0.5,"why":"강렬한 이유"}]}`, x => {
   return { scenes, duration: dur, at: Date.now() };
 }
 const brandNow = E => { try { return readJson(E.p('편집/AI인트로아웃트로.json')).intro || null; } catch { return null; } };
-const thumbNow = E => { try { const t = readJson(E.p('편집/AI썸네일.json')); return { top: t.top, bot: t.bot }; } catch { return null; } };
-async function aithumb(E, ctx) {
+const thumbNow = E => { try { const t = readJson(E.p('편집/AI썸네일.json')); if (t.asIs) return null; return { top: t.top, bot: t.bot }; } catch { return null; } };
+// 내가 올린 이미지를 그대로 썸네일로 (글자·색을 얹지 않아요). whole = 잘리지 않게 전체 (남는 곳은 같은 사진을 흐리게), 아니면 꽉 채우고 x·y 자리로 잘라요
+export const thumbAsIs = my => !!(my && my.img && my.imgAs === 'full');
+export function thumbImgFilter(fit, x, y, w = TW, h = TH) {
+  const fill = `scale=w=${w}:h=${h}:force_original_aspect_ratio=increase,crop=${w}:${h}`;
+  return fit === 'whole' ? `[0:v]split[a][b];[a]${fill},gblur=sigma=42,eq=brightness=-0.12[bg];[b]scale=w=${w}:h=${h}:force_original_aspect_ratio=decrease[fg];[bg][fg]overlay=(W-w)/2:(H-h)/2,setsar=1[v]`
+    : `[0:v]${fill}:x='(iw-${w})*${(+x).toFixed(3)}':y='(ih-${h})*${(+y).toFixed(3)}',setsar=1[v]`;
+}
+// 업로드 묶음을 먼저 만들어 뒀으면 썸네일도 새것으로
+const upThumb = E => { if (exists(E.p('업로드/썸네일.jpg')) && exists(E.p('편집/AI썸네일.jpg'))) fs.copyFileSync(E.p('편집/AI썸네일.jpg'), E.p('업로드/썸네일.jpg')); };
+async function aithumb(E, ctx) { await drawThumb(E, ctx); upThumb(E); }
+async function drawThumb(E, ctx) {
   const info = source(E), plan = readJson(E.p('편집/AI컷.json')), dur = (await probe(info.file, ctx)).duration;
   let fin = {}; try { fin = readJson(E.p('편집/AI완성.json')); } catch {}
   const sheetsOf = pre => { try { return fs.readdirSync(E.p(AN)).filter(f => f.startsWith(pre + '_')).sort().map(f => E.p(AN, f)); } catch { return []; } };
@@ -4222,15 +4232,29 @@ async function aithumb(E, ctx) {
   const st = styleOf(E), my = E.s.thumbText || {}, myTop = String(my.top || '').trim(), myBot = String(my.bot || '').trim(), myFont = THUMB_FONTS[my.font] ? my.font : '', myEn = THUMB_LATIN[my.fontEn] ? my.fontEn : '';
   const myAcc = /^[0-9A-F]{6}$/i.test(my.accent || '') ? my.accent.toUpperCase() : '', myMark = THUMB_MARKS[my.mark] ? my.mark : '';
   let prev = null; try { prev = readJson(E.p('편집/AI썸네일.json')); } catch {}
+  const kept = prev && prev.asIs ? prev.ai || null : prev;   // 내 이미지로 바꾸기 전에 AI 가 만든 썸네일 정보 (되돌릴 때 카피·장면을 다시 안 만들게)
   // 내가 올린 이미지 (편집/내썸네일.jpg): 켜 두면 그 사진이 장면이 돼요 (포스터 = 꽉, 2분할 = 왼쪽 액션 칸). x, y = 잘라낼 때 볼 자리
   const myImgF = E.p('편집/내썸네일.jpg'), useImg = !!my.img && exists(myImgF), ix = Number.isFinite(+my.imgX) ? +my.imgX : 0.5, iy = Number.isFinite(+my.imgY) ? +my.imgY : 0.5;
   const imgKey = useImg ? `${Math.round(fs.statSync(myImgF).mtimeMs)}:${ix.toFixed(3)}:${iy.toFixed(3)}` : '';
   const prog = progOf(E, 'aithumb', [['pick', '카피·장면 고르기'], ['render', '그리기'], ['done', '끝']]);
+  if (thumbAsIs(my)) {
+    if (!exists(myImgF)) throw new StepError('올린 이미지가 없어요. 이미지를 다시 올려 주세요.');
+    const out = E.p('편집/AI썸네일.jpg'), tmp = E.p('편집/AI썸네일_새.jpg'), fit = my.imgFit === 'whole' ? 'whole' : 'fill';
+    prog({ stage: 'render', info: [['썸네일', '내가 올린 이미지 그대로']] });
+    ctx.log(`내가 올린 이미지를 그대로 썸네일로 써요 (${fit === 'whole' ? '전체 보이게' : '꽉 채우기'}).`);
+    for (const q of ['2', '5', '9']) { await ff(['-y', '-i', myImgF, '-filter_complex', thumbImgFilter(fit, ix, iy), '-map', '[v]', '-frames:v', '1', '-q:v', q, tmp], ctx); if (fs.statSync(tmp).size < 1.9e6) break; }   // 유튜브 썸네일은 2MB 까지
+    fs.renameSync(tmp, out);
+    writeJson(E.p('편집/AI썸네일.json'), { asIs: true, layout: 'mine', w: TW, h: TH, top: '', bot: '', imgKey: 'full:' + imgKey, fit, myImg: { x: ix, y: iy }, ai: kept });
+    ctx.log('완성: 편집/AI썸네일.jpg (내 이미지)');
+    prog({ stage: 'done', image: { path: '편집/AI썸네일.jpg', cap: '썸네일' } });
+    return;
+  }
+  const wasMine = !!(prev && prev.asIs); prev = kept;
   if (myTop || myBot) prog({ info: [['내 카피', [myTop || '(Claude)', myBot || '(Claude)'].join(' / ')]] });
   const selected = {};
   for (const side of ['left', 'right']) if (my[side] != null) selected[side] = thumbSceneValue(my[side], dur);
   let j;
-  if ((Object.keys(selected).length || myTop || myBot || (myFont && myFont !== prev?.font) || (myEn && myEn !== prev?.fontEn) || (myAcc && myAcc !== prev?.accent) || (myMark && myMark !== prev?.mark) || imgKey !== (prev?.imgKey || '')) && prev && prev.left && prev.right) {   // 내가 적은 카피·글꼴·내 이미지만 바꿀 때: Claude 없이 바로 다시 그려요
+  if ((wasMine || Object.keys(selected).length || myTop || myBot || (myFont && myFont !== prev?.font) || (myEn && myEn !== prev?.fontEn) || (myAcc && myAcc !== prev?.accent) || (myMark && myMark !== prev?.mark) || imgKey !== (prev?.imgKey || '')) && prev && prev.left && prev.right) {   // 내가 적은 카피·글꼴·내 이미지만 바꿀 때: Claude 없이 바로 다시 그려요
     j = { ...prev, top: myTop || prev.top, bot: myBot || prev.bot, mine: { top: !!myTop, bot: !!myBot } };
     ctx.log(Object.keys(selected).length ? '직접 선택한 영상 장면으로 다시 그려요.' : imgKey !== (prev.imgKey || '') ? (useImg ? '내가 올린 이미지로 바로 다시 그려요 (카피는 전과 같아요).' : '내 이미지를 빼고 영상 장면으로 다시 그려요.') : '내가 적은 카피로 바로 다시 그려요 (장면은 전과 같아요).');
   } else {
@@ -4363,7 +4387,7 @@ async function aicheck(E, ctx) {
     await ff(['-i', E.p(vid), '-c:v', 'copy', '-af', 'loudnorm=I=-14:TP=-1.5:LRA=11', '-ar', '48000', '-c:a', 'aac', '-b:a', '160k', '-movflags', '+faststart', tmp], ctx);
     fs.renameSync(tmp, E.p(vid)); m = await mediaScan(E.p(vid), ctx, true);
   }
-  const fin = rd('편집/AI완성.json', {}), plan = rd('편집/AI컷.json', {}), th = rd('편집/AI썸네일.json', {}), hasTh = exists(E.p('편집/AI썸네일.jpg'));
+  const fin = rd('편집/AI완성.json', {}), plan = rd('편집/AI컷.json', {}), th = rd('편집/AI썸네일.json', {}), hasTh = exists(E.p('편집/AI썸네일.jpg')), thAI = hasTh && !th.asIs;   // 내가 올린 이미지는 AI 가 카피를 점검·교체하지 않아요
   const rows = checkRows(E), hard = hardRows(rows), st = styleOf(E), talk = st.skin === 'talk', br = talk ? {} : rd('편집/AI인트로아웃트로.json', {}), short = E.s.format !== 'long', W = short ? 1080 : 1920, H = short ? 1920 : 1080;
   let score = prev?.score || null;
   const items = {}, put = (id, ok, why, x = {}) => { items[id] = { id, name: CHECKS[id], ok, why, ...x }; };
@@ -4373,13 +4397,13 @@ async function aicheck(E, ctx) {
   const quiet = !pr.hasAudio || m.lufs != null && m.lufs <= -50;
   put('sound', !quiet && loudOk(m.lufs), quiet ? '소리가 거의 없어요' : loudOk(m.lufs) ? '휴대폰에서 듣기 알맞은 크기예요' : m.lufs < -20 ? '소리가 작아요' : '소리가 너무 커요', quiet ? { go: 'subs' } : loudOk(m.lufs) ? {} : { sound: true });
   put('read', !hard.length, hard.length ? `읽기 전에 지나가는 줄이 ${hard.length}개 있어요` : '모두 읽을 시간이 있어요');
-  const ask = [...AI_CHECKS.filter(id => (id !== 'thumb' || hasTh) && (id !== 'link' || br.intro && fin.frame) && (id !== 'words' && id !== 'dup' || rows.length)), ...(hard.length ? ['read'] : [])].filter(id => !only || only.includes(id) || id === 'read' || !prev.items.some(x => x.id === id));
+  const ask = [...AI_CHECKS.filter(id => (id !== 'thumb' || thAI) && (id !== 'link' || br.intro && fin.frame) && (id !== 'words' && id !== 'dup' || rows.length)), ...(hard.length ? ['read'] : [])].filter(id => !only || only.includes(id) || id === 'read' || !prev.items.some(x => x.id === id));
   if (only) for (const x of prev.items) if (AI_CHECKS.includes(x.id) && !ask.includes(x.id)) items[x.id] = x;
   if (ask.length) {
     prog({ stage: 'look' });
     const fps = pr.duration <= 60 ? 2 : 1, list = await sheets(E, ctx, E.p(vid), 'final', 0, pr.duration, fps, 5, 4, 270);
     const RULE = {
-      link: `${ONE_STORY} 셋이 다른 이야기를 하면 불합격. 고칠 때는 thumb·intro·title 을 한 세트로 모두 쓴다 (고칠 필요 없는 칸은 지금 문구 그대로, 화면에 실제로 나오는 내용만).${hasTh ? '' : ' 썸네일이 아직 없으니 인트로와 위 제목만 본다.'}`,
+      link: `${ONE_STORY} 셋이 다른 이야기를 하면 불합격. 고칠 때는 thumb·intro·title 을 한 세트로 모두 쓴다 (고칠 필요 없는 칸은 지금 문구 그대로, 화면에 실제로 나오는 내용만).${thAI ? '' : th.asIs ? ' 썸네일은 사용자가 직접 올린 이미지라 평가하지 말고 인트로와 위 제목만 본다.' : ' 썸네일이 아직 없으니 인트로와 위 제목만 본다.'}`,
       hook: '첫 3초 안에 핵심 동작이나 궁금증이 나온다. 소개·로고 때문에 늦어지면 불합격. (go: cut 또는 brand)',
       title: '화면 위 두 줄 제목이 관전 포인트 하나를 구체적으로 약속하고, 영상 안에 그 답이 있다. (title 로 새 제목)',
       fact: '화면·자막의 선수 이름·대회·기록·기술 이름이 아래 확인된 정보와 맞는다. 확인된 정보에 없는 이름·기록을 단정하면 불합격. 주인이 직접 적은 이름일 수 있으니 why 는 "OO 이름이 맞는지 확인해 주세요"처럼 쓴다. 고칠 문구는 새 이름을 지어내지 말고 그 이름·수치만 뺀 자연스러운 말로. 옷 색이나 차림으로 사람을 부르지 않는다 (예: "남색 싱글릿" 금지). (subs 또는 title)',
@@ -4423,8 +4447,8 @@ JSON 하나만: {"items":[{"id":"","ok":true,"why":"","at":null}],"scores":[{"id
         const two = (o, a, b, n) => o && (String(o[a] || '').trim() || String(o[b] || '').trim()) ? { [a]: String(o[a] || '').trim().slice(0, n), [b]: String(o[b] || '').trim().slice(0, n) } : null;
         q.title = title ? null : two(q.title, 'l1', 'l2', 30); if (q.title) title = true;
         q.intro = id === 'link' ? two(q.intro, 'l1', 'l2', 24) : null; const claimed = linked && (id === 'title' || id === 'thumb');
-        q.thumb = (id === 'thumb' && !linked) || (id === 'link' && hasTh) ? two(q.thumb, 'top', 'bot', 30) : null;
-        if (id === 'link') { if (!q.intro || !q.title || (hasTh && !q.thumb)) return 'link 가 불합격이면 intro, title' + (hasTh ? ', thumb' : '') + ' 를 한 세트로 써야 해요.'; linked = true; q.subs = []; }
+        q.thumb = (id === 'thumb' && !linked) || (id === 'link' && thAI) ? two(q.thumb, 'top', 'bot', 30) : null;
+        if (id === 'link') { if (!q.intro || !q.title || (thAI && !q.thumb)) return 'link 가 불합격이면 intro, title' + (thAI ? ', thumb' : '') + ' 를 한 세트로 써야 해요.'; linked = true; q.subs = []; }
         if (claimed && !q.subs.length) { q.ok = true; q.why = '"이어지는 말"에서 같이 고쳐요'; continue; }
         if (!CHECK_GO.includes(q.go)) q.go = '';
         if (talk && q.go === 'brand') q.go = 'cut';

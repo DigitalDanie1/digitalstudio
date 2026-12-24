@@ -1030,7 +1030,7 @@
     return YD[k]; }
   // 💬 수다 리액션(yt-talk): 자막이 곧 스타일이라 '자막·대본·목소리' 단계 없이 스타일 입히기에서 자막까지 끝내요 (12/24 Daniel)
   function ytIsTalk(ep) { return !!ep && ep.channel !== 'yt-asia' && (refInfo(ytEpPick(ep, db.ideas.find(d => d.id === ep.ideaId))) || {}).base === 'yt-talk'; }
-  function ytThumbDraft(ep) { const k = 't:' + (ep ? ep.ep : ''); if (!YD[k]) { const o = (ep && ep.thumbText) || {}; YD[k] = { left: o.left || null, right: o.right || null, img: !!o.img, imgX: o.imgX, imgY: o.imgY, top: o.top || '', bot: o.bot || '', font: TF_KO[o.font] ? o.font : TF_KO[db.ytThumbFont] ? db.ytThumbFont : 'paperlogy', fontEn: TF_EN[o.fontEn] ? o.fontEn : TF_EN[db.ytThumbFontEn] ? db.ytThumbFontEn : 'anton', accent: thHex(o.accent) || thHex(db.ytThumbAccent) || 'FFA41B', mark: TH_MARK[o.mark] ? o.mark : TH_MARK[db.ytThumbMark] ? db.ytThumbMark : 'under' }; } return YD[k]; }
+  function ytThumbDraft(ep) { const k = 't:' + (ep ? ep.ep : ''); if (!YD[k]) { const o = (ep && ep.thumbText) || {}; YD[k] = { left: o.left || null, right: o.right || null, img: !!o.img, imgAs: o.imgAs || (o.img ? 'copy' : 'full'), imgFit: o.imgFit || 'fill', imgX: o.imgX ?? 0.5, imgY: o.imgY ?? 0.5, top: o.top || '', bot: o.bot || '', font: TF_KO[o.font] ? o.font : TF_KO[db.ytThumbFont] ? db.ytThumbFont : 'paperlogy', fontEn: TF_EN[o.fontEn] ? o.fontEn : TF_EN[db.ytThumbFontEn] ? db.ytThumbFontEn : 'anton', accent: thHex(o.accent) || thHex(db.ytThumbAccent) || 'FFA41B', mark: TH_MARK[o.mark] ? o.mark : TH_MARK[db.ytThumbMark] ? db.ytThumbMark : 'under' }; } return YD[k]; }
   // 자막·제목 글꼴 (실행기 ai.mjs CAP_FONTS 와 같은 값, api 112) · 맥에 깔린 글꼴이라 미리보기도 그 글꼴로
   const CAP_FONTS = { '': ['산돌고딕 (기본)', "'Apple SD Gothic Neo'"], dohyeon: ['배민 도현 (굵고 각진)', "'BM Dohyeon'"], gmarket: ['G마켓 산스 (깔끔 굵게)', "'Gmarket Sans TTF'"], nanum: ['나눔고딕 ExtraBold', "'NanumGothic ExtraBold','Nanum Gothic'"],
     kirang: ['기랑해랑 (손글씨 장난)', "'BM Kirang Haerang'"], yeonsung: ['연성 (손글씨 붓펜)', "'BM Yeonsung'"], pen: ['나눔 손글씨 펜', "'Nanum Pen Script'"] };
@@ -1900,6 +1900,66 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
   // ===== 썸네일 미리보기: 실행기 aithumb 과 같은 쇼츠 세로 1080x1920 배치 (위 큰 카피 y300 · 빨강/파랑 띠 455~630 · 장면 2분할 680~1440) =====
   const TSC = { busy: {}, err: {}, side: {} };
   const THJ = {}, TCI = { busy: {}, err: {}, note: {} };
+  // 내 이미지로 썸네일: 올리면 바로 그 이미지가 썸네일이 돼요 (api 173). 그대로 쓰기 / 카피 얹기, 꽉 채우기 / 전체 보이게, 보이는 자리
+  const thMine = ep => { const d = ytThumbDraft(ep); return !!(ep && ep.thumbImg && d.img); }, thAsIs = ep => thMine(ep) && ytThumbDraft(ep).imgAs === 'full';
+  const thImgUrl = ep => `${RUNNER}/file?ep=${encodeURIComponent(ep.ep)}&path=${encodeURIComponent(ep.thumbImg.path)}&t=${ep.thumbImg.mtime || ''}`;
+  const TMI = { up: {}, err: {}, t: 0, run: {} };
+  function ytThumbMine(ep, disabled) {
+    if (!ep) return '';
+    if (runnerApi < 173) return '<p class="small">내 이미지를 썸네일로 쓰려면 실행기를 업데이트해 주세요.</p>';
+    const d = ytThumbDraft(ep), on = thMine(ep), full = on && d.imgAs === 'full', busy = TMI.up[ep.ep], I = ep.thumbImg || {}, dis = disabled || busy ? 'disabled' : '';
+    const wide = !I.w || !I.h || I.w / I.h > 9 / 16, k = wide ? 'imgX' : 'imgY', whole = d.imgFit === 'whole', exact = I.w && I.h && Math.abs(I.w / I.h - 9 / 16) < 0.01;
+    const chip = (key, v, name) => `<button type="button" class="pl-chip ${d[key] === v ? 'on' : ''}" role="radio" aria-checked="${d[key] === v}" data-thm-k="${key}" data-thm-v="${v}" ${dis}>${name}</button>`;
+    const pos = `object-position:${(d.imgX * 100).toFixed(1)}% ${(d.imgY * 100).toFixed(1)}%`;
+    return `<div data-thm-drop style="border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:14px">
+      <b>🖼 내 이미지로 썸네일</b><p class="small">내가 만든 이미지나 사진을 올리면 바로 이 영상의 썸네일이 돼요. 세로 1080x1920 이 딱 맞아요. (jpg·png·webp·아이폰 사진, 40MB까지 · 여기로 끌어다 놓아도 돼요)</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><label class="btn primary" style="cursor:pointer;${dis ? 'opacity:.5;pointer-events:none' : ''}">${busy ? '올리는 중…' : on ? '다른 이미지로 바꾸기' : '이미지 올리기'}<input type="file" accept="image/*,.heic,.heif" data-thm-file ${dis} style="position:absolute;width:1px;height:1px;opacity:0"></label>
+        ${on ? `<button type="button" class="btn ghost" data-thm-off ${dis}>내 이미지 빼기</button>` : ep.thumbImg ? `<button type="button" class="btn ghost" data-thm-on ${dis}>전에 올린 이미지 쓰기</button>` : ''}</div>
+      ${TMI.err[ep.ep] ? `<p class="pl-error" role="alert">${esc(TMI.err[ep.ep])}</p>` : ''}
+      ${on ? `<div style="display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap;margin-top:12px">${full ? `<div style="position:relative;width:min(200px,50%);aspect-ratio:9/16;background:#000;overflow:hidden;border-radius:10px;border:1px solid var(--line)">${whole ? `<img src="${esc(thImgUrl(ep))}" alt="" style="position:absolute;inset:-8%;width:116%;height:116%;object-fit:cover;filter:blur(14px) brightness(.85)">` : ''}<img data-thm-pv src="${esc(thImgUrl(ep))}" alt="내 썸네일" style="position:absolute;inset:0;width:100%;height:100%;object-fit:${whole ? 'contain' : 'cover'};${whole ? '' : pos}"></div>` : ''}
+        <div style="display:grid;gap:10px;flex:1;min-width:200px"><div><b class="small">어떻게 쓸까요?</b><div class="pl-chips" role="radiogroup" aria-label="내 이미지 쓰는 방법">${chip('imgAs', 'full', '이미지 그대로')}${chip('imgAs', 'copy', '위에 카피 얹기')}</div></div>
+          ${full && !exact ? `<div><b class="small">크기 맞추기</b><div class="pl-chips" role="radiogroup" aria-label="크기 맞추기">${chip('imgFit', 'fill', '꽉 채우기')}${chip('imgFit', 'whole', '잘리지 않게 전체')}</div></div>` : ''}
+          ${!exact && (!full || !whole) ? `<label class="small">보이는 자리 (${wide ? '왼쪽 ↔ 오른쪽' : '위 ↕ 아래'})<input type="range" min="0" max="1" step="0.01" value="${d[k]}" data-thm-pos="${k}" ${dis} style="width:100%"></label>` : ''}
+          <p class="small" style="margin:0">${full ? '바꾸면 바로 다시 만들어요. 글자는 얹지 않아요.' : '아래에서 카피와 글꼴을 고르고 "썸네일 만들기 / 다시 만들기"를 누르세요.'}</p></div></div>` : ''}</div>`;
+  }
+  // 바꾼 대로 바로 다시 그리기: 앞에 누른 것이 도는 중이면 끝난 뒤 마지막 값으로 한 번 더
+  function thmApply(ep, wait = 0) {
+    clearTimeout(TMI.t); TMI.t = setTimeout(async () => {
+      const id = ep.ep; if (TMI.run[id]) { TMI.run[id] = 2; return; } TMI.run[id] = 1; TMI.err[id] = '';
+      try {
+        do { TMI.run[id] = 1;
+          for (let k = 0; ; k++) { try { await runnerFetch('/run', { ep: id, steps: ['aithumb'], ...window.ytAiExtra(ep, ['aithumb']) }); break; } catch (e) { if (k >= 5) throw e; await new Promise(r => setTimeout(r, 1500)); } }
+        } while (TMI.run[id] === 2);
+        toast('내 이미지로 썸네일을 만들었어요.');
+      } catch (e) { TMI.err[id] = `이미지는 올려 뒀는데 썸네일을 아직 못 만들었어요: ${e.message} 지금 도는 작업이 끝나면 "썸네일 만들기"를 눌러 주세요.`; }
+      TMI.run[id] = 0; setTimeout(() => runnerRefresh().finally(() => repaint('youtube', true)), 1200);
+    }, wait);
+  }
+  async function thmUpload(ep, file) {
+    if (!ep || !file || TMI.up[ep.ep]) return;
+    if (!/^image\//.test(file.type) && !/\.(jpe?g|png|webp|heic|heif|gif|bmp|tiff?|avif)$/i.test(file.name)) { toast('이미지 파일만 올릴 수 있어요 (jpg, png, webp, heic).'); return; }
+    TMI.up[ep.ep] = true; TMI.err[ep.ep] = ''; repaint('youtube', true);
+    try {
+      const name = /\.\w+$/.test(file.name) ? file.name : 'image.' + (file.type.split('/')[1] || 'jpg');
+      const r = await fetch(`${RUNNER}/thumbimg?ep=${encodeURIComponent(ep.ep)}&name=${encodeURIComponent(name)}`, { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: file }), j = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(j.error || '올리지 못했어요 (' + r.status + ')');
+      ep.thumbImg = { path: j.path, mtime: j.mtime, w: j.w, h: j.h, name: j.name };
+      const d = ytThumbDraft(ep), a = j.w && j.h ? j.w / j.h : 9 / 16; if (!d.img) d.imgAs = 'full';
+      d.img = true; d.imgX = d.imgY = 0.5; d.imgFit = a > 0.75 || a < 0.42 ? 'whole' : 'fill';   // 가로 사진은 잘리지 않게 전체로 시작
+      if (d.imgAs === 'full') thmApply(ep); else toast('이미지를 올렸어요. "다시 만들기"를 누르면 들어가요.');
+    } catch (e) { TMI.err[ep.ep] = e instanceof TypeError ? '올리지 못했어요. 맥 실행기가 켜져 있는지 확인해 주세요.' : e.message; }
+    TMI.up[ep.ep] = false; repaint('youtube', true);
+  }
+  const thmEp = () => evalSteps('youtube').it.ep;
+  document.addEventListener('dragover', e => { if (e.target.closest && e.target.closest('[data-thm-drop]') && [...(e.dataTransfer?.types || [])].includes('Files')) e.preventDefault(); });
+  document.addEventListener('drop', e => { if (!e.target.closest || !e.target.closest('[data-thm-drop]') || !e.dataTransfer?.files?.length) return; e.preventDefault(); thmUpload(thmEp(), e.dataTransfer.files[0]); });
+  document.addEventListener('input', e => { const k = e.target.dataset && e.target.dataset.thmPos; if (!k) return; const ep = thmEp(); if (!ep) return; const d = ytThumbDraft(ep); d[k] = +e.target.value; const pv = document.querySelector('[data-thm-pv]'); if (pv) pv.style.objectPosition = `${d.imgX * 100}% ${d.imgY * 100}%`; });
+  document.addEventListener('change', e => { const t = e.target; if (!t.dataset) return;
+    if (t.hasAttribute('data-thm-file')) { const f = t.files && t.files[0]; t.value = ''; thmUpload(thmEp(), f); }
+    else if (t.dataset.thmPos) { const ep = thmEp(); if (!ep) return; if (thAsIs(ep)) thmApply(ep, 300); else ytThPrevMount(); } });
+  document.addEventListener('click', e => { const t = e.target.closest && e.target.closest('[data-thm-k],[data-thm-off],[data-thm-on]'); if (!t || t.disabled) return; const ep = thmEp(); if (!ep) return; const d = ytThumbDraft(ep);
+    if (t.dataset.thmK) d[t.dataset.thmK] = t.dataset.thmV; else d.img = t.hasAttribute('data-thm-on');
+    repaint('youtube', true); if (thAsIs(ep)) thmApply(ep, 200); else { setTimeout(ytThPrevMount, 0); toast(d.img ? '카피를 고르고 "다시 만들기"를 누르세요.' : '내 이미지를 뺐어요. "다시 만들기"를 누르면 영상 장면 썸네일로 돌아가요.'); } });
   function ytThumbScenes(ep, disabled) {
     if (!ep) return '';
     if (runnerApi < 54) return '<p class="small">다른 영상 장면을 골라 썸네일을 만들려면 실행기를 업데이트해 주세요.</p>';
@@ -1924,14 +1984,14 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
     if (!document.getElementById('fnPosterFonts')) { const l = document.createElement('link'); l.id = 'fnPosterFonts'; l.rel = 'stylesheet'; l.href = 'https://fonts.googleapis.com/css2?family=Anton&family=Black+Han+Sans&family=JetBrains+Mono:wght@500&display=swap'; document.head.appendChild(l); }
     const L = ep.brandLook || {}, cream = '#' + (L.cream || 'F1EBDD'), red = '#' + (L.tape || 'D3242E'), epId = ep.ep;
     const scene = has('aithumb', '편집/AI썸네일_장면.jpg'), src = (step('download').outputs || []).find(o => o.exists && /\.(mp4|mov|m4v|webm|mkv)$/i.test(o.path));
-    const chosen = ytThumbDraft(ep).left;
+    const mineD = ytThumbDraft(ep), chosen = thMine(ep) ? { path: ep.thumbImg.path, mtime: ep.thumbImg.mtime, pos: `object-position:${mineD.imgX * 100}% ${mineD.imgY * 100}%;` } : mineD.left;
     const key = JSON.stringify(chosen) + 'p' + ((scene && scene.mtime) || '') + ((src && src.mtime) || '');
     if (box.dataset.k !== key) {
       box.dataset.k = key;
-      const bg = chosen?.path ? `<img src="${esc(fileUrl(chosen))}" alt="선택한 장면" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:contrast(1.28) saturate(1.18) brightness(.96) sepia(.14)">` : scene ? `<img src="${esc(fileUrl(scene))}" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:contrast(1.28) saturate(1.18) brightness(.96) sepia(.14)">`
+      const bg = chosen?.path ? `<img src="${esc(fileUrl(chosen))}" alt="선택한 장면" style="${chosen.pos || ''}position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:contrast(1.28) saturate(1.18) brightness(.96) sepia(.14)">` : scene ? `<img src="${esc(fileUrl(scene))}" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:contrast(1.28) saturate(1.18) brightness(.96) sepia(.14)">`
         : src ? `<video muted playsinline preload="auto" data-th-f="0.35" src="${esc(fileUrl(src))}" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:contrast(1.28) saturate(1.18) brightness(.96) sepia(.14)"></video>` : '';
       const cq = px => (px / 10.8).toFixed(3) + 'cqw', crop = y => `<div style="position:absolute;left:0;right:0;top:${(y / 19.2).toFixed(3)}%;border-top:1px dashed rgba(255,255,255,.5)"></div>`;
-      box.innerHTML = `<p class="small" style="margin:14px 0 6px"><b style="color:var(--text)">미리보기</b> — 만두귀 김대리 채널 포스터 (세로 1080x1920). 쓰는 대로 바로 바뀌어요. 점선 밖은 쇼츠 목록에서 잘려요. ${chosen ? '장면은 방금 선택한 순간.' : scene ? '장면은 지금 썸네일 장면.' : '장면은 예시 (실제 장면은 AI가 골라요).'}</p>
+      box.innerHTML = `<p class="small" style="margin:14px 0 6px"><b style="color:var(--text)">미리보기</b> — 만두귀 김대리 채널 포스터 (세로 1080x1920). 쓰는 대로 바로 바뀌어요. 점선 밖은 쇼츠 목록에서 잘려요. ${chosen && chosen.pos ? '장면은 내가 올린 이미지.' : chosen ? '장면은 방금 선택한 순간.' : scene ? '장면은 지금 썸네일 장면.' : '장면은 예시 (실제 장면은 AI가 골라요).'}</p>
         <div style="display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap"><div data-pv style="position:relative;width:min(270px,60%);aspect-ratio:9/16;background:#100E0C;container-type:inline-size;overflow:hidden;border-radius:10px;border:1px solid var(--line)">${bg}
           <div style="position:absolute;inset:0;background:radial-gradient(ellipse 85% 70% at 50% 38%,rgba(0,0,0,0) 45%,rgba(0,0,0,.55) 100%)"></div>
           <div style="position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.25) 0%,rgba(0,0,0,0) 18%,rgba(0,0,0,0) 48%,rgba(0,0,0,.6) 66%,rgba(0,0,0,.92) 100%)"></div>
@@ -1969,7 +2029,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
     if ((ep.brandLook || {}).thumb === 'poster') return ytThPoster(box, ep, step, has, fileUrl, J);
     const img = step('aithumb').status === 'done' && J.w === 1080 && has('aithumb', '편집/AI썸네일.jpg'), cut = (step('download').outputs || []).find(o => o.exists && /\.(mp4|mov|m4v|webm|mkv)$/i.test(o.path)) || has('aicut', '편집/AI1차컷.mp4');
     if (js && (!THJ[epId] || THJ[epId].m !== js.mtime)) { THJ[epId] = { m: js.mtime, j: null }; fetch(fileUrl(js)).then(r => r.json()).then(j => { THJ[epId].j = j; ytThPrevMount(); }).catch(() => {}); }
-    const picks = ytThumbDraft(ep);
+    const picks = thMine(ep) ? { ...ytThumbDraft(ep), left: { path: ep.thumbImg.path, mtime: ep.thumbImg.mtime } } : ytThumbDraft(ep);
     const key = JSON.stringify([picks.left, picks.right]) + (img ? 'i' + (img.mtime || '') : 'c' + ((cut && cut.mtime) || ''));
     const pc = y => (y / 19.2).toFixed(3) + '%';
     if (box.dataset.k !== key) {
@@ -3193,7 +3253,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
         ${err ? `<p class="pl-error">${esc(err)}</p>` : ''}${I && I.ideas ? `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px;margin-top:10px">${I.ideas.map(card).join('')}</div><p class="small" style="margin:6px 0 0">언어: ${lang === 'ko' ? '한국어' : lang === 'en' ? '영어' : '한국어 + 영어판'} (채널 머리글의 자막 언어)</p>` : ''}</div>`; };
     const c6 = card(9, {
       need: () => !cutDone ? 'ai1' : '',
-      body: () => cutDone ? `${ytThumbScenes(ep, off || runIn(TH) || busyElse(TH))}${thIdeas()}<div class="pl-ya-form"><label>상단 카피 직접 쓰기 <span class="small">(비우면 AI가 써요 · 큰 노랑 글씨, [[단어]] 는 빨강)</span><input class="pl-input" id="plThTop" data-pl-th="top" maxlength="30" placeholder="예: 금메달이 잡았다" value="${esc(TT.top)}"></label>
+      body: () => cutDone && thAsIs(ep) ? ytThumbMine(ep, off || busyElse(TH)) : cutDone ? `${ytThumbMine(ep, off || runIn(TH) || busyElse(TH))}${ytThumbScenes(ep, off || runIn(TH) || busyElse(TH))}${thIdeas()}<div class="pl-ya-form"><label>상단 카피 직접 쓰기 <span class="small">(비우면 AI가 써요 · 큰 노랑 글씨, [[단어]] 는 빨강)</span><input class="pl-input" id="plThTop" data-pl-th="top" maxlength="30" placeholder="예: 금메달이 잡았다" value="${esc(TT.top)}"></label>
         <label>하단 카피 직접 쓰기 <span class="small">(비우면 AI가 써요 · 흰 글씨, 빨강/파랑 띠)</span><input class="pl-input" id="plThBot" data-pl-th="bot" maxlength="40" placeholder="예: 도발했다가 1초 만에 넘어갔다" value="${esc(TT.bot)}"></label>
         ${ep && (ep.brandLook || {}).thumb === 'poster' ? (() => { Object.values(TF_KO).forEach(f => tfLoad(f.file || f.css)); Object.values(TF_EN).forEach(f => tfLoad(f.css)); const ok = runnerApi >= 44, chips = (k, list, sample) => `<div role="radiogroup" style="display:flex;gap:6px;flex-wrap:wrap">${Object.entries(list).map(([v, f]) => `<label class="pl-chip ${TT[k] === v ? 'on' : ''}" style="cursor:pointer;display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:6px 10px"><input type="radio" name="plTh_${k}" data-pl-th="${k}" value="${v}" ${TT[k] === v ? 'checked' : ''} ${ok ? '' : 'disabled'} style="position:absolute;opacity:0"><span style="font-family:${esc(k === 'font' ? tfFamily(f, { family: '' }) : (f.family || "'Pretendard'") + ',sans-serif')};font-weight:${k === 'font' ? f.weight : 900};font-size:20px;line-height:1.1">${sample}</span><span class="small">${esc(f.name)}</span></label>`).join('')}</div>`;
           return `<div style="grid-column:1/-1"><b>제목 글꼴 · 한글</b> <span class="small">(고르면 바로 미리보기에. 다음 썸네일에도 기억해요)</span>${chips('font', TF_KO, '전설의 방어')}
@@ -3205,8 +3265,8 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
               return `<p style="margin:12px 0 4px"><b>강조 색</b> <span class="small">(둘째 줄 · [[단어]] 색. 캐릭터 색도 골라요)</span></p><div role="radiogroup" data-th-group="accent" style="display:flex;gap:6px;flex-wrap:wrap">${sw}</div>
                 <p style="margin:12px 0 4px"><b>강조 모양</b> <span class="small">(강조 글자에 밑줄·테이프·형광펜)</span></p><div role="radiogroup" data-th-group="mark" style="display:flex;gap:6px;flex-wrap:wrap">${mk}</div>${ok2 ? '' : '<p class="small">실행기를 업데이트하면 색·강조 모양이 썸네일에 들어가요.</p>'}`; })()}${ok ? '' : '<p class="small">실행기를 업데이트하면 고를 수 있어요.</p>'}</div>`; })() : ''}
         <p class="small">썸네일을 한 번 만든 뒤에 카피·글꼴만 바꾸면, 장면은 그대로 두고 바로 다시 그려요 (몇 초).</p></div>${ep ? `<div data-keep-id="thpv-${esc(ep.ep)}" id="plThPrev" data-ep="${esc(ep.ep)}"></div>` : ''}` : '',
-      desc: !cutDone ? '1차 컷이 끝나면 열려요.' : '본편의 가장 강렬한 순간으로 만드는 세로 썸네일(1080x1920). 여러 장면을 비교하고 고른 뒤 카피·글꼴을 다듬으세요.',
-      btn: () => runIn(TH) ? '실행 멈춤' : thDone ? '다시 만들기' : '썸네일 만들기',
+      desc: !cutDone ? '1차 컷이 끝나면 열려요.' : thAsIs(ep) ? '내가 올린 이미지를 그대로 썸네일로 써요.' : '내 이미지를 올려서 바로 쓰거나, 본편의 가장 강렬한 순간으로 세로 썸네일(1080x1920)을 만들어요.',
+      btn: () => runIn(TH) ? '실행 멈춤' : thAsIs(ep) ? (thDone ? '이 이미지로 다시 만들기' : '이 이미지로 썸네일 만들기') : thDone ? '다시 만들기' : '썸네일 만들기',
       attrs: stopOr(TH, 'data-ya-steps="aithumb"'), cls: runIn(TH) ? 'danger' : '',
       disabled: () => off || !cutDone || busyElse(TH),
       isDone: () => thDone, statusLine: runLine(TH),
