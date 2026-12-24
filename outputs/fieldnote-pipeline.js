@@ -1019,6 +1019,7 @@
   const YD = {};
   // 김대리 스튜디오 제목판 디자인 (실행기 runner/ai.mjs KIM_LOOKS 와 같은 id)
   const KIM_LOOKS = [['tape', '기본 테이프', '어떤 영상이든'], ['hype', '개쩌는 영상', '한 방·KO급 장면'], ['explain', '설명충', '기술을 하나하나 풀 때'], ['analyst', '분석가', '왜 통했는지 파고들 때'], ['awe', '경외', '레전드·대기록'], ['laugh', '빵 터짐', '웃긴 장면·리액션']];
+  const KLSENT = {};   // 에피소드별로 제목판 바꾸기를 보낸 횟수 (마지막 것만 화면에 반영)
   function ytSubDraft(ep) { const k = 's:' + (ep ? ep.ep : ''); if (!YD[k]) { const o = (ep && ep.subsOpt) || {}; const wrestling=['yt-wrestling','yt-wrestling-kr'].includes(ep?.channel); const chLang = wrestling && !db.ytTarget?.[ep.channel]?.lang ? 'ko' : ep?.look==='yt-tech-focus' && ep?.channel!=='yt-asia' ? 'ko' : (ep && typeof ytChTarget === 'function' && ytChTarget(ep.channel).lang) || 'both'; YD[k] = { tech: o.tech != null ? !!o.tech : true, techLang: o.techLang || chLang, speech: o.speech != null ? !!o.speech : true, speechLang: o.speechLang || chLang, srcLang: o.srcLang || '', capStyle: o.capStyle || 'mat', capFont: o.capFont || '', top1: o.top1 || '', top2: o.top2 || '', kimHeader: wrestling && (o.techLang||chLang)==='ko' && (o.speechLang||chLang)==='ko' && (o.kimHeader ?? true), kimLook: o.kimLook || 'tape', nobottom: !!o.nobottom, srcOnly: o.srcOnly !== false, humanize: o.humanize !== false, mine: '' };
       if (ep?.channel === 'yt-asia') Object.assign(YD[k], { techLang: 'en', speechLang: 'en', capFont: EN_FONTS[o.capFont] ? o.capFont : 'anton' });
     } return YD[k]; }
@@ -2864,7 +2865,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
   function ytAiCards(it, ep, off) {
     const names = ['가안 (장면 고르기)', '1차 컷 (영상 종류)', '스타일 선택', '스타일 입히기', '동그라미 고치기', '자막·대본·목소리', '사진·밈·효과음', '최종 효과', '인트로·아웃트로', '썸네일', '업로드 (제목·설명란)'];
     const chId = ep?.channel === 'yt-asia' ? 'yt-asia' : it.idea ? ytCh(it.idea) : ytTab(), sport = chId === 'yt-wrestling' || chId === 'yt-wrestling-kr' || chId === 'yt-asia', myLook = AI_CH[chId] || 'yt-mat';
-    const st = id => (ep && (ep.steps || []).find(x => x.id === id)) || { status: 'todo', outputs: [] }, ok = id => st(id).status === 'done';
+    const st = id => (ep && (ep.steps || []).find(x => x.id === id)) || { status: 'todo', outputs: [] }, ok = id => st(id).status === 'done' || (id === 'aistyle' && !!ep?.lookBusy);   // 제목판 디자인만 바꾸는 중(api 168)에는 끝난 단계로 봐요: 고르는 칸이 사라지지 않게
     const out = (id, p) => (st(id).outputs || []).find(o => o.path === p && o.exists);
     const old = !!ep && !(ep.steps || []).some(x => x.id === 'aicut');
     const oldMsg = '<p class="pl-error" role="alert"><b>맥의 실행기를 업데이트해야 AI 편집을 쓸 수 있어요.</b> 저장소를 <code>git pull</code> 한 뒤 <code>runner/설치·업데이트.command</code> 를 더블클릭하세요.</p>';
@@ -3085,6 +3086,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
       <div role="radiogroup" aria-label="김대리 제목판 디자인" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px;margin-top:10px${SO.kimHeader && kimAvailable ? '' : ';opacity:.45'}">${KIM_LOOKS.map(([k, nm, use]) => { const on = (SO.kimLook || 'tape') === k; return `<label data-cap-card class="${on ? 'on' : ''}" style="position:relative;display:block;cursor:pointer;border:2px solid ${on ? 'var(--accent,#3b82f6)' : 'var(--line)'};border-radius:10px;overflow:hidden">
         <input type="radio" name="plSub_kimLook" data-pl-sub="kimLook" value="${k}" ${on ? 'checked' : ''} ${(runnerApi < 151 && k !== 'tape') || !SO.kimHeader || !kimAvailable ? 'disabled' : ''} style="position:absolute;opacity:0">
         <img src="/assets/kim-looks/${k}.jpg" alt="" loading="lazy" style="display:block;width:100%;aspect-ratio:1080/330;object-fit:cover"><span style="display:block;padding:7px 10px"><b>${nm}</b> <span class="small">${use}</span></span></label>`; }).join('')}</div>
+      ${ep?.lookBusy ? `<p role="status" style="margin:10px 0 0"><b>고른 제목판으로 다시 그리는 중이에요…</b> <span class="small">자막은 그대로예요. 다른 걸 누르면 바로 그 디자인으로 바꿔 그려요.</span></p>` : ''}
       <p class="small" style="margin:10px 0 0">${runnerApi >= 139 && runnerApi < 150 ? '기본 테이프 말고 다른 디자인은 맥 실행기를 업데이트하면 고를 수 있어요 (api 150). ' : ''}${runnerApi<139?'실행기를 139 이상으로 업데이트해 주세요.':!kimAvailable?'스타일에서 매트 스토리 룩, BREAKDOWN 필름룸 또는 4단계 기술 분석을 골라 주세요.':'영상 분위기에 맞는 제목판을 고르고 자막을 다시 그리면 바뀌어요. 분석 시점에만 손짓하고 첫 해설 뒤 여유가 있으면 구독 문구를 한 번 넣습니다. 영어판 자동 생성은 건너뜁니다.'}</p></div>` : '';
     const subForm = `${kimBox}${ep && !nb && runnerApi >= 21 ? `<div data-keep-id="subed-${esc(ep.ep)}" id="plSubEd" data-ep="${esc(ep.ep)}"></div>` : ''}${nbBox}<div ${nb ? 'style="opacity:.4;pointer-events:none" aria-disabled="true"' : ''}>${opt('tech', 'AI 해설 자막', '핵심 메모가 있으면 그 내용으로 처음부터 끝까지 이야기를 만들어요. 메모를 비우면 장면과 기술을 설명해요.', 'techLang')}
       ${opt('speech', '영상 음성 자막 (아래)', runnerApi >= 25 ? '자동. 맥에서 Whisper 가 영상 소리를 직접 받아 적어요 (한국어·영어 영상, 내 파일도). 말이 거의 없으면 AI 해설로 채워요. 처음 한 번은 Whisper 설치·모델(약 1GB) 받느라 몇 분 더 걸려요.' : '자동. 영상 속 말(중계·인터뷰)을 그대로, 말하는 시각에 맞춰요. 유튜브 자막이 있는 영상만 돼요.', 'speechLang')}
@@ -4016,9 +4018,13 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
         const editor = SED[it.ep.ep];
         if (editor?.rows?.length) { editor.edited = true; editor.renderedSig = ''; editor.drawCaption?.(); editor.keep?.(); }
       }
-      if (t.dataset.plSub === 'kimLook' && it.ep && runnerApi >= 166 && t.value !== (it.ep.subsOpt?.kimLook || 'tape') && (it.ep.steps || []).some(x => x.id === 'aistyle' && x.status === 'done')) {
-        // 디자인을 바꾸면 스타일본 위 칸만 바로 다시 그려요 (Claude 없이 10초쯤). 자막 편집기 미리보기 위 칸이 완성본과 같아져요.
-        persist(); runnerFetch('/run', { ep: it.ep.ep, step: 'aistyle', kimLook: t.value }).then(() => toast('위 제목판을 새 디자인으로 다시 그려요. 10초쯤 뒤 미리보기에 보여요. 자막은 그다음 다시 돌려 주세요.')).catch(e => toast(e.message));
+      if (t.dataset.plSub === 'kimLook' && it.ep && runnerApi >= 166 && (KLSENT[it.ep.ep] || t.value !== (it.ep.subsOpt?.kimLook || 'tape')) && (it.ep.steps || []).some(x => x.id === 'aistyle' && (x.status === 'done' || KLSENT[it.ep.ep]))) {
+        // 디자인을 바꾸면 영상 위 칸을 바로 다시 그려요 (Claude 없이). 그리는 중에 또 고르면 실행기가 마지막에 고른 것으로 다시 시작해요 (api 168).
+        // 실행기가 못 받으면 표시도 저장된 디자인으로 되돌려요: 고른 표시와 영상이 다르게 남지 않게.
+        const e0 = it.ep, n = KLSENT[e0.ep] = (KLSENT[e0.ep] || 0) + 1; persist();
+        runnerFetch('/run', { ep: e0.ep, step: 'aistyle', kimLook: t.value })
+          .then(() => { if (n === KLSENT[e0.ep]) toast(runnerApi >= 168 ? '고른 제목판으로 다시 그려요. 자막은 그대로예요.' : '위 제목판을 새 디자인으로 다시 그려요. 자막은 그다음 다시 돌려 주세요.'); runnerRefresh(); })
+          .catch(async err => { await runnerRefresh(); if (n !== KLSENT[e0.ep]) return; const now = runnerData.episodes?.find(x => x.ep === e0.ep) || e0; ytSubDraft(now).kimLook = now.subsOpt?.kimLook || 'tape'; repaint('youtube', true); toast('제목판을 못 바꿨어요. 끝난 뒤 다시 골라 주세요. ' + err.message); });
       }
       if (t.dataset.plSub === 'kimHeader') {
         if (t.checked) d.techLang = d.speechLang = 'ko';

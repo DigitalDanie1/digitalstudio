@@ -1805,7 +1805,7 @@ function keepPrevStyle(E) {
 }
 
 async function aistyle(E, ctx) {
-  if (E.s.band === undefined && !E.s.subCleanOnly && !E.s.marksOnly && !E.s.titleOnly) E.s.band = true;   // 제목 띠 + 꽉 찬 영상이 새 기본 (api 112, 작업판에서 끌 수 있어요)
+  if (E.s.band === undefined && !E.s.subCleanOnly && !E.s.marksOnly && !E.s.titleOnly && !E.s.lookOnly) E.s.band = true;   // 제목 띠 + 꽉 찬 영상이 새 기본 (api 112, 작업판에서 끌 수 있어요)
   if (E.s.subCleanOnly) {   // 원본 박힌 자막만 자연스럽게 없애고 다시 그리기 (Claude 없이)
     E.s.subCleanOnly = false;
     const prog = progOf(E, 'aistyle', [['render', '원본 자막 자연스럽게 없애고 다시 그리기'], ['done', '끝']]);
@@ -1857,6 +1857,21 @@ async function aistyle(E, ctx) {
     await render(E, liveCtx(ctx, E, 'aistyle', '순위 글자 바꿔 그리는 중', plan.duration, prog), st, plan, j, '편집/AI스타일본.mp4');
     prog({ live: null });
     await prog.snap(ctx, '편집/AI스타일본.mp4', Math.min(plan.duration - 0.1, 2.5), '2.5초');
+    prog({ stage: 'done' });
+    return;
+  }
+  if (E.s.lookOnly) {   // 김대리 제목판 디자인만 바꿔 다시 그리기: 제목·동그라미·자막은 그대로, Claude 없이. 자막 넣은 본편도 같이 (api 168)
+    E.s.lookOnly = false;
+    const prog = progOf(E, 'aistyle', [['render', '고른 제목판으로 다시 그리기'], ['done', '끝']]);
+    const st = styleOf(E), plan = readJson(E.p('편집/AI컷.json')), j = readJson(E.p('편집/AI스타일.json')), name = KIM_LOOKS[kimLookOf(E.s.subsOpt?.kimLook)].name;
+    let fin = null; try { fin = readJson(E.p('편집/AI완성.json')); } catch {}
+    const subs = !!fin?.captions?.length;
+    ctx.log(`제목판 디자인만 바꿔요: ${name}${subs ? ` · 자막 ${fin.captions.length}줄은 그대로` : ''}`);
+    prog({ stage: 'render', info: [['제목판', name]] });
+    await render(E, liveCtx(ctx, E, 'aistyle', '제목판 바꿔 그리는 중', plan.duration, prog), st, plan, { ...j, captions: [] }, '편집/AI스타일본.mp4');
+    if (subs) { await render(E, liveCtx(ctx, E, 'aistyle', '자막 넣은 본편 다시 그리는 중', plan.duration, prog), st, plan, fin, '편집/AI완성.mp4'); if (E.s.steps.aisubs) E.s.steps.aisubs = { status: 'done' }; }
+    prog({ live: null });
+    await prog.snap(ctx, '편집/AI스타일본.mp4', 0.8, '0.8초');
     prog({ stage: 'done' });
     return;
   }
