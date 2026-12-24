@@ -148,6 +148,12 @@ const TALK_CAPS = `- 캠터리 자막 = 말 그대로 옮기지 않고 **핵심�
 - ⑤ 암전 펀치: 자막 맨 앞에 ■ (예: "■ (국대 피셜ㅋㅋ) 아 크로스핏은 못 하겠다…", 다음 "■ (국대 피셜ㅋㅋ) 아 크로스핏은 못 하겠다…\\n[[!그냥 레슬링 하겠습니다!!]]"). 그 동안 화면은 검고 작은 글씨만, 소리는 계속. 핵심 대사를 2줄로 다시 보여 주고 둘째 줄은 빨강. 영상 전체에서 한 박자만, 87% 이후에 시작해서 영상 끝까지 (약 3초).
 - "ㅋㅋㅋ" 웃음 꼬리는 실행기가 영상 뒤에 자동으로 붙이므로 자막으로 쓰지 않는다. 마지막 자막은 ■ 펀치. 대신 laugh 칸에 웃음 꼬리 위에 붙일 괄호 한마디를 적는다 (괄호 없이 4~10자, 예 "스튜디오 초토화ㅋ"). 단 화면에 실제로 웃는 모습이 없으면 웃었다고 쓰지 말고 말 내용으로 쓴다.`;
 const TALK_TITLE = '위 제목: 2줄 (l1, l2 각 16자 이내, 흰 줄 + 초록 줄). 떡밥 질문 모양으로, l2 는 "…한 말ㅋㅋ"처럼 ㅋㅋ 로 끝낸다. 제목의 답은 끝의 암전 펀치에서만 나온다 (제목에 답을 말하지 않는다). 예: "코치가 극찬한 레슬링 국대가" / "크로스핏 끝나고 한 말ㅋㅋ". 레퍼런스 문장은 베끼지 않는다.';
+// 재미 기준 (12/24 Daniel: "말을 재미있게 표현하고 사람들이 흡입있게"). 에피소드에 저장된 스타일(refStyle)과 상관없이 자막을 쓸 때마다 붙여요
+const TALK_FUN = `- **재미가 먼저다.** 받아쓰기가 아니라 예능 편집자가 다는 자막이다. 소리를 꺼도 웃기고 다음 줄이 궁금해야 한다.
+  · 박자마다 "깔기 → 뒤집기": 흰 첫 줄은 궁금하게 끊고("안 하는 이유", "메달리스트한텐"), 색 줄에서 터뜨린다("[[!죽을까 봐]]", "[[!절대 안 됨]]"). 답을 첫 줄에 다 주지 않는다.
+  · 맹물 줄 금지: "안 되지", "하자고 했는데", "그래서", "UFC 선수"처럼 빼도 뜻이 안 바뀌는 줄, 앞 줄을 다른 말로 되풀이하는 줄은 쓰지 않는다. 쓸 말이 없으면 2줄에서 끝낸다. 말하는 사람의 센 단어·사투리·속어는 순하게 바꾸지 말고 그대로 살린다(욕설 제외).
+  · 괄호 한마디는 요약·정보가 아니라 옆에서 보는 편집자의 속마음이다: 과장된 별명, 상황 비유, 태연한 딴지 (예 "철강왕 내구성ㅋ", "광대 승천ㅋ", "국대 무릎 꿇음ㅋ"). 박자마다 다른 종류로 쓰고, "일단 인정부터", "결론", "선언" 같은 설명 제목은 쓰지 않는다. 상대 선수를 깎아내리거나 화면에 없는 행동을 지어내지 않는다.
+  · 첫 자막은 넘기려던 손이 멈출 만큼 센 말. 같은 펀치 문구를 두 번 쓰지 않는다. ■ 펀치가 영상 전체에서 제일 세야 한다.`;
 AI_STYLES['yt-talk'] = { ...MAT, lay: 'card', skin: 'talk', ring: 'FFE600', glow: false, yellow: 'FFE600', red: 'FF3B30', hideMark: true, grade: 'eq=saturation=1.06:contrast=1.04',
   cut: TALK_CUT, caps: TALK_CAPS, title: TALK_TITLE, fx: '동그라미·라벨·팝업·줌·효과음을 쓰지 않는다 (fx 는 빈 배열).' };
 // 선수 소개 틀 (12/12): 한 선수를 소개하는 쇼츠. 처음에 크림 인사기록카드(PLAYER FILE)가 뜨고, 장면마다 MOVE 01·02 기술 이름표, 끝에 빨간 SCOUTED 도장.
@@ -486,13 +492,13 @@ async function poseTrack(E,ctx,base,d,beat,speech,remap=null) {
   return cmd;
 }
 
-async function askClaude(E, ctx, prompt, check) {
+async function askClaude(E, ctx, prompt, check, tries = 2) {
   const alias = epAlias(E.dir);
   const al = t => alias === E.dir ? t : String(t).split(E.dir).join(alias);
   let p = al(prompt);
   const ls = String(prompt).split('\n').map(l => l.trim()).filter(l => l && !l.startsWith('#') && !/^[-=]{3,}/.test(l));
   const what = ls.find(l => /이번 할 일/.test(l)) || ls.find(l => /^너는/.test(l)) || ls[0] || '';
-  for (let i = 0; i < 2; i++) {
+  for (let i = 0; i < tries; i++) {
     ctx.log(i ? '  답을 고쳐 달라고 한 번 더 물어요…' : `  ${engineName(ctx)} 가 영상을 보는 중… (2~5분)`);
     const tl = thinkLog(E, ctx, what.slice(0, 200));
     if (i) tl.note('retry', '답을 고쳐 달라고 한 번 더 물어요');
@@ -503,7 +509,7 @@ async function askClaude(E, ctx, prompt, check) {
     const s = text.indexOf('{'), e = text.lastIndexOf('}');
     let j = null, err = '';
     if (s < 0 || e < s) err = 'JSON 이 없어요.'; else { try { j = JSON.parse(text.slice(s, e + 1)); } catch (x) { err = 'JSON 모양이 깨졌어요: ' + x.message; } }
-    if (!err) err = check(j) || '';
+    if (!err) err = check(j, i === tries - 1) || '';
     tl.note(err ? 'bad' : 'ok', err ? '답에 문제: ' + err : '답을 받았어요');
     tl.done();
     if (!err) return j;
@@ -673,6 +679,9 @@ async function wordTimes(E, ctx, info, plan, lang) {
 // [[단어 번호, 글], …] → [[시작, 끝, 글], …]: 시작 = 그 단어가 나오는 순간, 끝 = 다음 자막이 뜨는 순간
 export function capsByWord(rows, words, d) {
   const at = new Map(words.map(w => [w.id, w.t]));
+  // 0.4초 안에 바로 한 줄 더 쌓이는 자막은 되묻지 않고 합쳐요 (뒤 자막에 앞 줄이 다 들어 있으니 빠지는 말이 없어요)
+  if (Array.isArray(rows)) rows = rows.reduce((o, q) => { const p = o.at(-1), gap = p && at.get(+q?.[0]) - at.get(+p[0]);
+    if (p && gap >= 0 && gap < 0.4 && String(q[1]).replace(/\\n/g, '\n').startsWith(String(p[1]).replace(/\\n/g, '\n') + '\n')) o[o.length - 1] = [p[0], q[1]]; else o.push(q); return o; }, []);
   for (const [i, q] of rows.entries()) {
     if (!Array.isArray(q) || q.length !== 2 || !at.has(+q[0])) return { err: `자막 ${i + 1}번은 [단어 번호, "글"] 이어야 하고 번호가 단어 목록에 있어야 해요.` };
     if (i && at.get(+q[0]) - at.get(+rows[i - 1][0]) < 0.4) return { err: `자막 ${i + 1}번이 앞 자막보다 0.4초 넘게 뒤 단어에서 시작해야 해요. 더 뒤 단어를 고르거나 두 자막을 합쳐 주세요.` };
@@ -2099,7 +2108,8 @@ async function aisubs(E, ctx) {
   }
   const talk = segs.reduce((t, g) => t + (g.e - g.s), 0);
   if (wantSpeech && talk < 1.5 && !o.ai) { o.ai = true; ctx.log('  말이 거의 없는 영상이에요. 하단은 기술 설명 자막으로 채워요.'); }
-  const aiLang = ['ko', 'en', 'both'].includes(o.aiLang) ? o.aiLang : (st.en ? 'en' : 'ko');
+  // 수다 리액션은 한국어 예능 자막이 곧 스타일이라, 채널 언어가 영어여도 자막 언어를 직접 고르지(langSet) 않았으면 한국어로 써요
+  const aiLang = beats && !o.langSet ? 'ko' : ['ko', 'en', 'both'].includes(o.aiLang) ? o.aiLang : (st.en ? 'en' : 'ko');
   if (!o.ai && !segs.length && !o.mine.length) throw new StepError('넣을 자막을 하나 이상 골라 주세요.');
   // 1) 번역: 원문 한 줄에 한 줄 (시각은 원문 그대로). 원문 언어가 이미 맞으면 안 옮겨요.
   // 원문 언어 줄도 같이 받아요: 음성 인식이 잘못 들은 이름·기술 이름만 바로잡은 원문
@@ -2133,14 +2143,15 @@ JSON 하나만 답해라: {${need.map(k => `"${k}":[[1,"..."],[2,"..."]]`).join(
     if (beats) await fixDrift(E, ctx, info, st, plan);
     const seat = beats ? await talkSeat(E, ctx, st, plan) : null, words = beats && !memo ? await wordTimes(E, ctx, info, plan, lang) : [];
     if (words.length) ctx.log(`  단어 ${words.length}개가 나오는 순간을 쟀어요. 자막 줄마다 그 순간에 떠요.`);
-    const talkAsk = beats && !memo ? `${shortBrief(E.s)}${common(E, st, info, plan, segs.length > 0)}
+    const talkAsk = beats && !memo ? `${common(E, st, info, plan, segs.length > 0)}
 이미 정한 위 제목: ${JSON.stringify(base.frame)}
 ${st.check}
-${seat ? `자막 자리 확인용 시트 (꼭 Read 로 본다. 실제로 보이는 카드 화면이다. 5칸씩 왼쪽 위부터, 칸마다 완성 영상 초: ${seat.times.join(', ')}): ${seat.f}\n칸마다 얼굴이 어디 있는지 보고 자리 태그를 정한다.\n` : ''}이번 할 일: 수다 리액션(캠터리 흐름) 자막. 완성 영상 길이 ${d}초. 말하는 사람 수: ${plan.speakers || '화면에서 확인'}.
+${seat ? `자막 자리 확인용 시트 (꼭 Read 로 본다. 실제로 보이는 카드 화면이다. 5칸씩 왼쪽 위부터, 칸마다 완성 영상 초: ${seat.times.join(', ')}): ${seat.f}\n칸마다 얼굴이 어디 있는지 보고 자리 태그를 정한다. 박자가 걸쳐 있는 칸을 모두 확인한다. 두 사람이 나란히 나오는 칸은 좌우 위(LT·RT)가 바로 얼굴 자리이니 쓰지 말고, 두 얼굴 사이 위가 비었으면 [CT], 아니면 아래(B)로 간다.\n` : ''}이번 할 일: 수다 리액션(캠터리 흐름) 자막. 완성 영상 길이 ${d}초. 말하는 사람 수: ${plan.speakers || '화면에서 확인'}.
 ${segs.length ? `받아 적은 말 (완성 영상 초):\n${segs.map(x => `[${x.s}-${x.e}] ${x.t}`).join('\n')}\n` : ''}${st.caps}
-${aiLang === 'en' ? '- 영어로만 쓴다.\n' : ''}${words.length ? `단어가 실제로 나오는 순간 (번호:초:단어). 철자는 틀릴 수 있으니 위 받아 적은 말·화면 자막·조사로 바로잡되, 위 받아 적은 말이 같은 말만 되풀이하면 이 목록을 믿는다:\n${words.map(w => `${w.id}:${w.t}:${w.w}`).join(' ')}
+${TALK_FUN}
+${aiLang === 'en' ? `- 영어로만 쓴다 (한글·ㅋ 금지, 웃음은 lol). 글자 수는 위 한국어 기준 대신: 한 줄 ${TALK_LIM.en.line}자 이내, ■ 줄 ${TALK_LIM.en.dark}자 이내, 괄호 한마디 ${TALK_LIM.en.aside}자 이내.\n` : ''}${words.length ? `단어가 실제로 나오는 순간 (번호:초:단어). 철자는 틀릴 수 있으니 위 받아 적은 말·화면 자막·조사로 바로잡되, 위 받아 적은 말이 같은 말만 되풀이하면 이 목록을 믿는다:\n${words.map(w => `${w.id}:${w.t}:${w.w}`).join(' ')}
 **자막 시각은 네가 초로 쓰지 않는다.** 위 규칙 예시의 [시작,끝,글] 대신 [단어 번호,"글"] 로 쓴다. 번호 = 이번에 새로 뜨는 줄의 **첫 단어를 말하는 바로 그 단어**의 번호. 새 줄에 적은 말이 아직 안 나왔는데 먼저 띄우거나, 다 지나간 뒤 띄우면 안 된다. 줄은 말한 순서대로 쌓고, 말에 있는 단어로 시작한다. 이 목록에 없는 말은 컷에서 잘려 안 들리는 말이니 자막 줄로 쓰지 않는다 (꼭 필요한 이름·배경은 괄호 한마디에). 말이 이어지는 동안 2초 넘게 자막이 그대로 멈춰 있지 않게 한다. ■ 암전도 그 말이 나오는 단어 번호로. 첫 자막은 처음 1초 안의 단어.\n` : ''}JSON 하나만 답해라: {"captions":${words.length ? '[[단어 번호,"[LT] (괄호 한마디) 줄1\\n줄2"]]' : '[[시작,끝,"[LT] (괄호 한마디) 줄1\\n줄2"]]'},"laugh":"웃음 꼬리 괄호 한마디","facts":["쓴 사실과 근거 한 줄씩"]}` : '';
-    const j = await askClaude(E, ctx, memo ? shortBrief(E.s)+memoCaptionPrompt(memo, plan, aiLang, st.tone, speech, srcRule) + (beats ? '\n' + st.caps : '') : talkAsk || `${shortBrief(E.s)}${skills(ctx, ['shorts-blueprint'])}${common(E, st, info, plan, segs.length > 0)}
+    const j = await askClaude(E, ctx, memo ? (beats ? '' : shortBrief(E.s))+memoCaptionPrompt(memo, plan, aiLang, st.tone, speech, srcRule) + (beats ? '\n' + st.caps + '\n' + TALK_FUN : '') : talkAsk || `${shortBrief(E.s)}${skills(ctx, ['shorts-blueprint'])}${common(E, st, info, plan, segs.length > 0)}
 이미 정한 위 제목·라벨·팝업: ${JSON.stringify({ frame: base.frame, fx: base.fx })}
 ${st.check}
 이번 할 일: 기술 설명 자막 (해설 + 후크). 인트로와 아웃트로가 제일 중요하다. 둘 다 후크다.
@@ -2161,10 +2172,10 @@ ${st.caps}
 ${fixed.length ? `- 아래 시각에는 영상 원문 자막(말)이 이미 나온다. 그 시각과 겹치게 쓰지 마라:\n${fixed.map(x => `  [${x.s}-${x.e}] ${x.en || x.ko}`).join('\n')}` : ''}
 ${aiLang === 'ko' ? '' : `- 언어: ${aiLang === 'en' ? '영어로만 쓴다 (자연스러운 영어 쇼츠 말투, 한 줄 32자 이내, 최대 2줄). 세 번째 칸에 영어.' : '한국어와 영어 둘 다. 세 번째 칸 한국어, 네 번째 칸 같은 뜻의 자연스러운 영어 (한 줄 32자 이내, 최대 2줄, [[ ]] 없이).'}`}
 JSON 하나만 답해라: {"captions":[[시작,끝,"${aiLang === 'en' ? '영어' : '한국어'}"${aiLang === 'both' ? ',"영어"' : ''}]],"facts":["쓴 사실과 근거 한 줄씩"]}`,
-      x => { const c = x.captions || []; if (!Array.isArray(c) || !c.length) return '자막이 없어요.';
+      (x, last) => { const c = x.captions || []; if (!Array.isArray(c) || !c.length) return '자막이 없어요.';
         if (memo) { const err = checkMemoCaptions(memo, c, x.sources, d); if (err) return err; }
-        if (beats && words.length) { const r = capsByWord(c, words, d); if (r.err) return r.err; const bad = talkCheck(r.captions, d, true); if (!bad) x.captions = r.captions; return bad; }
-        if (beats) return talkCheck(c, d);
+        if (beats && words.length) { const r = capsByWord(c, words, d); if (r.err) return r.err; if (last) r.captions = talkLow(r.captions); const bad = talkCheck(r.captions, d, true, aiLang, last); if (!bad) x.captions = r.captions; return bad; }
+        if (beats) return talkCheck(c, d, false, aiLang, last);
         const lim = aiLang === 'en' ? 34 : 18; if (aiLang === 'both' && c.some(q => !String(q[3] || '').trim())) return '영어 칸(네 번째)이 빈 자막이 있어요.';
         if (aiLang === 'en' && c.some(q => /[가-힣]/.test(String(q[2] || '')))) return '영어 자막(en)에 한글이 섞였어요. 영어로만 써 주세요.';
         for (const [i, q] of c.entries()) { if (!(q[0] >= 0 && q[1] > q[0] && q[1] <= d + 0.6)) return `자막 ${i + 1}번 시각이 0~${d}초 밖이에요.`;
@@ -2176,7 +2187,7 @@ JSON 하나만 답해라: {"captions":[[시작,끝,"${aiLang === 'en' ? '영어'
         if (memo) return '';
         const miss = joins.filter(x => !c.some(q => q[0] >= x.t - 0.6 && q[0] <= x.t + 1.2) && !fixed.some(f => f.s <= x.t + 1.2 && f.e >= x.t));
         if (joins.length && miss.length > joins.length / 2) return `컷이 이어지는 자리에 내레이션 자막이 비어 있어요: ${miss.map(x => x.t + '초').join(', ')}`;
-        return ''; });
+        return ''; }, beats ? 3 : 2);
     if (beats) laugh = String(j.laugh || '').trim();
     ai = j.captions.map(q => [+q[0], +q[1], String(q[2]), aiLang === 'both' ? String(q[3] || '') : '']);
     if (o.humanize !== false && aiLang !== 'en' && !beats) humanized = await humanizeCaps(E, ctx, ai, st.tone);
@@ -2628,21 +2639,31 @@ async function talkSeat(E, ctx, st, plan) {
   } catch (e) { if (e instanceof StopError) throw e; ctx.log('  자막 자리 시트를 못 만들었어요: ' + e.message); return null; }
 }
 // 자막 검사 (수다 리액션): 쌓는 줄·태그·괄호를 떼고 줄 길이를 봐요
-export function talkCheck(caps, d, synced = false) {
+// 위(T) 자리에 3줄이 쌓이는 박자는 박자 전체를 아래(B)로 내려요 (마지막 답에서만)
+export function talkLow(caps) {
+  const key = t => { const p = talkParse(t); return p.dark ? '' : p.side + '|' + p.aside; }, tall = new Set(caps.filter(q => { const p = talkParse(q[2]); return !p.dark && p.top && p.lines.length > 2; }).map(q => key(q[2])));
+  return caps.map(q => tall.has(key(q[2])) ? [q[0], q[1], String(q[2]).replace(/^\s*\[([LRC])T\]/, '[$1B]')] : q);
+}
+// 글자 수는 자막 언어마다 달라요 (전에는 영어도 한글 12자로 봐서 자막이 통째로 안 나왔어요). 긴 줄은 한꺼번에 알려 주고,
+// 마지막 답(last)에서는 모양 규칙(길이·느낌표·같은 자리)만 어긴 자막은 받아요: 그릴 때 폭에 맞춰 줄어들고, 자막이 아예 없는 것보다 나아요
+export const TALK_LIM = { ko: { line: 12, dark: 18, aside: 16 }, en: { line: 18, dark: 30, aside: 26 } };
+export function talkCheck(caps, d, synced = false, lang = 'ko', last = false) {
+  const LIM = TALK_LIM[lang] || TALK_LIM.ko, long = [];
   if (!Array.isArray(caps) || caps.length < 4) return '자막이 너무 적어요.';
   for (const [i, q] of caps.entries()) {
     if (!(+q[0] >= 0 && +q[1] > +q[0] && +q[1] <= d + 0.6)) return `자막 ${i + 1}번 시각이 0~${d}초 밖이에요.`;
-    const p = talkParse(q[2]), lim = p.dark ? 18 : 12;
+    const p = talkParse(q[2]), lim = p.dark ? LIM.dark : LIM.line;
     if (!p.lines.length || p.lines.length > 3) return `자막 ${i + 1}번은 1~3줄이어야 해요.`;
-    if (p.lines.some(l => talkPlain(l).length > lim)) return `자막 ${i + 1}번 한 줄이 ${lim}자를 넘어요. 핵심어로 줄여 주세요.`;
+    for (const l of p.lines) if (talkPlain(l).length > (last ? lim * 2 : lim)) long.push(`${i + 1}번 줄 "${talkPlain(l)}" (${lim}자 이내)`);
     if (!p.dark && !/^\s*\[[LRC][TB]\]/.test(String(q[2]))) return `자막 ${i + 1}번 맨 앞에 자리 태그([LT]·[RB] 처럼 두 글자)가 없어요.`;
-    if (p.aside.length > 16) return `자막 ${i + 1}번 괄호 한마디가 길어요 (14자 이내).`;
+    if (!last && p.aside.length > LIM.aside) long.push(`${i + 1}번 괄호 "${p.aside}" (${LIM.aside}자 이내)`);
   }
+  if (long.length) return `긴 자막이 있어요. 모두 핵심어로 줄여 주세요: ${[...new Set(long)].join(', ')}`;
   { const k = caps.findIndex(q => { const p = talkParse(q[2]); return !p.dark && p.top && p.lines.length > 2; }); if (k >= 0) return `자막 ${k + 1}번: 위(T) 자리는 2줄까지만이에요 (3줄은 얼굴을 덮어요). 그 박자는 아래(B)로 옮기거나 2줄로 줄여 주세요.`; }
   { const n = caps.filter((q, i) => { const l = talkParse(q[2]).lines, was = i ? talkParse(caps[i - 1][2]).lines : []; return /[!?！？]/.test(talkPlain(l.at(-1)).slice(-1)) && talkPlain(l.at(-1)) !== talkPlain(was.at(-1) || ''); }).length;
-    if (n > Math.max(4, caps.length * 0.3)) return `느낌표·물음표로 끝나는 줄이 ${n}개로 너무 많아요. 정말 외치는 3~4줄만 남겨 주세요.`;
+    if (!last && n > Math.max(4, caps.length * 0.3)) return `느낌표·물음표로 끝나는 줄이 ${n}개로 너무 많아요. 정말 외치는 3~4줄만 남겨 주세요.`;
     const beats = talkBeats(caps, d).filter(r => r.first && !r.dark), at = r => r.side + r.top;
-    if (beats.some((r, i) => i > 1 && at(r) === at(beats[i - 1]) && at(r) === at(beats[i - 2]))) return '자막이 같은 자리에 3박자 연속이에요. 얼굴을 피해 위·아래·좌우로 옮겨 주세요.'; }
+    if (!last && beats.some((r, i) => i > 1 && at(r) === at(beats[i - 1]) && at(r) === at(beats[i - 2]))) return '자막이 같은 자리에 3박자 연속이에요. 얼굴을 피해 위·아래·좌우로 옮겨 주세요.'; }
   if (!caps.some(q => talkParse(q[2]).dark)) return '끝의 암전 펀치 자막(맨 앞 ■)이 없어요.';
   if (+caps[0][0] > (synced ? 1.2 : 0.3)) return synced ? '첫 자막은 처음 1초 안에 나오는 단어에서 시작해야 해요.' : '첫 자막이 0초에 시작해야 해요.';
   if (+caps[caps.length - 1][1] < d - 1.5) return '마지막 자막(■ 펀치)이 영상 끝까지 가야 해요.';

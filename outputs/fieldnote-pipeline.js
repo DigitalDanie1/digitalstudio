@@ -1022,7 +1022,11 @@
   const KLSENT = {};   // 에피소드별로 제목판 바꾸기를 보낸 횟수 (마지막 것만 화면에 반영)
   function ytSubDraft(ep) { const k = 's:' + (ep ? ep.ep : ''); if (!YD[k]) { const o = (ep && ep.subsOpt) || {}; const wrestling=['yt-wrestling','yt-wrestling-kr'].includes(ep?.channel); const chLang = wrestling && !db.ytTarget?.[ep.channel]?.lang ? 'ko' : ep?.look==='yt-tech-focus' && ep?.channel!=='yt-asia' ? 'ko' : (ep && typeof ytChTarget === 'function' && ytChTarget(ep.channel).lang) || 'both'; YD[k] = { tech: o.tech != null ? !!o.tech : true, techLang: o.techLang || chLang, speech: o.speech != null ? !!o.speech : true, speechLang: o.speechLang || chLang, srcLang: o.srcLang || '', capStyle: o.capStyle || 'mat', capFont: o.capFont || '', top1: o.top1 || '', top2: o.top2 || '', kimHeader: wrestling && (o.techLang||chLang)==='ko' && (o.speechLang||chLang)==='ko' && (o.kimHeader ?? true), kimLook: o.kimLook || 'tape', nobottom: !!o.nobottom, srcOnly: o.srcOnly !== false, humanize: o.humanize !== false, mine: '' };
       if (ep?.channel === 'yt-asia') Object.assign(YD[k], { techLang: 'en', speechLang: 'en', capFont: EN_FONTS[o.capFont] ? o.capFont : 'anton' });
-    } return YD[k]; }
+      if (o.langSet) YD[k].langSet = true;
+    }
+    // 수다 리액션은 한국어 예능 자막이 곧 스타일: 자막 언어를 직접 고르기 전에는 채널 언어(영어)가 아니라 한국어 (실행기 api 169 와 같은 규칙)
+    if (ep && !YD[k].langSet && ep.channel !== 'yt-asia' && (refInfo(ytEpPick(ep, db.ideas.find(d => d.id === ep.ideaId))) || {}).base === 'yt-talk') YD[k].techLang = YD[k].speechLang = 'ko';
+    return YD[k]; }
   function ytThumbDraft(ep) { const k = 't:' + (ep ? ep.ep : ''); if (!YD[k]) { const o = (ep && ep.thumbText) || {}; YD[k] = { left: o.left || null, right: o.right || null, img: !!o.img, imgX: o.imgX, imgY: o.imgY, top: o.top || '', bot: o.bot || '', font: TF_KO[o.font] ? o.font : TF_KO[db.ytThumbFont] ? db.ytThumbFont : 'paperlogy', fontEn: TF_EN[o.fontEn] ? o.fontEn : TF_EN[db.ytThumbFontEn] ? db.ytThumbFontEn : 'anton', accent: thHex(o.accent) || thHex(db.ytThumbAccent) || 'FFA41B', mark: TH_MARK[o.mark] ? o.mark : TH_MARK[db.ytThumbMark] ? db.ytThumbMark : 'under' }; } return YD[k]; }
   // 자막·제목 글꼴 (실행기 ai.mjs CAP_FONTS 와 같은 값, api 112) · 맥에 깔린 글꼴이라 미리보기도 그 글꼴로
   const CAP_FONTS = { '': ['산돌고딕 (기본)', "'Apple SD Gothic Neo'"], dohyeon: ['배민 도현 (굵고 각진)', "'BM Dohyeon'"], gmarket: ['G마켓 산스 (깔끔 굵게)', "'Gmarket Sans TTF'"], nanum: ['나눔고딕 ExtraBold', "'NanumGothic ExtraBold','Nanum Gothic'"],
@@ -4030,6 +4034,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
         if (t.checked) d.techLang = d.speechLang = 'ko';
         persist(); repaint('youtube', true); return;
       }
+      if (['speechLang','techLang'].includes(t.dataset.plSub)) d.langSet = true;
       if (['speechLang','techLang'].includes(t.dataset.plSub) && ['yt-wrestling','yt-wrestling-kr'].includes(it.ep?.channel)) {
         d.kimHeader = d.techLang==='ko' && d.speechLang==='ko'; persist(); repaint('youtube', true); return;
       }

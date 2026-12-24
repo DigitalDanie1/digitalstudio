@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { AI_STYLES, styleOf, readRefAnalysis, renderCut, render, buildAss, talkParse, talkBeats, talkCheck, TALK_TAIL, aibrand, cutFrames, wordsFrom, wordsOnCuts, capsByWord } from '../runner/ai.mjs';
+import { AI_STYLES, styleOf, readRefAnalysis, renderCut, render, buildAss, talkParse, talkBeats, talkCheck, talkLow, TALK_TAIL, aibrand, cutFrames, wordsFrom, wordsOnCuts, capsByWord } from '../runner/ai.mjs';
 import { probe } from '../runner/util.mjs';
 
 const SRC = process.argv[2] || '/private/tmp/claude-501/s/456638471285/scratchpad/talk/src/wj_full.mp4';
@@ -37,6 +37,14 @@ assert.match(talkCheck(caps0, 4), /자리 태그/);
 assert.match(talkCheck([1, 2, 3, 4].map(i => [i - 1, i, `[LB] (가${i}) 말${i}`]), 4), /같은 자리/);
 assert.equal(AI_STYLES['yt-talk'].lay, 'card');
 assert.match(talkCheck([[0, 1, '[LT] (가) 하나\n둘\n셋'], [1, 2, '[RB] (나) 둘'], [2, 3, '[LB] (다) 셋'], [3, 4, '■ 넷']], 4), /2줄까지만/);
+{ // 영어 자막은 영어 기준으로, 긴 줄은 한꺼번에, 마지막 답은 모양 규칙만 어기면 받아요
+  const en = [[0, 1, '[LT] (Bold claim lol) Reason why'], [1, 2, '[RB] (Olympic gold guy) Burroughs\n[[~Makhachev]]'], [2, 3, '[LB] (His take) UFC champions'], [3, 4, '■ (Said it) They are not on the level']];
+  assert.equal(talkCheck(en, 4, false, 'en'), '');
+  assert.match(talkCheck(en, 4), /2번 괄호.*3번 줄|긴 자막/);
+  const ko = [[0, 1, '[LT] (가) 열두 글자를 훌쩍 넘는 긴 줄'], [1, 2, '[RB] (괄호 한마디가 열여섯 글자를 넘어요) 둘'], [2, 3, '[LB] (다) 셋'], [3, 4, '■ 넷']];
+  assert.match(talkCheck(ko, 4), /1번 줄.*2번 괄호/, '긴 줄을 한꺼번에'); assert.equal(talkCheck(ko, 4, false, 'ko', true), '', '마지막 답은 받아요');
+  assert.match(talkCheck(ko.slice(0, 3).concat([[3, 4, '[RB] (라) 넷']]), 4, false, 'ko', true), /■/, '암전 펀치는 마지막 답에도 꼭');
+}
 console.log('파서·박자·검사 통과');
 
 // ---------- 말과 자막 시각 ----------
@@ -54,6 +62,10 @@ console.log('파서·박자·검사 통과');
   assert.deepEqual(on, [{ id: 1, t: 1, w: '걸침' }, { id: 2, t: 1.5, w: '안' }]);
   assert.deepEqual(capsByWord([[1, '가'], [2, '나']], on, 2).captions, [[1, 1.5, '가'], [1.5, 2, '나']]);
   assert.match(capsByWord([[9, '가']], on, 2).err, /번호/); assert.match(capsByWord([[2, '가'], [1, '나']], on, 2).err, /0\.4초/);
+  const near = [{ id: 1, t: 1 }, { id: 2, t: 1.2 }, { id: 3, t: 3 }];
+  assert.deepEqual(capsByWord([[1, '(가) 하나'], [2, '(가) 하나\\n둘'], [3, '(나) 셋']], near, 4).captions, [[1, 3, '(가) 하나\\n둘'], [3, 4, '(나) 셋']], '바로 쌓이는 줄은 합쳐요');
+  assert.match(capsByWord([[1, '(가) 하나'], [2, '(나) 둘']], near, 4).err, /0\.4초/, '다른 말이면 합치지 않아요');
+  assert.deepEqual(talkLow([[0, 1, '[LT] (가) 1'], [1, 2, '[LT] (가) 1\n2\n3'], [2, 3, '[RT] (나) 1']]).map(q => q[2].slice(0, 4)), ['[LB]', '[LB]', '[RT]'], '3줄 박자는 통째로 아래로');
   console.log('말·자막 시각 통과');
 }
 
