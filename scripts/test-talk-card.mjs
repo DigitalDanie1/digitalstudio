@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { AI_STYLES, styleOf, readRefAnalysis, renderCut, render, talkParse, talkBeats, talkCheck, TALK_TAIL, aibrand, cutFrames, wordsFrom, wordsOnCuts, capsByWord } from '../runner/ai.mjs';
+import { AI_STYLES, styleOf, readRefAnalysis, renderCut, render, buildAss, talkParse, talkBeats, talkCheck, TALK_TAIL, aibrand, cutFrames, wordsFrom, wordsOnCuts, capsByWord } from '../runner/ai.mjs';
 import { probe } from '../runner/util.mjs';
 
 const SRC = process.argv[2] || '/private/tmp/claude-501/s/456638471285/scratchpad/talk/src/wj_full.mp4';
@@ -55,6 +55,24 @@ console.log('파서·박자·검사 통과');
   assert.deepEqual(capsByWord([[1, '가'], [2, '나']], on, 2).captions, [[1, 1.5, '가'], [1.5, 2, '나']]);
   assert.match(capsByWord([[9, '가']], on, 2).err, /번호/); assert.match(capsByWord([[2, '가'], [1, '나']], on, 2).err, /0\.4초/);
   console.log('말·자막 시각 통과');
+}
+
+// ---------- 확정 모양 잠금 (2026-12-24 Daniel: "지금 그대로 두고 무조건 반영") ----------
+// 견본 = 품바 김민석 에피소드 AI최종.mp4 (레퍼런스/32BtVOUel_U/수다리액션_확정견본.mp4).
+// 이 검사가 깨지면 Daniel 이 확정한 수다 리액션 모양이 바뀐 거예요. 바꾸려면 먼저 Daniel 에게 물어보세요.
+{
+  const E0 = { p: r => r, homeRoot: os.tmpdir(), s: { channel: 'yt-wrestling', look: 'ref-32BtVOUel_U', refStyle: { look: 'ref-32BtVOUel_U', ...readRefAnalysis('32BtVOUel_U', 'sport').style } } };
+  const st0 = styleOf(E0), plan0 = { duration: 10, speakers: 1, cuts: [{ a: 0, b: 10, out: [0, 10] }] };
+  const ass = buildAss({ frame: { l1: '첫 줄', l2: '둘째 줄ㅋㅋ' }, laugh: '각자 홈그라운드ㅋ', fx: [], captions: [[0, 5, '[C] (가) 하나'], [5, 10, '■ (나) 펀치\n[[!끝]]']] }, plan0, st0);
+  const L = ass.split('\n'), tl = L.filter(l => /^Dialogue/.test(l) && +l.split(',')[1].split(':')[2] >= 10 && l.split(',')[1].startsWith('0:00:1'));
+  assert.equal(TALK_TAIL, 1.6, '웃음 꼬리 1.6초');
+  assert.ok(L.some(l => l.includes('MAT STORY') && l.includes('퇴근 후 수다')), '아래 MAT STORY · 퇴근 후 수다 줄');
+  assert.ok(L.some(l => l.includes('\\pos(540,180)') && l.includes('첫 줄')) && L.some(l => l.includes('\\pos(540,268)') && l.includes('둘째 줄ㅋㅋ')), '위 제목 2줄 (흰 + 초록)');
+  const big = tl.filter(l => /\}\{\\c&H0000E6FF&\}(ㅋ+)\{/.test(l)).map(l => l.match(/\}\{\\c&H0000E6FF&\}(ㅋ+)\{/)[1]);
+  assert.deepEqual(big, ['ㅋ', 'ㅋㅋ', 'ㅋㅋㅋ'], '끝은 노란 ㅋ 가 하나씩 셋 (ㅋ 홍수 아님)');
+  assert.equal(tl.filter(l => l.includes('(각자 홈그라운드ㅋ)')).length, 3, '웃음 꼬리 괄호 한마디');
+  assert.ok(!L.some(l => /ㅋ{4,}/.test(l)), 'ㅋ 4개 이상 줄 없음');
+  console.log('확정 모양 잠금 통과');
 }
 
 // ---------- 인트로·아웃트로 단계: 수다 리액션은 본편 그대로 (ffmpeg 없이 확인) ----------

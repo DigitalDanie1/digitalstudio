@@ -2586,7 +2586,7 @@ function talkCard(add, fin, plan, st, L, Y, R) {
     if (q.dark) add(q.a, q.b, 2, 'Draw', `{\\an7\\pos(0,0)\\1c&H000000&\\bord0\\shad0\\p1}m ${x0} ${y0} l ${x1} ${y0} ${x1} ${y1} ${x0} ${y1}`);
     talkCap(add, q, Y, R);
   }
-  // 웃음 꼬리: 얼굴 아래에 괄호 한마디 + 노란 ㅋ 가 하나씩 셋 (레퍼런스 끝 장면 그대로)
+  // 웃음 꼬리: 얼굴 아래에 괄호 한마디 + 노란 ㅋ 가 하나씩 셋 (레퍼런스 끝 장면 그대로) · 2026-12-24 Daniel 확정, 바꾸지 말 것 (scripts/test-talk-card.mjs 잠금 검사)
   const laugh = String(fin.laugh || '').replace(/[(){}\\]/g, '').trim().slice(0, 16) || '여기서 다 터짐ㅋ';
   for (let i = 0; i < 3; i++) talkCap(add, { a: end + i * 0.18, b: i < 2 ? end + (i + 1) * 0.18 : all, dark: false, side: 'C', top: false, aside: laugh, lines: ['[[' + 'ㅋ'.repeat(i + 1) + ']]'], first: true, keep: 0, plain: true }, Y, R);
 }
