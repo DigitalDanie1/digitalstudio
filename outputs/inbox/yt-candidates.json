@@ -3,6 +3,78 @@
 "ch": "yt-wrestling",
 "items": [
 {
+"id": "YEF0sGIisgA",
+"who": "여자 레슬러 제대로 소개",
+"title": "Helen Maroulis (USA) df. S. YOSHIDA (JPN) | FW 53 kg | GOLD",
+"channel": "United World Wrestling",
+"dur": "9:10",
+"views": 80616,
+"batch": "2026-12-25 여자 레슬러 제대로 소개",
+"t": "올림픽 3연패 요시다를 멈춰 세운 마룰리스",
+"a": "2016 리우 올림픽 53kg 결승 4대 1, 미국 여자 레슬링 첫 올림픽 금메달",
+"start": true
+},
+{
+"id": "tRVsqQaQ_ww",
+"who": "여자 레슬러 제대로 소개",
+"title": "Rio Replay: Women's Freestyle Wrestling 58kg Final Bout",
+"channel": "Olympic Games",
+"dur": "13:51",
+"views": 392103,
+"batch": "2026-12-25 여자 레슬러 제대로 소개",
+"t": "올림픽 4연속 금메달, 이초 가오리",
+"a": "2016 리우 올림픽 58kg 결승 3대 2 승, 여자 개인 종목 최초의 올림픽 4연패",
+"start": true
+},
+{
+"id": "OSV_E1VGLDw",
+"who": "여자 레슬러 제대로 소개",
+"title": "Akari FUJINAMI (JPN) vs. Vanesa KALADZINSKAYA (AIN) | Seniors World Championships 2023 | Gold Medal",
+"channel": "United World Wrestling",
+"dur": "9:05",
+"views": 65354,
+"batch": "2026-12-25 여자 레슬러 제대로 소개",
+"t": "155번 연속 이긴 후지나미 아카리",
+"a": "2023 세계선수권 53kg 결승 10대 0, 이듬해 파리 올림픽 금메달",
+"start": true
+},
+{
+"id": "YyPoOJZ3XN0",
+"who": "여자 레슬러 제대로 소개",
+"title": "#TBT:  Mensah-Stock 🇺🇸 Stops Oborududu 🇳🇬 in 68kg  Olympic Finals",
+"channel": "United World Wrestling",
+"dur": "9:02",
+"views": 12521,
+"batch": "2026-12-25 여자 레슬러 제대로 소개",
+"t": "도쿄 올림픽 금메달, 타미라 멘사스톡",
+"a": "도쿄 올림픽 68kg 결승, 오보루두두 상대 금메달",
+"start": true
+},
+{
+"id": "cxvp_Jp9_UY",
+"who": "여자 레슬러 제대로 소개",
+"title": "＂대박! 얘 나 돌렸어!!＂ 웬만한 남자들 가볍게 💥제압 가능한💥 레슬링 여자 국가대표 장은실 피지컬ㄷㄷ｜아는 형님｜JTBC 251213 방송",
+"channel": "JTBC Voyage",
+"dur": "20:05",
+"views": 235216,
+"batch": "2026-12-25 여자 레슬러 제대로 소개",
+"t": "성인 남자를 번쩍 드는 레슬러 장은실",
+"a": "2018 아시안게임 국가대표, 피지컬: 아시아 한국팀 우승 멤버",
+"start": true
+},
+{
+"id": "cbQEEap9_kM",
+"who": "여자 레슬러 제대로 소개",
+"title": "14년차 여자 레슬링 선수 국가대표 박현영 선수 이야기 I 포더애슬릿 I #챔피언스클럽",
+"channel": "챔피언스클럽",
+"dur": "6:43",
+"views": 16111,
+"batch": "2026-12-25 여자 레슬러 제대로 소개",
+"t": "국가대표 박현영, 매트 위의 14년",
+"a": "경북체육회 68kg, 선수가 직접 들려주는 이야기 (2025년 영상)",
+"start": true
+},
+{
 "id": "Pz9Q4E4ttnY",
 "who": "북한 레슬러",
 "title": "55 KG Gold - Won Chol Yun PRK vs Gyujin Choi KOR",
@@ -53510,17 +53582,6 @@
 "a": "마룰리스와 마르티네스 결정적 장면"
 },
 {
-"id": "YEF0sGIisgA",
-"who": "RAF · 헬렌 마룰리스",
-"title": "Helen Maroulis (USA) df. S. YOSHIDA (JPN) | FW 53 kg | GOLD",
-"channel": "United World Wrestling",
-"dur": "9:10",
-"views": 80499,
-"batch": "2026-12-22 #ytSources · raf:헬렌 마룰리스",
-"t": "53kg 금메달, 전설을 넘다",
-"a": "마룰리스가 요시다 꺾은 결승 득점"
-},
-{
 "id": "VfZ-H3zZMiY",
 "who": "RAF · 헬렌 마룰리스",
 "title": "Helen Maroulis: Girls Can't Wrestle Ep. 1",
@@ -103923,17 +103984,6 @@
 "a": "대걸레 등 특이 훈련을 뉴스 장면으로 강조"
 },
 {
-"id": "cbQEEap9_kM",
-"who": "쇼츠 소스",
-"title": "14년차 여자 레슬링 선수 국가대표 박현영 선수 이야기 I 포더애슬릿 I #챔피언스클럽",
-"channel": "챔피언스클럽",
-"dur": "6:43",
-"views": 16104,
-"batch": "2026-12-22 쇼츠 검색 · 레슬링 국가대표 #shorts",
-"t": "14년차 여자 국대 박현영 이야기",
-"a": "14년 세월을 한 줄 자막으로 정리하기"
-},
-{
 "id": "gonUN_5pnzI",
 "who": "쇼츠 소스",
 "title": "[레슬링 쉐도우 트레이닝] 레슬링 국가대표 이승철 선수의 트레이닝",
@@ -123267,7 +123317,6 @@
 "cipSeLDTPAA",
 "cv-tBo3I7fQ",
 "cwofnzXt-Lw",
-"cxvp_Jp9_UY",
 "cyAhx3KTbfI",
 "cyw17fQLpj0",
 "d1q0NnxZ7Ow",
