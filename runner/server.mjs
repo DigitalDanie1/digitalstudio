@@ -416,6 +416,7 @@ const topCache = new Map(), linkCache = new Map();
 let planBusy = false;   // POST /plan 은 한 번에 하나씩
 // 지금 도는 일 (업데이트·다시 켜기 전에 확인): 에피소드 단계뿐 아니라 Claude 가 따로 도는 일(카피·장면 추천, 기획, 주제 발굴, 레퍼런스 분석)과 그림·플레이리스트까지.
 // 예전엔 에피소드 단계·하이라이트·레퍼런스만 봐서, 업데이트가 돌던 카피 추천을 끊었어요.
+let closing = false;   // 곧 꺼졌다 켜져요: 그 0.3초 사이의 새 부탁은 받지 않아요 (받으면 시작하자마자 끊겨요)
 function busyList() {
   const out = [], n = t => out.push(t);
   for (const E of episodes.values()) {
@@ -607,6 +608,8 @@ const routes = {
         const src = fs.readFileSync(path.join(tmp, f), 'utf8');
         for (const m of src.matchAll(/(?:\bfrom\s*|\bimport\s*\(\s*|^\s*import\s+)['"]\.\/([^'"]+)['"]/gm)) if (!files.includes(m[1])) throw new HttpError(500, `새 버전의 ${f} 가 ${m[1]} 를 쓰는데 받을 목록에 없어요. 업데이트를 멈췄어요 (실행기는 그대로예요).`);
       }
+      { const b = busyList(); if (b.length) throw busyErr('업데이트해', b); }   // 받는 몇 초 사이에 누른 일이 있으면 끊지 않고 다음 번에 바꿔요 (예전엔 처음 한 번만 봐서, 막 누른 '마지막 점검'이 끊겼어요)
+      closing = auto;
       for (const f of files) { fs.copyFileSync(path.join(tmp, f), path.join(HERE, f)); if (f.endsWith('.command')) fs.chmodSync(path.join(HERE, f), 0o755); }
       fs.writeFileSync(path.join(HERE, 'version.txt'), to + '\n');
     } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
@@ -665,7 +668,7 @@ const routes = {
   'GET /whisper': () => ({ json: { state: WH.state, log: WH.log } }),
   'POST /restart': () => {
     { const b = busyList(); if (b.length) throw busyErr('다시 켜', b); }
-    setTimeout(bye, 300); return { json: { ok: true } };
+    closing = true; setTimeout(bye, 300); return { json: { ok: true } };
   },
   'GET /linkinfo': async ({ q }) => {   // 원본 링크 칸: 인스타 릴스 제목 미리 보기 (유튜브는 작업판이 oEmbed 로 직접 읽어요)
     const u = String(q.get('url') || '').trim().slice(0, 300); if (!isInsta(u) || !/\/(p|reels?|tv)\/[\w-]{5,}/.test(u)) throw new HttpError(400, '인스타 게시물·릴스 주소가 아니에요.');
@@ -1292,6 +1295,7 @@ const server = http.createServer(async (req, res) => {
     if (!fn && url.pathname.startsWith('/lf/')) fn = async ({ body }) => { let r; try { r = await LF.route(req.method === 'HEAD' ? 'GET' : req.method, url.pathname, body); } catch (e) { if (e.code === 400) throw new HttpError(400, e.message); throw e; } if (!r) throw new HttpError(404, '없는 주소예요: ' + url.pathname); return r; };
     if (!fn && url.pathname.startsWith('/hl/')) fn = async ({ body }) => { const r = await hlDynamic(req.method === 'HEAD' ? 'GET' : req.method, url, body); if (!r) throw new HttpError(404, '없는 주소예요: ' + url.pathname); return r; };
     if (!fn) throw new HttpError(404, '없는 주소예요: ' + url.pathname);
+    if (closing && req.method === 'POST') throw new HttpError(503, '실행기를 새 버전으로 바꾸는 중이에요. 5초 뒤에 다시 눌러 주세요.');
     let body = {};
     if (req.method === 'POST') { const raw = (await readBody(req, 1e6)).toString('utf8'); try { body = raw ? JSON.parse(raw) : {}; } catch { throw new HttpError(400, '요청이 JSON 이 아니에요.'); } }
     const r = await fn({ body, q: url.searchParams });
