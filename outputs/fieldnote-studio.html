@@ -188,7 +188,7 @@
 <script src="./fieldnote-codex-img.js?v=plan1"></script>
 <script src="./fieldnote-plan.js?v=plan2"></script>
 <script src="./fieldnote-voice.js?v=3"></script>
-<script src="./fieldnote-pipeline.js?v=mytext174"></script>
+<script src="./fieldnote-pipeline.js?v=bankvid174"></script>
 <script src="./fieldnote-shortspv.js?v=1"></script>
 <script src="./fieldnote-ytformula.js?v=2"></script>
 <script src="./fieldnote-stickman.js?v=2"></script>
@@ -871,7 +871,9 @@ function injectWrestlingIdeaBank(){
  if(editing||!['youtube','youtubePlan'].includes(view)||!['yt-wrestling','yt-wrestling-kr','yt-asia'].includes(ytLock||ytTab()))return;
  const content=$('#content');if(!content||content.querySelector('#wrestlingIdeaBank'))return;
  const section=document.createElement('section');section.id='wrestlingIdeaBank';section.className='panel';section.style.margin='0 0 20px';
- const cards=wrestlingBank().map(i=>`<article class="idea"><h3>${esc(i.title)}</h3><p style="max-height:none">${esc(i.note)}</p><div class="actions"><button class="btn primary" data-wib-draft="${esc(i.id)}">유튜브 시안 보기</button><button class="btn ghost" data-wib-edit="${esc(i.id)}">수정</button><button class="btn ghost danger" data-wib-delete="${esc(i.id)}">삭제</button></div></article>`).join('');
+ // 카드 이름과 같은 묶음으로 작업판에 올린 영상([북한 레슬러] …)을 카드 안에서 바로 열어요
+ const wibVids=i=>{const k='['+String(i.title||'').trim()+']',l=db.ideas.filter(d=>d.ytStarted&&!d.ytHidden&&String(d.title||'').startsWith(k));return l.length?`<div style="display:grid;gap:6px;margin:0 0 12px"><b class="small">🎬 작업판에 올린 영상 ${l.length}개 · 누르면 열려요</b>${l.map(d=>`<button type="button" class="btn ghost" data-pl-bankvid="${esc(d.id)}" style="text-align:left;justify-content:flex-start;white-space:normal;height:auto">▶ ${esc(d.title.slice(k.length).trim()||d.title)}</button>`).join('')}</div>`:''};
+ const cards=wrestlingBank().map(i=>`<article class="idea"><h3>${esc(i.title)}</h3><p style="max-height:none">${esc(i.note)}</p>${wibVids(i)}<div class="actions"><button class="btn primary" data-wib-draft="${esc(i.id)}">유튜브 시안 보기</button><button class="btn ghost" data-wib-edit="${esc(i.id)}">수정</button><button class="btn ghost danger" data-wib-delete="${esc(i.id)}">삭제</button></div></article>`).join('');
  section.innerHTML=`<div class="sectionhead" style="margin:0 0 8px"><div><h2>💡 레슬링 아이디어 뱅크</h2><p class="small">떠오른 콘셉트를 보관하고 나중에 발전시켜요.</p></div><button class="btn" data-wib-add>＋ 아이디어</button></div><div class="idea-grid">${cards||'<p class="small">저장된 아이디어가 없어요.</p>'}</div><p class="help">참고: <a href="https://www.instagram.com/reel/Df9uzbmNktx/" target="_blank" rel="noopener noreferrer">인스타 릴</a> · <a href="https://www.youtube.com/watch?v=q-ZFpbrokMg" target="_blank" rel="noopener noreferrer">음악 영상</a> · <a href="https://www.youtube.com/@wrestlingrewatch" target="_blank" rel="noopener noreferrer">Wrestling Rewatch</a></p><p class="help">음악과 경기 영상은 각각 사용 권리와 수익화 가능 여부를 확인하세요.</p>`;
  const nav=content.querySelector('.workspace-nav');if(nav)nav.after(section);else content.prepend(section);
 }
