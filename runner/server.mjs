@@ -385,6 +385,8 @@ function moveToTrash(src, parent, name) {
   while (exists(dest)) dest = path.join(parent, `${name}-${++n}`);
   try { fs.renameSync(src, dest); }
   catch (e) {
+    // 바탕화면이 iCloud 로 동기화되면 내용은 iCloud 에만 있고 이름만 남은 파일이 생겨요. 자동 실행(launchd)으로 켜진 실행기는 그걸 못 내려받아 옮기기·복사가 모두 막혀요 (EDEADLK). 맥의 휴지통 명령은 돼요
+    if (!process.env.FIELDNOTE_TRASH_DIR && exists('/usr/bin/trash')) { spawnSync('/usr/bin/trash', [src], { timeout: 60000 }); if (!exists(src)) return path.join(parent, path.basename(src)); }
     try { fs.cpSync(src, dest, { recursive: true }); fs.rmSync(src, { recursive: true, force: true }); }
     catch (e2) { try { fs.rmSync(dest, { recursive: true, force: true }); } catch {} throw new HttpError(500, '휴지통으로 옮기지 못했어요: ' + e2.message); }
   }
