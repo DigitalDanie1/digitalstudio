@@ -15,8 +15,12 @@
   const wrap = () => { for (const name of ['persist', 'cacheLocal', 'syncPayload', 'backupData']) { const f = window[name]; if (typeof f === 'function' && !f.__lean) { if (name === 'persist') window.__inboxPersist = f; const w = lean(f); w.__lean = true; window[name] = w; } } };
   try { localStorage.removeItem('fieldnote-inbox-seen'); } catch (_) {}
 
+  // 유튜브 스튜디오 '조사' 화면에서 고른 영상 목록 → 작업 중 목록에서 따로 묶어 보여줘요 (못 읽으면 예전처럼 한 목록)
+  async function studio() {
+    try { const r = await fetch('./inbox/yt-studio.json', { cache: 'no-cache' }); if (!r.ok) return; const s = await r.json(); window.YT_STUDIO = { label: s.label, sub: s.sub, since: Date.parse(s.since) || 0, ids: new Set(s.ids || []) }; } catch (_) {}
+  }
   async function merge() {
-    wrap();
+    wrap(); await studio();
     let j; try { const r = await fetch('./inbox/yt-candidates.json', { cache: 'no-cache' }); if (!r.ok) return; j = await r.json(); } catch (_) { return; }
     const gone = typeof ytGoneIds === 'function' ? ytGoneIds() : new Set(), goneV = typeof ytGoneVids === 'function' ? ytGoneVids() : new Set();   // 지운 영상은 '복구해'를 누를 때만 돌아와요
     const drop = new Set((j.drop || []).map(id => 'inbox-' + id));
