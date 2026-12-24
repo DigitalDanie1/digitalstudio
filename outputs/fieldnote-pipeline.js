@@ -1362,6 +1362,27 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
   function ytPendLook(ep, idea) { idea = idea || (typeof runnerIdea === 'function' ? runnerIdea() : null); return ep && idea && ytPipe.look && ytPipe.lookIdea === idea.id && ytPipe.look !== ep.look ? ytPipe.look : ''; }
   // 미리보기·버튼은 고른 스타일 기준으로 보여요 (refStyle 은 예전 스타일 것이라 빼요)
   function ytEpPick(ep, idea) { const l = ytPendLook(ep, idea); return l ? { ...ep, look: l, refStyle: null } : ep; }
+  // 김대리 제목판을 쓰는 영상이면 고른 디자인 id, 아니면 '' (실행기 render 의 studio 조건과 같아요)
+  function ytKimOn(ep) {
+    if (!ep || !['yt-wrestling', 'yt-wrestling-kr'].includes(ep.channel) || runnerApi < 167) return '';
+    const base = /^ref-/.test(ep.look || '') ? (refInfo(ep) || {}).base || 'yt-mat' : ep.look || 'yt-mat', SO = ytSubDraft(ep);
+    return SO.kimHeader && ['yt-mat', 'yt-mat-c', 'yt-breakdown', 'yt-tech-focus'].includes(base) ? SO.kimLook || 'tape' : '';
+  }
+  // 제목판 미리보기 그림: 입력이 잠깐 멈추면 실행기가 완성본과 같은 코드로 한 장 그려 줘요. 늦게 온 옛 그림은 버려요
+  let kimPvT = 0;
+  function ytKimPrev(box, ep, look, l1, l2) {
+    const im = box.querySelector('[data-sp="kim"]'), msg = box.querySelector('[data-sp="kimmsg"]'); if (!im) return;
+    const cl = t => String(t || '').replace(/\[\[|\]\]/g, '').trim(), a = cl(l1), b = cl(l2), key = look && (a || b) ? JSON.stringify([ep.ep, look, a, b]) : '';
+    if (im.dataset.k === key) return; im.dataset.k = key; clearTimeout(kimPvT);
+    if (!key) { im.style.display = 'none'; if (msg) msg.textContent = ''; return; }
+    if (msg) msg.textContent = '제목판 그리는 중…';
+    kimPvT = setTimeout(() => {
+      const n = new Image(), u = `${RUNNER}/kimtitle?ep=${encodeURIComponent(ep.ep)}&look=${encodeURIComponent(look)}&l1=${encodeURIComponent(a)}&l2=${encodeURIComponent(b)}`;
+      n.onload = () => { if (im.dataset.k !== key) return; im.src = u; im.style.display = 'block'; if (msg) msg.textContent = '위 제목판은 영상에 실제로 들어갈 모양 그대로예요.'; };
+      n.onerror = () => { if (im.dataset.k !== key) return; im.style.display = 'none'; im.dataset.k = ''; if (msg) msg.textContent = '제목판 미리보기를 못 그렸어요. 맥 실행기가 켜져 있는지 확인해 주세요.'; };
+      n.src = u;
+    }, 350);
+  }
   function ytStPrevMount() {
     const box = document.getElementById('plStPrev'); if (!box) return;
     const epId = box.dataset.ep, ep = ytEpPick((runnerData && runnerData.episodes || []).find(e => e.ep === epId)); if (!ep) return;
@@ -1384,8 +1405,9 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
     const IMPF = "font-family:Impact,'Anton','Arial Narrow',sans-serif;font-weight:400;letter-spacing:0;";
     const hi = (t, base, acc) => esc(t || '').replace(/\[\[(.+?)\]\]/g, `<span style="color:${acc}">$1</span>`);
     const l1 = T.l1 || FR.l1 || '', l2 = T.l2 || FR.l2 || '', auto = !T.l1 && !T.l2;
+    const KIM = lay === 'mat' ? ytKimOn(ep) : '';
     const credit = (String(ep.note || '').split('·').pop() || '').trim() || '원본 채널';
-    const key = cut.mtime + '|' + ep.slow + '|' + lay + '|' + (OLD ? 'c' : '') + '|' + ep.look + '|' + (RI ? RI.name : '');
+    const key = cut.mtime + '|' + ep.slow + '|' + lay + '|' + (OLD ? 'c' : '') + '|' + ep.look + '|' + (RI ? RI.name : '') + '|' + (KIM ? 'kim' : '');
     if (box.dataset.k !== key) {   // 영상·틀이 바뀔 때만 다시 그려요 (제목은 아래에서 글자만 바꿔요)
       box.dataset.k = key;
       const k = Math.max(1, L.vh / 970), vw = 1080 * k, vh = 1920 * k;
@@ -1403,13 +1425,14 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
             ${lay === 'card' ? ex(`<div style="width:1080px;text-align:center;color:#fff;font-size:40px;font-weight:800;letter-spacing:6px">MAT STORY</div>`, 'left:0;top:1660px') : ''}
             ${STEPS ? ex(`<div style="width:1080px;text-align:center;color:#fff;font-size:46px;font-weight:800;letter-spacing:4px">${STEN ? 'STEP 1' : '1단계'}</div>`, 'left:0;top:200px') : ''}
             ${lay === 'mat' && !OLD && !STEPS ? ex(`<div style="background:#D3242E;color:#fff;font-size:48px;padding:4px 14px;${IMPF}">BREAKDOWN</div>`, 'left:60px;top:80px') + ex(`<div style="width:1080px;text-align:center;color:#fff;font-size:34px">영상: ${esc(credit)}</div>`, 'left:0;top:1466px') : ''}
+            <img data-sp="kim" alt="위 제목판 미리보기" style="display:none;position:absolute;left:0;top:0;width:1080px;height:470px">
             ${ex(`<div style="width:900px;margin-left:90px;text-align:center;color:rgba(255,255,255,.55);font-size:44px;border:4px dashed rgba(255,255,255,.35);border-radius:16px;padding:14px 0">하단 자막 자리 (5단계)</div>`, `left:0;top:${lay === 'mat' ? 1560 : L.vy + L.vh - 260}px`)}
           </div></div>
         <div class="small" style="max-width:300px;display:grid;gap:6px">
           <b style="font-size:14px">스타일 입힌 모습 미리보기</b>
-          <span>스타일: <b>${esc(RI ? RI.name : ep.look === 'yt-tech-focus' && ep.channel === 'yt-asia' ? '4-Step Breakdown' : aiLookName(ep.look))}</b>${lay === 'mat' && !STEPS ? '' : ' · 대략적인 모습'}</span>${STEPS ? `<span>영상이 <b>네 단계</b>로 나뉘고, 단계마다 위 칸이 ${STEN ? 'STEP 1→4' : '1단계→4단계'} 제목으로 바뀌어요. 지금은 첫 장면(영상 제목)과 1단계 자리를 보여줘요.</span>` : ''}
+          <span>스타일: <b>${esc(RI ? RI.name : ep.look === 'yt-tech-focus' && ep.channel === 'yt-asia' ? '4-Step Breakdown' : aiLookName(ep.look))}</b>${lay === 'mat' && !STEPS ? '' : ' · 대략적인 모습'}</span>${STEPS && !KIM ? `<span>영상이 <b>네 단계</b>로 나뉘고, 단계마다 위 칸이 ${STEN ? 'STEP 1→4' : '1단계→4단계'} 제목으로 바뀌어요. 지금은 첫 장면(영상 제목)과 1단계 자리를 보여줘요.</span>` : ''}
           <span><button type="button" class="btn" data-pl-golook>스타일 바꾸기</button></span>
-          <span>위 두 줄은 <b>입력하는 대로 바로</b> 바뀌어요. <span data-sp="auto"></span></span>
+          <span>위 두 줄은 <b>입력하는 대로 바로</b> 바뀌어요. <span data-sp="auto"></span></span>${KIM ? '<span data-sp="kimmsg" role="status"></span>' : ''}
           ${NOFX ? '<span>이 스타일은 동그라미·SLOW 없이 <b>쌓이는 자막·괄호 한마디</b>로 가요.</span>' : ''}<span style="${NOFX ? 'display:none' : ''}">동그라미${ep.slow === 'off' ? '' : '·SLOW'}는 <b>예시 자리</b>예요. 실제 기술 이름·점수 도장은 AI가 조사하고 장면을 보고 정해요.</span>
           <span>${lay === 'card' ? '아래 자막은 스타일을 입힌 뒤 <b>자동으로 이어서</b> 넣어요.' : '아래 빈칸은 다음 단계(자막)에서 채워요.'}</span></div></div>`;
     }
@@ -1420,6 +1443,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
     if (a) { a.innerHTML = hi(l1, '', SK2[1]) || '<span style="opacity:.35">첫째 줄</span>'; a.style.fontSize = fit(l1) + 'px'; }
     if (b) { b.innerHTML = hi(l2, '', SK2[2]) || '<span style="opacity:.35">둘째 줄</span>'; b.style.fontSize = (SK2[3] || fit(l2)) + 'px';
       if (box.querySelector('[data-sp="l1"]') && ep.look === 'yt-tech-focus' && !/^ref-/.test(ep.look || '')) { b.innerHTML = `<span style="background:#FFD840;color:#111;padding:2px 22px;border-radius:6px">${hi(l2, '', '#111') || '둘째 줄'}</span>`; b.style.fontSize = Math.min(76, fit(l2)) + 'px'; a.style.fontSize = Math.min(76, fit(l1)) + 'px'; } }
+    ytKimPrev(box, ep, KIM, l1, l2);
     if (au) au.textContent = auto ? (FR.l1 ? '(비워 두면 전에 AI가 쓴 제목이 보여요)' : '(비워 두면 AI가 써요)') : '';
   }
 
