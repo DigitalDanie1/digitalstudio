@@ -3974,6 +3974,10 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
         const editor = SED[it.ep.ep];
         if (editor?.rows?.length) { editor.edited = true; editor.renderedSig = ''; editor.drawCaption?.(); editor.keep?.(); }
       }
+      if (t.dataset.plSub === 'kimLook' && it.ep && runnerApi >= 166 && t.value !== (it.ep.subsOpt?.kimLook || 'tape') && (it.ep.steps || []).some(x => x.id === 'aistyle' && x.status === 'done')) {
+        // 디자인을 바꾸면 스타일본 위 칸만 바로 다시 그려요 (Claude 없이 10초쯤). 자막 편집기 미리보기 위 칸이 완성본과 같아져요.
+        persist(); runnerFetch('/run', { ep: it.ep.ep, step: 'aistyle', kimLook: t.value }).then(() => toast('위 제목판을 새 디자인으로 다시 그려요. 10초쯤 뒤 미리보기에 보여요. 자막은 그다음 다시 돌려 주세요.')).catch(e => toast(e.message));
+      }
       if (t.dataset.plSub === 'kimHeader') {
         if (t.checked) d.techLang = d.speechLang = 'ko';
         persist(); repaint('youtube', true); return;
