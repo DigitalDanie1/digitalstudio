@@ -4127,6 +4127,23 @@ export const THUMB_LATIN = {
 };
 export const THUMB_LATIN_DEFAULT = 'anton';
 const CHROME = process.env.FIELDNOTE_CHROME || ['/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', path.join(HOME, 'Applications/Google Chrome.app/Contents/MacOS/Google Chrome')].find(exists) || '';
+const thumbEm = (accent, mark) => {
+  const A = /^[0-9A-F]{6}$/i.test(accent || '') ? accent.toUpperCase() : THUMB_ACCENT_DEFAULT, M = THUMB_MARKS[mark] ? mark : THUMB_MARK_DEFAULT, rgba = a => `rgba(${parseInt(A.slice(0, 2), 16)},${parseInt(A.slice(2, 4), 16)},${parseInt(A.slice(4, 6), 16)},${a})`;
+  return { none: `color:#${A}`, under: `color:#${A};background:linear-gradient(#${A},#${A}) no-repeat 0 96%/100% .11em;padding:0 .04em .03em`,
+    box: `display:inline-block;line-height:1.08;margin-top:.1em;color:#0B0A09;background:#${A};padding:.04em .14em .02em;text-shadow:none;box-shadow:0 .06em 0 rgba(0,0,0,.45);-webkit-box-decoration-break:clone`,
+    marker: `color:#fff;background:linear-gradient(180deg,transparent 52%,${rgba(.92)} 52%,${rgba(.92)} 92%,transparent 92%);padding:0 .06em`,
+    stroke: `color:#${A};-webkit-text-stroke:.08em #0B0A09;paint-order:stroke fill` }[M];
+};
+async function thumbShot(E, html, ctx) {   // 1080x1920 한 장을 크롬으로 찍어요
+  if (!CHROME) return null;
+  const hf = E.p('편집/AI썸네일.html'), png = E.p('편집/AI썸네일.png');
+  fs.writeFileSync(hf, html); try { fs.unlinkSync(png); } catch {}
+  try {
+    await new Promise((res, rej) => { const c = spawn(CHROME, ['--headless=new', '--disable-gpu', '--hide-scrollbars', '--no-first-run', '--allow-file-access-from-files', `--user-data-dir=${path.join(os.tmpdir(), 'fieldnote-chrome')}`, '--virtual-time-budget=8000', '--window-size=1080,1920', `--screenshot=${png}`, 'file://' + encodeURI(hf).replace(/#/g, '%23')], { stdio: 'ignore' });
+      const t = setTimeout(() => { c.kill('SIGKILL'); rej(new Error('크롬이 90초 안에 끝나지 않았어요')); }, 90000); c.on('error', e => { clearTimeout(t); rej(e); }); c.on('exit', () => { clearTimeout(t); res(); }); });
+  } catch (e) { ctx.log('  크롬으로 그리기 실패: ' + String(e.message || e).slice(0, 120)); return null; }
+  return exists(png) ? png : null;
+}
 export async function posterThumb(E, ctx, j, st, frame) {
   if (!CHROME) { ctx.log('  크롬이 없어서 기본 썸네일 모양으로 그려요.'); return null; }
   const B = st.brand || {}, logo = brandAssetOf(E, 'logo'), h = t => String(t || '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -4134,12 +4151,9 @@ export async function posterThumb(E, ctx, j, st, frame) {
   const raw = String(j.top || '').trim(); let lines = raw.includes('/') ? raw.split('/').map(x => x.trim()).filter(Boolean).slice(0, 2) : [raw];
   if (lines.length === 1 && /\s/.test(raw) && raw.replace(/\[\[|\]\]/g, '').length > 4) { const sp = [...raw.matchAll(/\s+/g)].map(m => m.index), mid = raw.length / 2, k = sp.sort((a, b) => Math.abs(a - mid) - Math.abs(b - mid))[0]; lines = [raw.slice(0, k).trim(), raw.slice(k).trim()]; }
   const A = /^[0-9A-F]{6}$/i.test(j.accent || '') ? j.accent.toUpperCase() : THUMB_ACCENT_DEFAULT, M = THUMB_MARKS[j.mark] ? j.mark : THUMB_MARK_DEFAULT;
-  const rgba = a => `rgba(${parseInt(A.slice(0, 2), 16)},${parseInt(A.slice(2, 4), 16)},${parseInt(A.slice(4, 6), 16)},${a})`, anyEm = /\[\[.+?\]\]/.test(raw);
+  const anyEm = /\[\[.+?\]\]/.test(raw);
   const hi = t => h(t).replace(/\[\[(.+?)\]\]/g, '<span class="em">$1</span>'), emL = t => anyEm ? hi(t) : `<span class="em">${h(t)}</span>`;
-  const EM = { none: `color:#${A}`, under: `color:#${A};background:linear-gradient(#${A},#${A}) no-repeat 0 96%/100% .11em;padding:0 .04em .03em`,
-    box: `display:inline-block;line-height:1.08;margin-top:.1em;color:#0B0A09;background:#${A};padding:.04em .14em .02em;text-shadow:none;box-shadow:0 .06em 0 rgba(0,0,0,.45);-webkit-box-decoration-break:clone`,
-    marker: `color:#fff;background:linear-gradient(180deg,transparent 52%,${rgba(.92)} 52%,${rgba(.92)} 92%,transparent 92%);padding:0 .06em`,
-    stroke: `color:#${A};-webkit-text-stroke:.08em #0B0A09;paint-order:stroke fill` }[M];
+  const EM = thumbEm(A, M);
   const url = f => 'file://' + encodeURI(f).replace(/#/g, '%23');
   const F = THUMB_FONTS[j.font] || THUMB_FONTS[THUMB_FONT_DEFAULT], LT = THUMB_LATIN[j.fontEn] || THUMB_LATIN[THUMB_LATIN_DEFAULT], k = n => (n / 190).toFixed(4) + 'em';
   const html = `<!doctype html><html><head><meta charset="utf-8"><link href="https://fonts.googleapis.com/css2?family=Anton&family=JetBrains+Mono:wght@500&display=block" rel="stylesheet">${F.css ? `<link href="${F.css}" rel="stylesheet">` : ''}${F.file ? `<style>@font-face{font-family:${F.family};src:url('${F.file}');font-weight:100 900;font-display:block}</style>` : ''}${LT.css ? `<link href="${LT.css}" rel="stylesheet">` : ''}
@@ -4154,13 +4168,8 @@ export async function posterThumb(E, ctx, j, st, frame) {
 <div id="bg"></div><div id="vg"></div><div id="sh"></div>
 <div style="position:absolute;left:40px;right:40px;bottom:${lines.length > 1 ? 170 : 210}px">${lines.length > 1 ? `<div id="t1" class="kr">${hi(lines[0])}</div><div id="t2" class="kr">${emL(lines[1])}</div>` : `<div id="t2" class="kr">${emL(lines[0])}</div>`}</div>
 <script>document.fonts.ready.then(()=>{for(const id of ['t1','t2']){const el=document.getElementById(id);if(!el)continue;let fs=parseFloat(getComputedStyle(el).fontSize);while(el.scrollWidth>990&&fs>40){fs-=4;el.style.fontSize=fs+'px'}}})</script></body></html>`;
-  const hf = E.p('편집/AI썸네일.html'), png = E.p('편집/AI썸네일.png');
-  fs.writeFileSync(hf, html); try { fs.unlinkSync(png); } catch {}
-  try {
-    await new Promise((res, rej) => { const c = spawn(CHROME, ['--headless=new', '--disable-gpu', '--hide-scrollbars', '--no-first-run', '--allow-file-access-from-files', `--user-data-dir=${path.join(os.tmpdir(), 'fieldnote-chrome')}`, '--virtual-time-budget=8000', '--window-size=1080,1920', `--screenshot=${png}`, url(hf)], { stdio: 'ignore' });
-      const t = setTimeout(() => { c.kill('SIGKILL'); rej(new Error('크롬이 90초 안에 끝나지 않았어요')); }, 90000); c.on('error', e => { clearTimeout(t); rej(e); }); c.on('exit', () => { clearTimeout(t); res(); }); });
-  } catch (e) { ctx.log('  크롬으로 그리기 실패 — 기본 모양으로 그려요: ' + String(e.message || e).slice(0, 120)); return null; }
-  if (!exists(png)) return null;
+  const png = await thumbShot(E, html, ctx);
+  if (!png) { ctx.log('  기본 모양으로 그려요.'); return null; }
   await ff(['-y', '-i', png, '-q:v', '2', E.p('편집/AI썸네일.jpg')], ctx);
   try { fs.unlinkSync(png); } catch {}
   return true;
@@ -4212,8 +4221,8 @@ JSON: {"scenes":[{"t":원본초,"x":0.5,"why":"강렬한 이유"}]}`, x => {
   return { scenes, duration: dur, at: Date.now() };
 }
 const brandNow = E => { try { return readJson(E.p('편집/AI인트로아웃트로.json')).intro || null; } catch { return null; } };
-const thumbNow = E => { try { const t = readJson(E.p('편집/AI썸네일.json')); if (t.asIs) return null; return { top: t.top, bot: t.bot }; } catch { return null; } };
-// 내가 올린 이미지를 그대로 썸네일로 (글자·색을 얹지 않아요). whole = 잘리지 않게 전체 (남는 곳은 같은 사진을 흐리게), 아니면 꽉 채우고 x·y 자리로 잘라요
+const thumbNow = E => { try { const t = readJson(E.p('편집/AI썸네일.json')); if (t.asIs && !t.top && !t.bot) return null; return { top: t.top, bot: t.bot }; } catch { return null; } };
+// 내가 올린 이미지를 그대로 썸네일로 (색은 안 바꾸고, 글은 내가 적은 것만). whole = 잘리지 않게 전체 (남는 곳은 같은 사진을 흐리게), 아니면 꽉 채우고 x·y 자리로 잘라요
 export const thumbAsIs = my => !!(my && my.img && my.imgAs === 'full');
 export function thumbImgFilter(fit, x, y, w = TW, h = TH) {
   const fill = `scale=w=${w}:h=${h}:force_original_aspect_ratio=increase,crop=${w}:${h}`;
@@ -4222,6 +4231,31 @@ export function thumbImgFilter(fit, x, y, w = TW, h = TH) {
 }
 // 업로드 묶음을 먼저 만들어 뒀으면 썸네일도 새것으로
 const upThumb = E => { if (exists(E.p('업로드/썸네일.jpg')) && exists(E.p('편집/AI썸네일.jpg'))) fs.copyFileSync(E.p('편집/AI썸네일.jpg'), E.p('업로드/썸네일.jpg')); };
+// 내 이미지 위에 내가 적은 글만 얹어요 (api 174): 위 글은 위쪽, 아래 글은 아래쪽. 사진 색은 그대로 두고, 비운 칸은 아무것도 안 넣어요. "/" 로 줄 나눔, [[단어]] 강조
+export function thumbTextLines(t) {
+  const raw = String(t || '').trim(); if (!raw) return [];
+  if (raw.includes('/')) return raw.split('/').map(x => x.trim()).filter(Boolean).slice(0, 3);
+  if (!/\s/.test(raw) || raw.replace(/\[\[|\]\]|\s/g, '').length <= 8) return [raw];
+  const sp = [...raw.matchAll(/\s+/g)].map(m => m.index).filter(i => (raw.slice(0, i).match(/\[\[/g) || []).length === (raw.slice(0, i).match(/\]\]/g) || []).length);   // [[두 단어]] 가운데서는 안 나눠요
+  if (!sp.length) return [raw];
+  const mid = raw.length / 2, k = sp.sort((a, b) => Math.abs(a - mid) - Math.abs(b - mid))[0];
+  return [raw.slice(0, k).trim(), raw.slice(k).trim()];
+}
+export const thumbY = (v, d) => v != null && v !== '' && Number.isFinite(+v) ? Math.min(1, Math.max(0, +v)) : d;
+export function thumbTextHtml(j, frameUrl) {
+  const h = t => String(t || '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const F = THUMB_FONTS[j.font] || THUMB_FONTS[THUMB_FONT_DEFAULT], LT = THUMB_LATIN[j.fontEn] || THUMB_LATIN[THUMB_LATIN_DEFAULT];
+  // y = 글 높이 0(맨 위)~1(맨 아래): 170~1750 안에서만 움직여서 쇼츠 목록에서 안 잘려요
+  const block = (k, t, y) => { const L = thumbTextLines(t); return L.length ? `<div class="tx ${k}" style="top:${Math.round(170 + y * 1580)}px;transform:translateY(${(-100 * y).toFixed(1)}%)">${L.map(x => `<div class="ln">${h(x).replace(/\[\[(.+?)\]\]/g, '<span class="em">$1</span>')}</div>`).join('')}</div>` : ''; };
+  return `<!doctype html><html><head><meta charset="utf-8">${F.css ? `<link href="${F.css}" rel="stylesheet">` : ''}${F.file ? `<style>@font-face{font-family:${F.family};src:url('${F.file}');font-weight:100 900;font-display:block}</style>` : ''}${LT.css ? `<link href="${LT.css}" rel="stylesheet">` : ''}
+<style>*{margin:0;padding:0;box-sizing:border-box}html,body{width:1080px;height:1920px;overflow:hidden;background:#000}
+#bg{position:absolute;inset:0;width:1080px;height:1920px}
+.tx{position:absolute;left:0;right:0;font-family:${LT.family ? LT.family + ',' : ''}${F.family},'Apple SD Gothic Neo',sans-serif;font-weight:${F.weight};letter-spacing:${(F.ls / 190).toFixed(4)}em;color:#fff;-webkit-text-stroke:.09em #0B0A09;paint-order:stroke fill;text-shadow:0 .05em .02em rgba(0,0,0,.55),0 0 .25em rgba(0,0,0,.6)}
+
+.ln{white-space:nowrap;display:table;margin:0 auto;line-height:1.12;font-size:200px}.bot .ln{font-size:170px}
+.em{${thumbEm(j.accent, j.mark)}}</style></head><body><img id="bg" src="${frameUrl}">${block('top', j.top, thumbY(j.topY, 0))}${block('bot', j.bot, thumbY(j.botY, 1))}
+<script>document.fonts.ready.then(()=>{for(const el of document.querySelectorAll('.ln')){let fs=parseFloat(getComputedStyle(el).fontSize);while(el.scrollWidth>990&&fs>40){fs-=4;el.style.fontSize=fs+'px'}}})</script></body></html>`;
+}
 async function aithumb(E, ctx) { await drawThumb(E, ctx); upThumb(E); }
 async function drawThumb(E, ctx) {
   const info = source(E), plan = readJson(E.p('편집/AI컷.json')), dur = (await probe(info.file, ctx)).duration;
@@ -4240,12 +4274,21 @@ async function drawThumb(E, ctx) {
   if (thumbAsIs(my)) {
     if (!exists(myImgF)) throw new StepError('올린 이미지가 없어요. 이미지를 다시 올려 주세요.');
     const out = E.p('편집/AI썸네일.jpg'), tmp = E.p('편집/AI썸네일_새.jpg'), fit = my.imgFit === 'whole' ? 'whole' : 'fill';
-    prog({ stage: 'render', info: [['썸네일', '내가 올린 이미지 그대로']] });
+    prog({ stage: 'render', info: [['썸네일', '내가 올린 이미지'], ...(myTop ? [['위 글', myTop]] : []), ...(myBot ? [['아래 글', myBot]] : [])] });
     ctx.log(`내가 올린 이미지를 그대로 썸네일로 써요 (${fit === 'whole' ? '전체 보이게' : '꽉 채우기'}).`);
-    for (const q of ['2', '5', '9']) { await ff(['-y', '-i', myImgF, '-filter_complex', thumbImgFilter(fit, ix, iy), '-map', '[v]', '-frames:v', '1', '-q:v', q, tmp], ctx); if (fs.statSync(tmp).size < 1.9e6) break; }   // 유튜브 썸네일은 2MB 까지
+    const look = { top: myTop, bot: myBot, topY: thumbY(my.topY, 0), botY: thumbY(my.botY, 1), font: myFont || THUMB_FONT_DEFAULT, fontEn: myEn || THUMB_LATIN_DEFAULT, accent: myAcc || THUMB_ACCENT_DEFAULT, mark: myMark || THUMB_MARK_DEFAULT };
+    let inp = myImgF, vf = thumbImgFilter(fit, ix, iy);
+    if (myTop || myBot) {
+      const fr = E.p('편집/AI썸네일_내이미지.png'); await ff(['-y', '-i', myImgF, '-filter_complex', vf, '-map', '[v]', '-frames:v', '1', fr], ctx);
+      inp = await thumbShot(E, thumbTextHtml(look, 'file://' + encodeURI(fr).replace(/#/g, '%23')), ctx); fs.rmSync(fr, { force: true });
+      if (!inp) throw new StepError('이미지 위에 글을 못 넣었어요. 맥에 크롬이 있는지 확인하고 다시 만들어 주세요.');
+      vf = `[0:v]crop=${TW}:${TH}:0:0,setsar=1[v]`;
+    }
+    for (const q of ['2', '5', '9']) { await ff(['-y', '-i', inp, '-filter_complex', vf, '-map', '[v]', '-frames:v', '1', '-q:v', q, tmp], ctx); if (fs.statSync(tmp).size < 1.9e6) break; }
+    if (inp !== myImgF) fs.rmSync(inp, { force: true });   // 유튜브 썸네일은 2MB 까지
     fs.renameSync(tmp, out);
-    writeJson(E.p('편집/AI썸네일.json'), { asIs: true, layout: 'mine', w: TW, h: TH, top: '', bot: '', imgKey: 'full:' + imgKey, fit, myImg: { x: ix, y: iy }, ai: kept });
-    ctx.log('완성: 편집/AI썸네일.jpg (내 이미지)');
+    writeJson(E.p('편집/AI썸네일.json'), { asIs: true, layout: 'mine', w: TW, h: TH, ...look, imgKey: 'full:' + imgKey, fit, myImg: { x: ix, y: iy }, ai: kept });
+    ctx.log(`완성: 편집/AI썸네일.jpg (내 이미지${myTop ? ` · 위 "${myTop}"` : ''}${myBot ? ` · 아래 "${myBot}"` : ''})`);
     prog({ stage: 'done', image: { path: '편집/AI썸네일.jpg', cap: '썸네일' } });
     return;
   }
