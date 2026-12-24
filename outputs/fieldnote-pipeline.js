@@ -2056,6 +2056,15 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
     return 0;
   }
   const mkDirty = M => !!M.list && (JSON.stringify(M.list) !== M.orig || JSON.stringify(M.grays || []) !== (M.gOrig || '[]') || JSON.stringify(M.pics || []) !== (M.pOrig || '[]'));
+  // 동그라미 자동 저장 (12/24 Daniel: 고친 동그라미가 다시 그리기·새로고침 때 사라짐): 고치는 즉시 브라우저에 저장, 다시 열면 되살려요. "저장"으로 영상에 넣으면 지워요.
+  const mkCutOf = ep => { const s = (ep.steps || []).find(x => x.id === 'aicut'); const o = ((s && s.outputs) || []).find(o => o.path === '편집/AI컷.json'); return String((o && o.mtime) || ''); };
+  function mkAutoSave(epId, M, dirty) {
+    if (!dirty || !M.list) return;
+    const sig = JSON.stringify([M.list, M.grays || [], M.pics || []]); if (M.savedSig === sig) return;
+    const ep = (runnerData && runnerData.episodes || []).find(e => e.ep === epId);
+    M.savedSig = sig; (db.ytMkEdits = db.ytMkEdits || {})[epId] = { list: M.list, grays: M.grays || [], pics: M.pics || [], cut: ep ? mkCutOf(ep) : '', at: Date.now() }; persist();
+  }
+  function mkDropSaved(epId) { if (db.ytMkEdits && db.ytMkEdits[epId]) { delete db.ytMkEdits[epId]; persist(); } }
   // 동그라미 고치기 칸은 동그라미만, 최종 효과 칸(data-mode="hl")은 하이라이트(스포트라이트)만 보여 줘요. 저장은 둘 다 같이
   const mkHl = el => !!el && el.dataset.mode === 'hl';
   const mkVis = (M, hl) => (M.list || []).map((x, i) => i).filter(i => (M.list[i].look === 'spot') === hl);
@@ -2107,7 +2116,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
     const m = M.list[M.sel], st = el.querySelector('#plMkStage'); if (!st) return;
     mkLive(el, M); const hl = mkHl(el);
     el.querySelectorAll('[data-mk-sel]').forEach(b => { const x = M.list[+b.dataset.mkSel]; b.textContent = `${x.a.toFixed(1)}~${x.b.toFixed(1)}초 · ${x.t || (hl ? '하이라이트' : '(글 없음)')}`; b.classList.toggle('del', !!x.del); });
-    const dirty = mkDirty(M), ep = ytItem().ep, run = !!(ep && ep.running);
+    const dirty = mkDirty(M), ep = ytItem().ep, run = !!(ep && ep.running); mkAutoSave(epId, M, dirty);
     const sv = el.querySelector('[data-mk-act="save"]'), rs = el.querySelector('[data-mk-act="reset"]'), ms = el.querySelector('.mk-msg');
     if (sv) sv.disabled = !dirty || M.busy || run; if (rs) rs.disabled = !dirty || M.busy;
     if (ms) ms.textContent = m && mkCut(m) ? '⚠ 이름표가 화면 밖으로 잘려요. 동그라미를 옮기거나 이름표 쪽을 바꾸세요.' : M.busy ? '다시 그리는 중…' : run ? '다른 단계가 도는 중이에요. 끝나면 다시 그릴 수 있어요.' : dirty ? '고친 게 있어요. 다시 그려야 영상에 들어가요.' : '영상과 같아요.';
@@ -2228,7 +2237,16 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
       M.d = d; M.list = d.marks.map(x => ({ k: x.k, a: +x.a, b: +x.b, t: x.t || '', r: +x.r || 0.11, side: x.side || 'auto', look: x.look === 'spot' ? 'spot' : 'ring', area: Array.isArray(x.area) ? x.area : [], ...(x.hold != null ? { hold: +x.hold } : {}), px: +x.px, py: +x.py, del: false }));
       M.grays = (d.grays || []).map(g => [+g[0], +g[1]]); M.gOrig = JSON.stringify(M.grays);
       M.pics = (d.pics || []).map(x => ({ f: x.f, a: +x.a, b: +x.b, mode: x.mode || 'card', x: +x.x || 540, y: +x.y || 960, s: +x.s || 560, ...(/\.mp4$/.test(x.f) ? { snd: x.snd !== false } : {}) })); M.pOrig = JSON.stringify(M.pics); M.psel = Math.min(M.psel || 0, Math.max(0, M.pics.length - 1));
-      M.orig = JSON.stringify(M.list); M.sel = Math.min(M.sel || 0, Math.max(0, M.list.length - 1)); mkPaint(epId);
+      M.orig = JSON.stringify(M.list); M.sel = Math.min(M.sel || 0, Math.max(0, M.list.length - 1));
+      const dr = (db.ytMkEdits || {})[epId], ep = (runnerData && runnerData.episodes || []).find(e => e.ep === epId);
+      if (dr && Array.isArray(dr.list) && dr.list.length) {
+        if (!dr.cut || !ep || dr.cut === mkCutOf(ep)) {   // 같은 1차 컷이면 그대로 되살려요
+          M.list = dr.list; M.grays = dr.grays || M.grays; M.pics = dr.pics || M.pics; M.savedSig = JSON.stringify([M.list, M.grays, M.pics]);
+          M.sel = Math.min(M.sel || 0, Math.max(0, M.list.length - 1));
+          toast('저장 안 한 동그라미를 되살렸어요. "저장"을 눌러야 영상에 들어가요.');
+        } else toast('1차 컷이 새로 바뀌어서 예전에 고친 동그라미(' + new Date(dr.at).toLocaleString('ko-KR') + ')는 시간이 안 맞아 자동으로 못 옮겼어요.');
+      }
+      mkPaint(epId);
     }).catch(e => { if (M.key !== key) return; M.err = '동그라미를 못 불러왔어요: ' + (e.message || e); mkPaint(epId); });
   }
   function mkBind(el) {
@@ -2378,10 +2396,10 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
       if (act === 'gAdd' || act === 'gB' || act === 'gDel') { const v = vid(), t = Math.round((v ? v.currentTime : c.M.t || 0) * 10) / 10, D = c.M.d, G = c.M.grays = c.M.grays || [], i = +e.target.closest('[data-mk-act]').dataset.i;
         if (act === 'gAdd') G.push([t, Math.round(Math.min(+D.dur || t + 2, t + 2) * 10) / 10]); else if (act === 'gB' && G[i]) G[i][1] = Math.max(G[i][0] + 0.1, t); else if (act === 'gDel') G.splice(i, 1);
         mkPaint(c.id); return; }
-      if (act === 'reset') { c.M.pics = JSON.parse(c.M.pOrig || '[]'); c.M.psel = 0; c.M.grays = JSON.parse(c.M.gOrig || '[]'); c.M.list = JSON.parse(c.M.orig); c.M.sel = Math.min(c.M.sel, Math.max(0, c.M.list.length - 1)); mkPaint(c.id); return; }
+      if (act === 'reset') { mkDropSaved(c.id); c.M.savedSig = ''; c.M.pics = JSON.parse(c.M.pOrig || '[]'); c.M.psel = 0; c.M.grays = JSON.parse(c.M.gOrig || '[]'); c.M.list = JSON.parse(c.M.orig); c.M.sel = Math.min(c.M.sel, Math.max(0, c.M.list.length - 1)); mkPaint(c.id); return; }
       if (act === 'save') { const edits = c.M.list.map(x => ({ k: x.k, px: x.px, py: x.py, r: x.r, t: x.t, side: x.side, look: x.look || 'ring', area: x.area || [], a: x.a, b: x.b, ...(x.hold != null ? { hold: x.hold } : {}), del: x.del }));
         c.M.busy = true; mkStage(c.id);
-        runnerFetch('/run', { ep: c.id, steps: ['aistyle'], marks: { edits, ...(runnerApi >= 80 ? { grays: c.M.grays || [] } : {}), ...(runnerApi >= 85 ? { pics: (c.M.pics || []).map(({ f, a, b, mode, x, y, s, snd }) => ({ f, a, b, mode, x, y, s, snd })) } : {}) } }).then(() => { toast(mkHl(el) ? '사진·하이라이트 넣어 다시 그려요 (Claude 없이, 1분 안팎).' : '고친 동그라미로 다시 그려요 (Claude 없이, 1분 안팎).'); runnerRefresh(); })
+        runnerFetch('/run', { ep: c.id, steps: ['aistyle'], marks: { edits, ...(runnerApi >= 80 ? { grays: c.M.grays || [] } : {}), ...(runnerApi >= 85 ? { pics: (c.M.pics || []).map(({ f, a, b, mode, x, y, s, snd }) => ({ f, a, b, mode, x, y, s, snd })) } : {}) } }).then(() => { mkDropSaved(c.id); toast(mkHl(el) ? '사진·하이라이트 넣어 다시 그려요 (Claude 없이, 1분 안팎).' : '고친 동그라미로 다시 그려요 (Claude 없이, 1분 안팎).'); runnerRefresh(); })
           .catch(err => { c.M.busy = false; mkStage(c.id); toast(err.message); }); }
     });
   }
