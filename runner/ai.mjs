@@ -299,7 +299,29 @@ export const VTYPES = {
     roles: 'intro|main|slow|fix|outro',
     fx: '라벨 하나 (type label, k=주제 이름, s=한 줄 설명). 팝업 없음.',
     caps: '- 정보 하나만. 질문 → 이유 → 답 순서. 문장은 짧게.' },
+  // 인물 소개 + 경기 영상: 고른 스타일의 자막·이펙트 규칙은 그대로 두고 덧붙이기만 해요 (add)
+  profile: { vname: '인물 소개 + 경기', add: true,
+    pick: '주인공 한 명. ① 그 사람이 누구인지 보이는 장면 (인터뷰·얼굴 클로즈업·입장·소개 화면·훈련·일상, 없으면 경기 시작 전이나 경기 뒤에 얼굴이 잘 보이는 장면) 1~2개와 ② 같은 사람이 경기에서 기술을 성공시키는 장면 1~3개를 둘 다 고른다. 원본이 여러 개면 소개 영상과 경기 영상에서 각각 고르고, 이름·자막·점수판·옷으로 같은 사람임이 확인되는 장면만 쓴다. ①은 주인공 얼굴이 화면에서 알아볼 만큼 보여야 한다: 뒷모습·마스크로 가린 얼굴·상대 선수·구경하는 사람은 소개 장면이 아니다. 고르는 순서: 앉아서 말하는 장면·인터뷰 → 입장·소개 화면 → 세리머니·시상식 → 얼굴이 보이는 훈련. 몸이 엉켜 얼굴이 가려지는 기술 시범은 소개로 고르지 않는다. 자막에 붙은 이름표는 말하는 사람 이름이지 화면에 크게 나온 사람 이름이 아닐 수 있으니, 이름이 붙은 다른 장면의 얼굴·옷과 맞춰 본다. 소개 영상에 없으면 경기 영상에서 얼굴이 크게 잡힌 순간(입장, 경기 직후, 세리머니, 시상식)을 찾는다. ①에 해당하는 구간은 tags 에 "WHO" 를 넣는다',
+    cut: `주인공 한 명을 소개하고, 그 사람의 경기 영상으로 증명한다. 두 부분을 하나로 합친다 (이 순서는 위 비트 배분·컷 길이 규칙보다 우선).
+1) intro (1~2.5초): 주인공의 가장 센 경기 장면, 원속도 (tag MONEY).
+2) 인물 소개 (role who, beat 기, 1~3컷, 합계 5~12초, speed 1): 얼굴·인터뷰·입장·훈련처럼 누구인지 보이는 장면. 말하는 장면이면 문장이 끝나는 곳에서 자른다. 그런 장면이 없으면 경기 앞뒤에 얼굴이 잘 보이는 장면을 쓴다.
+3) 경기 (role main 또는 slow, beat 승·전, 2컷 이상): 같은 사람의 경기 장면. 원속도로 먼저 보여 주고, 결정적 기술 하나만 slow (speed 0.3~0.5) 로 한 번 더. 소개한 내용이 경기에서 보이는 장면을 먼저 고른다.
+4) outro (2~4초): 이긴 순간·세리머니·결정적 기술.
+인물 소개 첫 컷은 얼굴이 가장 잘 보이는 장면(말하는 장면이 있으면 그것)으로 하고, 얼굴이 컷의 절반 넘게 보여야 한다. 컷마다 "face" 칸에 주인공 얼굴이 어떻게 보이는지 적는다 (예: "정면 클로즈업, 인터뷰 중"). 뒷모습·마스크·상대 선수·구경하는 사람만 보이는 장면은 role who 로 쓰지 않는다. 프레임 시트를 다 봐도 주인공 얼굴이 보이는 장면이 정말 하나도 없을 때만 "no_face" 에 이유를 적고 가장 잘 보이는 장면을 쓴다.
+인물 소개 컷은 모두 경기 컷보다 앞에 둔다. 상대 선수를 주인공으로 착각하지 않는다.`,
+    roles: 'intro|who|main|slow|outro',
+    caps: '- [인물 소개 + 경기] 소개 컷(role who)에서는 이 사람이 누구인지 한 줄에 하나씩: 이름 → 대표 이력 → 특징 (조사에서 A·B 등급으로 확인된 것만, 확인 안 된 이름·기록은 쓰지 않는다). 경기 컷에서는 이력을 되풀이하지 않고, 소개한 특징이 화면에서 어떻게 나오는지 말한다. 말투·글자 수·모양은 위 규칙 그대로.' },
 };
+// 인물 소개 + 경기: 소개 컷이 있고, 경기보다 앞에 있는지
+export function profileCheck(cuts, noFace = '') {
+  const len = c => (c.b - c.a) / (+c.speed || 1), who = cuts.map((c, i) => c.role === 'who' ? i : -1).filter(i => i >= 0), play = cuts.map((c, i) => c.role === 'main' || c.role === 'slow' ? i : -1).filter(i => i >= 0);
+  if (!who.length) return '인물 소개 컷(role who)이 없어요. 주인공이 누구인지 보이는 장면(얼굴·인터뷰·입장·훈련, 없으면 경기 앞뒤 얼굴)을 5~12초 넣어라.';
+  if (!play.length) return '경기 컷(role main 또는 slow)이 없어요. 소개한 사람의 경기 장면을 넣어라.';
+  if (Math.max(...who) > Math.min(...play)) return '인물 소개 컷(role who)은 모두 경기 컷보다 앞에 있어야 해요.';
+  if (!String(noFace || '').trim()) { const i = who.find(k => !String(cuts[k].face || '').trim()); if (i !== undefined) return `${i + 1}번째 컷(인물 소개)에 face 가 없어요. 주인공 얼굴이 보이는 장면인지 프레임에서 확인하고 face 에 어떻게 보이는지 적어라. 얼굴이 안 보이면 다른 장면으로 바꿔라.`; }
+  const t = who.reduce((s, i) => s + len(cuts[i]), 0);
+  return t < 3 || t > 14 ? `인물 소개가 ${r1(t)}초예요. 합계 5~12초로 맞춰라.` : '';
+}
 // ---------- 편집 뇌 (서사 엔진) ----------
 // 원본을 시간순으로 줄이지 않는다. 질문 하나를 세우고, 그 답으로 닫히게 재조립한다. 모든 YouTube 작업판(레슬링·KOREA·기독교·Stupid)의 컷·제목·자막·인트로/아웃트로가 이 뇌로 판단해요.
 // 레퍼런스: 퍽퍽퍽 "정지현을본 외국 파이터들 반응"(정체공개) / 송곳주먹 "격투기선수를 던져버리는 레슬링 레전드"(계단식) / 매미킴 도장깨기 EP.7(도발-참교육)
@@ -378,7 +400,7 @@ const REF_FX = { 'yt-mat': 'badge, ring', 'yt-top5': 'ring', 'yt-post': 'ring' }
 export const styleOf = E => { const rs = isRefLook(E.s.look) && E.s.refStyle && E.s.refStyle.look === E.s.look ? E.s.refStyle : null;
   // 레퍼런스는 구조(컷 리듬·후크·자막 방식)만 따르고 겉(색·글꼴·틀)은 MAT STORY 브랜드 틀 그대로 (skin 이 있는 레슬링 틀)
   // 단 경기 화면은 늘 컬러 (바탕이 BREAKDOWN 이어도 흑백을 물려받지 않음, 레퍼런스 영상은 컬러)
-  const rb = rs && AI_STYLES[rs.base], st = rs ? { ...rb, ...rs.over, ...(rb && rb.skin ? { yellow: rb.yellow, red: rb.red } : {}), gray: false } : (E.s.channel === 'yt-asia' && !E.s.look ? AI_STYLES['yt-asia'] : AI_STYLES[E.s.look || ''] || AI_STYLES[CH_STYLE[E.s.channel] || 'yt-mat']); const v = st.kind === 'sport' && VTYPES[E.s.vtype], s2 = v ? { ...st, ...v } : st; const s2b = s2.skin === 'clean' ? (o => ({ ...s2, off: o, grade: o.includes('gray') ? '' : s2.grade }))(normAsiaOff(E.s.asiaOff)) : s2, s3 = E.s.band === true && bandable(s2b) ? { ...s2b, band: true } : s2b, cp = CH_PAL[E.s.channel];
+  const rb = rs && AI_STYLES[rs.base], st = rs ? { ...rb, ...rs.over, ...(rb && rb.skin ? { yellow: rb.yellow, red: rb.red } : {}), gray: false } : (E.s.channel === 'yt-asia' && !E.s.look ? AI_STYLES['yt-asia'] : AI_STYLES[E.s.look || ''] || AI_STYLES[CH_STYLE[E.s.channel] || 'yt-mat']); const v = st.kind === 'sport' && VTYPES[E.s.vtype], s2 = !v ? st : v.add ? { ...st, vname: v.vname, caps: `${st.caps || ''}\n${v.caps}`, ...(st.skin === 'talk' ? {} : { pick: v.pick, cut: v.cut, roles: v.roles, profile: true }) } : { ...st, ...v }; const s2b = s2.skin === 'clean' ? (o => ({ ...s2, off: o, grade: o.includes('gray') ? '' : s2.grade }))(normAsiaOff(E.s.asiaOff)) : s2, s3 = E.s.band === true && bandable(s2b) ? { ...s2b, band: true } : s2b, cp = CH_PAL[E.s.channel];
   const s4 = s3.skin === 'clean' && E.s.channel !== 'yt-asia' ? { ...s3, ...CLEAN_KO } : s3;   // 흰 상자 틀을 한국 채널에서 고르면: 한국어 자막·한글 글꼴·만두귀 핸들·캐릭터
   if (E.s.channel === 'yt-asia' && cp) return { ...s4, ...ASIA_BRAND, name: s4.skin === 'clean' ? '' : ASIA_BRAND.name, watermark: s4.skin === 'clean' ? null : ASIA_BRAND.watermark, yellow: cp.accent, red: cp.cream, ring: cp.accent, cta: cp.accent, brand: { ...(s4.brand || {}), ...ASIA_BRAND.brand } };
   return cp ? { ...s4, yellow: cp.accent, red: cp.cream, ring: cp.accent, cta: cp.accent, brand: { ...(s4.brand || {}), tape: cp.accent, cream: cp.cream } } : s4; };
@@ -823,6 +845,7 @@ JSON 하나만 답해라: {"engine":"${eks.join('|')}","question":"이 쇼츠가
       j => { const p = j.picks; if (!eks.includes(j.engine)) return `engine 은 ${eks.join(', ')} 중 하나여야 해요.`; if (!String(j.question || '').trim()) return 'question 이 없어요.';
         if (!Array.isArray(p) || !p.length || p.length > 4) return 'picks 는 1~4개여야 해요.';
         for (const [i, x] of p.entries()) { if (!(+x.b > +x.a)) return `${i + 1}번 구간 b 가 a 보다 커야 해요.`; if (x.a < span[0] - 1 || x.b > span[1] + 1) return `시각은 ${Math.round(span[0])}~${Math.round(span[1])}초 안이어야 해요.`; if (x.b - x.a > sHi + 5) return `${i + 1}번 구간이 ${sHi + 5}초를 넘어요.`; }
+        if (st.profile && !BR && !p.some(x => (x.tags || []).includes('WHO'))) return '주인공 얼굴이 보이는 인물 소개 구간(tags 에 WHO)이 없어요. 뒷모습·마스크·상대 선수 말고 얼굴이 보이는 구간을 하나 이상 넣어라.';
         const tot = p.reduce((t, x) => t + (x.b - x.a), 0); return tot > tMax ? `구간 합계 ${r1(tot)}초가 ${tMax}초를 넘어요.` : ''; });
     const ps = pick.picks.map(x => [Math.max(0, +x.a), Math.min(dur, +x.b)]).sort((x, y) => x[0] - y[0]);
     story = { engine: pick.engine, engineName: engOf(st)[pick.engine].name, question: String(pick.question).trim(), punch: String(pick.punch || '').trim(), materials: pick.picks.map(x => ({ a: r1(+x.a), b: r1(+x.b), tags: x.tags || [], why: x.why || '' })) };
@@ -855,7 +878,7 @@ ${E.s.slow === 'off' ? '[슬로우 빼기] 이번 쇼츠는 슬로우를 쓰지 
 JSON 하나만 답해라:
 {"story":{"engine":"${Object.keys(engOf(st)).join('|')}","question":"질문 한 문장","punch":"결을 닫는 한 줄"},
  "moments":[{"t":원본초,"what":"그 순간 화면에 보이는 것","tag":"TAUNT 등 태그"}],
- "cuts":[{"a":원본초,"b":원본초,"speed":1,"role":"${st.roles}","beat":"hook|기|승|전|결","tag":"MONEY 등 태그","step":"슬로우 단계 이름(slow 일 때만)"}],
+ "cuts":[{"a":원본초,"b":원본초,"speed":1,"role":"${st.roles}","beat":"hook|기|승|전|결","tag":"MONEY 등 태그","step":"슬로우 단계 이름(slow 일 때만)"${st.profile ? ',"face":"role who 일 때만: 주인공 얼굴이 어떻게 보이는지"' : ''}}],${st.profile ? '\n "no_face":"주인공 얼굴이 보이는 장면이 정말 하나도 없을 때만 이유 (있으면 빈 문자열)",' : ''}
  "who":"${st.who}",
  "crop_bottom": 화면 아래쪽 중계 띠(뉴스 티커·광고 띠 등)가 차지하는 높이 비율 0~0.25 (없으면 0. 장면이 잘리지 않게)${st.skin === 'talk' ? ',\n "speakers": 말하는 사람 수,\n "tail": {"a":원본초,"b":원본초} (누가 크게 웃는 1.6초 구간, 확실하지 않으면 이 칸을 빼라)' : ''}${BURN_JSON}${E.s.resub ? RESUB_JSON : ''}${BR ? BRIEF_JSON : ''}}`,
     j => {
@@ -872,6 +895,7 @@ JSON 하나만 답해라:
       if (c[0].beat !== 'hook' || c[c.length - 1].beat !== '결') return '첫 컷 beat 는 hook, 마지막 컷 beat 는 결이어야 해요.';
       if (BR) { const bad = briefCheck(j); if (bad) return bad; }
       if (!BR) for (let i = 1; i < c.length; i++) if (BEATS.indexOf(c[i].beat) < BEATS.indexOf(c[i - 1].beat)) return `${i + 1}번째 컷 beat 순서가 거꾸로예요 (hook → 기 → 승 → 전 → 결).`;
+      if (!BR && st.profile && !dr.length) { const bad = profileCheck(c, j.no_face); if (bad) return bad; }
       if (!BR && c.length >= 5 && !c.some(x => x.beat === '전')) return '전(판이 커지는 구간) 컷이 없어요.';
       if (!BR && !st.multi && st.skin !== 'talk' && !dr.length && c.length >= 4 && c.every((x, i) => !i || +x.a >= +c[i - 1].a)) return '원본 시간순 그대로예요. hook 은 뒤쪽 장면을 앞으로 당겨야 해요.';
       if (!BR && !st.multi && st.skin !== 'talk' && st.kind === 'sport' && !/MONEY/i.test(String(c[0].tag || ''))) return '첫 컷(hook)은 가장 센 MONEY(넘기는·들어올리는 순간)여야 해요. 결말 먼저 보여 주고 셋업은 뒤로 (콜드오픈 → 되감기).';
@@ -890,6 +914,7 @@ JSON 하나만 답해라:
       if (T) return total > T + tol ? `출력 길이가 ${r1(total)}초예요. ${T + tol}초 이하로 줄여라.` : total < T - tol ? `출력 길이가 ${r1(total)}초예요. ${T - tol}초 이상으로 늘려라.` : '';
       return total > 58 ? `출력 길이가 ${r1(total)}초예요. 58초 이하로 줄여라.` : total < 15 ? `출력 길이가 ${r1(total)}초예요. 너무 짧아요.` : '';
     });
+  if (st.profile) ctx.log(String(plan.no_face || '').trim() ? `  이 영상에는 주인공 얼굴이 잘 보이는 장면이 없어요: ${String(plan.no_face).slice(0, 200)} → 인터뷰나 소개 영상 링크를 같이 넣으면 좋아져요.` : `  인물 소개: ${plan.cuts.filter(c => c.role === 'who').map(c => `${c.a}~${c.b}초 ${String(c.face || '').slice(0, 60)}`).join(' · ')}`);
   plan.story = { ...(story || {}), ...plan.story, engineName: engOf(st)[plan.story.engine].name };
   if (BR) { E.s.briefGap = String(plan.brief_gap || '').trim().slice(0, 400);
     for (const x of plan.brief_fit || []) ctx.log(`  기획 반영: ${String(x).slice(0, 160)}`);
@@ -1085,6 +1110,8 @@ export function subCleanFilter(inLab, outLab, FW, FH, boxes, mode = 'auto', lay 
   });
   return { chains, out: cur };
 }
+// 인물 소개 컷(role who): 다른 컷의 점수판을 지우려고 잡은 위쪽 띠가 얼굴을 뭉개지 않게, 아래 자막 자리만 지워요
+export const faceSafe = plan => Array.isArray(plan.burned) ? { ...plan, burned: plan.burned.filter(b => +b[0] >= 0.7) } : plan;
 // 원본 한 장면 입력(inL)에 붙일 앞부분: 박힌 자막 띠 자연스럽게 제거 → 영상 칸만 자르기. 끝은 라벨이나 'filter,' 라서 뒤에 필터를 바로 이어 써요
 function srcPre(plan, pr, inL, tag, soft = false) {   // soft = 박힌 자막 띠를 복원 대신 뿌옇게 (수다 리액션 카드 틀)
   const sw = pr.width, sh = pr.height; if (!sw || !sh) return inL;
@@ -1413,7 +1440,7 @@ export function applySlow(E, plan) {
     const full = cuts.filter(c => !slow(c));
     cuts = cuts.filter(c => !slow(c) || !full.some(f => +c.a >= +f.a - 0.3 && +c.b <= +f.b + 0.3)).map(c => slow(c) ? { ...c, speed: 1, role: c.role === 'slow' || c.role === 'setup' ? 'main' : c.role } : c);
   } else if (mode === 'on' && !cuts.some(slow) && cuts.length) {
-    const body = cuts.length > 2 ? cuts.slice(1, -1) : cuts, m = body.reduce((x, c) => (c.b - c.a) > (x.b - x.a) ? c : x), i = cuts.indexOf(m);
+    const mid = cuts.length > 2 ? cuts.slice(1, -1) : cuts, play = mid.filter(c => c.role !== 'who'), body = play.length ? play : mid, m = body.reduce((x, c) => (c.b - c.a) > (x.b - x.a) ? c : x), i = cuts.indexOf(m);
     cuts.splice(i + 1, 0, { ...m, a: r1(Math.max(+m.a, +m.b - 2.5)), b: +m.b, speed: 0.4, role: 'slow', step: m.step || '다시 보기' });
   }
   const changed = JSON.stringify(cuts) !== JSON.stringify(plan.cuts) || (!!plan.slowMode && plan.slowMode !== mode);
@@ -1435,7 +1462,7 @@ export async function renderCut(E, ctx, info, lay = LAY.mat, outRel = '편집/AI
     args.push('-ss', String(c.a), '-t', (c.b - c.a + 0.1).toFixed(3), '-i', info.file);
     // 화면 잡기 (작업판 장면 편집기): 확대한 만큼 크게 채운 뒤, 고른 위치(panX·panY)로 화면 칸만큼 잘라요. 기본(1·가운데) = 예전과 같아요
     const fr = cutFrameOf(c), zw = 2 * Math.round(VW * fr.zoom / 2), zh = 2 * Math.round(VH * fr.zoom / 2);
-    fc.push(`${srcPre(plan, pr, `[${i}:v]`, 'r' + i, lay === LAY.card)}${crop}setpts=(PTS-STARTPTS)/${s},scale=${zw}:${zh}:force_original_aspect_ratio=increase,crop=${VW}:${VH}:(iw-ow)*${fr.panX.toFixed(4)}:(ih-oh)*${fr.panY.toFixed(4)},fps=30,tpad=stop_mode=clone:stop_duration=1,trim=end_frame=${nf},setpts=PTS-STARTPTS,setsar=1,format=yuv420p[v${i}]`);
+    fc.push(`${srcPre(c.role === 'who' ? faceSafe(plan) : plan, pr, `[${i}:v]`, 'r' + i, lay === LAY.card)}${crop}setpts=(PTS-STARTPTS)/${s},scale=${zw}:${zh}:force_original_aspect_ratio=increase,crop=${VW}:${VH}:(iw-ow)*${fr.panX.toFixed(4)}:(ih-oh)*${fr.panY.toFixed(4)},fps=30,tpad=stop_mode=clone:stop_duration=1,trim=end_frame=${nf},setpts=PTS-STARTPTS,setsar=1,format=yuv420p[v${i}]`);
     const at = []; let x = s; while (x < 0.5) { at.push('atempo=0.5'); x /= 0.5; } if (x < 0.999) at.push(`atempo=${+x.toFixed(3)}`);
     // 슬로우 구간은 배경음 없이 (늘어진 현장음은 지저분해요)
     fc.push(hasA && s >= 1 ? `[${i}:a]asetpts=PTS-STARTPTS${at.length ? ',' + at.join(',') : ''},aresample=48000,aformat=channel_layouts=stereo,apad,atrim=0:${sec},asetpts=PTS-STARTPTS[a${i}]`
@@ -2138,7 +2165,8 @@ JSON 하나만 답해라: {${need.map(k => `"${k}":[[1,"..."],[2,"..."]]`).join(
   let ai = [], humanized = [], laugh = '';
   if (o.ai) {
     const hookCuts = plan.cuts.filter(c => c.role === 'intro' || c.role === 'outro').map(c => c.out), joins = joinsOf(plan);
-    const inHook = (a, b) => hookCuts.some(([x, y]) => a < y && b > x);
+    const who1 = st.profile ? (plan.cuts.find(c => c.role === 'who') || {}).out || null : null;   // 인물 소개 첫 컷: 말 자막보다 이름·이력이 먼저
+    const inHook = (a, b) => [...hookCuts, ...(who1 ? [who1] : [])].some(([x, y]) => a < y && b > x);
     const fixed = memo ? [] : speech.filter(x => !inHook(x.s, x.e));
     prog({ stage: 'ai' });
     ctx.log(memo ? '핵심 메모를 대본으로 삼아 정보와 메시지를 순서대로 전달해요.' : `${engineName(ctx)}가 해설·후크 자막을 써요 (shorts-blueprint 자막 규칙${fixed.length ? ', 말 자막 ' + fixed.length + '줄은 비워 둔 자리' : ''})…`);
@@ -2172,7 +2200,7 @@ ${st.kind === 'sport' ? `- 해결책보다 실수 먼저: 슬로우 단계(①�
 - 인트로(intro 컷 ${JSON.stringify(hookCuts[0] || [0, 2])}): 0초에 바로 시작. 결과/숫자/반전을 먼저 던진다. 인사, 설명, "오늘은" 금지.
 - 아웃트로(outro 컷): 영상 끝(${d}초)까지. 다시 보게 만드는 한 줄 또는 댓글을 부르는 질문.
 ${st.caps}
-- 한 자막 최대 2줄, 줄당 16자 이내, 줄바꿈은 \\n. 강조할 단어 하나만 [[단어]]. 자막끼리 겹치지 않게.
+${who1 ? `- 인물 소개 첫 컷(${JSON.stringify(who1)}): 이 시각 안에서 시작하는 자막 하나로 누구인지 바로 알려 준다. 첫 줄 이름, 둘째 줄 대표 이력 하나 (예: "[[심권호]]\\n올림픽 2연패 레슬러"). 이름이 확인되지 않았으면 이름 없이 확인된 이력만.\n` : ''}- 한 자막 최대 2줄, 줄당 16자 이내, 줄바꿈은 \\n. 강조할 단어 하나만 [[단어]]. 자막끼리 겹치지 않게.
 ${fixed.length ? `- 아래 시각에는 영상 원문 자막(말)이 이미 나온다. 그 시각과 겹치게 쓰지 마라:\n${fixed.map(x => `  [${x.s}-${x.e}] ${x.en || x.ko}`).join('\n')}` : ''}
 ${aiLang === 'ko' ? '' : `- 언어: ${aiLang === 'en' ? '영어로만 쓴다 (자연스러운 영어 쇼츠 말투, 한 줄 32자 이내, 최대 2줄). 세 번째 칸에 영어.' : '한국어와 영어 둘 다. 세 번째 칸 한국어, 네 번째 칸 같은 뜻의 자연스러운 영어 (한 줄 32자 이내, 최대 2줄, [[ ]] 없이).'}`}
 JSON 하나만 답해라: {"captions":[[시작,끝,"${aiLang === 'en' ? '영어' : '한국어'}"${aiLang === 'both' ? ',"영어"' : ''}]],"facts":["쓴 사실과 근거 한 줄씩"]}`,
@@ -2189,6 +2217,7 @@ JSON 하나만 답해라: {"captions":[[시작,끝,"${aiLang === 'en' ? '영어'
         if (c[0][0] > 0.3) return '첫 자막(인트로 후크)이 0초에 시작해야 해요.';
         if (c[c.length - 1][1] < d - 1.5) return '마지막 자막(아웃트로 후크)이 영상 끝까지 가야 해요.';
         if (memo) return '';
+        if (who1 && !c.some(q => q[0] >= who1[0] - 0.1 && q[0] < who1[1] - 0.5)) return `인물 소개 첫 컷(${who1[0]}~${who1[1]}초)에 누구인지 알려 주는 자막이 없어요.`;
         const miss = joins.filter(x => !c.some(q => q[0] >= x.t - 0.6 && q[0] <= x.t + 1.2) && !fixed.some(f => f.s <= x.t + 1.2 && f.e >= x.t));
         if (joins.length && miss.length > joins.length / 2) return `컷이 이어지는 자리에 내레이션 자막이 비어 있어요: ${miss.map(x => x.t + '초').join(', ')}`;
         return ''; }, beats ? 3 : 2);
@@ -4544,7 +4573,7 @@ JSON 하나만 답해라: {"drafts":[{"concept":"","engine":"${eks.join('|')}","
     }
     drafts.push({ gap: String(d.gap || '').trim().slice(0, 200), concept: String(d.concept).trim(), engine: d.engine, engineName: engOf(st)[d.engine].name, question: String(d.question || '').trim(), punch: String(d.punch || '').trim(), total: r1(scenes.reduce((t, c) => t + c.b - c.a, 0)), scenes });
   }
-  writeJson(E.p('편집/AI가안.json'), { brief: briefOf(E) || null, at: Date.now(), file: path.relative(E.dir, info.file), dur: r1(dur), parts: parts ? parts.map(p => ({ title: p.title, channel: p.channel, offset: p.offset, dur: p.dur })) : [{ title: info.title, channel: info.channel, offset: 0, dur: r1(dur) }], drafts });
+  writeJson(E.p('편집/AI가안.json'), { brief: briefOf(E) || null, vtype: E.s.vtype || 'highlight', at: Date.now(), file: path.relative(E.dir, info.file), dur: r1(dur), parts: parts ? parts.map(p => ({ title: p.title, channel: p.channel, offset: p.offset, dur: p.dur })) : [{ title: info.title, channel: info.channel, offset: 0, dur: r1(dur) }], drafts });
   ctx.log(`가안 ${drafts.length}개: ${drafts.map((d, i) => `${i + 1}) ${d.concept}`).join(' · ')}`);
 }
 // 고른 가안 → 1차 컷에 넘길 장면·서사 (keep = 남길 장면 번호들)

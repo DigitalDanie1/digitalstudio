@@ -1491,6 +1491,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
       if (!keep.length) { toast('장면을 하나 이상 남겨 주세요.'); return; }
       if ((ep.steps || []).some(x => x.id === 'aicut' && x.status === 'done') && !confirm('1차 컷을 이 가안으로 다시 만들어요. 스타일·자막도 다시 해야 해요. 계속할까요?')) return;
       const idea = ytItem().idea, vtype = (idea && ytPipe.vtypeIdea === idea.id && ytPipe.vtype) || ep.vtype || 'highlight', target = idea && ytPipe.targetIdea === idea.id && ytPipe.target != null ? ytPipe.target : (ep.target || 0);
+      if (vtype === 'profile' && S.j.vtype !== 'profile' && !confirm('이 가안은 "인물 소개 + 경기 영상"으로 짠 게 아니라서 인물 소개가 빠질 수 있어요.\n취소하고 "가안 다시 짜기"를 누르면 그 종류로 새로 짜요. 그래도 이 가안으로 만들까요?')) return;
       go.disabled = true;
       runnerFetch('/run', { ep: epId, steps: ['aicut'], draft: { i: S.sel, keep }, vtype, target, ...(runnerApi >= 66 ? { brief: (idea && idea.ytBrief) || '' } : {}) }).then(() => { toast(`고른 가안(${S.sel + 1}번)으로 1차 컷을 만들어요 (몇 분).`); runnerRefresh(); }).catch(err => { go.disabled = false; toast(err.message); });
     }
@@ -2903,13 +2904,14 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
       { id: 'analysis', name: '분석 중심', desc: '기술 하나를 해부 · 준비 자세 → 3~4단계 슬로우 + 왜 되는지 설명', ref: 'https://www.youtube.com/@officialfightlab/shorts' },
       { id: 'top5', name: 'TOP 5', desc: '기술·선수 3~5개를 5위부터 1위까지 한 컷씩 차례로 나열 (다른 장면 안 섞음) · 순위마다 "N위" 카드 → 순위 배지 + 선수 이름·기술 이름, 순위별 색', ref: 'https://www.youtube.com/watch?v=RXWe8W8Mq5Q' },
       { id: 'info', name: '간단한 정보', desc: '팁·실수·규칙 하나만 · 질문 → 이유 → 답 · 15~30초', ref: 'https://www.youtube.com/shorts/WHy8SK2vi3s' },
-    ];
+      { id: 'profile', name: '인물 소개 + 경기 영상', desc: '한 사람을 소개하고 바로 그 사람 경기로 · 센 장면 → 누구인지 5~12초 → 경기 장면 → 마무리 · 소개 영상과 경기 영상 링크를 같이 넣으면 하나로 합쳐요', need: 172 },
+    ].filter(v => !v.need || runnerApi >= v.need);
     const vpick = (it.idea && ytPipe.vtypeIdea === it.idea.id && ytPipe.vtype) || (ep && ep.vtype) || 'highlight';
     // 내가 원하는 영상 (기획 메모): 적으면 가안·1차 컷에서 AI가 장르 규칙보다 먼저 따라요. 주제(idea)마다 저장
     const briefOk = runnerApi >= 66, BR_PH = '예) 첫 장면은 2:10 싱글렉 성공. 같은 기술을 원속도→슬로우 2단계→원속도로 3번. 중간에 코치 리액션 넣고, 마지막은 관중 환호로 끝. 30초 안쪽. 개그 말고 진지하게.';
     const briefBox = () => it.idea ? `<div class="pl-brief"><label for="plBrief"><b>내가 원하는 영상</b> <span class="small">— 적으면 AI가 이걸 제일 먼저 따라요 (장면·순서·길이·분위기). 비우면 아래 종류대로 알아서 짜요.</span></label>
       <textarea id="plBrief" class="pl-input" data-ya-brief rows="4" maxlength="1500" placeholder="${esc(BR_PH)}" ${briefOk ? '' : 'disabled'}>${esc(it.idea.ytBrief || '')}</textarea>${briefOk ? (ep && ep.brief && ep.brief !== (it.idea.ytBrief || '').trim() ? '<p class="small">기획을 바꿨어요. 다시 자르면 새 기획으로 짜요.</p>' : '') : '<p class="small">맥 실행기를 업데이트하면 쓸 수 있어요.</p>'}</div>` : '';
-    const vtChips = () => sport ? `<p class="small"><b>어떤 영상을 원하세요?</b> 고른 종류로 1차 컷을 짜요. 바꾸면 "AI 가 다시 자르기"로 다시 짜요.</p><div class="pl-looks" role="radiogroup" aria-label="영상 종류">${VT.map(v => `<button type="button" role="radio" aria-checked="${vpick === v.id}" class="pl-topic ${vpick === v.id ? 'on' : ''}" data-ya-vtype="${v.id}"><span class="pl-lk-txt"><b>${esc(v.name)}</b><span class="small">${esc(v.desc)}</span></span></button>`).join('')}</div><p class="small">레퍼런스: ${VT.filter(v => v.ref).map(v => `<a href="${esc(v.ref)}" target="_blank" rel="noopener">${esc(v.name)}</a>`).join(' · ')}</p>` : '';
+    const vtChips = (tip = '고른 종류로 1차 컷을 짜요. 바꾸면 "AI 가 다시 자르기"로 다시 짜요.') => sport ? `<p class="small"><b>어떤 영상을 원하세요?</b> ${tip}</p><div class="pl-looks" role="radiogroup" aria-label="영상 종류">${VT.map(v => `<button type="button" role="radio" aria-checked="${vpick === v.id}" class="pl-topic ${vpick === v.id ? 'on' : ''}" data-ya-vtype="${v.id}"><span class="pl-lk-txt"><b>${esc(v.name)}</b><span class="small">${esc(v.desc)}</span></span></button>`).join('')}</div><p class="small">레퍼런스: ${VT.filter(v => v.ref).map(v => `<a href="${esc(v.ref)}" target="_blank" rel="noopener">${esc(v.name)}</a>`).join(' · ')}</p>` : '';
     // 쇼츠 길이: 1차 컷의 출력 길이 목표 (0 = 영상 종류에 맞게 알아서)
     const tpick = it.idea && ytPipe.targetIdea === it.idea.id && ytPipe.target != null ? ytPipe.target : (ep && ep.target) || 0;
     const lenChips = () => runnerApi >= 29 ? `<p class="small" style="margin-top:12px"><b>쇼츠 길이</b> · 1차 컷을 이 길이에 맞춰 잘라요. 바꾸면 "AI 가 다시 자르기"로 다시 잘라요.</p><div class="pl-chips" role="radiogroup" aria-label="쇼츠 길이">${[[0, '알아서'], [15, '15초'], [30, '30초'], [45, '45초'], [60, '1분'], [70, '1분 10초'], [90, '1분 30초'], [120, '2분']].map(([v, l]) => `<button type="button" role="radio" aria-checked="${tpick === v}" class="pl-chip ${tpick === v ? 'on' : ''}" data-ya-target="${v}">${l}</button>`).join('')}</div>` : '';
@@ -2926,7 +2928,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
       isDone: () => drDone || cutDone,
       statusLine: runLine(DR),
       result: () => ep ? errOf(DR) + (runnerApi >= 19 && runIn(DR) ? ytStepLive(ep, 'aidraft', true) : '') : '',
-      body: () => (drOk && !drDone && !cutDone ? briefBox() : '') + (ep && drDone ? `<div data-keep-id="dr-${esc(ep.ep)}" id="plDraft" data-ep="${esc(ep.ep)}"></div>` : ''),
+      body: () => (drOk && !drDone && !cutDone ? briefBox() : '') + (drOk && it.idea && !cutDone ? vtChips('가안도 1차 컷도 고른 종류로 짜요.' + (drDone ? ' 바꿨으면 "가안 다시 짜기"를 누르세요.' : '')) : '') + (ep && drDone ? `<div data-keep-id="dr-${esc(ep.ep)}" id="plDraft" data-ep="${esc(ep.ep)}"></div>` : ''),
     });
     const c1 = card(1, {
       need: () => !it.idea ? '*' : '',
