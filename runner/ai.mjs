@@ -3096,14 +3096,19 @@ export function stepSheet(fin,plan,st,src,headerCard) {
   }
   const labels=fx.filter(x=>x[2]?.type==='label' && x[2].k && x[2].s).sort((a,b)=>a[0]-b[0]).slice(0,4);
   const end=d>10 && labels.length && labels.at(-1)[0]<d-3.3 ? d-2 : d;
-  card(0,labels[0]?.[0]??d,'',fin.frame?.l1,fin.frame?.l2);
-  labels.forEach(([a,,f],i)=>{
-    const b=labels[i+1]?.[0]??end;
-    const t=f.why && f.key && b-a>=2.5 ? a+(b-a)*.55 : b;
-    card(a,t,en?'STEP '+(i+1):(i+1)+'단계',f.k,f.s);
-    if(t<b) card(t,b,en?'SCIENCE':'기술 원리',f.why,f.key);
-  });
-  if(end<d) card(end,d,en?'YOUR TURN':'직접 해보기',en?'Which step':'어느 단계를',en?'did you miss?':'놓쳤나요?');
+  // 김대리 스튜디오 제목판(headerCard)이면 위 칸은 처음부터 끝까지 위 제목 두 줄 그대로 (자막 편집기 미리보기와 같게, 12/24 Daniel: 자막 단계에서 위 칸이 바뀌면 헷갈림)
+  if (headerCard) card(0,d,'',fin.frame?.l1,fin.frame?.l2);
+  else {
+    card(0,labels[0]?.[0]??d,'',fin.frame?.l1,fin.frame?.l2);
+    labels.forEach(([a,,f],i)=>{
+      const b=labels[i+1]?.[0]??end;
+      const sci=f.why && f.key && !(!en && /^[a-z_\s-]+$/i.test(f.key));   // 한국어 영상에서 key 가 "result" 같은 영어 꼬리표면 기술 원리 칸을 안 그려요 (편집 메모가 화면에 찍히던 것)
+      const t=sci && b-a>=2.5 ? a+(b-a)*.55 : b;
+      card(a,t,en?'STEP '+(i+1):(i+1)+'단계',f.k,f.s);
+      if(t<b) card(t,b,en?'SCIENCE':'기술 원리',f.why,f.key);
+    });
+    if(end<d) card(end,d,en?'YOUR TURN':'직접 해보기',en?'Which step':'어느 단계를',en?'did you miss?':'놓쳤나요?');
+  }
   const xy=vxy(src,LAY.mat,plan);
   for(const [a,b,f] of fx) if(f.type==='ring' && Number.isFinite(f.x) && Number.isFinite(f.y)){
     const [x,y]=xy(f.x,f.y,65,a), side=x>540?-1:1;
