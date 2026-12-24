@@ -1025,8 +1025,11 @@
       if (o.langSet) YD[k].langSet = true;
     }
     // 수다 리액션은 한국어 예능 자막이 곧 스타일: 자막 언어를 직접 고르기 전에는 채널 언어(영어)가 아니라 한국어 (실행기 api 169 와 같은 규칙)
-    if (ep && !YD[k].langSet && ep.channel !== 'yt-asia' && (refInfo(ytEpPick(ep, db.ideas.find(d => d.id === ep.ideaId))) || {}).base === 'yt-talk') YD[k].techLang = YD[k].speechLang = 'ko';
+    if (ep && !YD[k].langSet && ytIsTalk(ep)) YD[k].techLang = YD[k].speechLang = 'ko';
+    if (ep && ytIsTalk(ep)) YD[k].nobottom = false;   // 자막 칸이 없는 스타일이라 전에 켜 둔 '하단 비우기'가 남아 있으면 안 돼요
     return YD[k]; }
+  // 💬 수다 리액션(yt-talk): 자막이 곧 스타일이라 '자막·대본·목소리' 단계 없이 스타일 입히기에서 자막까지 끝내요 (12/24 Daniel)
+  function ytIsTalk(ep) { return !!ep && ep.channel !== 'yt-asia' && (refInfo(ytEpPick(ep, db.ideas.find(d => d.id === ep.ideaId))) || {}).base === 'yt-talk'; }
   function ytThumbDraft(ep) { const k = 't:' + (ep ? ep.ep : ''); if (!YD[k]) { const o = (ep && ep.thumbText) || {}; YD[k] = { left: o.left || null, right: o.right || null, img: !!o.img, imgX: o.imgX, imgY: o.imgY, top: o.top || '', bot: o.bot || '', font: TF_KO[o.font] ? o.font : TF_KO[db.ytThumbFont] ? db.ytThumbFont : 'paperlogy', fontEn: TF_EN[o.fontEn] ? o.fontEn : TF_EN[db.ytThumbFontEn] ? db.ytThumbFontEn : 'anton', accent: thHex(o.accent) || thHex(db.ytThumbAccent) || 'FFA41B', mark: TH_MARK[o.mark] ? o.mark : TH_MARK[db.ytThumbMark] ? db.ytThumbMark : 'under' }; } return YD[k]; }
   // 자막·제목 글꼴 (실행기 ai.mjs CAP_FONTS 와 같은 값, api 112) · 맥에 깔린 글꼴이라 미리보기도 그 글꼴로
   const CAP_FONTS = { '': ['산돌고딕 (기본)', "'Apple SD Gothic Neo'"], dohyeon: ['배민 도현 (굵고 각진)', "'BM Dohyeon'"], gmarket: ['G마켓 산스 (깔끔 굵게)', "'Gmarket Sans TTF'"], nanum: ['나눔고딕 ExtraBold', "'NanumGothic ExtraBold','Nanum Gothic'"],
@@ -2446,6 +2449,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
   // 내가 고친 자막 지키기 (12/16): 고친 자막이 영상에 안 들어간 채 인트로·아웃트로로 넘어가거나, "자막 다시 쓰기"(Claude)가 고친 걸 덮어쓰지 않게
   const subSig = rows => JSON.stringify((rows || []).map(r => [Math.round(+r.s * 10), Math.round(+r.e * 10), r.kind || '', String(r.ko || '').trim(), String(r.en || '').trim(), r.look || '', r.pos || '']));
   function ytSubPending(epId) {
+    if (ytIsTalk((runnerData?.episodes || []).find(e => e.ep === epId))) return null;   // 수다 리액션은 자막 편집기가 없어요: 브라우저에 남은 옛 편집본이 새 자막을 덮지 않게 (기록은 그대로 둬요)
     const st = SED[epId], sv = (db.ytSubEdits || {})[epId], src = st && st.rows ? st : sv;
     if (!src || !src.edited || !(src.rows || []).length) return null;
     return { rows: src.rows, st, unrendered: subSig(src.rows) !== (src.renderedSig || '') };
@@ -2853,7 +2857,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
     const b = e.target.closest && e.target.closest('#plRoot [data-ck-fix],#plRoot [data-ck-skip],#plRoot [data-ck-go],#plRoot [data-ck-seek]'); if (!b || b.disabled) return;
     const { it, steps } = evalSteps('youtube'), ep = it.ep; if (!ep) return;
     if (b.dataset.ckSeek != null) { const v = document.getElementById('plCkVid'); if (v) { v.currentTime = +b.dataset.ckSeek; v.pause(); v.scrollIntoView({ behavior: 'smooth', block: 'center' }); } return; }
-    if (b.dataset.ckGo) { const k = steps.findIndex(x => x.id === (CK_GO[b.dataset.ckGo] || [])[0]); if (k >= 0) { go('youtube', k); showStep(); } return; }
+    if (b.dataset.ckGo) { const to = (CK_GO[b.dataset.ckGo] || [])[0]; let k = steps.findIndex(x => x.id === to); if (k < 0 && to === 'ai5') k = steps.findIndex(x => x.id === 'ai3'); if (k >= 0) { go('youtube', k); showStep(); } return; }
     if (b.dataset.ckSkip) { b.disabled = true; runnerFetch('/check', { ep: ep.ep, id: b.dataset.ckSkip, skip: b.dataset.on !== '0' }).then(() => runnerRefresh()).then(() => repaint('youtube', true)).catch(err => { b.disabled = false; toast('저장하지 못했어요: ' + (err.message || err)); }); return; }
     const P = ytSubPending(ep.ep), f = ckFixBody(ep);
     if ((f.subs.length || f.title) && P && P.unrendered) { toast('자막 편집기에서 고친 자막이 아직 영상에 안 들어갔어요. 자막 단계에서 먼저 그린 뒤 다시 점검해 주세요.'); return; }
@@ -3006,24 +3010,27 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
           + `<p class="small" style="margin-top:10px">레퍼런스를 고르면 스타일 입히기 때 AI가 그 쇼츠를 받아 보고 컷 리듬·후크·자막 방식(구조)만 따라요. 색·글꼴·틀은 가장 가까운 MAT STORY 틀 그대로예요. <a href="#ytRefs">레퍼런스 더 넣기</a></p>` + tail;
       },
     });
-    const ST = ['aistyle'], styDone = ok('aistyle');
+    const talk = !!ep && ytIsTalk(ep), talkSubs = ok('aisubs') || ok('aibrand');
+    const ST = talk ? ['aistyle', 'aisubs'] : ['aistyle'], styDone = ok('aistyle');
     // 스타일 카드만 고르고 "이 스타일로 바꾸기"를 안 눌러도, 입히기를 누르면 고른 스타일부터 저장하고 입혀요 (전엔 예전 스타일로 다시 입혀졌어요)
     const pend = ytPendLook(ep, it.idea), epS = ytEpPick(ep, it.idea), pendWait = !!pend && isRef(pend) && refWait(pend), pendName = pend ? ((refInfo(epS) || {}).name || aiLookName(pend)) : '';
-    // 💬 수다 리액션은 쌓이는 자막이 곧 스타일이라, 스타일을 입히면 자막까지 이어서 넣어요 (자막을 껐거나 직접 고친 자막이 있으면 스타일만)
-    const autoSub = !!ep && (refInfo(epS) || {}).base === 'yt-talk' && !ytSubDraft(ep).nobottom && !(db.ytSubSkip || {})[ep.ep] && !ytSubPending(ep.ep);
+    // 💬 수다 리액션은 쌓이는 자막이 곧 스타일이라, 스타일을 입히면 자막까지 이어서 넣고, 따로 있는 자막 단계는 건너뛰어요
+    const autoSub = talk;
     const TI = ytTitleDraft(ep), FR0 = (ep && ep.aiFrame) || {}, tiOk = runnerApi >= 40;
     const c3 = card(3, {
       need: () => !cutDone ? 'ai1' : !lookOk && !pend ? 'ai2' : '',
       body: () => (lookOk || pend) && cutDone ? `${pend ? `<p class="pl-error" role="status" data-pl-pend><b>고른 스타일: ${esc(pendName)}</b> · ${pendWait ? '아직 분석 전이에요. 스타일 선택 단계에서 <b>분석하기</b>를 먼저 눌러 주세요.' : `아직 영상에는 안 입혔어요. 아래 <b>${styDone ? '이 스타일로 다시 입히기' : '이 스타일로 입히기'}</b>를 누르면 이 스타일로 바뀌어요.${ok('aisubs') || ok('aibrand') ? ' 자막·인트로·아웃트로는 다시 만들어야 해요.' : ''}`}</p>` : ''}${xrPanel(ep,out('aicut','편집/AI1차컷.mp4'))}<div class="pl-ya-form"><b>위 고정 제목 직접 쓰기</b> <span class="small">${tiOk ? '(영상 내내 위에 떠 있는 두 줄 · 비우면 AI가 써요 · [[단어]] 는 강조색)' : '(맥 실행기를 업데이트하면 쓸 수 있어요)'}</span>
         <label>첫째 줄 <span class="small">(노랑)</span><input class="pl-input" id="plTiL1" data-pl-ti="l1" maxlength="30" ${tiOk ? '' : 'disabled'} placeholder="${esc(FR0.l1 || '예: 키르기스 거한 슈플렉스')}" value="${esc(TI.l1)}"></label>
         <label>둘째 줄 <span class="small">(빨강)</span><input class="pl-input" id="plTiL2" data-pl-ti="l2" maxlength="30" ${tiOk ? '' : 'disabled'} placeholder="${esc(FR0.l2 || '예: 누구 붙어도 이기나 ㄷㄷ')}" value="${esc(TI.l2)}"></label>
-        ${tiOk && styDone && !pend ? '<p style="margin:2px 0 0"><button type="button" class="btn" data-pl-retitle ' + (runIn(ST) || busyElse(ST) ? 'disabled' : '') + '>제목만 바꿔 다시 그리기</button> <span class="small">조사·라벨은 그대로, Claude 없이 바로 (자막·인트로는 다시 만들어야 해요)</span></p>' : ''}</div>${isTop5(epS) ? ytTopForm(ep, styDone, runIn(ST) || busyElse(ST)) : ''}${ep ? `<div data-keep-id="stpv-${esc(ep.ep)}" id="plStPrev" data-ep="${esc(ep.ep)}"></div>` : ''}` : '',
-      desc: !lookOk && !pend ? '스타일을 고르면 열려요.' : (sport ? 'AI가 경기·선수·기록을 조사하고(A·B 등급 사실만), 위 2줄 제목(인트로 후크)·점수 팝업·기술 동그라미를 정해서 고른 스타일로 입혀요.' + (autoSub ? ' 이 스타일은 자막까지 자동으로 넣어요.' : '') : 'AI가 화자·발언·배경을 조사하고(A·B 등급 사실만), 위 2줄 제목(인트로 후크)·화자 라벨을 정해서 고른 스타일로 입혀요.'),
+        ${tiOk && styDone && !pend ? '<p style="margin:2px 0 0"><button type="button" class="btn" data-pl-retitle ' + (runIn(ST) || busyElse(ST) ? 'disabled' : '') + '>제목만 바꿔 다시 그리기</button> <span class="small">조사·라벨은 그대로, Claude 없이 바로 ' + (talk ? '(자막은 그대로예요)' : '(자막·인트로는 다시 만들어야 해요)') + '</span></p>' : ''}</div>${talk ? memoBox('aisubs', '자막') : ''}${isTop5(epS) ? ytTopForm(ep, styDone, runIn(ST) || busyElse(ST)) : ''}${ep ? `<div data-keep-id="stpv-${esc(ep.ep)}" id="plStPrev" data-ep="${esc(ep.ep)}"></div>` : ''}` : '',
+      desc: !lookOk && !pend ? '스타일을 고르면 열려요.' : (sport ? 'AI가 경기·선수·기록을 조사하고(A·B 등급 사실만), 위 2줄 제목(인트로 후크)·점수 팝업·기술 동그라미를 정해서 고른 스타일로 입혀요.' + (autoSub ? ' 이 스타일은 자막까지 한 번에 넣어서 자막 단계가 따로 없어요.' : '') : 'AI가 화자·발언·배경을 조사하고(A·B 등급 사실만), 위 2줄 제목(인트로 후크)·화자 라벨을 정해서 고른 스타일로 입혀요.'),
       btn: () => runIn(ST) ? '실행 멈춤' : (pend ? (styDone ? '이 스타일로 다시 입히기' : '이 스타일로 입히기') : styDone ? '다시 입히기' : '스타일 입히기') + (autoSub ? ' + 자막 넣기' : ''),
       attrs: stopOr(ST, `data-ya-steps="${autoSub ? 'aistyle,aisubs' : 'aistyle'}"${pend ? ` data-ya-setlook="${esc(pend)}"` : ''}`), cls: runIn(ST) ? 'danger' : '',
       disabled: () => off || (!lookOk && !pend) || pendWait || !cutDone || busyElse(ST),
-      isDone: () => styDone, statusLine: runLine(ST),
-      result: () => ep ? errOf(ST) + (runnerApi >= 19 && (runIn(ST) || styDone) ? ytStepLive(ep, ST[0], runIn(ST)) : '') + (styDone ? ba('aicut', '편집/AI1차컷.mp4', 'aistyle', '편집/AI스타일본.mp4', '1차 컷', '스타일 입힌 뒤 (자막 전)') + getf('aistyle', [['편집/AI스타일본.mp4', '스타일본 영상']]) + (out('aistyle', '조사/research.md') ? `<p class="small">${ytFileLink(ep.ep, { path: '조사/research.md' })} · 제목·라벨에 쓴 사실의 근거</p>` : '') : '') + logs(ST) : '',
+      isDone: () => styDone && (!talk || talkSubs), statusLine: runLine(ST),
+      result: () => ep ? errOf(ST) + (runnerApi >= 19 && (runIn(ST) || styDone) ? ytStepLive(ep, talk && (ep.running === 'aisubs' || (!ep.running && st('aisubs').status !== 'todo')) ? 'aisubs' : ST[0], runIn(ST)) : '')
+        + (talk && styDone && !pend && !runIn(ST) ? `<p class="${talkSubs ? 'small' : 'pl-error'}">${talkSubs ? '' : '<b>자막이 아직 안 들어갔어요.</b> '}<button type="button" class="btn" data-ya-steps="aisubs" ${off || busyElse(ST) ? 'disabled' : ''}>${talkSubs ? '자막 문구만 새로 쓰기' : '자막만 넣기'}</button> 컷과 제목은 그대로예요. (2~3분)</p>` : '')
+        + (styDone ? (talk && ok('aisubs') ? ba('aicut', '편집/AI1차컷.mp4', 'aisubs', '편집/AI완성.mp4', '1차 컷', '스타일 + 자막') + getf('aisubs', [['편집/AI완성.mp4', '자막 넣은 영상']]) : ba('aicut', '편집/AI1차컷.mp4', 'aistyle', '편집/AI스타일본.mp4', '1차 컷', '스타일 입힌 뒤 (자막 전)') + getf('aistyle', [['편집/AI스타일본.mp4', '스타일본 영상']])) + (out('aistyle', '조사/research.md') ? `<p class="small">${ytFileLink(ep.ep, { path: '조사/research.md' })} · 제목·라벨에 쓴 사실의 근거</p>` : '') : '') + logs(ST) : '',
     });
     // ⑤ 동그라미 고치기: 스타일을 입힌 뒤 기술 동그라미 자리·크기·이름표·시간을 직접 고치고 Claude 없이 다시 그리기 (안 고쳐도 다음 단계로)
     // 스타일 입히기가 그리다 실패해도 AI 가 정한 동그라미(AI완성.json)가 있으면 바로 고칠 수 있게 열어요 (고친 뒤 다시 그리기 = Claude 없이)
@@ -3116,7 +3123,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
     const fxDone = subDone || subSkip || ok('aibrand');
     // ⑦ 사진·밈: 사진·짤·밈(GIF·영상)을 자막 줄에 맞춰 띄우기 (실행기 api 85·86). 최종 효과와 같은 편집기·같은 저장, 이 칸은 사진·밈만
     const cPic = card(6, {
-      need: () => !fxDone ? 'ai5' : '',
+      need: () => !fxDone ? (talk ? 'ai3' : 'ai5') : '',
       body: () => fxDone && sport ? (runnerApi >= 85 ? '<div class="mk" id="plMk" data-mode="hl" data-only="pic" data-keep-id="mk-pic"></div>' + (runnerApi >= 112 && ep ? `<div id="plSfx" data-keep-id="sfx-${esc(ep.ep)}" data-ep="${esc(ep.ep)}"></div>` : '') : '<p class="small">맥 실행기를 업데이트하면 사진·밈을 넣을 수 있어요 (위 "실행기 업데이트" 버튼).</p>') : '',
       desc: !fxDone ? '자막까지 끝나면 열려요.' : !sport ? '이 스타일에는 사진·밈을 넣을 수 없어요. 다음 단계로 넘어가세요.' : '선수 사진·기사 캡처·리액션 짤(GIF·mp4)을 올리고, 자막 줄을 눌러 그 말이 나오는 동안 띄워요. 아래 🔊 효과음에서 원하는 순간에 소리도 꽂아요. 안 넣어도 돼요 — 그냥 다음 단계로 넘어가세요.',
       hideBtn: () => true,
@@ -3125,7 +3132,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
       result: () => '',
     });
     const cMk2 = card(7, {
-      need: () => !fxDone ? 'ai5' : '',
+      need: () => !fxDone ? (talk ? 'ai3' : 'ai5') : '',
       body: () => fxDone && sport ? (runnerApi >= 76 ? (runnerApi >= 161 && ep ? `<div id="plMv" data-keep-id="mv-${esc(ep.ep)}" data-ep="${esc(ep.ep)}"></div>` : '<p class="small">맥 실행기를 업데이트하면 예상 동작 멈춤(빨강·파랑으로 다음 동작 보여 주기)을 넣을 수 있어요.</p>') + '<div class="mk" id="plMk" data-mode="hl" data-only="hl" data-keep-id="mk-hl"></div>' : '<p class="small">맥 실행기를 업데이트하면 하이라이트를 칠할 수 있어요.</p>') : '',
       desc: !fxDone ? '자막까지 끝나면 열려요.' : !sport ? '이 스타일에는 하이라이트를 넣을 수 없어요. 다음 단계로 넘어가세요.' : '결정적 순간에 멈춰 다음 동작을 먼저 보여 주거나, 강조하고 싶은 인물·영역을 칠해 하이라이트해요. 넣을 게 없으면 다음 단계로 넘어가세요.',
       hideBtn: () => true,
@@ -3230,7 +3237,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
         ${ckGood.length || ckSkip.length ? `<details class="pl-peek"><summary>통과한 항목 보기 (${ckGood.length + ckSkip.length})</summary><ul class="pl-ck-ok">${ckGood.map(x => `<li><b>${esc(x.name)}</b> ${esc(x.why)}</li>`).join('')}${ckSkip.map(x => `<li><b>${esc(x.name)}</b> 이대로 두기로 했어요 <button type="button" class="pl-link" data-ck-skip="${esc(x.id)}" data-on="0">되돌리기</button></li>`).join('')}</ul></details>` : ''}${scoreBox}</div></div>`;
     };
     const cCk = { id: 'aicheck', name: '마지막 점검', title: '마지막 점검', run: () => {},
-      need: () => !ckReady ? 'ai5' : '',
+      need: () => !ckReady ? (talk ? 'ai3' : 'ai5') : '',
       body: ckBody,
       desc: !ckReady ? '영상이 완성되면 열려요.' : !ckOk ? '맥 실행기를 업데이트하면 쓸 수 있어요 (151 이상).' : C ? '' : '다 만든 영상을 한 번에 훑어봐요. 맞는 건 그대로 두고, 안 맞는 것만 여기서 바로 고쳐요. (1~3분)',
       btn: () => runIn(CK) ? '실행 멈춤' : ep && ep.checkFixing ? '고치는 중…' : C ? '다시 점검' : '점검 시작',
@@ -3263,7 +3270,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
       isDone: () => upDone, statusLine: runLine(UP),
       result: () => fin ? errOf(UP) + (runnerApi >= 19 && runIn(UP) ? ytStepLive(ep, UP[0], true) : '') + `<div class="pl-files">${['편집/AI최종.mp4', '편집/AI썸네일.jpg', '편집/AI인트로.mp4', subDone ? '편집/AI완성.mp4' : '편집/AI스타일본.mp4', '편집/AI아웃트로.mp4'].map(dl).join(' ')}</div>` : '',
     });
-    return [cDr, c1, c2, c3, cMk, c4, cPic, cMk2, c5, c6, cCk, c7];
+    return [cDr, c1, c2, c3, cMk, c4, cPic, cMk2, c5, c6, cCk, c7].filter(x => !(talk && x === c4));
   }
   // ===== ④ 1차 편집 · ⑤ 자막 넣기 · ⑥ 2차 편집 · ⑦ 최종 편집안 다운로드 =====
   function ytEditCards(it, ep, off) {
@@ -3364,10 +3371,11 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
       const ok = id => (ep.steps || []).some(x => x.id === id && x.status === 'done'), r = ep.round || 0, fb = (ep.feedbackAt || 0) > (ep.editAt || 0);
       if (AI_CH[ytCh(i)]) {   // AI 작업판 9칸
         const subOk = ok('aisubs') || !!(db.ytSubSkip || {})[ep.ep] || ok('aibrand');
-        const af = [true, ok('aidraft') || ok('aicut'), ok('aicut'), ok('aicut') && aiLookOk(ep.look), ok('aistyle'), ok('aistyle'), subOk, subOk, subOk, ok('aibrand'), ok('aithumb'), ok('aibrand') && ok('aithumb')], an = af.filter(Boolean).length, ak = af.findIndex(x => !x);
+        let an, ak; const af = [true, ok('aidraft') || ok('aicut'), ok('aicut'), ok('aicut') && aiLookOk(ep.look), ok('aistyle'), ok('aistyle'), subOk, subOk, subOk, ok('aibrand'), ok('aithumb'), ok('aibrand') && ok('aithumb')]; an = af.filter(Boolean).length; ak = af.findIndex(x => !x);
         const AN = ['원본 링크', '가안', '1차 컷', '스타일 선택', '스타일 입히기', '동그라미 고치기', '자막·대본·목소리', '사진·밈·효과음', '최종 효과', '인트로·아웃트로', '썸네일', '다운로드'], ab = [];
+        if (ytIsTalk(ep)) { af[4] = af[4] && subOk; af.splice(6, 1); AN.splice(6, 1); an = af.filter(Boolean).length; ak = af.findIndex(x => !x); }   // 수다 리액션: 자막 단계 없음
         if (ep.running) ab.push('<i class="b run">실행 중</i>');
-        if ((ep.steps || []).some(x => ['research', 'download', 'aicut', 'aistyle', 'aibrand', 'aithumb'].includes(x.id) && x.status === 'failed')) ab.push('<i class="b fail">실패</i>');
+        if ((ep.steps || []).some(x => ['research', 'download', 'aicut', 'aistyle', 'aibrand', 'aithumb', ...(ytIsTalk(ep) ? ['aisubs'] : [])].includes(x.id) && x.status === 'failed')) ab.push('<i class="b fail">실패</i>');
         return `${an}/${af.length} 단계 · ${esc(ak < 0 ? '끝' : AN[ak])}${ab.length ? `<span class="pl-wbs">${ab.join('')}</span>` : ''}`;
       }
       const flags = [true, !!ep.look, !!(ep.fxPack || (ep.round || 0) >= 1 || (ok('research') && ok('download'))), ok('research') && ok('download'), r >= 1, fb || r >= 2, r >= 2 && !fb, ok('upload')], n = flags.filter(Boolean).length, k = flags.findIndex(x => !x);

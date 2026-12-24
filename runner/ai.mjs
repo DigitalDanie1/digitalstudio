@@ -1888,13 +1888,17 @@ async function aistyle(E, ctx) {
     E.s.titleOnly = false;
     const prog = progOf(E, 'aistyle', [['render', '바꾼 제목으로 다시 그리기'], ['done', '끝']]);
     const st = styleOf(E), plan = readJson(E.p('편집/AI컷.json')), j = readJson(E.p('편집/AI스타일.json'));
+    let subs = null;   // 수다 리액션은 자막 단계가 따로 없어서, 만들어 둔 자막을 지우지 않고 새 제목으로 같이 다시 그려요 (api 170)
+    if (st.skin === 'talk') try { const f = readJson(E.p('편집/AI완성.json')); if (f.captions?.length) subs = f; } catch {}
     j.frame = myTitle(E, j.frame); j.captions = [];
-    writeJson(E.p('편집/AI완성.json'), j); writeJson(E.p('편집/AI스타일.json'), j);
-    fs.rmSync(E.p('편집/AI완성.mp4'), { force: true });
-    for (const id of ['aisubs', 'aibrand']) if (E.s.steps[id]) E.s.steps[id] = { status: 'todo' };
+    if (subs) subs.frame = j.frame;
+    writeJson(E.p('편집/AI완성.json'), subs || j); writeJson(E.p('편집/AI스타일.json'), j);
+    if (!subs) fs.rmSync(E.p('편집/AI완성.mp4'), { force: true });
+    for (const id of ['aisubs', 'aibrand']) if (E.s.steps[id] && !(subs && id === 'aisubs')) E.s.steps[id] = { status: 'todo' };
     ctx.log(`위 제목만 바꿔요: ${[j.frame.l1, j.frame.l2].filter(Boolean).join(' / ')}`);
     prog({ stage: 'render', info: [['위 제목', [j.frame.l1, j.frame.l2].filter(Boolean).join(' / ')]] });
     await render(E, liveCtx(ctx, E, 'aistyle', '제목 바꿔 그리는 중', plan.duration, prog), st, plan, j, '편집/AI스타일본.mp4');
+    if (subs) { await render(E, liveCtx(ctx, E, 'aistyle', '자막 넣은 본편 다시 그리는 중', plan.duration, prog), st, plan, subs, '편집/AI완성.mp4'); if (E.s.steps.aisubs) E.s.steps.aisubs = { status: 'done' }; }
     prog({ live: null });
     await prog.snap(ctx, '편집/AI스타일본.mp4', 0.8, '0.8초');
     prog({ stage: 'done' });
