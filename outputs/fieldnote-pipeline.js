@@ -1377,6 +1377,9 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
       rank: { c1: '#fff', a1: '#EE1F21', c2: '#F3EAD6', a2: '#EE1F21', left: 60, imp: 1, s2: 62, ring: '#EE1F21', lab: '#EE1F21' },
       card: { c1: '#fff', a1: '#FFE600', c2: '#3DFF4F', a2: '#fff', ring: '#FFE600', lab: R } }[lay];
     if (/^ref-/.test(ep.look || '')) SK.gray = 0;   // 레퍼런스 스타일은 경기 화면 컬러 (실행기 api 107)
+    // 4단계 기술 분석(yt-tech-focus): 실행기 stepSheet 와 같게 — 컬러 화면, 가운데 정렬, 위에 'N단계' + 두 줄(둘째 줄 노랑 띠), BREAKDOWN 태그 없음
+    const STEPS = !REF && ep.look === 'yt-tech-focus', STEN = STEPS && ep.channel === 'yt-asia';
+    if (STEPS) Object.assign(SK, { c1: '#fff', c2: '#111', left: 0, imp: 0, gray: 0 });
     if (OLD) Object.assign(SK, { c1: lay === 'post' ? '#111' : Y, a1: '#fff', c2: lay === 'post' ? '#111' : R, a2: Y, left: 0, imp: 0, s2: 0, ring: lay === 'full' ? '#fff' : Y, lab: R, gray: 0 });
     const IMPF = "font-family:Impact,'Anton','Arial Narrow',sans-serif;font-weight:400;letter-spacing:0;";
     const hi = (t, base, acc) => esc(t || '').replace(/\[\[(.+?)\]\]/g, `<span style="color:${acc}">$1</span>`);
@@ -1392,18 +1395,19 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
           <div style="width:1080px;height:1920px;transform:scale(.25);transform-origin:0 0;position:absolute;left:0;top:0;background:${L.bg};font-family:-apple-system,'Apple SD Gothic Neo','Pretendard',sans-serif">
             <div style="position:absolute;left:${L.vx || 0}px;top:${L.vy}px;width:${L.vw || 1080}px;height:${L.vh}px;overflow:hidden;border-radius:${L.r || 0}px">
               <video src="${esc(ytSrc(ep, cut.path, cut.mtime))}" muted autoplay loop playsinline style="${SK.gray ? 'filter:grayscale(1);' : ''}${lay === 'card' ? 'position:absolute;left:0;top:0;width:100%;height:100%;object-fit:cover' : `position:absolute;width:${vw}px;height:${vh}px;left:${(1080 - vw) / 2}px;top:${L.vh / 2 - 955 * k}px;object-fit:fill`}"></video></div>
-            <div data-sp="l1" style="position:absolute;left:${SK.left || 0}px;width:${1080 - 2 * (SK.left || 0)}px;top:${lay === 'card' ? 180 : lay === 'full' ? 330 : lay === 'post' ? 330 : lay === 'rank' ? 130 : 262}px;transform:translateY(-50%);text-align:${SK.left ? 'left' : 'center'};font-size:84px;font-weight:900;letter-spacing:-2px;${SK.imp ? IMPF : ''}color:${SK.c1};${lay === 'full' ? 'text-shadow:0 4px 14px #000,0 0 6px #000;' : ''}white-space:nowrap"></div>
-            <div data-sp="l2" style="position:absolute;left:${SK.left || 0}px;width:${1080 - 2 * (SK.left || 0)}px;top:${lay === 'card' ? 272 : lay === 'full' ? 460 : lay === 'post' ? 430 : lay === 'rank' ? 295 : 372}px;transform:translateY(-50%);text-align:${SK.left ? 'left' : 'center'};font-size:84px;font-weight:900;letter-spacing:-2px;${lay === 'full' ? IMPF : ''}color:${SK.c2};${lay === 'full' ? 'text-shadow:0 4px 14px #000,0 0 6px #000;' : ''}white-space:nowrap"></div>
+            <div data-sp="l1" style="position:absolute;left:${SK.left || 0}px;width:${1080 - 2 * (SK.left || 0)}px;top:${STEPS ? 310 : lay === 'card' ? 180 : lay === 'full' ? 330 : lay === 'post' ? 330 : lay === 'rank' ? 130 : 262}px;transform:translateY(-50%);text-align:${SK.left ? 'left' : 'center'};font-size:84px;font-weight:900;letter-spacing:-2px;${SK.imp ? IMPF : ''}color:${SK.c1};${lay === 'full' ? 'text-shadow:0 4px 14px #000,0 0 6px #000;' : ''}white-space:nowrap"></div>
+            <div data-sp="l2" style="position:absolute;left:${SK.left || 0}px;width:${1080 - 2 * (SK.left || 0)}px;top:${STEPS ? 404 : lay === 'card' ? 272 : lay === 'full' ? 460 : lay === 'post' ? 430 : lay === 'rank' ? 295 : 372}px;transform:translateY(-50%);text-align:${SK.left ? 'left' : 'center'};font-size:84px;font-weight:900;letter-spacing:-2px;${lay === 'full' ? IMPF : ''}color:${SK.c2};${lay === 'full' ? 'text-shadow:0 4px 14px #000,0 0 6px #000;' : ''}white-space:nowrap"></div>
             ${AI_CH[ep.channel] && !String(ep.channel).startsWith('yt-wrestling') && ep.channel !== 'yt-asia' ? ex(`<div style="background:${SK.lab};color:#fff;font-size:50px;font-weight:800;padding:6px 18px">선수 이름 (팀)</div><div style="background:rgba(48,48,48,.8);color:#fff;font-size:36px;padding:4px 18px;display:inline-block">대회 · 체급</div>`, `left:44px;top:${L.vy + 35}px`) : ''}
             ${ep.slow === 'off' || NOFX ? '' : ex(`<div style="background:${Y};color:#000;font-size:44px;font-weight:900;padding:6px 16px;border-radius:6px">SLOW 0.5x</div>`, `right:30px;top:${L.vy + 35}px`)}
             ${NOFX ? '' : ex(`<div style="width:240px;height:240px;border:12px solid ${SK.ring};border-radius:50%;box-shadow:0 0 18px rgba(0,0,0,.6)"></div><div style="position:absolute;left:250px;top:80px;color:#fff;font-size:60px;font-weight:900;white-space:nowrap;text-shadow:0 3px 10px #000">← 기술 이름</div>`, `left:330px;top:${L.vy + L.vh * 0.42}px`)}
             ${lay === 'card' ? ex(`<div style="width:1080px;text-align:center;color:#fff;font-size:40px;font-weight:800;letter-spacing:6px">MAT STORY</div>`, 'left:0;top:1660px') : ''}
-            ${lay === 'mat' && !OLD ? ex(`<div style="background:#D3242E;color:#fff;font-size:48px;padding:4px 14px;${IMPF}">BREAKDOWN</div>`, 'left:60px;top:80px') + ex(`<div style="width:1080px;text-align:center;color:#fff;font-size:34px">영상: ${esc(credit)}</div>`, 'left:0;top:1466px') : ''}
+            ${STEPS ? ex(`<div style="width:1080px;text-align:center;color:#fff;font-size:46px;font-weight:800;letter-spacing:4px">${STEN ? 'STEP 1' : '1단계'}</div>`, 'left:0;top:200px') : ''}
+            ${lay === 'mat' && !OLD && !STEPS ? ex(`<div style="background:#D3242E;color:#fff;font-size:48px;padding:4px 14px;${IMPF}">BREAKDOWN</div>`, 'left:60px;top:80px') + ex(`<div style="width:1080px;text-align:center;color:#fff;font-size:34px">영상: ${esc(credit)}</div>`, 'left:0;top:1466px') : ''}
             ${ex(`<div style="width:900px;margin-left:90px;text-align:center;color:rgba(255,255,255,.55);font-size:44px;border:4px dashed rgba(255,255,255,.35);border-radius:16px;padding:14px 0">하단 자막 자리 (5단계)</div>`, `left:0;top:${lay === 'mat' ? 1560 : L.vy + L.vh - 260}px`)}
           </div></div>
         <div class="small" style="max-width:300px;display:grid;gap:6px">
           <b style="font-size:14px">스타일 입힌 모습 미리보기</b>
-          <span>스타일: <b>${esc(RI ? RI.name : ep.look === 'yt-tech-focus' && ep.channel === 'yt-asia' ? '4-Step Breakdown' : aiLookName(ep.look))}</b>${lay === 'mat' ? '' : ' · 대략적인 모습'}</span>
+          <span>스타일: <b>${esc(RI ? RI.name : ep.look === 'yt-tech-focus' && ep.channel === 'yt-asia' ? '4-Step Breakdown' : aiLookName(ep.look))}</b>${lay === 'mat' && !STEPS ? '' : ' · 대략적인 모습'}</span>${STEPS ? `<span>영상이 <b>네 단계</b>로 나뉘고, 단계마다 위 칸이 ${STEN ? 'STEP 1→4' : '1단계→4단계'} 제목으로 바뀌어요. 지금은 첫 장면(영상 제목)과 1단계 자리를 보여줘요.</span>` : ''}
           <span><button type="button" class="btn" data-pl-golook>스타일 바꾸기</button></span>
           <span>위 두 줄은 <b>입력하는 대로 바로</b> 바뀌어요. <span data-sp="auto"></span></span>
           ${NOFX ? '<span>이 스타일은 동그라미·SLOW 없이 <b>쌓이는 자막·괄호 한마디</b>로 가요.</span>' : ''}<span style="${NOFX ? 'display:none' : ''}">동그라미${ep.slow === 'off' ? '' : '·SLOW'}는 <b>예시 자리</b>예요. 실제 기술 이름·점수 도장은 AI가 조사하고 장면을 보고 정해요.</span>
@@ -1411,9 +1415,11 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
     }
     const a = box.querySelector('[data-sp="l1"]'), b = box.querySelector('[data-sp="l2"]'), au = box.querySelector('[data-sp="auto"]');
     const fit = t => { const n = [...String(t).replace(/\[\[|\]\]/g, '')].reduce((x, c) => x + (/[ -~]/.test(c) ? 0.55 : 1), 0); return Math.min(84, Math.floor(1000 / Math.max(1, n))); };
-    const SK2 = /-c$/.test(ep.look || '') ? [Y, lookLay(ep.look) === 'post' ? '#2F6BFF' : '#fff', Y, 0] : { mat: ['#fff', '#D3242E', '#D3242E', 50], full: ['#fff', Y, '#fff', 0], post: ['#0B0B0C', '#2F6BFF', '#2F6BFF', 0], rank: ['#fff', '#EE1F21', '#EE1F21', 62], card: ['#fff', '#FFE600', '#FFE600', 0] }[lay] || ['#fff', Y, Y, 0];
+    let SK2 = /-c$/.test(ep.look || '') ? [Y, lookLay(ep.look) === 'post' ? '#2F6BFF' : '#fff', Y, 0] : { mat: ['#fff', '#D3242E', '#D3242E', 50], full: ['#fff', Y, '#fff', 0], post: ['#0B0B0C', '#2F6BFF', '#2F6BFF', 0], rank: ['#fff', '#EE1F21', '#EE1F21', 62], card: ['#fff', '#FFE600', '#FFE600', 0] }[lay] || ['#fff', Y, Y, 0];
+    if (ep.look === 'yt-tech-focus') SK2 = ['#fff', '#FFD840', '#111', 0];
     if (a) { a.innerHTML = hi(l1, '', SK2[1]) || '<span style="opacity:.35">첫째 줄</span>'; a.style.fontSize = fit(l1) + 'px'; }
-    if (b) { b.innerHTML = hi(l2, '', SK2[2]) || '<span style="opacity:.35">둘째 줄</span>'; b.style.fontSize = (SK2[3] || fit(l2)) + 'px'; }
+    if (b) { b.innerHTML = hi(l2, '', SK2[2]) || '<span style="opacity:.35">둘째 줄</span>'; b.style.fontSize = (SK2[3] || fit(l2)) + 'px';
+      if (box.querySelector('[data-sp="l1"]') && ep.look === 'yt-tech-focus' && !/^ref-/.test(ep.look || '')) { b.innerHTML = `<span style="background:#FFD840;color:#111;padding:2px 22px;border-radius:6px">${hi(l2, '', '#111') || '둘째 줄'}</span>`; b.style.fontSize = Math.min(76, fit(l2)) + 'px'; a.style.fontSize = Math.min(76, fit(l1)) + 'px'; } }
     if (au) au.textContent = auto ? (FR.l1 ? '(비워 두면 전에 AI가 쓴 제목이 보여요)' : '(비워 두면 AI가 써요)') : '';
   }
 
