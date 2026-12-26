@@ -106,6 +106,12 @@ async function voiceTests() {
     assert.match(m.chain, /amix=inputs=3:duration=first:normalize=0\[ao\]$/);
     assert.deepEqual(voiceMixFilter([], 1, 0.3), { inputs: [], chain: '' });
   });
+  await check('가상 시청자 100명: 시간순 · 사람은 줄기만 · 첫 3초와 끝이 없으면 다시', async () => {
+    const { viewFix } = await import('./ai.mjs'), v = [{ t: 30, n: 20, why: '끝', up: '' }, { t: 2, n: 70, why: '훅', up: '얼굴 먼저' }, { t: 12, n: 75, why: '설명', up: '' }];
+    assert.deepEqual(viewFix(v, 30).map(x => [x.t, x.n]), [[2, 70], [12, 70], [30, 20]]);
+    assert.equal(viewFix(v.slice(0, 2), 30), null); assert.equal(viewFix(v.map(x => ({ ...x, t: x.t + 4 })), 34), null);
+    assert.equal(viewFix(v, 60), null); assert.equal(viewFix(null, 30), null);
+  });
   await check('AI 티 빼기 검사 · 근거 규칙', () => {
     const o = [[1, '[[언더훅]] 3점\\n넘겼어']];
     assert.equal(humanizeCheck(o, { lines: [[1, '[[언더훅]]으로 3점\\n넘겼지']] }), '');

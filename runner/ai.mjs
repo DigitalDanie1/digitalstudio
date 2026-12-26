@@ -4430,6 +4430,12 @@ export const scoreFix = list => { const a = Array.isArray(list) ? list : [], out
   for (const [id, name] of Object.entries(SCORES)) { const q = a.find(y => y && y.id === id); if (!q || typeof q.n !== 'number' || !(q.n >= 0 && q.n <= 10) || !String(q.why || '').trim()) return null;
     out.push({ id, name, n: Math.round(q.n * 2) / 2, why: String(q.why).trim().slice(0, 120), up: String(q.up || '').trim().slice(0, 120) }); }
   return out; };
+// 가상 시청자 100명 (api 176, 쇼츠만): 완성본을 처음 본 100명이 어디서 넘기는지 AI 가 짐작해요. 통과·불합격과는 따로라 업로드를 막지 않아요.
+// [{t: 완성본 초, n: 그때 남은 사람, why, up}] · 시간순, 사람은 줄기만 함, 3초 안 지점과 끝 지점은 꼭 있어요
+export const viewFix = (list, dur) => { const a = (Array.isArray(list) ? list : []).filter(x => x && typeof x.t === 'number' && typeof x.n === 'number' && x.t > 0 && x.t <= dur + 1 && x.n >= 0 && x.n <= 100 && String(x.why || '').trim()).sort((x, y) => x.t - y.t), out = [];
+  for (const x of a) { const t = r1(Math.min(dur, x.t)), n = Math.min(Math.round(x.n), out.length ? out[out.length - 1].n : 100); if (out.length && t <= out[out.length - 1].t) continue;
+    out.push({ t, n, why: String(x.why).trim().slice(0, 120), up: String(x.up || '').trim().slice(0, 120) }); }
+  return out.length >= 3 && out.length <= 8 && out[0].t <= 3 && out[out.length - 1].t >= dur - 1.5 ? out : null; };
 export const checkRows = E => { let j; try { j = readJson(E.p('편집/AI자막.json')); } catch { return []; }
   return [...(j.speech || []).map(x => ({ s: x.s, e: x.e, kind: 'sp', ko: x.ko || '', en: x.en || '', look: x.look, pos: x.pos })),
     ...(j.ai || []).map(q => ({ s: q[0], e: q[1], kind: 'ai', ko: q[2] || '', en: q[3] || '', look: q[4]?.look, pos: q[4]?.pos })), ...(j.mine || []).map(q => ({ s: q[0], e: q[1], kind: 'my', ko: q[2] || '', en: '' }))]; };
@@ -4469,7 +4475,7 @@ async function aicheck(E, ctx) {
   }
   const fin = rd('편집/AI완성.json', {}), plan = rd('편집/AI컷.json', {}), th = rd('편집/AI썸네일.json', {}), hasTh = exists(E.p('편집/AI썸네일.jpg')), thAI = hasTh && !th.asIs;   // 내가 올린 이미지는 AI 가 카피를 점검·교체하지 않아요
   const rows = checkRows(E), hard = hardRows(rows), st = styleOf(E), talk = st.skin === 'talk', br = talk ? {} : rd('편집/AI인트로아웃트로.json', {}), short = E.s.format !== 'long', W = short ? 1080 : 1920, H = short ? 1920 : 1080;
-  let score = prev?.score || null;
+  let score = prev?.score || null, view = short && prev?.view || null; const wantView = short && pr.duration >= 6;
   const items = {}, put = (id, ok, why, x = {}) => { items[id] = { id, name: CHECKS[id], ok, why, ...x }; };
   const fileBad = [pr.width !== W || pr.height !== H ? `${pr.width}×${pr.height} 이에요 (${W}×${H} 이어야 해요)` : '', short && pr.duration > 180 ? `${Math.round(pr.duration)}초예요. 쇼츠는 180초까지예요` : ''].filter(Boolean).join(' · ');
   put('file', !fileBad, fileBad || `${pr.width}×${pr.height} · ${r1(pr.duration)}초`, fileBad ? { go: 'cut' } : {});
@@ -4514,9 +4520,13 @@ ${ask.map(id => `- ${id}: ${RULE[id]}`).join('\n')}
 - story 스토리 개연성: 제목의 약속 → 장면 → 답이 자연스럽게 이어지는가
 - next 다음 화 기대감: 끝나고 이 채널의 다음 영상을 보고 싶어지는가
 채점 기준: 5 = 흔한 쇼츠 수준, 7 = 확실히 좋음, 9 이상 = 화면에서 근거를 바로 댈 수 있을 만큼 뛰어남. 후하게 주지 말고 항목끼리 차이를 둔다. why = 화면에서 본 근거 한 문장, up = 점수를 올릴 가장 쉬운 방법 하나 (둘 다 쉬운 한국어 50자 이하, 지어낸 이름·기록 금지, 옷 색으로 사람을 부르지 않기).
-JSON 하나만: {"items":[{"id":"","ok":true,"why":"","at":null}],"scores":[{"id":"fresh","n":6.5,"why":"","up":""}]}`, x => {
+${wantView ? `가상 시청자: 이 채널을 모르는 사람 100명이 쇼츠를 넘기다가 이 완성본을 처음 만났다고 상상한다. 레슬링을 모르는 사람이 절반 넘게 섞여 있다. 처음부터 순서대로 보며 어디서 몇 명이 넘기는지 적는다.
+- viewers 는 4~7개, 시간순. 첫 지점은 t 3 이하, 마지막 지점은 영상 끝(t ${r1(pr.duration)}), 사이는 사람이 많이 빠지는 순간을 고른다. t = 완성본 시각(초), n = 그때까지 남은 사람 수 (0~100, 뒤로 갈수록 같거나 줄어든다).
+- 후하게 주지 않는다. why = 앞 지점부터 여기까지 사람들이 넘긴 이유를 화면에서 본 근거로 한 문장, up = 덜 넘기게 할 가장 쉬운 방법 하나. 채널 로고·인트로·아웃트로는 주인이 넣기로 정한 것이라 빼라고 하지 말고 그 앞뒤 장면·자막으로 푼다 (둘 다 쉬운 한국어 50자 이하, 지어낸 이름·기록 금지, 옷 색으로 사람을 부르지 않기).
+` : ''}JSON 하나만: {"items":[{"id":"","ok":true,"why":"","at":null}],"scores":[{"id":"fresh","n":6.5,"why":"","up":""}]${wantView ? ',"viewers":[{"t":3,"n":70,"why":"","up":""}]' : ''}}`, x => {
       if (!Array.isArray(x.items)) return 'items 배열이 있어야 해요.';
       if (!scoreFix(x.scores)) return `scores 에 ${Object.keys(SCORES).join(', ')} 가 모두 있고 n(0~10 숫자)과 why 가 있어야 해요.`;
+      if (wantView && !viewFix(x.viewers, pr.duration)) return `viewers 는 4~7개, 첫 t 는 3 이하, 마지막 t 는 ${r1(pr.duration)}, n(0~100 숫자)과 why 가 모두 있어야 해요.`;
       const used = new Set(); let title = false, linked = false;
       for (const id of ask) {
         const q = x.items.find(y => y && y.id === id); if (!q) return `${id} 항목이 빠졌어요.`;
@@ -4536,14 +4546,14 @@ JSON 하나만: {"items":[{"id":"","ok":true,"why":"","at":null}],"scores":[{"id
       }
       return '';
     });
-    score = scoreFix(j.scores);
+    score = scoreFix(j.scores); if (wantView) view = viewFix(j.viewers, pr.duration);
     for (const id of ask) { const q = j.items.find(y => y.id === id), at = Number.isFinite(q.at) && q.at >= 0 && q.at <= pr.duration ? r1(q.at) : null;
       put(id, q.ok, id === 'read' ? items.read.why : String(q.why).trim().slice(0, 120), { ...(at != null ? { at } : {}), ...(q.ok ? {} : { ...(q.subs.length ? { subs: q.subs.map(y => ({ ...y, was: rows[y.i].ko || rows[y.i].en })) } : {}), ...(q.title ? { title: q.title, was: { l1: fin.frame?.l1 || '', l2: fin.frame?.l2 || '' } } : {}), ...(q.thumb ? { thumb: q.thumb, wasThumb: { top: th.top || '', bot: th.bot || '' } } : {}), ...(q.intro ? { intro: q.intro, wasIntro: { l1: br.intro?.l1 || '', l2: br.intro?.l2 || '' } } : {}), ...(q.go && !q.subs.length && !q.title && !q.thumb ? { go: q.go } : {}) }) }); }
   }
   for (const x of prev?.items || []) if (x.skip && items[x.id] && !items[x.id].ok) items[x.id].skip = true;   // "이대로 둘게요" 는 다시 점검해도 안 물어요
   const out = Object.keys(CHECKS).map(id => items[id]).filter(Boolean), bad = out.filter(x => !x.ok && !x.skip);
   if (exists(E.p('업로드/영상.mp4'))) { fs.copyFileSync(E.p(vid), E.p('업로드/영상.mp4')); if (hasTh) fs.copyFileSync(E.p('편집/AI썸네일.jpg'), E.p('업로드/썸네일.jpg')); }   // 업로드 글을 먼저 만들었으면 올릴 파일도 새것으로
-  writeJson(E.p('편집/AI점검.json'), { at: Date.now(), video: vid, videoM: Math.round(fs.statSync(E.p(vid)).mtimeMs), items: out, ...(score ? { score } : {}) });
+  writeJson(E.p('편집/AI점검.json'), { at: Date.now(), video: vid, videoM: Math.round(fs.statSync(E.p(vid)).mtimeMs), items: out, ...(score ? { score } : {}), ...(view ? { view } : {}) });
   prog({ stage: 'done' });
   ctx.log(bad.length ? `고칠 것 ${bad.length}개: ${bad.map(x => x.name).join(', ')} · 통과 ${out.length - bad.length}개` : `모두 통과 (${out.length}개)`);
 }
