@@ -3515,6 +3515,8 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
   const ytThumb = idea => { const v = ytVidOf(ytFirstUrl(idea)); return v ? `https://i.ytimg.com/vi/${v}/mqdefault.jpg` : ''; };
   const ytIsWip = i => !i.publicationCheck && !i.ytHidden && (!!i.ytStarted || !!ytEp(i));
   function ytWipList() { return db.ideas.filter(i => ideaPlatform(i) === 'YouTube' && ytCh(i) === ytTab() && ytIsWip(i)).sort((a, b) => (b.ytStarted || b.created || 0) - (a.ytStarted || a.created || 0)); }
+  // 카드 상태 색: done 완료(초록) · wip 작업 중(주황, 스타일을 골랐거나 지금 돌아가는 중) · idle 시작 안 함(회색, 1차 컷까지만 있는 것 포함) · unknown 실행기가 꺼져 모름
+  const WIP_ST = { wip: '작업 중', done: '완료', idle: '시작 안 함', unknown: '상태 모름' };
   function ytWipStatus(i) {
     const ep = ytEp(i);
     if (ep) {
@@ -3526,7 +3528,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
         if (ytIsTalk(ep)) { af[4] = af[4] && subOk; af.splice(6, 1); AN.splice(6, 1); an = af.filter(Boolean).length; ak = af.findIndex(x => !x); }   // 수다 리액션: 자막 단계 없음
         if (ep.running) ab.push('<i class="b run">실행 중</i>');
         if ((ep.steps || []).some(x => ['research', 'download', 'aicut', 'aistyle', 'aibrand', 'aithumb', ...(ytIsTalk(ep) ? ['aisubs'] : [])].includes(x.id) && x.status === 'failed')) ab.push('<i class="b fail">실패</i>');
-        return `${an}/${af.length} 단계 · ${esc(ak < 0 ? '끝' : AN[ak])}${ab.length ? `<span class="pl-wbs">${ab.join('')}</span>` : ''}`;
+        return { st: ep.running ? 'wip' : ak < 0 ? 'done' : aiLookOk(ep.look) || ok('aistyle') ? 'wip' : 'idle', html: `${an}/${af.length} 단계 · ${esc(ak < 0 ? '끝' : AN[ak])}${ab.length ? `<span class="pl-wbs">${ab.join('')}</span>` : ''}` };
       }
       const flags = [true, !!ep.look, !!(ep.fxPack || (ep.round || 0) >= 1 || (ok('research') && ok('download'))), ok('research') && ok('download'), r >= 1, fb || r >= 2, r >= 2 && !fb, ok('upload')], n = flags.filter(Boolean).length, k = flags.findIndex(x => !x);
       const nx = k < 0 ? null : { g: { name: YT_PLACEHOLDER[k] } };
@@ -3535,9 +3537,9 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
 
       if ((ep.steps || []).some(x => x.status === 'failed')) b.push('<i class="b fail">실패</i>');
       if (ytEditVideo(ep)) b.push('<i class="b vid">▶ 편집본</i>');
-      return `${n}/${flags.length} 단계 · ${esc(nx ? nx.g.name : '끝')}${b.length ? `<span class="pl-wbs">${b.join('')}</span>` : ''}`;
+      return { st: ep.running ? 'wip' : k < 0 ? 'done' : ep.look || r >= 1 ? 'wip' : 'idle', html: `${n}/${flags.length} 단계 · ${esc(nx ? nx.g.name : '끝')}${b.length ? `<span class="pl-wbs">${b.join('')}</span>` : ''}` };
     }
-    return runnerOnline === false && !runnerData ? '실행기 꺼짐 · 상태 모름' : AI_CH[ytCh(i)] ? '1차 컷 전' : '편집 스타일 선택 전';
+    return !runnerData ? { st: 'unknown', html: runnerOnline === false ? '실행기 꺼짐 · 상태 모름' : '상태 확인 중' } : { st: 'idle', html: AI_CH[ytCh(i)] ? '1차 컷 전' : '편집 스타일 선택 전' };
   }
   // 유튜브 스튜디오 '조사' 화면에서 고른 영상인지 (목록: outputs/inbox/yt-studio.json, since 뒤에 시작한 작업만)
   function ytFromStudio(i) {
@@ -3546,14 +3548,16 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
   }
   function ytWipHtml(curId) {
     const list = ytWipList(), studio = list.filter(ytFromStudio), rest = list.filter(i => !studio.includes(i));
-    const card = i => { const th = ytThumb(i), fromSt = studio.includes(i);
-      return `<div class="pl-wc ${i.id === curId ? 'on' : ''}${fromSt ? ' st' : ''}"><button type="button" class="pl-wc-main" data-pl-wip="${esc(i.id)}" ${i.id === curId ? 'aria-current="true"' : ''}>${th ? `<img src="${esc(th)}" alt="" loading="lazy" draggable="false">` : '<span class="pl-wc-ph" aria-hidden="true">🎬</span>'}${fromSt ? '<span class="pl-wc-from">📈 스튜디오 리서치</span>' : ''}<span class="pl-wc-t">${esc(i.title)}</span><span class="pl-wc-s">${ytWipStatus(i)}</span></button><button type="button" class="pl-wc-x" data-pl-wiphide="${esc(i.id)}" aria-label="완전히 지우기" title="완전히 지우기">×</button></div>`; };
+    const stat = new Map(list.map(i => [i.id, ytWipStatus(i)])), cnt = k => [...stat.values()].filter(x => x.st === k).length;
+    const legend = Object.keys(WIP_ST).filter(cnt).map(k => `<span class="pl-wst s-${k}">${WIP_ST[k]} ${cnt(k)}</span>`).join('');
+    const card = i => { const th = ytThumb(i), fromSt = studio.includes(i), { st, html } = stat.get(i.id);
+      return `<div class="pl-wc s-${st} ${i.id === curId ? 'on' : ''}${fromSt ? ' st' : ''}"><button type="button" class="pl-wc-main" data-pl-wip="${esc(i.id)}" ${i.id === curId ? 'aria-current="true"' : ''}><span class="pl-wc-img">${th ? `<img src="${esc(th)}" alt="" loading="lazy" draggable="false">` : '<span class="pl-wc-ph" aria-hidden="true">🎬</span>'}<span class="pl-wst s-${st}">${WIP_ST[st]}</span></span>${fromSt ? '<span class="pl-wc-from">📈 스튜디오 리서치</span>' : ''}<span class="pl-wc-t">${esc(i.title)}</span><span class="pl-wc-s">${html}</span></button><button type="button" class="pl-wc-x" data-pl-wiphide="${esc(i.id)}" aria-label="완전히 지우기" title="완전히 지우기">×</button></div>`; };
     const pubs = db.ideas.filter(i => ideaPlatform(i) === 'YouTube' && ytCh(i) === ytTab() && i.publicationCheck);
     const pubHtml = pubs.length ? `<details class="pl-wpub"><summary>올린 영상 ${pubs.length}개</summary><ul>${pubs.map(i => { const u = typeof i.publicationCheck === 'string' ? i.publicationCheck : (i.publicationCheck && i.publicationCheck.url) || ''; return `<li>${/^https?:/.test(u) ? `<a class="pl-link" href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(i.title)} ↗</a>` : esc(i.title)}</li>`; }).join('')}</ul></details>` : '';
     const gone = ytGoneList().filter(x => ytCh(x.idea) === ytTab());
     const goneHtml = gone.length ? `<details class="pl-wpub"><summary>🗑 지운 영상 ${gone.length}개</summary><ul class="pl-gone">${gone.map(x => `<li><span>${esc(x.idea.title || '제목 없음')}</span><button type="button" class="btn small" data-yt-restore="${esc(x.id)}">복구해</button></li>`).join('')}</ul></details>` : '';
     const stale = typeof runnerStale !== 'undefined' && runnerStale ? `<p class="pl-error" role="alert"><b>맥 실행기에 새 버전이 들어와 있어요.</b> 다시 켜야 새 기능(내 영상 올리기 등)이 돼요. ${runnerStale.api >= 15 ? '<button type="button" class="pl-link" data-pl-ytrestart>실행기 다시 켜기</button>' : '이번 한 번만 맥에서 <code>~/Desktop/유투브/실행기/자동실행 켜기.command</code> 를 더블클릭하세요. 다음부터는 여기 버튼으로 돼요.'}</p>` : '';
-    return stale + `<div class="pl-wip" aria-label="작업 중인 영상"><div class="pl-wip-h"><b>작업 중 ${list.length}개</b>${runnerApi >= 20 ? '<button type="button" class="pl-wip-reset" data-pl-ytupdate title="GitHub 의 최신 실행기 파일을 맥에 받고 다시 켜요">실행기 업데이트</button>' : ''}<button type="button" class="pl-wip-reset" data-pl-ytreset title="유튜브 작업 기록을 모두 지워요 (영상 파일은 휴지통으로)">유튜브 초기화</button>${list.length ? '' : '<span class="small">작업 중인 영상이 없어요. 링크를 넣어 시작하세요.</span>'}</div><div class="pl-wip-row" id="plWipRow" data-ch="${ytTab()}"><button type="button" class="pl-wc pl-wc-new" data-pl-ytchange>＋ 새 링크로 시작</button>${studio.length ? `<div class="pl-wc-group st"><b>📈 ${esc(window.YT_STUDIO.label)} ${studio.length}개</b><span>${esc(window.YT_STUDIO.sub)}</span></div>${studio.map(card).join('')}${rest.length ? `<div class="pl-wc-group"><b>그 밖의 작업 ${rest.length}개</b></div>` : ''}` : ''}${rest.map(card).join('')}</div>${pubHtml}${goneHtml}</div>`;
+    return stale + `<div class="pl-wip" aria-label="작업 중인 영상"><div class="pl-wip-h"><b>작업 목록 ${list.length}개</b>${legend}${runnerApi >= 20 ? '<button type="button" class="pl-wip-reset" data-pl-ytupdate title="GitHub 의 최신 실행기 파일을 맥에 받고 다시 켜요">실행기 업데이트</button>' : ''}<button type="button" class="pl-wip-reset" data-pl-ytreset title="유튜브 작업 기록을 모두 지워요 (영상 파일은 휴지통으로)">유튜브 초기화</button>${list.length ? '' : '<span class="small">작업 중인 영상이 없어요. 링크를 넣어 시작하세요.</span>'}</div><div class="pl-wip-row" id="plWipRow" data-ch="${ytTab()}"><button type="button" class="pl-wc pl-wc-new" data-pl-ytchange>＋ 새 링크로 시작</button>${studio.length ? `<div class="pl-wc-group st"><b>📈 ${esc(window.YT_STUDIO.label)} ${studio.length}개</b><span>${esc(window.YT_STUDIO.sub)}</span></div>${studio.map(card).join('')}${rest.length ? `<div class="pl-wc-group"><b>그 밖의 작업 ${rest.length}개</b></div>` : ''}` : ''}${rest.map(card).join('')}</div>${pubHtml}${goneHtml}</div>`;
   }
   // 이 브라우저의 기록 지우기 (× 와 '유튜브 초기화'가 같이 써요): 주제 + 그 주제의 YouTube 글·초안 + 선택·열림·단계 기록
   function ytCleanLocal(ids) {
@@ -4268,6 +4272,10 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
 .pl-wc.on{border-color:var(--pc);box-shadow:0 0 0 1px var(--pc)}
 .pl-wc-main{display:flex;flex-direction:column;gap:4px;width:100%;text-align:left;padding:0 0 8px;border:0;background:transparent;color:var(--text);cursor:pointer;font:inherit}
 .pl-wc-main img,.pl-wc-ph{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;background:#1b2027}.pl-wc-ph{display:grid;place-items:center;font-size:26px}
+.pl-wc.s-wip,.pl-wst.s-wip{--ws:#ff9f1c}.pl-wc.s-done,.pl-wst.s-done{--ws:#2fd06f}.pl-wc.s-idle,.pl-wst.s-idle,.pl-wc.s-unknown,.pl-wst.s-unknown{--ws:#8b95a3}
+.pl-wst{display:inline-block;padding:3px 10px;border-radius:999px;background:var(--ws);color:#0b0d10;font-size:13px;font-weight:800;line-height:1.35;white-space:nowrap}
+.pl-wc-img{position:relative;display:block}.pl-wc-img::after{content:'';position:absolute;inset:0;border:5px solid var(--ws);pointer-events:none}.pl-wc-img .pl-wst{position:absolute;top:0;left:0;z-index:1;border-radius:0 0 10px 0;padding:5px 12px 5px 10px;font-size:14px}
+.pl-wc.s-idle .pl-wc-img img{filter:grayscale(1) brightness(.5)}.pl-wc.s-idle .pl-wc-img::after,.pl-wc.s-unknown .pl-wc-img::after{border-width:2px}
 .pl-wc-t{padding:0 10px;font-size:14px;font-weight:700;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:2.7em}
 .pl-wc-s{padding:0 10px;font-size:12px;color:var(--muted);line-height:1.4}
 .pl-wc-group{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:2px 10px;align-items:baseline;margin-top:6px;padding:8px 2px 4px;border-top:1px solid var(--line);font-size:14px}.pl-wc-group span{font-size:12px;color:var(--muted)}.pl-wc-group.st b{color:#5cc8ff}

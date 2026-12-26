@@ -162,7 +162,7 @@ const chosen = () => (S.cur?.candidates || []).filter(c => S.checked[key(c)]);
 const chosenText = () => { const n = chosen().length, ch = chanName(chanId()); return `${n}개 골랐어요 · 채널: ${ch}`; };
 function madeBox() {
   const m = S.made; if (!m) return '';
-  return `<div class="hl-made" role="status">${S.embed ? `쇼츠 작업 ${m.episodes.length}개를 만들었어요 (각 ${secL(S.target)}). 위 '작업 중' 목록에서 하나씩 골라 1차 컷부터 이어 가세요.` : `에피소드 ${m.episodes.length}개를 만들었어요. 작업판에서 편집 스타일부터 이어 가세요.`}<ul>${m.episodes.map(x => `<li>${e_(x.title)} <span class="small">(${e_(x.ranges.join(', '))})</span></li>`).join('')}</ul>${(m.warnings || []).map(w => `<p class="hl-note">${e_(w)}</p>`).join('')}<div class="hl-row" style="margin-top:8px"><button type="button" class="btn primary" data-hl-act="board">작업판으로 가기</button></div></div>`;
+  return `<div class="hl-made" role="status">${S.embed ? `쇼츠 작업 ${m.episodes.length}개를 만들었어요 (각 ${secL(S.target)}). 위 '작업 목록'에서 하나씩 골라 1차 컷부터 이어 가세요.` : `에피소드 ${m.episodes.length}개를 만들었어요. 작업판에서 편집 스타일부터 이어 가세요.`}<ul>${m.episodes.map(x => `<li>${e_(x.title)} <span class="small">(${e_(x.ranges.join(', '))})</span></li>`).join('')}</ul>${(m.warnings || []).map(w => `<p class="hl-note">${e_(w)}</p>`).join('')}<div class="hl-row" style="margin-top:8px"><button type="button" class="btn primary" data-hl-act="board">작업판으로 가기</button></div></div>`;
 }
 function offlineCard() {
   if (S.online === null) return '<section class="hl-card"><p class="hl-note">실행기를 확인하는 중…</p></section>';
