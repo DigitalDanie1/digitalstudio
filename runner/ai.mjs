@@ -2295,11 +2295,11 @@ const brandFile = (root, ...rels) => {
 // 한 줄 글자 폭 (Apple SD Gothic Neo Bold, 글자 크기 1 기준 실측): 한글 0.72 · 띄어쓰기 0.25 · 영문 대문자·숫자 0.47 · 소문자 0.38
 const textW = t => [...String(t)].reduce((a, c) => a + (c === ' ' ? 0.25 : /[A-Z0-9]/.test(c) ? 0.47 : /[a-z]/.test(c) ? 0.38 : /[ -~]/.test(c) ? 0.4 : 0.72), 0);
 // [[강조]] 단어 뒤에 깔 빨간 테이프 (ASS 그리기). 줄은 가운데(540, y) 정렬, fs = 그 줄 글자 크기
-const tapeDraw = (t, y, fs, col) => { const m = /\[\[(.+?)\]\]/.exec(String(t)); if (!m) return null;
+const tapeDraw = (t, y, fs, col, cx = 540, drop = 0) => { const m = /\[\[(.+?)\]\]/.exec(String(t)); if (!m) return null;
   // 글씨 쪽(hiT)에서 강조어 앞뒤에 띄어쓰기 폭(\\h)을 넣어 테이프 자리를 만들어요 → 폭 계산에도 같은 띄어쓰기를 넣어요
   const plain = String(t).replace(/\[\[(.+?)\]\]/, ' $1 ').replace(/\[\[|\]\]/g, ''), pre = String(t).slice(0, m.index).replace(/\[\[|\]\]/g, '');
-  const x = Math.round(540 - textW(plain) * fs / 2 + textW(pre) * fs + 0.04 * fs), w = Math.round(textW(' ' + m[1] + ' ') * fs - 0.08 * fs), y0 = Math.round(y - 0.56 * fs), h = Math.round(fs);
-  return `{\\an7\\pos(${x},${y0})\\org(${x + w / 2},${y0 + h / 2})\\frz1.5\\bord0\\shad0\\1c${col}\\fad(60,0)\\p1}m 0 0 l ${w} 0 ${w} ${h} 0 ${h}{\\p0}`; };
+  const x = Math.round(cx - textW(plain) * fs / 2 + textW(pre) * fs + 0.04 * fs), w = Math.round(textW(' ' + m[1] + ' ') * fs - 0.08 * fs), y0 = Math.round(y - 0.56 * fs), h = Math.round(fs);
+  return `{\\an7${drop ? `\\move(${x},${y0 - drop},${x},${y0},0,${LAY_DROP})` : `\\pos(${x},${y0})`}\\org(${x + w / 2},${y0 + h / 2})\\frz1.5\\bord0\\shad0\\1c${col}\\fad(60,0)\\p1}m 0 0 l ${w} 0 ${w} ${h} 0 ${h}{\\p0}`; };
 const esc = s => String(s ?? '').replace(/\\n/g, '\n').replace(/[{}\\]/g, '').replace(/\r?\n/g, '\\N');
 // 작은 영어 원문 줄: 한 줄 38자 안팎으로 접어요 (ASS 는 자동 줄바꿈을 끔)
 const wrapEn = t => { const ls = ['']; for (const w of String(t).split(/\s+/)) { if (ls[ls.length - 1] && (ls[ls.length - 1] + ' ' + w).length > 38) ls.push(w); else ls[ls.length - 1] = (ls[ls.length - 1] + ' ' + w).trim(); } return ls.slice(0, 3).map(esc).join('\\N'); };
@@ -3500,6 +3500,14 @@ export function normalizeBrandVar(v) {
   return { tape: hex(v?.tape), text: hex(v?.text), font: BRAND_FONTS[v?.font] ? v.font : 'sd' };
 }
 // 내가 고른 인트로·아웃트로 장면 시각(초) → 영상 안에 들어가게. 안 골랐으면 인트로 0, 아웃트로 null(맨 끝)
+// 인트로·아웃트로 글을 작업판에서 직접 옮긴 자리 (api 177): 글마다 {x, y = 가운데(1080x1920), s = 글자 크기, v = 세로쓰기, m = 'down' 위에서 내려오기}. 안 옮긴 글은 원래 틀 그대로
+export const LAY_KEYS = ['i1', 'i2', 'o1', 'o2', 'cta'], LAY_DROP = 260;
+export function normalizeBrandLay(v) {
+  const n = (x, lo, hi) => Math.round(Math.min(hi, Math.max(lo, +x))), out = {};
+  for (const k of LAY_KEYS) { const l = v && v[k]; if (!l || typeof l !== 'object' || ![l.x, l.y, l.s].every(x => x != null && x !== '' && Number.isFinite(+x))) continue;
+    out[k] = { x: n(l.x, 0, W), y: n(l.y, 0, H), s: n(l.s, 30, 420), v: !!l.v, m: l.m === 'down' ? 'down' : 'pop' }; }
+  return out;
+}
 export function brandAtOf(v, dur, need, none = null) {
   if (v == null || v === '' || !Number.isFinite(+v)) return none;
   const max = Math.max(0, (+dur || 0) - need); return Math.round(Math.min(Math.max(0, +v), max) * 10) / 10;
@@ -3766,7 +3774,9 @@ export async function aibrand(E, ctx) {
   const MAIN = exists(E.p('편집/AI완성.mp4')) ? '편집/AI완성.mp4' : '편집/AI스타일본.mp4';
   if (!exists(E.p(MAIN))) throw new StepError('스타일 입히기를 먼저 해 주세요.');
   // 수다 리액션: 두 줄 제목이 훅, ㅋㅋㅋ 꼬리가 마무리라 인트로·아웃트로를 붙이지 않아요. 다음 단계가 찾는 AI최종.mp4 는 본편 그대로
-  if (st.skin === 'talk') {
+  // 단, 작업판에서 글을 직접 적었으면 적은 쪽(인트로·아웃트로)만 붙여요 (api 177)
+  const talk = st.skin === 'talk', wrote = o => ['l1', 'l2', 'cta'].some(f => String((o || {})[f] || '').trim()), talkIn = talk && wrote(E.s.brandText?.intro), talkOut = talk && wrote(E.s.brandText?.outro);
+  if (talk && !talkIn && !talkOut) {
     E.s.brandReuse = false;
     fs.copyFileSync(E.p(MAIN), E.p('편집/AI최종.mp4'));
     writeJson(E.p('편집/AI인트로아웃트로.json'), { none: 'talk' });   // 다른 스타일 때 만든 인트로 글이 썸네일·점검·업로드에 섞이지 않게
@@ -3813,7 +3823,8 @@ export async function aibrand(E, ctx) {
   const reuse = !!E.s.brandReuse; E.s.brandReuse = false;
   const reusable = prevB?.intro && prevB?.outro && (!afterWork || prevB.afterWork);
   const reuseCopy = !allMine && (myAny || reuse) && reusable;
-  if (allMine || reuseCopy) {
+  if (talk) { j = mergeMy({ intro: { l1: '', l2: '' }, outro: { l1: '', l2: '', cta: '' } }); ctx.log(`💬 수다 리액션: 내가 적은 ${[talkIn && '인트로', talkOut && '아웃트로'].filter(Boolean).join('·')}만 붙여요 (비운 칸은 비워 둬요).`); }
+  else if (allMine || reuseCopy) {
     j = mergeMy(allMine ? { intro: {}, outro: {} } : JSON.parse(JSON.stringify(prevB)));
     ctx.log(allMine ? '인트로·아웃트로 글을 내가 쓴 그대로 써요 (Claude 없이).' : '내가 쓴 칸만 바꾸고 나머지는 전에 만든 글 그대로 (Claude 없이).');
   } else {
@@ -3859,7 +3870,7 @@ JSON 하나만 답해라: {"intro":{"l1":"","l2":""},"outro":{"l1":"","l2":"","c
     j.afterWork = true;
     j.outro.cta = String(myO.cta || (reuseCopy && j.outro.cta) || BRAND_CTA).trim();
   } else if (st.outroLine && !String(j.outro.cta || '').trim()) j.outro.cta = st.outroLine;
-  if (koShort(E.s) && !myO.cta) j.outro.cta='';
+  if ((talk || koShort(E.s)) && !myO.cta) j.outro.cta='';
   const OVER = introOver(st);
   j.style = brandStyle; if (SER) j.series = { id: brandStyle.intro, no: serNo };
   writeJson(E.p('편집/AI인트로아웃트로.json'), j);
@@ -3883,6 +3894,17 @@ ${lines.filter(Boolean).map(([a, sty, txt, layer = 1, end = d]) => `Dialogue: ${
   // 한 줄이 화면 폭(약 960px)을 넘지 않게 글자 크기를 줄여요 (한글 한 글자 ≈ 글자 크기 1칸, 띄어쓰기 ≈ 0.35칸)
   const fit = (t, base) => { const n = [...String(t).replace(/\[\[|\]\]/g, '')].reduce((a, c) => a + (c === ' ' ? 0.35 : /[ -~]/.test(c) ? 0.6 : 1), 0); return Math.min(base, Math.floor(960 / Math.max(1, n))); };
   const pop = (x, y, t, base) => `{\\an5\\pos(${x},${y})\\fs${fit(t, base)}\\fscx130\\fscy130\\t(0,140,\\fscx100\\fscy100)}`;
+  // 작업판에서 옮긴 글: 자리·크기·세로쓰기·내려오기. 안 옮긴 글은 pop 그대로
+  const LAY = normalizeBrandLay(E.s.brandLay);
+  // 영어판은 글이 길어져서: 높이만 따르고 가로 가운데 · 화면 폭에 맞는 크기 · 가로쓰기
+  if (E.s.englishOutput) for (const [k, t] of [['i1', j.intro.l1], ['i2', j.intro.l2], ['o1', j.outro.l1], ['o2', j.outro.l2], ['cta', j.outro.cta]]) if (LAY[k]) LAY[k] = { ...LAY[k], x: 540, v: false, s: fit(t, LAY[k].s) };
+  const layH = (k, t) => { const l = LAY[k]; return l.v ? [...String(t).replace(/\[\[|\]\]/g, '')].reduce((a, c) => a + (c === ' ' ? 0.5 : 1), 0) * l.s : l.s; }, layDrop = (k, t) => LAY[k]?.m === 'down' ? LAY[k].y + Math.ceil(layH(k, t) / 2) + 40 : 0;
+  const put = (k, x, y, t, base) => { const l = LAY[k]; if (!l) return pop(x, y, t, base); const dr = layDrop(k, t);
+    return dr ? `{\\an5\\move(${l.x},${l.y - dr},${l.x},${l.y},0,${LAY_DROP})\\fs${l.s}}` : `{\\an5\\pos(${l.x},${l.y})\\fs${l.s}\\fscx130\\fscy130\\t(0,140,\\fscx100\\fscy100)}`; };
+  // 세로쓰기: 한 글자에 한 줄 (띄어쓰기는 반 칸), 강조어는 색으로
+  const vert = (t, body, hot) => { let on = false; const o = []; for (const p of String(t).split(/(\[\[|\]\])/)) { if (p === '[[') { on = true; continue; } if (p === ']]') { on = false; continue; } for (const c of p) o.push(c === ' ' ? '' : `{\\c${on ? hot : body}}${esc(c)}`); } return o.join('\\N'); };
+  const inkOf = (k, t, body, hot, flat) => LAY[k]?.v ? vert(t, body, hot) : flat;
+  const ctaTag = (x, y, base, extra) => { const l = LAY.cta, t = j.outro.cta, dr = l ? layDrop('cta', t) : 0; return `{\\an5${l ? dr ? `\\move(${l.x},${l.y - dr},${l.x},${l.y},0,${LAY_DROP})` : `\\pos(${l.x},${l.y})` : `\\pos(${x},${y})`}${extra}${l || base ? `\\fs${l ? l.s : base}` : ''}}` + (l?.v ? [...String(t)].map(c => c === ' ' ? '' : esc(c)).join('\\N') : esc(t)); };
   const logoF = (size, at) => TAPE ? `scale=${size}:-2,format=rgba,fade=in:st=${at}:d=0.2:alpha=1`
     : `scale=w='${size}*min(1\\,0.55+max(0\\,t-${at})*3)':h=-1:eval=frame,format=rgba,fade=in:st=${at}:d=0.15:alpha=1`;
   // 선택형 스타일: 미리보기와 같은 좌표. 기존 테이프형은 아래 경로를 그대로 써요.
@@ -3955,16 +3977,15 @@ ${lines.filter(Boolean).map(([a, sty, txt, layer = 1, end = d]) => `Dialogue: ${
   else {
   // 인트로: 본편 인트로 장면을 꽉 채워 살짝 줌인 + 흰 섬광 + 후크 2줄 + 로고
   const inAss = E.p('편집/AI인트로.ass');
-  const tapeAt = (a, y, t, base) => { const d = TAPE && tapeDraw(t, y, fit(t, base), TAPE); return d ? [a + 0.14, 'Small', d, 0] : null; };
+  const tapeAt = (k, a, y, t, base) => { const l = LAY[k], d = TAPE && !l?.v && (l ? tapeDraw(t, l.y, l.s, TAPE, l.x, layDrop(k, t)) : tapeDraw(t, y, fit(t, base), TAPE)); return d ? [a + 0.14, 'Small', d, 0] : null; };
   // 경기(동작 위 인트로): 두 줄 다 0초부터, 핸들·채널 이름은 빼요 (오른쪽 아래 마스코트 띠에 @핸들이 있어요)
-  const inLines = TAPE ? [[0, 'Mid', pop(540, 460, j.intro.l1, 100) + hiT(j.intro.l1, 9)], tapeAt(0, 460, j.intro.l1, 100), [0.12, 'Big', pop(540, 640, j.intro.l2, 156) + hiT(j.intro.l2, 11)], tapeAt(0.12, 640, j.intro.l2, 156),
-      ...(st.handle && !handleImg ? [[0.5, 'Small', `{\\an5\\pos(540,1500)}${esc(st.handle)}`]] : []), ...(!hasLogo && st.name ? [[0.45, 'Mid', `{\\an5\\pos(540,1290)}${esc(st.name)}`]] : [])]
-    : [[0, 'Mid', pop(540, 460, j.intro.l1, 100) + hi(j.intro.l1)], [0.12, 'Big', pop(540, 640, j.intro.l2, 156) + `{\\c${Y}}` + hi(j.intro.l2)], ...(st.handle ? [[0.5, 'Small', `{\\an5\\pos(540,1570)}${esc(st.handle)}`]] : []), ...(!hasLogo && st.name ? [[0.45, 'Mid', `{\\an5\\pos(540,1290)}${esc(st.name)}`]] : [])];
+  const inLines = TAPE ? [[0, 'Mid', put('i1', 540, 460, j.intro.l1, 100) + inkOf('i1', j.intro.l1, CREAM, TAPE, hiT(j.intro.l1, 9))], tapeAt('i1', 0, 460, j.intro.l1, 100), [0.12, 'Big', put('i2', 540, 640, j.intro.l2, 156) + inkOf('i2', j.intro.l2, CREAM, TAPE, hiT(j.intro.l2, 11))], tapeAt('i2', 0.12, 640, j.intro.l2, 156)]
+    : [[0, 'Mid', put('i1', 540, 460, j.intro.l1, 100) + inkOf('i1', j.intro.l1, '&HFFFFFF&', Y, hi(j.intro.l1))], [0.12, 'Big', put('i2', 540, 640, j.intro.l2, 156) + inkOf('i2', j.intro.l2, Y, '&HFFFFFF&', `{\\c${Y}}` + hi(j.intro.l2))]];
   const headline = introLogo ? [   // 채널 컷(signature)이 있어도 훅 글자는 레퍼런스 틀 그대로
     [0, 'Mid', pop(540, 850, j.intro.l1, 105) + hiR(j.intro.l1)],
     [0, 'Big', pop(540, 1000, j.intro.l2, 142) + hiR(j.intro.l2)],
   ] : null;
-  fs.writeFileSync(inAss, chPal(E, ass(IN_D, headline || inLines.filter(l => l && !/\\pos\(540,(1290|1500|1570)\)/.test(l[2])).map(l => [0, ...l.slice(1)]))));
+  fs.writeFileSync(inAss, chPal(E, ass(IN_D, headline || inLines.filter(Boolean).map(l => [0, ...l.slice(1)]))));
   ctx.log('인트로 그리는 중…');
   const inHd = '[lv]';
   await ff(['-ss', String(inAt), '-t', String(IN_D), '-i', E.p('편집/AI1차컷.mp4'), ...logoIn(IN_D), '-filter_complex',
@@ -4046,10 +4067,10 @@ ${lines.filter(Boolean).map(([a, sty, txt, layer = 1, end = d]) => `Dialogue: ${
     await renderBrandPart('outro', brandStyle.outro);
   } else {
   const outAss = E.p('편집/AI아웃트로.ass');
-  fs.writeFileSync(outAss, chPal(E, ass(OUT_D, TAPE ? [[0, 'Mid', pop(540, 300, j.outro.l1, 92) + hiR(j.outro.l1)], [0.15, 'Mid', pop(540, 420, j.outro.l2, 92) + hiR(j.outro.l2)],
-      j.outro.cta && [0.7, 'Tape', `{\\an5\\pos(540,1460)\\frz1.5\\fs${fit(j.outro.cta, 76)}}` + esc(j.outro.cta)], ...(st.handle && !handleImg ? [[0.7, 'Small', `{\\an5\\pos(540,1590)}${esc(st.handle)}`]] : []), ...(!hasLogo && st.name ? [[0.3, 'Big', `{\\an5\\pos(540,810)}${esc(st.name)}`]] : [])]
-    : [[0, 'Mid', pop(540, 360, j.outro.l1, 100) + hi(j.outro.l1)], [0.15, 'Mid', pop(540, 470, j.outro.l2, 100) + `{\\c${Y}}` + hi(j.outro.l2)],
-    [0.7, 'Mid', `{\\an5\\pos(540,1420)\\3c${st.cta ? bgr(st.cta) : R}\\bord10}` + esc(j.outro.cta)], ...(st.handle ? [[0.7, 'Small', `{\\an5\\pos(540,1540)}${esc(st.handle)}`]] : []), ...(!hasLogo && st.name ? [[0.3, 'Big', `{\\an5\\pos(540,930)}${esc(st.name)}`]] : [])])));
+  fs.writeFileSync(outAss, chPal(E, ass(OUT_D, TAPE ? [[0, 'Mid', put('o1', 540, 300, j.outro.l1, 92) + inkOf('o1', j.outro.l1, CREAM, B.tapeText ? Y : R, hiR(j.outro.l1))], [0.15, 'Mid', put('o2', 540, 420, j.outro.l2, 92) + inkOf('o2', j.outro.l2, CREAM, B.tapeText ? Y : R, hiR(j.outro.l2))],
+      j.outro.cta && [0.7, 'Tape', ctaTag(540, 1460, fit(j.outro.cta, 76), LAY.cta?.v ? '' : '\\frz1.5')], ...(st.handle && !handleImg ? [[0.7, 'Small', `{\\an5\\pos(540,1590)}${esc(st.handle)}`]] : []), ...(!hasLogo && st.name ? [[0.3, 'Big', `{\\an5\\pos(540,810)}${esc(st.name)}`]] : [])]
+    : [[0, 'Mid', put('o1', 540, 360, j.outro.l1, 100) + inkOf('o1', j.outro.l1, '&HFFFFFF&', Y, hi(j.outro.l1))], [0.15, 'Mid', put('o2', 540, 470, j.outro.l2, 100) + inkOf('o2', j.outro.l2, Y, '&HFFFFFF&', `{\\c${Y}}` + hi(j.outro.l2))],
+    [0.7, 'Mid', ctaTag(540, 1420, 0, `\\3c${st.cta ? bgr(st.cta) : R}\\bord10`)], ...(st.handle ? [[0.7, 'Small', `{\\an5\\pos(540,1540)}${esc(st.handle)}`]] : []), ...(!hasLogo && st.name ? [[0.3, 'Big', `{\\an5\\pos(540,930)}${esc(st.name)}`]] : [])])));
   ctx.log('아웃트로 그리는 중…');
   // 채널 애셋이 있으면: 프로필(가운데 위) + 배너 문구 MAT STORY · AFTER WORK. ON THE MAT. + 핸들 (입력 3·4번)
   const outX = TAPE ? [lockImg, handleImg].filter(Boolean) : [];
@@ -4066,8 +4087,8 @@ ${lines.filter(Boolean).map(([a, sty, txt, layer = 1, end = d]) => `Dialogue: ${
   await prog.snap(ctx, '편집/AI아웃트로.mp4', outDur * 0.7, '아웃트로');
   prog({ stage: 'join' });
   // 동작 위 인트로(OVER)는 본편 첫 2.2초를 대신해요. 인트로 장면을 다른 곳에서 골랐으면 본편은 처음부터 다 붙여요 (첫 장면을 잃지 않게)
-  const directStart = koShort(E.s) && !st.en && !(inAt>0) && !myI.l1 && !myI.l2;
-  const directEnd = directStart && !myO.l1 && !myO.l2 && !myO.cta && outAt==null;
+  const directStart = talk ? !talkIn : koShort(E.s) && !st.en && !(inAt>0) && !myI.l1 && !myI.l2;
+  const directEnd = directStart && !talk && !myO.l1 && !myO.l2 && !myO.cta && outAt==null;
   if(directStart) {
     const output=E.p('편집/AI최종.mp4');
     if(directEnd) fs.copyFileSync(E.p(MAIN),output);
@@ -4080,6 +4101,14 @@ ${lines.filter(Boolean).map(([a, sty, txt, layer = 1, end = d]) => `Dialogue: ${
   }
   const overCut = OVER && !(inAt > 0);
   ctx.log(overCut ? `본편 첫 ${IN_D}초를 훅 글자 얹은 장면으로 바꾸고 아웃트로 붙이는 중…` : '인트로 + 본편 + 아웃트로 붙이는 중…');
+  if (talk && !talkOut) {   // 수다 리액션에 인트로 글만 적었을 때: 웃음 꼬리가 마무리니까 아웃트로는 안 붙여요
+    await ff(['-i', E.p('편집/AI인트로.mp4'), ...(overCut ? ['-ss', String(IN_D)] : []), '-i', E.p(MAIN), '-filter_complex',
+      [0, 1].map(i => `[${i}:v]fps=30,scale=${W}:${H},setsar=1,format=yuv420p[v${i}];[${i}:a]aresample=48000,aformat=channel_layouts=stereo[a${i}]`).join(';') + ';[v0][a0][v1][a1]concat=n=2:v=1:a=1[v][a]',
+      '-map', '[v]', '-map', '[a]', '-c:v', 'libx264', '-crf', '19', '-preset', 'veryfast', '-c:a', 'aac', '-b:a', '160k', '-movflags', '+faststart', E.p('편집/AI최종.mp4')], ctx);
+    ctx.log('완성: 편집/AI최종.mp4 (내가 적은 인트로 + 본편)');
+    prog({ stage: 'done', live: null, info: [['길이', '인트로 + 본편']] });
+    return;
+  }
   const norm = i => `[${i}:v]fps=30,scale=${W}:${H},setsar=1,format=yuv420p[v${i}];[${i}:a]aresample=48000,aformat=channel_layouts=stereo[a${i}]`;
   await ff(['-i', E.p('편집/AI인트로.mp4'), ...(overCut ? ['-ss', String(IN_D)] : []), '-i', E.p(MAIN), '-i', E.p('편집/AI아웃트로.mp4'), '-filter_complex',
     `${norm(0)};${norm(1)};${norm(2)};[v0][a0][v1][a1][v2][a2]concat=n=3:v=1:a=1[v][a]`,
@@ -4841,7 +4870,7 @@ ${JSON.stringify(texts)}`, x => !Array.isArray(x.texts) ? 'texts 배열이 있�
   await render(E2, liveCtx(ctx, E, 'aien', '영어 본편 그리는 중', plan.duration, prog), st, plan, finEn, '편집/AI완성.mp4');
   prog({ live: null, stage: 'brand' });
   // 인트로·아웃트로: 영어로 옮긴 글을 '내가 쓴 글'로 넘겨서 Claude 없이 같은 틀로 그려요
-  const fill = (o, k, alt) => String(o[k] || '').trim() || alt;
+  const fill = (o, k, alt) => String((o || {})[k] || '').trim() || (st.skin === 'talk' ? '' : alt);   // 수다 리액션은 한국어판에 적은 글만
   E2.s.brandText = { intro: { l1: fill(bEn.intro, 'l1', 'WATCH THIS'), l2: fill(bEn.intro, 'l2', String(finEn.frame?.l1 || 'WRESTLING').replace(/\[\[|\]\]/g, '')) },
     outro: { l1: fill(bEn.outro, 'l1', 'What do you think?'), l2: fill(bEn.outro, 'l2', 'More every week'), cta: fill(bEn.outro, 'cta', 'FOLLOW FOR MORE') } };
   await aibrand(E2, ctx);
