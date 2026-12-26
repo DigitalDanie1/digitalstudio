@@ -3767,7 +3767,132 @@ const manduIntro = (root, ctx) => brandClip(root, ctx, MANDU_INTRO, MANDU_INTRO_
 export function brandAssetOf(E, k) { const st = styleOf(E), B = st.brand || {}, root = E.homeRoot || path.join(HOME, 'Desktop/유투브');
   return k === 'logo' ? brandFile(root, st.logo, st.logoAlt) : k === 'lockup' ? brandFile(root, B.lockup) : k === 'handle' ? brandFile(root, B.handle) : k === 'corner' ? brandFile(root, B.corner, B.mascot) : null; }
 export function brandLookOf(E) { try { const st = styleOf(E), B = st.brand || {}, a = k => { try { return !!brandAssetOf(E, k); } catch { return false; } };
-  return { afterWork: afterWorkBrand(st), tape: B.tape || '', cream: B.cream || '', tapeText: B.tapeText || '', outroLine: st.outroLine || '', yellow: st.yellow || 'FFD600', red: st.red || 'FF3B30', cta: st.cta || '', name: st.name || '', handle: st.handle || '', thumb: B.thumb || '', tag: B.tag || '', logo: a('logo'), lockup: a('lockup'), handleImg: a('handle'), corner: a('corner') }; } catch { return null; } }
+  return { introStyles: !(st.en || st.skin === 'talk' || E.s.channel === 'yt-asia' || E.s.englishOutput), afterWork: afterWorkBrand(st), tape: B.tape || '', cream: B.cream || '', tapeText: B.tapeText || '', outroLine: st.outroLine || '', yellow: st.yellow || 'FFD600', red: st.red || 'FF3B30', cta: st.cta || '', name: st.name || '', handle: st.handle || '', thumb: B.thumb || '', tag: B.tag || '', logo: a('logo'), lockup: a('lockup'), handleImg: a('handle'), corner: a('corner') }; } catch { return null; } }
+// ---------- 인트로 스타일 (api 178): 영상 종류에 맞춰 고르는 첫 2.2초. 안 고르면('') 기존 기본 인트로 그대로 ----------
+// n = 쓰는 장면 수 (1차 컷에서 고른 시각 t초 · 좌우 x 0~1), two = 둘째 줄도 쓰는지, ex = 미리보기 보기 글, rule = AI 가 글을 쓸 때 지킬 것, pick = AI 가 장면을 고를 때 지킬 것
+// 스타일을 쓰면 인트로 2.2초 → 채널 컷(만두귀) → 본편 처음부터 전부 (본편은 자르지 않아요). 정답은 인트로에서 보여 주지 않아요
+export const INTRO_STYLES = {
+  pick3: { name: '셋 중 1위는?', n: 3, two: false, ex: ['셋 중 1위는?', ''], rule: 'l1 = 세 장면 중 하나를 고르게 하는 질문 (9자 이내, 예 "셋 중 1위는?"). 답은 쓰지 않는다. l2 = 빈 문자열.', pick: '서로 다른 기술·선수 장면 3개' },
+  quiz: { name: '맞혀 보세요', n: 1, two: true, ex: ['넘어갔을까?', '넘어갔다 / 막았다'], rule: 'l1 = 다음에 어떻게 될지 묻는 질문 (8자 이내, 예 "넘어갔을까?"). 답은 쓰지 않는다. l2 = 보기 두 개를 " / " 로 나눠서 (각 5자 이내, 예 "넘어갔다 / 막았다").', pick: '결과가 나오기 0.8초쯤 전 장면 1개 (결과가 보이면 안 된다)' },
+  rewind: { name: '되감기', n: 2, two: true, ex: ['쾅', '여기서 이미 끝났다'], rule: 'l1 = 결과 순간의 소리나 한마디 (4자 이내, 예 "쾅"). l2 = 되감은 뒤 나오는 한마디 (10자 이내, 예 "여기서 이미 끝났다"). 결과가 그 순간에 정해진 게 맞을 때만 단정한다.', pick: '1번 = 결과가 터지는 순간, 2번 = 그 기술이 시작된 순간 (1번보다 앞)' },
+  beats: { name: '큰 글자 세 박자', n: 3, two: false, ex: ['잡고 / 들고 / 꽂는다', ''], rule: 'l1 = 장면에서 실제로 하는 동작 세 개를 " / " 로 나눠서 (각 4자 이내, 예 "잡고 / 들고 / 꽂는다"). l2 = 빈 문자열.', pick: '동작 순서대로 장면 3개 (l1 의 세 낱말과 짝이 맞게)' },
+  boss: { name: '부장님 알림', n: 1, two: false, ex: ['김대리, 이기면 퇴근해', ''], rule: 'l1 = 부장님이 김대리에게 보낸 알림 한 줄 (13자 이내, 예 "김대리, 이기면 퇴근해"). 장면과 맞는 직장 농담으로. l2 = 빈 문자열.', pick: '몸이 크게 움직이기 시작하는 장면 1개' },
+  twist: { name: '평범한 얼굴의 반전', n: 2, two: true, ex: ['이 아저씨', '알고 보니'], rule: 'l1 = 평범해 보이는 모습 (8자 이내, 예 "이 산타 할아버지"). l2 = 정체 한마디 (7자 이내, 예 "세계챔피언"). 정체는 조사 파일에서 확인된 사실만.', pick: '1번 = 평범해 보이는 얼굴, 2번 = 그 사람이 기술을 거는 장면' },
+  versus: { name: '맞대결', n: 2, two: true, ex: ['붙으면', '누가 이길까?'], rule: 'l1 = 누구와 누구인지 또는 차이 (8자 이내, 예 "UFC 선수랑"). l2 = 이어지는 질문 (7자 이내, 예 "레슬링하면?"). 이름·체급은 확인된 사실만.', pick: '1번 = 두 사람 얼굴이 함께 보이는 장면, 2번 = 둘이 맞붙은 장면' },
+};
+export function normalizeIntroStyle(v) {
+  const id = Object.hasOwn(INTRO_STYLES, String(v?.id || '')) ? String(v.id) : ''; if (!id) return { id: '', scenes: [] };
+  const num = (x, lo, hi) => x == null || x === '' || !Number.isFinite(+x) ? null : Math.min(hi, Math.max(lo, +x));
+  return { id, scenes: Array.from({ length: INTRO_STYLES[id].n }, (_, i) => { const s = Array.isArray(v.scenes) ? v.scenes[i] : null, t = num(s?.t, 0, 3600), x = num(s?.x, 0, 1); return { t: t == null ? null : Math.round(t * 10) / 10, x: x == null ? 0.5 : Math.round(x * 100) / 100 }; }) };
+}
+// 영어 출력(yt-asia · 영어판)과 수다 리액션은 인트로 스타일을 쓰지 않아요 (글이 한국어 틀)
+export const introStyleOf = E => { try { const st = styleOf(E); return st.en || st.skin === 'talk' || E.s.channel === 'yt-asia' || E.s.englishOutput ? { id: '', scenes: [] } : normalizeIntroStyle(E.s.introStyle); } catch { return { id: '', scenes: [] }; } };
+// 장면을 안 골랐을 때: 첫 컷(제일 센 장면)과 그 뒤 컷에서 자동으로. ai = AI 가 고른 시각(초)
+export function introScenes(style, plan, dur, ai = []) {
+  const S = INTRO_STYLES[style.id], outs = (plan?.cuts || []).map(c => c?.out).filter(o => Array.isArray(o) && Number.isFinite(+o[0]) && Number.isFinite(+o[1])), d0 = +dur || 0;
+  const at = i => outs.length ? +outs[Math.min(outs.length - 1, i)][0] + 0.1 : d0 * i / 4, len = outs.length ? outs[0][1] - outs[0][0] : 2;
+  const auto = { pick3: [at(0), at(Math.max(1, Math.round((outs.length - 1) / 2))), at(Math.max(2, outs.length - 1))], quiz: [0], rewind: [Math.max(0.6, len - 0.8), 0], beats: [0, Math.max(0, len - 0.95) / 2, Math.max(0, len - 0.95)], boss: [0], twist: [at(1), 0], versus: [at(1), 0] }[style.id];
+  return Array.from({ length: S.n }, (_, i) => { const mine = style.scenes[i] || {}, a = Number.isFinite(ai?.[i]) ? ai[i] : null, t = mine.t ?? a ?? auto[i]; return { t: r1(Math.min(Math.max(0, t), Math.max(0, d0 - 0.7))), x: mine.x ?? 0.5 }; });
+}
+const INTRO_W = { sd: 0.73, dohyeon: 0.81, nanum: 0.83, gmarket: 0.84 };   // 한글 한 글자 폭 ÷ 글자 크기 (글꼴마다 실제로 잰 값)
+export async function renderIntroStyle(E, ctx, { style, l1, l2, scenes, out, small = false }) {
+  const S = INTRO_STYLES[style], d = IN_D, st = styleOf(E), L = layOf(st), CUT = E.p('편집/AI1차컷.mp4'), BV = normalizeBrandVar(E.s.brandVar), kw = INTRO_W[BV.font];
+  const plain = t => String(t || '').replace(/\[\[|\]\]/g, '').trim(), parts = t => plain(t).split('/').map(x => x.trim()).filter(Boolean), a = plain(l1), b = plain(l2);
+  const hiHex = BV.tape || 'FFD54F', lum = h => 0.299 * parseInt(h.slice(0, 2), 16) + 0.587 * parseInt(h.slice(2, 4), 16) + 0.114 * parseInt(h.slice(4, 6), 16);
+  const HI = bgr(hiHex), HT = bgr(BV.text || (lum(hiHex) > 140 ? '111111' : 'FFFFFF')), WHT = bgr(BV.text || 'FFFFFF'), W0 = bgr('FFFFFF');
+  const units = t => [...t].reduce((n, c) => n + (c === ' ' ? 0.3 : /[ -~]/.test(c) ? 0.6 : 1), 0), fit = (t, base, w = 980) => Math.min(base, Math.floor(w / Math.max(0.6, units(t) * kw)));
+  const ev = [], add = (from, to, sty, txt, layer = 1) => ev.push(`Dialogue: ${layer},${ts(from)},${ts(to)},${sty},,0,0,0,,${txt}`);
+  const word = (t, x, y, base, { c = WHT, w = 980, from = 0, to = d, bord = 0.055, pop = false, an = 5 } = {}) => { if (!t) return; const fs1 = fit(t, base, pop ? w / 1.08 : w); add(from, to, 'T', `{\\an${an}\\pos(${x},${y})\\fs${fs1}\\c${c}\\bord${Math.round(fs1 * bord)}${pop ? '\\fscx108\\fscy108\\t(0,120,\\fscx100\\fscy100)' : ''}}${esc(t)}`, 3); };
+  const label = (t, x, y, base, { bg = HI, c = HT, w = 900, from = 0, to = d, an = 5, pop = false } = {}) => { if (!t) return; const fs1 = fit(t, base, w); add(from, to, 'B', `{\\an${an}\\pos(${x},${y})\\fs${fs1}\\c${c}\\3c${bg}\\bord${Math.max(10, Math.round(fs1 * 0.16))}${pop ? '\\fscx108\\fscy108\\t(0,120,\\fscx100\\fscy100)' : ''}}${esc(t)}`, 3); };
+  const rect = (x, y, w, h, c, layer = 1, r = 0, tag = '') => add(0, d, 'T', `{\\an7${tag || `\\pos(${x},${y})`}\\bord0\\shad0\\c${c}\\p1}${r ? `m ${r} 0 l ${w - r} 0 b ${w} 0 ${w} 0 ${w} ${r} l ${w} ${h - r} b ${w} ${h} ${w} ${h} ${w - r} ${h} l ${r} ${h} b 0 ${h} 0 ${h} 0 ${h - r} l 0 ${r} b 0 0 0 0 ${r} 0` : `m 0 0 l ${w} 0 ${w} ${h} 0 ${h}`}{\\p0}`, layer);
+  // 장면 하나: 경기 화면 칸(위 제목·검은 띠 빼고)에서 w:h 비율로 잘라 채워요. x = 좌우 위치. 모자라면 마지막 그림으로 채워요
+  // 1차 컷에 검은 띠가 있으면 그 안의 진짜 그림 칸만 (어두운 장면을 잘못 재면 틀의 칸 그대로)
+  const box0 = { x: L.vx || 0, y: L.vy, w: L.vw || W, h: L.vh }, boxes = await Promise.all(scenes.map(async s => { try {
+    const { err } = await run(FFMPEG, ['-hide_banner', '-ss', String(s.t), '-t', '0.6', '-i', CUT, '-vf', `crop=${box0.w}:${box0.h}:${box0.x}:${box0.y},fps=10,cropdetect=24:2:0`, '-an', '-f', 'null', '-'], ctx);
+    const m = [...String(err).matchAll(/crop=(\d+):(\d+):(\d+):(\d+)/g)].pop(); return m && +m[1] >= box0.w * 0.6 && +m[2] >= box0.h * 0.45 ? { x: box0.x + +m[3], y: box0.y + +m[4], w: +m[1], h: +m[2] } : box0; } catch (e) { if (e instanceof StopError) throw e; return box0; } }));
+  const cropOf = (i, w, h) => { const b = boxes[i], cw = 2 * Math.floor(Math.min(b.w, b.h * w / h) / 2), ch = 2 * Math.floor(Math.min(b.h, b.w * h / w) / 2); return `crop=${cw}:${ch}:${Math.round(b.x + (b.w - cw) * scenes[i].x)}:${Math.round(b.y + (b.h - ch) / 2)}`; };
+  const args = [], fc = [];
+  const scene = (i, len, w, h, slow = 1, lab = 'c' + i) => { const s = scenes[i], n = args.filter(x => x === '-i').length;
+    args.push('-ss', String(s.t), '-t', String(Math.max(0.1, len / slow + 0.1)), '-i', CUT);
+    fc.push(`[${n}:v]${cropOf(i, w, h)},scale=${w}:${h}:flags=lanczos,setpts=${slow}*(PTS-STARTPTS),fps=30,tpad=stop_mode=clone:stop_duration=${len},trim=duration=${len},setpts=PTS-STARTPTS,setsar=1,format=yuv420p[${lab}]`); return n; };
+  const hits = [], boom = (t, v) => hits.push([t, `${v}*sin(2*PI*(45*t+9*(1-exp(-t*14))))*exp(-t*7)`]), tick = (t, f, v) => hits.push([t, `${v}*sin(2*PI*${f}*t)*exp(-t*9)`]);
+  const canvas = (c, over) => fc.push(`color=c=0x${c}:s=${W}x${H}:r=30:d=${d},format=yuv420p[k0];` + over.map(([lab, y], i) => `[k${i}][${lab}]overlay=0:${y}[k${i + 1}]`).join(';') + `;[k${over.length}]null[base]`);
+  const cat = labs => fc.push(`${labs.map(x => `[${x}]`).join('')}concat=n=${labs.length}:v=1:a=0[base]`);
+  if (style === 'pick3') {
+    [0, 1, 2].forEach(i => scene(i, d, W, 520, 1.6)); canvas('0B0B0D', [['c0', 300], ['c1', 828], ['c2', 1356]]);
+    word(a, 540, 165, 170, { c: BV.tape ? HI : bgr('FFD54F') });
+    ['4FC3F7', 'FF8A65', 'FFD54F'].forEach((c, i) => label('ABC'[i], 58, 326 + i * 528, 120, { bg: bgr(c), c: bgr('111111'), an: 7 })); boom(0, 0.5);
+  } else if (style === 'quiz') {
+    scene(0, d, W, 880, 2.2, 'raw'); fc.push(`[raw]trim=duration=1.45,tpad=stop_mode=clone:stop_duration=${d},trim=duration=${d}[c0]`); canvas('0F1A3A', [['c0', 420]]);
+    word(a, 540, 215, 190);
+    const [q1 = '된다', q2 = '안 된다'] = parts(b);
+    add(0, d, 'T', `{\\an7\\pos(40,360)\\bord0\\shad0\\c${bgr('FF4438')}\\t(0,${d * 1000},\\fscx0)\\p1}m 0 0 l 1000 0 1000 34 0 34{\\p0}`, 1);   // 줄어드는 시간 막대
+    rect(40, 1340, 485, 200, bgr('FF4438')); rect(555, 1340, 485, 200, bgr('2979FF'));
+    word(q1, 282, 1440, 120, { c: W0, w: 430, bord: 0 }); word(q2, 797, 1440, 120, { c: W0, w: 430, bord: 0 });
+    word('정답은 뒤에서', 540, 1640, 76, { c: BV.tape ? HI : bgr('FFD54F'), from: 1.1 }); for (let i = 0; i < 8; i++) tick(i * 0.27, i < 6 ? 1100 : 1500, 0.2);
+  } else if (style === 'rewind') {
+    const A = scenes[0].t, B0 = scenes[1].t, lo = Math.min(A, B0), hi = Math.max(A, B0) + 0.7, sp = (hi - lo) / 0.7;
+    scene(0, 0.75, W, H); const n = args.filter(x => x === '-i').length;
+    args.push('-ss', String(lo), '-t', String(r1(hi - lo)), '-i', CUT);   // 먼저 빠르게 줄이고 나서 뒤집어요 (뒤집기는 그림을 다 들고 있어서 메모리를 많이 써요)
+    fc.push(`[${n}:v]${cropOf(1, W, H)},setpts=(PTS-STARTPTS)/${sp.toFixed(4)},fps=30,scale=${W}:${H},reverse,hue=s=0.25,noise=alls=26:allf=t,drawgrid=w=0:h=6:t=2:c=black@0.35,tpad=stop_mode=clone:stop_duration=1,trim=duration=0.7,setpts=PTS-STARTPTS,setsar=1,format=yuv420p[rw]`);
+    scene(1, r1(d - 1.45), W, H, 1.6); cat(['c0', 'rw', 'c1']);
+    word(a, 540, 300, 400, { c: bgr('FF4438'), to: 0.75, pop: true });
+    for (const x of [300, 390]) add(0.75, 1.45, 'T', `{\\an7\\pos(${x - 120},240)\\c${W0}\\bord6\\p1}m 90 0 l 90 120 0 60{\\p0}`, 3);
+    word('되감기', 690, 300, 190, { c: W0, w: 620, from: 0.75, to: 1.45 }); label(b, 540, 300, 190, { from: 1.45, pop: true }); boom(0, 0.7); boom(1.45, 0.5);
+  } else if (style === 'beats') {
+    const w3 = parts(a), T = [0, 0.65, 1.3, d]; [0, 1, 2].forEach(i => scene(i, r1((T[i + 1] - T[i]) * 100) / 100, W, H)); cat(['c0', 'c1', 'c2']);
+    w3.slice(0, 3).forEach((t, i) => { word(t, 540, 1290, 460, { c: i === 2 ? (BV.tape ? HI : bgr('FFD54F')) : WHT, from: T[i], to: T[i + 1], pop: true }); boom(T[i], i === 2 ? 0.9 : 0.6); });
+  } else if (style === 'boss') {
+    scene(0, d, W, 1540, 1.5); canvas('1B2A52', [['c0', 380]]);
+    word('17:59', 540, 135, 230, { c: W0, bord: 0 });
+    const mv = (x, y) => `\\move(${x},${y - 26},${x},${y},0,120)`, txt = (t, x, y, size, c, an = 7) => add(0, d, 'T', `{\\an${an}${mv(x, y)}\\fs${size}\\bord0\\c${c}}${esc(t)}`, 4);
+    rect(40, 262, 1000, 200, bgr('F4F4F6'), 2, 48, mv(40, 262)); rect(78, 302, 120, 120, bgr('FFD54F'), 3, 28, mv(78, 302));
+    txt('부', 138, 362, 84, bgr('222222'), 5); txt('부장님', 232, 292, 48, bgr('555555')); txt('지금', 1000, 292, 48, bgr('888888'), 9); txt(a, 232, 352, fit(a, 84, 770), bgr('111111'));
+    tick(0.02, 988, 0.35); tick(0.16, 1319, 0.35);
+  } else if (style === 'twist') {
+    scene(0, 0.95, W, H); scene(1, r1(d - 0.95), W, H, 1.2); cat(['c0', 'c1']);
+    word(a, 540, 290, 170, { to: 0.95 }); label(b, 540, 300, 250, { from: 0.95, pop: true }); boom(0.95, 0.9);
+  } else {   // versus
+    scene(0, 0.9, W, 1080, 1.5); scene(1, r1(d - 0.9), W, 1080, 1.4); fc.push('[c0][c1]concat=n=2:v=1:a=0[both]'); canvas('0B0B0D', [['both', 430]]);
+    word(a, 540, 270, 230); label(b, 540, 1650, 220, { from: 0.9, pop: true }); boom(0, 0.5); boom(0.9, 0.8);
+  }
+  let cred = ''; try { cred = String(readJson(E.p('편집/AI완성.json')).credits?.[0]?.[2] || ''); } catch {}
+  if (cred) add(0, d, 'T', `{\\an2\\pos(540,1902)\\fs${fit('영상: ' + cred, 34, 1000)}\\bord2\\c${W0}}영상: ${esc(cred)}`, 5);   // 출처는 늘 맨 아래
+  const assF = out.replace(/\.mp4$/, '.ass'), q = p => p.replace(/\\/g, '/').replace(/:/g, '\\:').replace(/'/g, "\\'"), fam = BRAND_FONTS[BV.font].family;
+  fs.writeFileSync(assF, `[Script Info]\nScriptType: v4.00+\nPlayResX: ${W}\nPlayResY: ${H}\nWrapStyle: 2\nScaledBorderAndShadow: yes\n\n[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: T,${fam},100,&H00FFFFFF&,&H000000FF&,&H00000000&,&H00000000&,-1,0,0,0,100,100,0,0,1,6,0,5,0,0,0,1
+Style: B,${fam},100,&H00FFFFFF&,&H000000FF&,&H00000000&,&H00000000&,-1,0,0,0,100,100,0,0,3,16,0,5,0,0,0,1
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+${ev.join('\n')}
+`);
+  // 소리: 첫 장면 현장음 + 장면이 바뀌는 순간의 짧은 울림
+  const ai = args.filter(x => x === '-i').length; args.push('-ss', String(scenes[0].t), '-t', String(d), '-i', CUT);
+  fc.push(`[base]trim=duration=${d},setpts=PTS-STARTPTS,subtitles=filename='${q(assF)}':fontsdir='${q(captionFontDir(E))}'${small ? ',scale=360:640' : ''},format=yuv420p[v]`);
+  fc.push(`[${ai}:a]asetpts=PTS-STARTPTS,aresample=48000,aformat=channel_layouts=stereo,volume=0.75,apad,atrim=duration=${d}[a0]`, ...hits.map(([t, x], i) => `aevalsrc='${x}':d=0.6:s=48000,aformat=channel_layouts=stereo,adelay=${Math.round(t * 1000)}:all=1[h${i}]`),
+    `[a0]${hits.map((_, i) => `[h${i}]`).join('')}amix=inputs=${hits.length + 1}:duration=first:normalize=0,alimiter=limit=0.97:level=0,afade=t=out:st=${d - 0.12}:d=0.12[a]`);
+  await ff([...args, '-filter_complex', fc.join(';'), '-map', '[v]', '-map', '[a]', '-t', String(d), '-c:v', 'libx264', '-crf', small ? '26' : '19', '-preset', small ? 'ultrafast' : 'veryfast', '-c:a', 'aac', '-b:a', small ? '96k' : '160k', '-movflags', '+faststart', out], ctx);
+}
+// 작업판 9단계 미리보기: 완성본과 같은 코드로 작게(360x640) 그려요. 에피소드 폴더에는 아무것도 쓰지 않아요
+const introBusy = new Map(), INTRO_PREV_V = 2;
+export async function introPreview(E, { style, look, l1, l2 }, ctx = {}) {
+  const S = normalizeIntroStyle(style), cut = E.p('편집/AI1차컷.mp4'); if (!S.id) throw new StepError('인트로 스타일을 골라 주세요.');
+  if (!exists(cut)) throw new StepError('1차 컷이 있어야 미리보기를 그릴 수 있어요.');
+  const E2 = { ...E, s: { ...E.s, brandVar: normalizeBrandVar(look || E.s.brandVar) } }, m = fs.statSync(cut); let prev = null, plan = {}, cred = '';
+  try { prev = readJson(E.p('편집/AI인트로아웃트로.json')); } catch {} try { plan = readJson(E.p('편집/AI컷.json')); } catch {} try { cred = readJson(E.p('편집/AI완성.json')).credits?.[0]?.[2] || ''; } catch {}
+  const old = prev?.introStyle === S.id ? prev : null, ex = INTRO_STYLES[S.id].ex, dur = (await probe(cut, ctx)).duration || 0, scenes = introScenes(S, plan, dur, old?.scenesAi), T = [l1 || old?.intro?.l1 || ex[0], l2 || old?.intro?.l2 || ex[1]];
+  const dir = path.join(os.tmpdir(), 'fieldnote-intro'); fs.mkdirSync(dir, { recursive: true });
+  const base = path.join(dir, crypto.createHash('sha1').update(JSON.stringify([INTRO_PREV_V, cut, m.size, m.mtimeMs, layOf(styleOf(E2)), S.id, scenes, T, E2.s.brandVar, cred])).digest('hex').slice(0, 20)), out = base + '.mp4';
+  if (!exists(out)) {
+    if (!introBusy.has(out)) introBusy.set(out, (async () => { const tmp = `${base}.${crypto.randomUUID().slice(0, 8)}.mp4`;
+      try { await renderIntroStyle(E2, { log() {}, ...ctx }, { style: S.id, l1: T[0], l2: T[1], scenes, out: tmp, small: true }); fs.renameSync(tmp, out); }
+      finally { for (const f of [tmp, tmp.replace(/\.mp4$/, '.ass')]) fs.rmSync(f, { force: true }); introBusy.delete(out); } })());
+    await introBusy.get(out);
+  }
+  return { file: out, scenes, dur };
+}
 export async function aibrand(E, ctx) {
   const st = styleOf(E);
   // 본편: 자막 단계를 했으면 AI완성.mp4, 안 했으면 스타일본 (자막 단계는 작업판에서 뺐어요)
@@ -3818,14 +3943,19 @@ export async function aibrand(E, ctx) {
   const myAny = [myI.l1, myI.l2, myO.l1, myO.l2, myO.cta].some(t => String(t || '').trim());
   let prevB = null; try { prevB = readJson(E.p('편집/AI인트로아웃트로.json')); } catch {}
   const mergeMy = x => { for (const [k, o] of [['intro', myI], ['outro', myO]]) { x[k] = x[k] || {}; for (const f of ['l1', 'l2', 'cta']) if (String(o[f] || '').trim()) x[k][f] = String(o[f]).trim(); } return x; };
-  const allMine = ['l1', 'l2'].every(f => String(myI[f] || '').trim()) && (afterWork ? ['l1', 'l2'] : ['l1', 'l2', 'cta']).every(f => String(myO[f] || '').trim());
+  // 인트로 스타일(api 178): 고른 스타일이 전과 다르면 전에 쓴 인트로 글은 모양이 안 맞아서 다시 써요 (아웃트로 글은 그대로)
+  const IST = introStyleOf(E), ISTY = IST.id ? INTRO_STYLES[IST.id] : null, inFields = ISTY && !ISTY.two ? ['l1'] : ['l1', 'l2'];
+  const noOutro = !talk && koShort(E.s) && !st.en && !myO.l1 && !myO.l2 && !myO.cta && outAt == null;   // 한국어 쇼츠는 아웃트로를 직접 정했을 때만 붙여요 (전과 같음)
+  const mineIn = inFields.every(f => String(myI[f] || '').trim()), restyled = (prevB?.introStyle || '') !== IST.id;
+  const directStart = talk ? !talkIn : !IST.id && koShort(E.s) && !st.en && !(inAt > 0) && !myI.l1 && !myI.l2;
+  const allMine = mineIn && (ISTY && noOutro || (afterWork ? ['l1', 'l2'] : ['l1', 'l2', 'cta']).every(f => String(myO[f] || '').trim()));
   let j;
   const reuse = !!E.s.brandReuse; E.s.brandReuse = false;
   const reusable = prevB?.intro && prevB?.outro && (!afterWork || prevB.afterWork);
-  const reuseCopy = !allMine && (myAny || reuse) && reusable;
+  const reuseCopy = !allMine && (myAny || reuse) && reusable && (!restyled || mineIn || directStart);
   if (talk) { j = mergeMy({ intro: { l1: '', l2: '' }, outro: { l1: '', l2: '', cta: '' } }); ctx.log(`💬 수다 리액션: 내가 적은 ${[talkIn && '인트로', talkOut && '아웃트로'].filter(Boolean).join('·')}만 붙여요 (비운 칸은 비워 둬요).`); }
   else if (allMine || reuseCopy) {
-    j = mergeMy(allMine ? { intro: {}, outro: {} } : JSON.parse(JSON.stringify(prevB)));
+    j = mergeMy(allMine ? { intro: {}, outro: {}, scenesAi: restyled ? undefined : prevB?.scenesAi } : JSON.parse(JSON.stringify(prevB)));
     ctx.log(allMine ? '인트로·아웃트로 글을 내가 쓴 그대로 써요 (Claude 없이).' : '내가 쓴 칸만 바꾸고 나머지는 전에 만든 글 그대로 (Claude 없이).');
   } else {
   ctx.log('Claude 가 인트로·아웃트로 후크 문장을 써요…');
@@ -3857,13 +3987,22 @@ ${st.voice ? '화자: ' + st.voice + '\n' : ''}${SER ? `시리즈: ${SER.tag}${s
   [이어지는 말] ${ONE_STORY} 위 제목의 핵심 단어를 인트로에도 쓴다.${thumbNow(E) ? ` 이미 만든 썸네일 카피: ${JSON.stringify(thumbNow(E))}` : ''}
   이 인트로 문장은 영상 0~1초에 경기 동작 위로 크게 뜨는 제목 훅이다 (따로 된 정지 카드가 아니다). 위 제목 ${JSON.stringify(fin.frame || {})} 과 같은 훅 문장을 l1·l2 길이에 맞게 그대로 옮긴다 (업로드 제목도 이 문장으로 만든다). 위 제목이 설명형이면 같은 뜻을 의문형·과장형으로 바꾼다. ${HOOK_TITLE} 남녀 대결·체급 차이·레전드면 그 대비를 숫자로 (예: "남자 99% / [[정리하는]] 여자 레슬러", "60kg가 / [[100kg]]를 던졌다?").` : ''}
 ${afterWork ? '- 아웃트로 l1·l2는 14자 이내로 각각 채운다. cta는 빈 문자열로 둔다.' : `- 아웃트로: 끝까지 본 사람이 다시 보거나 구독하게 만드는 한 방. l1 은 여운/반전/질문(12자 이내), l2 는 다음 편 예고나 떡밥(12자 이내), ${st.outroLine && !String(myO.cta || '').trim() ? `cta 는 채널 고정 문장 "${st.outroLine}" 이 들어간다 (빈 문자열로 둔다)` : 'cta 는 구독 유도 한 줄(14자 이내, 예: "구독하고 다음 기술 보기")'}.`}
-JSON 하나만 답해라: {"intro":{"l1":"","l2":""},"outro":{"l1":"","l2":"","cta":""}}${fixed}`;
+${ISTY ? `[인트로 스타일: ${ISTY.name}] 위의 인트로 글자 수·형식 대신 이 규칙을 따른다.
+- ${ISTY.rule} [[ ]] 강조는 쓰지 않는다. 쉬운 말로 짧게, 화면에 보이는 것과 확인된 사실만.
+- scenes = 인트로에 쓸 장면의 시작 시각(초) ${ISTY.n}개: ${ISTY.pick}. 1차 컷 안의 시각(0~${r1(Math.max(0, cutDur - 1))})으로 답한다. 얼굴이나 큰 움직임이 보이는 곳을 고른다.
+  1차 컷 구성 (a~b = 원본 초, out = 1차 컷 초): ${JSON.stringify((plan.cuts || []).map(c => ({ a: c.a, b: c.b, out: c.out, tag: c.tag })))} (위 moments 의 t 는 원본 초다)
+` : ''}JSON 하나만 답해라: {"intro":{"l1":"","l2":""},"outro":{"l1":"","l2":"","cta":""}${ISTY ? ',"scenes":[]' : ''}}${fixed}`;
   j = await askClaude(E, ctx, brPrompt,
     x => { if (!x.intro || !x.outro) return 'intro, outro 가 있어야 해요.'; mergeMy(x);
-      if (afterWork && [x.intro.l1, x.intro.l2, x.outro.l1, x.outro.l2].some(line => typeof line !== 'string' || !line.trim())) return '시작과 끝 문장 두 줄씩 채워 주세요.';
+      if (afterWork && [...inFields.map(f => x.intro[f]), x.outro.l1, x.outro.l2].some(line => typeof line !== 'string' || !line.trim())) return '시작과 끝 문장 두 줄씩 채워 주세요.';
+      if (ISTY) { const n = f => String(x.intro[f] || '').split('/').map(t => t.trim()).filter(Boolean).length;
+        if (!String(myI.l1 || '').trim() && IST.id === 'beats' && n('l1') !== 3) return 'l1 은 낱말 세 개를 " / " 로 나눠 주세요.';
+        if (!String(myI.l2 || '').trim() && IST.id === 'quiz' && n('l2') !== 2) return 'l2 는 보기 두 개를 " / " 로 나눠 주세요.'; }
       const okL = (k, f, n) => String((k === 'intro' ? myI : myO)[f] || '').trim() || short(x[k][f], n);
-      const [il1, il2, ol1, ol2, oc] = enBrand ? [26, 28, 30, 30, 32] : [12, 14, 14, 14, 16];
+      const [il1, il2, ol1, ol2, oc] = enBrand ? [26, 28, 30, 30, 32] : [ISTY ? 18 : 12, 14, 14, 14, 16];
       return !okL('intro', 'l1', il1) || !okL('intro', 'l2', il2) ? '인트로 문장이 너무 길어요.' : !okL('outro', 'l1', ol1) || !okL('outro', 'l2', ol2) || (!st.outroLine && !okL('outro', 'cta', oc)) ? '아웃트로 문장이 너무 길어요.' : ''; });
+  if (ISTY) { j.scenesAi = (Array.isArray(j.scenes) ? j.scenes : []).slice(0, ISTY.n).map(t => Number.isFinite(+t) && +t >= 0 && +t < cutDur ? r1(+t) : null); delete j.scenes; }
+  if (restyled && reusable && !myO.l1 && !myO.l2) j.outro = JSON.parse(JSON.stringify(prevB.outro));   // 인트로 스타일만 바꿨으면 아웃트로 글은 그대로
   mergeMy(j);
   }
   if (afterWork) {
@@ -3872,6 +4011,9 @@ JSON 하나만 답해라: {"intro":{"l1":"","l2":""},"outro":{"l1":"","l2":"","c
   } else if (st.outroLine && !String(j.outro.cta || '').trim()) j.outro.cta = st.outroLine;
   if ((talk || koShort(E.s)) && !myO.cta) j.outro.cta='';
   const OVER = introOver(st);
+  for (const k of ['intro', 'outro']) for (const f of ['l1', 'l2']) j[k][f] = String(j[k][f] || '');
+  if (ISTY && !ISTY.two) j.intro.l2 = '';
+  j.introStyle = IST.id; if (!ISTY) delete j.scenesAi;
   j.style = brandStyle; if (SER) j.series = { id: brandStyle.intro, no: serNo };
   writeJson(E.p('편집/AI인트로아웃트로.json'), j);
   prog({ stage: 'intro', info: [['인트로 후크', [j.intro.l1, j.intro.l2].join(' / ')], ['아웃트로 후크', [j.outro.l1, j.outro.l2, j.outro.cta].filter(Boolean).join(' / ')]] });
@@ -3972,7 +4114,10 @@ ${lines.filter(Boolean).map(([a, sty, txt, layer = 1, end = d]) => `Dialogue: ${
       `${vf},tpad=stop_mode=clone:stop_duration=${d},trim=duration=${d},subtitles=filename='${q(assPath)}':fontsdir='${fd}',format=yuv420p[v];[0:a]asetpts=PTS-STARTPTS,aresample=48000,aformat=channel_layouts=stereo,apad,atrim=duration=${d},afade=t=out:st=${d - 0.3}:d=0.3[a]`,
       '-map', '[v]', '-map', '[a]', '-t', String(d), '-c:v', 'libx264', '-crf', '19', '-preset', 'veryfast', '-c:a', 'aac', '-b:a', '160k', E.p('편집/AI인트로.mp4')], liveCtx(ctx, E, 'aibrand', `시리즈 인트로 · ${tag}`, d, prog));
   }
-  if (SER) await renderSeriesIntro(brandStyle.intro);
+  if (ISTY) {
+    ctx.log(`인트로 스타일: ${ISTY.name}`);
+    await renderIntroStyle(E, liveCtx(ctx, E, 'aibrand', `인트로 · ${ISTY.name}`, IN_D, prog), { style: IST.id, l1: j.intro.l1, l2: j.intro.l2, scenes: introScenes(IST, plan, cutDur, j.scenesAi), out: E.p('편집/AI인트로.mp4') });
+  } else if (SER) await renderSeriesIntro(brandStyle.intro);
   else if (brandStyle.intro !== 'legacy') await renderBrandPart('intro', brandStyle.intro);
   else {
   // 인트로: 본편 인트로 장면을 꽉 채워 살짝 줌인 + 흰 섬광 + 후크 2줄 + 로고
@@ -3996,7 +4141,7 @@ ${lines.filter(Boolean).map(([a, sty, txt, layer = 1, end = d]) => `Dialogue: ${
   }
   // 고정 틀(레퍼런스 쇼츠): 인트로 오른쪽 아래에 늘 채널 마스코트(+@핸들 띠)를 얹어요. 화면 틀(mat·full…)과 상관없이 (아래에서 쑥 올라와요)
   const cornerPath = brandFile(root, B.corner, B.mascot);
-  if (cornerPath) {
+  if (cornerPath && !ISTY) {   // 인트로 스타일은 화면을 꽉 채운 틀이라 마스코트를 얹지 않아요
     const tmpI = E.p('편집/AI인트로_마스코트.mp4');
     await ff(['-i', E.p('편집/AI인트로.mp4'), '-loop', '1', '-t', String(IN_D), '-i', cornerPath, '-filter_complex',
       `[1:v]scale=${MASCOT.w}:-1,format=rgba[mk];[0:v][mk]overlay=x=${MASCOT.x}:y='${MASCOT.y}+${MASCOT.rise}*pow(max(0,1-t/0.45),2)':eval=frame:shortest=1,format=yuv420p[v]`,
@@ -4087,8 +4232,7 @@ ${lines.filter(Boolean).map(([a, sty, txt, layer = 1, end = d]) => `Dialogue: ${
   await prog.snap(ctx, '편집/AI아웃트로.mp4', outDur * 0.7, '아웃트로');
   prog({ stage: 'join' });
   // 동작 위 인트로(OVER)는 본편 첫 2.2초를 대신해요. 인트로 장면을 다른 곳에서 골랐으면 본편은 처음부터 다 붙여요 (첫 장면을 잃지 않게)
-  const directStart = talk ? !talkIn : koShort(E.s) && !st.en && !(inAt>0) && !myI.l1 && !myI.l2;
-  const directEnd = directStart && !talk && !myO.l1 && !myO.l2 && !myO.cta && outAt==null;
+  const directEnd = directStart && noOutro;
   if(directStart) {
     const output=E.p('편집/AI최종.mp4');
     if(directEnd) fs.copyFileSync(E.p(MAIN),output);
@@ -4099,8 +4243,8 @@ ${lines.filter(Boolean).map(([a, sty, txt, layer = 1, end = d]) => `Dialogue: ${
     prog({stage:'done',live:null,info:[['길이',directEnd?'본편 그대로':'본편 + 직접 설정한 엔딩']]});
     return;
   }
-  const overCut = OVER && !(inAt > 0);
-  ctx.log(overCut ? `본편 첫 ${IN_D}초를 훅 글자 얹은 장면으로 바꾸고 아웃트로 붙이는 중…` : '인트로 + 본편 + 아웃트로 붙이는 중…');
+  const overCut = OVER && !(inAt > 0) && !ISTY, skipOut = !!ISTY && noOutro;
+  ctx.log(overCut ? `본편 첫 ${IN_D}초를 훅 글자 얹은 장면으로 바꾸고 아웃트로 붙이는 중…` : skipOut ? '인트로 + 본편 붙이는 중…' : '인트로 + 본편 + 아웃트로 붙이는 중…');
   if (talk && !talkOut) {   // 수다 리액션에 인트로 글만 적었을 때: 웃음 꼬리가 마무리니까 아웃트로는 안 붙여요
     await ff(['-i', E.p('편집/AI인트로.mp4'), ...(overCut ? ['-ss', String(IN_D)] : []), '-i', E.p(MAIN), '-filter_complex',
       [0, 1].map(i => `[${i}:v]fps=30,scale=${W}:${H},setsar=1,format=yuv420p[v${i}];[${i}:a]aresample=48000,aformat=channel_layouts=stereo[a${i}]`).join(';') + ';[v0][a0][v1][a1]concat=n=2:v=1:a=1[v][a]',
@@ -4110,10 +4254,10 @@ ${lines.filter(Boolean).map(([a, sty, txt, layer = 1, end = d]) => `Dialogue: ${
     return;
   }
   const norm = i => `[${i}:v]fps=30,scale=${W}:${H},setsar=1,format=yuv420p[v${i}];[${i}:a]aresample=48000,aformat=channel_layouts=stereo[a${i}]`;
-  await ff(['-i', E.p('편집/AI인트로.mp4'), ...(overCut ? ['-ss', String(IN_D)] : []), '-i', E.p(MAIN), '-i', E.p('편집/AI아웃트로.mp4'), '-filter_complex',
-    `${norm(0)};${norm(1)};${norm(2)};[v0][a0][v1][a1][v2][a2]concat=n=3:v=1:a=1[v][a]`,
-    '-map', '[v]', '-map', '[a]', '-c:v', 'libx264', '-crf', '19', '-preset', 'veryfast', '-c:a', 'aac', '-b:a', '160k', '-movflags', '+faststart', E.p('편집/AI최종.mp4')], liveCtx(ctx, E, 'aibrand', '인트로 + 본편 + 아웃트로 붙이는 중', (overCut ? 0 : IN_D) + logoDuration + outDur + plan.duration, prog));
-  const lenTxt = overCut ? `본편 ${plan.duration}초 (첫 ${IN_D}초에 훅 글자) + 아웃트로 ${outDur}초` : `인트로 ${IN_D}초 + 본편 ${plan.duration}초 + 아웃트로 ${outDur}초`;
+  await ff(['-i', E.p('편집/AI인트로.mp4'), ...(overCut ? ['-ss', String(IN_D)] : []), '-i', E.p(MAIN), ...(skipOut ? [] : ['-i', E.p('편집/AI아웃트로.mp4')]), '-filter_complex',
+    skipOut ? `${norm(0)};${norm(1)};[v0][a0][v1][a1]concat=n=2:v=1:a=1[v][a]` : `${norm(0)};${norm(1)};${norm(2)};[v0][a0][v1][a1][v2][a2]concat=n=3:v=1:a=1[v][a]`,
+    '-map', '[v]', '-map', '[a]', '-c:v', 'libx264', '-crf', '19', '-preset', 'veryfast', '-c:a', 'aac', '-b:a', '160k', '-movflags', '+faststart', E.p('편집/AI최종.mp4')], liveCtx(ctx, E, 'aibrand', '인트로 + 본편 + 아웃트로 붙이는 중', (overCut ? 0 : IN_D) + logoDuration + (skipOut ? 0 : outDur) + plan.duration, prog));
+  const lenTxt = overCut ? `본편 ${plan.duration}초 (첫 ${IN_D}초에 훅 글자) + 아웃트로 ${outDur}초` : `인트로 ${IN_D}초 + 본편 ${plan.duration}초${skipOut ? '' : ` + 아웃트로 ${outDur}초`}`;
   const totalTxt = logoDuration ? `${lenTxt} · 인트로 뒤 ${enBrand ? '채널 컷' : '로고'} ${logoDuration}초 추가` : lenTxt;
   ctx.log(`완성: 편집/AI최종.mp4 (${totalTxt})`);
   prog({ stage: 'done', live: null, info: [['길이', totalTxt]] });

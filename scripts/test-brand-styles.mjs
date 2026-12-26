@@ -5,12 +5,20 @@ import path from 'node:path';
 import assert from 'node:assert/strict';
 process.env.FIELDNOTE_FFMPEG ||= '/opt/homebrew/bin/ffmpeg';
 const { ff, probe } = await import('../runner/util.mjs');
-const { AI_FN, normalizeBrandVar, BRAND_FONTS } = await import('../runner/ai.mjs');
+const { AI_FN, normalizeBrandVar, BRAND_FONTS, INTRO_STYLES, normalizeIntroStyle, introStyleOf, introScenes, introPreview } = await import('../runner/ai.mjs');
 // 틀은 하나로 고정, 고를 수 있는 건 색·글꼴 (잘못된 값은 기본으로)
 assert.deepEqual(normalizeBrandVar({ tape: '#2f6bff', text: 'zz', font: 'nope' }), { tape: '2F6BFF', text: '', font: 'sd' });
 assert.deepEqual(normalizeBrandVar(null), { tape: '', text: '', font: 'sd' });
 const ui = fs.readFileSync(new URL('../outputs/fieldnote-pipeline.js', import.meta.url), 'utf8');
 for (const id of Object.keys(BRAND_FONTS)) assert.ok(ui.includes(`'${id}'`), `작업판에 글꼴 ${id}`);
+// 인트로 스타일 (api 178): 작업판과 실행기의 목록이 같고, 이상한 값은 기본으로
+for (const id of Object.keys(INTRO_STYLES)) assert.ok(ui.includes(`{ id: '${id}', name: '${INTRO_STYLES[id].name}'`), `작업판에 인트로 스타일 ${id}`);
+for (const v of ['highlight', 'analysis', 'top5', 'info', 'profile']) assert.equal(ui.split(`vt: ['${v}']`).length, 2, `영상 종류 ${v} 용 인트로는 하나`);
+assert.deepEqual(normalizeIntroStyle(null), { id: '', scenes: [] }); assert.equal(normalizeIntroStyle({ id: 'constructor' }).id, '');
+assert.deepEqual(normalizeIntroStyle({ id: 'twist', scenes: [{ t: '1.26', x: 9 }] }).scenes, [{ t: 1.3, x: 1 }, { t: null, x: 0.5 }]);
+assert.equal(introStyleOf({ s: { channel: 'yt-asia', introStyle: { id: 'quiz' } } }).id, '', '영어 채널은 기본 인트로');
+assert.deepEqual(introScenes(normalizeIntroStyle({ id: 'quiz', scenes: [{ t: 99 }] }), {}, 10), [{ t: 9.3, x: 0.5 }]);
+assert.equal(introScenes(normalizeIntroStyle({ id: 'quiz' }), {}, 10, [4])[0].t, 4, 'AI 가 고른 장면');
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'brand-styles-'));
 const ctx = { log() {}, aborted: () => false, setChild() {} };
 const E = { dir: tmp, homeRoot: tmp, p: (...a) => path.join(tmp, ...a), s: { channel: 'yt-wrestling', look: 'yt-mat', brandText: { intro: { l1: '이 기술,', l2: '나도 [[써먹을까?]]' }, outro: { l1: '다음 훈련에서', l2: '[[하나만 써보자.]]', cta: '퇴근 후 레슬링' } } } };
@@ -32,9 +40,9 @@ try {
     assert.equal(j.intro.l1, '이 기술,');
     const a = await probe(E.p('편집/AI인트로.mp4'), ctx), b = await probe(E.p('편집/AI아웃트로.mp4'), ctx), c = await probe(E.p('편집/AI최종.mp4'), ctx);
     assert.equal(a.width, 1080); assert.equal(b.height, 1920);
-    assert.ok(Math.abs(a.duration - 2.2) < .15, `intro ${a.duration}`); assert.ok(Math.abs(b.duration - 3.2) < .15);
-    // 경기: 인트로는 본편 첫 2.2초 위에 얹혀요, 인트로 뒤 로고 컷 없음 → 본편 3.5 + 아웃트로 3.2
-    assert.ok(Math.abs(c.duration - 6.7) < .2, `duration ${c.duration}`);
+    assert.ok(Math.abs(a.duration - 3.6) < .15, `intro ${a.duration}`); assert.ok(Math.abs(b.duration - 3.2) < .15);
+    // 경기: 인트로는 본편 첫 2.2초 위에 얹혀요, 인트로 뒤 만두귀 컷 1.4초 (api 114) → 1.4 + 본편 3.5 + 아웃트로 3.2
+    assert.ok(Math.abs(c.duration - 8.1) < .2, `duration ${c.duration}`);
     assert.equal(j.outro.cta, '퇴근 후 레슬링');   // 내가 쓴 cta
     const ass = fs.readFileSync(E.p('편집/AI인트로.ass'), 'utf8'), outroAss = fs.readFileSync(E.p('편집/AI아웃트로.ass'), 'utf8');
     const fam = BRAND_FONTS[v.font || 'sd'].family, bgrOf = h => `&H00${h.slice(4, 6)}${h.slice(2, 4)}${h.slice(0, 2)}&`;
@@ -45,7 +53,20 @@ try {
     assert.ok(outroAss.includes('pos(540,420)') && outroAss.includes('pos(540,1460)'), '아웃트로 두 줄 + 테이프 구독 줄 자리');
     outputs.push(fs.readFileSync(E.p('편집/AI인트로.mp4')));
     console.log(`통과: 고정 틀 · ${JSON.stringify(v)} · 1080×1920 · 길이·글꼴·색`);
-    E.s.brandText = {}; E.s.brandReuse = true;   // 기존 카피 재사용 (Claude 없이)
+    E.s.brandText = { intro: { l1: '이 기술,' }, outro: { l1: '다음 훈련에서', cta: '퇴근 후 레슬링' } }; E.s.brandReuse = true;   // 빈 칸은 기존 카피 재사용 (Claude 없이)
   }
+  // 인트로 스타일: 내가 쓴 글이면 Claude 없이, 인트로 2.2 + 만두귀 컷 + 본편 전부 (한국어 쇼츠는 아웃트로를 안 정하면 안 붙여요)
+  E.s.brandReuse = false; E.s.brandVar = {};
+  for (const [id, S] of Object.entries(INTRO_STYLES)) {
+    E.s.introStyle = { id, scenes: [] }; E.s.brandText = { intro: { l1: S.ex[0], l2: S.ex[1] } };
+    await AI_FN.aibrand(E, ctx);
+    const j = JSON.parse(fs.readFileSync(E.p('편집/AI인트로아웃트로.json'))), i = await probe(E.p('편집/AI인트로.mp4'), ctx), c = await probe(E.p('편집/AI최종.mp4'), ctx);
+    assert.equal(j.introStyle, id); assert.equal(j.intro.l1, S.ex[0]);
+    assert.equal(i.width, 1080); assert.equal(i.height, 1920); assert.ok(Math.abs(c.duration - i.duration - 3.5) < .2, `${id} 인트로 ${i.duration} 전체 ${c.duration}`);
+    const pv = await introPreview(E, { style: { id } }, ctx), pd = await probe(pv.file, ctx); assert.equal(pd.width, 360); assert.ok(Math.abs(pd.duration - 2.2) < .1); assert.equal(pv.scenes.length, S.n);
+    console.log(`통과: 인트로 스타일 ${id} · 인트로 ${i.duration.toFixed(2)}초 · 전체 ${c.duration.toFixed(2)}초`);
+  }
+  E.s.introStyle = { id: '' }; E.s.brandText = {}; E.s.brandReuse = true; await AI_FN.aibrand(E, ctx);   // 기본으로 되돌리면 전처럼 첫 동작부터
+  assert.ok(Math.abs((await probe(E.p('편집/AI최종.mp4'), ctx)).duration - 3.5) < .15, '기본 = 본편 그대로');
   assert.notDeepEqual(outputs[0], outputs[1]); assert.notDeepEqual(outputs[1], outputs[2]);
 } finally { if (!process.env.KEEP) fs.rmSync(tmp, { recursive: true, force: true }); else console.log(tmp); }
