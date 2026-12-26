@@ -1984,6 +1984,62 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
   document.addEventListener('click', e => { const t = e.target.closest && e.target.closest('[data-thm-k],[data-thm-off],[data-thm-on]'); if (!t || t.disabled) return; const ep = thmEp(); if (!ep) return; const d = ytThumbDraft(ep);
     if (t.dataset.thmK) d[t.dataset.thmK] = t.dataset.thmV; else d.img = t.hasAttribute('data-thm-on'); if (t.dataset.thmK !== 'imgFit') thmSwap(ep, d);
     repaint('youtube', true); if (thAsIs(ep)) thmApply(ep, 200); else { setTimeout(ytThPrevMount, 0); toast(d.img ? '카피를 고르고 "다시 만들기"를 누르세요.' : '내 이미지를 뺐어요. "다시 만들기"를 누르면 영상 장면 썸네일로 돌아가요.'); } });
+  // ===== 썸네일 장면 직접 맞추기 (실행기 api 175): 미리보기의 사진을 끌어 옮기고, 크기·기울기를 정해요. fr = {cx, cy, z, r}, 계산은 실행기 sceneFrFilter 와 같아요 =====
+  const thfOk = () => runnerApi >= 175, THF = { busy: {} };
+  const thfSide = ep => (ep.brandLook || {}).thumb === 'poster' ? 'left' : TSC.side[ep.ep] || 'left';
+  const thfAsp = ep => (ep.brandLook || {}).thumb === 'poster' ? 1080 / 1920 : 540 / 760;   // 칸 모양 (가로/세로)
+  const thfBase = (ep, f) => Math.max(thfAsp(ep) / (f.fw / f.fh), 1);   // 꽉 채울 때 사진 너비 / 칸 높이에 맞춘 너비
+  const thfFit = (ep, f) => { const a = thfAsp(ep), b = f.fw / f.fh; return Math.min(a / b, b / a); };   // 사진 전체가 보이는 크기
+  function thfFr(ep, f) {   // 예전에 고른 장면(가로 위치 x 만 있음)도 같은 화면에서 시작해요
+    if (!f.fr) { const a = thfAsp(ep), sw = f.fw / f.fh * thfBase(ep, f); f.fr = { cx: (a / 2 + (sw - a) * (f.x ?? 0.5)) / sw, cy: 0.5, z: 1, r: 0 }; }
+    return f.fr;
+  }
+  function thfClamp(ep, f) {   // 사진이 칸보다 크면 빈틈이 안 생기게, 작으면 칸 밖으로 안 나가게
+    const fr = f.fr, a = thfAsp(ep), sh = thfBase(ep, f) * fr.z, sw = sh * f.fw / f.fh;
+    const one = (c, s, w) => { const e = w / 2 / s, lo = Math.min(e, 1 - e), hi = Math.max(e, 1 - e); return Math.min(1, Math.max(0, Math.min(hi, Math.max(lo, c)))); };
+    fr.z = Math.min(4, Math.max(0.2, fr.z)); fr.r = Math.min(45, Math.max(-45, fr.r));
+    if (!fr.r) { fr.cx = one(fr.cx, sw, a); fr.cy = one(fr.cy, sh, 1); } else { fr.cx = Math.min(1, Math.max(0, fr.cx)); fr.cy = Math.min(1, Math.max(0, fr.cy)); }
+  }
+  const thfStage = (f, side, url, filter) => `<div data-thf="${side}" style="position:absolute;inset:0;overflow:hidden;background:#000;${filter ? 'filter:' + filter : ''}"><img src="${esc(url)}" alt="" draggable="false" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:blur(10px) brightness(.88)"><img data-thf-img src="${esc(url)}" alt="선택한 장면" draggable="false" style="position:absolute;max-width:none"></div>`;
+  const thfGrab = side => `<div data-thf-grab="${side}" tabindex="0" role="application" aria-label="장면 위치 맞추기: 끌거나 방향키로 옮겨요" style="position:absolute;inset:0;cursor:grab;touch-action:none"></div>`;
+  function thfApply(ep) {
+    const box = document.getElementById('plThPrev'); if (!box || !ep) return; const d = ytThumbDraft(ep);
+    box.querySelectorAll('[data-thf]').forEach(el => { const f = d[el.dataset.thf], im = el.querySelector('[data-thf-img]'); if (!f || !f.fw || !im) return;
+      const fr = thfFr(ep, f), H = el.clientHeight, W = el.clientWidth, s = Math.max(W / f.fw, H / f.fh) * fr.z, w = f.fw * s, h = f.fh * s;
+      Object.assign(im.style, { width: w + 'px', height: h + 'px', left: W / 2 - fr.cx * w + 'px', top: H / 2 - fr.cy * h + 'px', transformOrigin: `${fr.cx * w}px ${fr.cy * h}px`, transform: `rotate(${fr.r}deg)` }); });
+    const f = d[thfSide(ep)]; if (!f || !f.fw) return; const fr = thfFr(ep, f), put = (k, v) => { const e = box.querySelector(k); if (e && document.activeElement !== e) e.value = v; }, txt = (k, v) => { const e = box.querySelector(k); if (e) e.textContent = v; };
+    put('[data-thf-k="z"]', Math.log2(fr.z)); put('[data-thf-k="r"]', fr.r); txt('[data-thf-v="z"]', Math.round(fr.z * 100) + '%'); txt('[data-thf-v="r"]', (fr.r > 0 ? '+' : '') + Math.round(fr.r * 10) / 10 + '°');
+  }
+  const thfPanel = (ep, dis) => `<div data-thf-panel style="display:grid;gap:12px;flex:1;min-width:220px;max-width:340px">
+      <div><b>화면 맞추기</b><p class="small" style="margin:4px 0 0">사진을 끌어서 옮기세요. 보이는 그대로 썸네일이 돼요.${(ep.brandLook || {}).thumb === 'poster' ? '' : ' 만진 쪽 장면의 크기·기울기를 바꿔요.'}</p></div>
+      <label class="small">크기 <b data-thf-v="z"></b><input type="range" min="-2.3" max="2" step="0.01" data-thf-k="z" aria-label="장면 크기" style="width:100%"></label>
+      <label class="small">기울기 <b data-thf-v="r"></b><input type="range" min="-45" max="45" step="0.5" data-thf-k="r" aria-label="장면 기울기" style="width:100%"></label>
+      <div style="display:flex;gap:6px;flex-wrap:wrap"><button type="button" class="btn" data-thf-do="fill">꽉 채우기</button><button type="button" class="btn" data-thf-do="whole">전체 보이게</button><button type="button" class="btn" data-thf-do="level">기울기 0°</button></div></div>`;
+  // 자르지 않은 장면이 아직 없으면 (AI 추천 장면, 예전에 고른 장면) 실행기에서 한 장 받아요
+  function thfLoad(ep) {
+    if (!thfOk() || !ep) return; const d = ytThumbDraft(ep);
+    for (const side of ['left', 'right']) { const f = d[side], k = ep.ep + side; if (!f || f.full || f.noFull || THF.busy[k] || (side === 'left' && thMine(ep))) continue; THF.busy[k] = true;
+      runnerFetch('/thumbframe', { ep: ep.ep, scene: { t: f.t, x: f.x, why: f.why, ...(f.fr ? { fr: f.fr } : {}) } }).then(r => { if (d[side] === f) d[side] = r; }).catch(() => { f.noFull = true; }).finally(() => { THF.busy[k] = false; ytThPrevMount(); }); }
+  }
+  const thfEp = el => { const b = el.closest('#plThPrev'); return b && (runnerData && runnerData.episodes || []).find(e => e.ep === b.dataset.ep); };
+  const thfTouch = (ep, side) => { if ((ep.brandLook || {}).thumb !== 'poster' && TSC.side[ep.ep] !== side) { TSC.side[ep.ep] = side; const s = document.querySelector('[data-pl-thside]'); if (s) s.value = side; } };
+  document.addEventListener('pointerdown', e => { const g = e.button === 0 && e.target.closest && e.target.closest('[data-thf-grab]'); if (!g) return; const ep = thfEp(g), f = ep && ytThumbDraft(ep)[g.dataset.thfGrab]; if (!f || !f.fw) return;
+    e.preventDefault(); g.focus({ preventScroll: true }); thfTouch(ep, g.dataset.thfGrab); try { g.setPointerCapture(e.pointerId); } catch {} g.style.cursor = 'grabbing';
+    const fr = thfFr(ep, f), x0 = e.clientX, y0 = e.clientY, c0 = { ...fr }, s = Math.max(g.clientWidth / f.fw, g.clientHeight / f.fh) * fr.z, a = -fr.r * Math.PI / 180;
+    const mv = q => { const dx = q.clientX - x0, dy = q.clientY - y0; fr.cx = c0.cx - (dx * Math.cos(a) - dy * Math.sin(a)) / (f.fw * s); fr.cy = c0.cy - (dx * Math.sin(a) + dy * Math.cos(a)) / (f.fh * s); thfClamp(ep, f); thfApply(ep); };
+    const up = () => { g.removeEventListener('pointermove', mv); g.removeEventListener('pointerup', up); g.removeEventListener('pointercancel', up); g.style.cursor = 'grab'; };
+    g.addEventListener('pointermove', mv); g.addEventListener('pointerup', up); g.addEventListener('pointercancel', up); thfApply(ep); });
+  document.addEventListener('keydown', e => { const g = e.target.closest && e.target.closest('[data-thf-grab]'), D = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]; if (!g || !D) return; const ep = thfEp(g), f = ep && ytThumbDraft(ep)[g.dataset.thfGrab]; if (!f || !f.fw) return;
+    e.preventDefault(); e.stopPropagation(); thfTouch(ep, g.dataset.thfGrab); const fr = thfFr(ep, f), k = (e.shiftKey ? 0.05 : 0.01) / fr.z; fr.cx -= D[0] * k; fr.cy -= D[1] * k; thfClamp(ep, f); thfApply(ep); }, true);
+  document.addEventListener('wheel', e => { const g = e.ctrlKey && e.target.closest && e.target.closest('[data-thf-grab]'); if (!g) return; const ep = thfEp(g), f = ep && ytThumbDraft(ep)[g.dataset.thfGrab]; if (!f || !f.fw) return;   // 트랙패드 두 손가락 벌리기
+    e.preventDefault(); thfTouch(ep, g.dataset.thfGrab); thfFr(ep, f).z *= Math.exp(-e.deltaY * 0.01); thfClamp(ep, f); thfApply(ep); }, { passive: false });
+  document.addEventListener('input', e => { const k = e.target.dataset && e.target.dataset.thfK; if (!k) return; const ep = thfEp(e.target), f = ep && ytThumbDraft(ep)[thfSide(ep)]; if (!f || !f.fw) return;
+    const fr = thfFr(ep, f); if (k === 'z') { fr.z = 2 ** +e.target.value; if (Math.abs(fr.z - 1) < 0.03) fr.z = 1; } else fr.r = Math.abs(+e.target.value) < 1 ? 0 : +e.target.value; thfClamp(ep, f); thfApply(ep); });
+  document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-thf-do],[data-th-step]'); if (!b) return;
+    if (b.dataset.thStep) { const v = document.getElementById('plThSource'); if (v) { v.pause(); v.currentTime = Math.min(v.duration || 1e9, Math.max(0, v.currentTime + +b.dataset.thStep)); } return; }
+    const ep = thfEp(b), f = ep && ytThumbDraft(ep)[thfSide(ep)]; if (!f || !f.fw) return; const fr = thfFr(ep, f), k = b.dataset.thfDo;
+    if (k === 'level') fr.r = 0; else { fr.z = k === 'fill' ? 1 : thfFit(ep, f); if (k === 'whole') { fr.cx = fr.cy = 0.5; fr.r = 0; } } thfClamp(ep, f); thfApply(ep); });
+  window.addEventListener('resize', () => { const b = document.getElementById('plThPrev'); if (b) thfApply(thfEp(b)); });
   function ytThumbScenes(ep, disabled) {
     if (!ep) return '';
     if (runnerApi < 54) return '<p class="small">다른 영상 장면을 골라 썸네일을 만들려면 실행기를 업데이트해 주세요.</p>';
@@ -1998,9 +2054,11 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
       ${TSC.err[ep.ep] ? `<p class="pl-error" role="alert">${esc(TSC.err[ep.ep])}</p>` : ''}
       <div role="group" aria-label="썸네일 장면 후보" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:12px">${scenes.map((f, i) => `<button type="button" class="btn ghost" data-pl-thscene="${i}" aria-pressed="${!!selected && selected.t === f.t && selected.x === f.x}" ${off ? 'disabled' : ''} style="display:grid;gap:6px;padding:8px;text-align:left;white-space:normal;${selected && selected.t === f.t && selected.x === f.x ? 'border:2px solid var(--accent,#f45)' : ''}"><img loading="lazy" src="${esc(url(f))}" alt="${esc(f.why)}" style="width:100%;max-height:220px;object-fit:contain;border-radius:6px"><b>${i === 0 ? '★ 추천 1위' : '후보 ' + (i + 1)} · ${f.t.toFixed(1)}초</b><span class="small">${esc(f.why)}</span></button>`).join('')}</div>
       <p class="small">${selected ? `선택: 원본 ${selected.t.toFixed(1)}초 · ${esc(selected.why)}. ‘썸네일 만들기 / 다시 만들기’를 누르면 저장돼요.` : '선택하지 않으면 AI가 가장 강렬한 장면을 골라요.'}</p>
-      <details><summary>영상에서 직접 다른 순간 고르기</summary><p class="small">원본 영상 기준 초예요. 영상을 멈춘 뒤 현재 장면을 고르거나, 시각을 직접 입력하세요. 가로 위치로 핵심 동작이 잘리지 않게 맞춰요.</p>
+      ${thfOk() ? `<details data-th-pick ${scenes.length && !selected ? '' : 'open'}><summary>영상에서 직접 고르기</summary><p class="small">영상을 원하는 순간에 멈추고 <b>이 장면으로 쓰기</b>를 누르세요. 위치·크기·기울기는 아래 미리보기에서 맞춰요.</p>
+        ${src ? `<div data-keep-id="thsrc-${esc(ep.ep)}"><video id="plThSource" controls playsinline preload="metadata" src="${esc(url(src))}#t=${selected?.t || 0.1}" style="width:100%;max-height:420px;background:#000;border-radius:8px"></video></div>` : ''}
+        <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:8px"><button type="button" class="btn primary" data-pl-thcapture ${off || !src ? 'disabled' : ''}>이 장면으로 쓰기</button>${[[-1, '1초 앞'], [-0.1, '0.1초 앞'], [0.1, '0.1초 뒤'], [1, '1초 뒤']].map(([v, n]) => `<button type="button" class="btn ghost" data-th-step="${v}">${n}</button>`).join('')}</div>` : `<details><summary>영상에서 직접 다른 순간 고르기</summary><p class="small">원본 영상 기준 초예요. 영상을 멈춘 뒤 현재 장면을 고르거나, 시각을 직접 입력하세요. 가로 위치로 핵심 동작이 잘리지 않게 맞춰요.</p>
         ${src ? `<video id="plThSource" controls playsinline preload="metadata" src="${esc(url(src))}" style="width:100%;max-height:300px"></video>` : ''}
-        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px"><label>원본 초 <input id="plThTime" class="pl-input" type="number" min="0" step="0.1" value="${selected?.t || 0}" style="width:110px"></label><label>가로 위치 <input id="plThX" type="range" min="0" max="1" step="0.01" value="${selected?.x ?? 0.5}"></label><button type="button" class="btn" data-pl-thcapture ${off || !src ? 'disabled' : ''}>영상의 현재 장면 선택</button><button type="button" class="btn ghost" data-pl-thtime ${off ? 'disabled' : ''}>입력한 시각 선택</button></div>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px"><label>원본 초 <input id="plThTime" class="pl-input" type="number" min="0" step="0.1" value="${selected?.t || 0}" style="width:110px"></label><label>가로 위치 <input id="plThX" type="range" min="0" max="1" step="0.01" value="${selected?.x ?? 0.5}"></label><button type="button" class="btn" data-pl-thcapture ${off || !src ? 'disabled' : ''}>영상의 현재 장면 선택</button><button type="button" class="btn ghost" data-pl-thtime ${off ? 'disabled' : ''}>입력한 시각 선택</button></div>`}
       </details></div>`;
   }
   // 채널 포스터 썸네일 미리보기 (격투 매거진 포스터 · 레퍼런스 @magseek): 실행기 posterThumb 와 같은 배치·글꼴 — 아래 1/3 두 줄 (흰 수식어 / 주황 핵심 단어)
@@ -2009,10 +2067,11 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
     const L = ep.brandLook || {}, cream = '#' + (L.cream || 'F1EBDD'), red = '#' + (L.tape || 'D3242E'), epId = ep.ep;
     const scene = has('aithumb', '편집/AI썸네일_장면.jpg'), src = (step('download').outputs || []).find(o => o.exists && /\.(mp4|mov|m4v|webm|mkv)$/i.test(o.path));
     const mineD = ytThumbDraft(ep), chosen = thMine(ep) ? { path: ep.thumbImg.path, mtime: ep.thumbImg.mtime, pos: `object-position:${mineD.imgX * 100}% ${mineD.imgY * 100}%;` } : mineD.left;
-    const key = JSON.stringify(chosen) + 'p' + ((scene && scene.mtime) || '') + ((src && src.mtime) || '');
+    const live = !thMine(ep) && thfOk() && chosen?.full;
+    const key = (live ? 'L' + chosen.full : JSON.stringify(chosen)) + 'p' + ((scene && scene.mtime) || '') + ((src && src.mtime) || '');
     if (box.dataset.k !== key) {
       box.dataset.k = key;
-      const bg = chosen?.path ? `<img src="${esc(fileUrl(chosen))}" alt="선택한 장면" style="${chosen.pos || ''}position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:contrast(1.28) saturate(1.18) brightness(.96) sepia(.14)">` : scene ? `<img src="${esc(fileUrl(scene))}" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:contrast(1.28) saturate(1.18) brightness(.96) sepia(.14)">`
+      const bg = live ? thfStage(chosen, 'left', fileUrl({ path: chosen.full }), 'contrast(1.28) saturate(1.18) brightness(.96) sepia(.14)') : chosen?.path ? `<img src="${esc(fileUrl(chosen))}" alt="선택한 장면" style="${chosen.pos || ''}position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:contrast(1.28) saturate(1.18) brightness(.96) sepia(.14)">` : scene ? `<img src="${esc(fileUrl(scene))}" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:contrast(1.28) saturate(1.18) brightness(.96) sepia(.14)">`
         : src ? `<video muted playsinline preload="auto" data-th-f="0.35" src="${esc(fileUrl(src))}" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:contrast(1.28) saturate(1.18) brightness(.96) sepia(.14)"></video>` : '';
       const cq = px => (px / 10.8).toFixed(3) + 'cqw', crop = y => `<div style="position:absolute;left:0;right:0;top:${(y / 19.2).toFixed(3)}%;border-top:1px dashed rgba(255,255,255,.5)"></div>`;
       box.innerHTML = `<p class="small" style="margin:14px 0 6px"><b style="color:var(--text)">미리보기</b> — 만두귀 김대리 채널 포스터 (세로 1080x1920). 쓰는 대로 바로 바뀌어요. 점선 밖은 쇼츠 목록에서 잘려요. ${chosen && chosen.pos ? '장면은 내가 올린 이미지.' : chosen ? '장면은 방금 선택한 순간.' : scene ? '장면은 지금 썸네일 장면.' : '장면은 예시 (실제 장면은 AI가 골라요).'}</p>
@@ -2020,10 +2079,11 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
           <div style="position:absolute;inset:0;background:radial-gradient(ellipse 85% 70% at 50% 38%,rgba(0,0,0,0) 45%,rgba(0,0,0,.55) 100%)"></div>
           <div style="position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.25) 0%,rgba(0,0,0,0) 18%,rgba(0,0,0,0) 48%,rgba(0,0,0,.6) 66%,rgba(0,0,0,.92) 100%)"></div>
           <div data-th="wrap" style="position:absolute;left:${cq(40)};right:${cq(40)};bottom:${cq(170)};text-align:center"><div data-th="t1" style="color:#fff;line-height:1.08;white-space:nowrap;transform:skewX(-5deg);text-shadow:0 ${cq(8)} 0 rgba(0,0,0,.45),0 0 ${cq(46)} rgba(0,0,0,.85)"></div><br><div data-th="t2" style="color:#FFA41B;line-height:1.02;white-space:nowrap;transform:skewX(-5deg);text-shadow:0 ${cq(10)} 0 rgba(0,0,0,.5),0 0 ${cq(60)} rgba(0,0,0,.9)"></div></div>
-          ${crop(120)}${crop(1800)}</div>
-        <p class="small" data-th-note style="margin:0;max-width:260px"></p></div>`;
+          ${crop(120)}${crop(1800)}${live ? thfGrab('left') : ''}</div>
+        <div style="display:grid;gap:14px;flex:1;min-width:220px;max-width:340px">${live ? thfPanel(ep) : ''}<p class="small" data-th-note style="margin:0;max-width:260px"></p></div></div>`;
       box.querySelectorAll('video[data-th-f]').forEach(v => v.addEventListener('loadedmetadata', () => { v.currentTime = (v.duration || 0) * +v.dataset.thF; }, { once: true }));
     }
+    if (live) thfApply(ep); else thfLoad(ep);
     const T = ytThumbDraft(ep), escH = t => String(t || '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
     const FK = TF_KO[T.font] || TF_KO.paperlogy, FE = TF_EN[T.fontEn] || TF_EN.anton; tfLoad(FK.file || FK.css); tfLoad(FE.css);
     box.querySelectorAll('[data-th="t1"],[data-th="t2"]').forEach(el => { el.style.fontFamily = tfFamily(FK, FE); el.style.fontWeight = FK.weight; el.style.letterSpacing = (FK.ls / 190).toFixed(4) + 'em'; });
@@ -2055,7 +2115,8 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
     const img = step('aithumb').status === 'done' && J.w === 1080 && has('aithumb', '편집/AI썸네일.jpg'), cut = (step('download').outputs || []).find(o => o.exists && /\.(mp4|mov|m4v|webm|mkv)$/i.test(o.path)) || has('aicut', '편집/AI1차컷.mp4');
     if (js && (!THJ[epId] || THJ[epId].m !== js.mtime)) { THJ[epId] = { m: js.mtime, j: null }; fetch(fileUrl(js)).then(r => r.json()).then(j => { THJ[epId].j = j; ytThPrevMount(); }).catch(() => {}); }
     const picks = thMine(ep) ? { ...ytThumbDraft(ep), left: { path: ep.thumbImg.path, mtime: ep.thumbImg.mtime } } : ytThumbDraft(ep);
-    const key = JSON.stringify([picks.left, picks.right]) + (img ? 'i' + (img.mtime || '') : 'c' + ((cut && cut.mtime) || ''));
+    const lv = Object.fromEntries(['left', 'right'].map(k => [k, thfOk() && !!picks[k]?.full && !(k === 'left' && thMine(ep))])), anyLv = lv.left || lv.right;
+    const key = JSON.stringify([lv.left ? 'L' + picks.left.full : picks.left, lv.right ? 'L' + picks.right.full : picks.right]) + (img ? 'i' + (img.mtime || '') : 'c' + ((cut && cut.mtime) || ''));
     const pc = y => (y / 19.2).toFixed(3) + '%';
     if (box.dataset.k !== key) {
       box.dataset.k = key;
@@ -2065,12 +2126,13 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
         : `<div style="position:absolute;top:${pc(680)};height:${pc(760)};inset-inline:0;display:grid;place-items:center;color:#777;font-size:5cqw">장면 (1차 컷 뒤에)</div>`;
       const cropLine = y => `<div style="position:absolute;left:0;right:0;top:${pc(y)};border-top:1px dashed rgba(255,255,255,.5)"></div>`;
       box.innerHTML = `<p class="small" style="margin:14px 0 6px"><b style="color:var(--text)">미리보기</b> — 쇼츠 크기(세로 1080x1920)로, 쓰는 대로 바로 바뀌어요. 점선 밖은 쇼츠 목록에서 잘려요. ${picks.left || picks.right ? '선택한 장면을 반영했어요.' : img ? '장면은 지금 썸네일 그대로.' : '장면은 예시 (실제 액션·리액션은 AI가 골라요).'}</p>
-        <div style="display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap"><div style="position:relative;width:min(270px,60%);aspect-ratio:9/16;background:#000;container-type:inline-size;overflow:hidden;border-radius:10px;border:1px solid var(--line)">${mid}${['left', 'right'].map((side, i) => picks[side]?.path ? `<img src="${esc(fileUrl(picks[side]))}" alt="선택한 ${i ? '리액션' : '액션'}" style="position:absolute;top:${pc(680)};height:${pc(760)};left:${i * 50}%;width:50%;object-fit:cover">` : '').join('')}
+        <div style="display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap"><div style="position:relative;width:min(270px,60%);aspect-ratio:9/16;background:#000;container-type:inline-size;overflow:hidden;border-radius:10px;border:1px solid var(--line)">${mid}${['left', 'right'].map((side, i) => lv[side] ? `<div style="position:absolute;top:${pc(680)};height:${pc(760)};left:${i * 50}%;width:50%">${thfStage(picks[side], side, fileUrl({ path: picks[side].full }))}${thfGrab(side)}</div>` : picks[side]?.path ? `<img src="${esc(fileUrl(picks[side]))}" alt="선택한 ${i ? '리액션' : '액션'}" style="position:absolute;top:${pc(680)};height:${pc(760)};left:${i * 50}%;width:50%;object-fit:cover">` : '').join('')}
           <div data-th="top" style="position:absolute;inset-inline:0;top:${pc(300)};transform:translateY(-50%);text-align:center;white-space:nowrap;color:#FFE600"></div>
           <div data-th="bot" style="position:absolute;inset-inline:0;top:${pc(455)};height:${pc(175)};display:flex;align-items:center;justify-content:center;white-space:nowrap;color:#fff"></div>${cropLine(120)}${cropLine(1800)}</div>
-        <p class="small" data-th-note style="margin:0;max-width:260px"></p></div>`;
+        <div style="display:grid;gap:14px;flex:1;min-width:220px;max-width:340px">${anyLv ? thfPanel(ep) : ''}<p class="small" data-th-note style="margin:0;max-width:260px"></p></div></div>`;
       box.querySelectorAll('video[data-th-f]').forEach(v => v.addEventListener('loadedmetadata', () => { v.currentTime = (v.duration || 0) * +v.dataset.thF; }, { once: true }));
     }
+    if (anyLv) thfApply(ep); thfLoad(ep);
     const T = ytThumbDraft(ep), nos = t => String(t || '').replace(/\s|\[\[|\]\]/g, '').length;
     const textW = t => [...String(t).replace(/\[\[|\]\]/g, '')].reduce((a, c) => a + (c === ' ' ? 0.25 : /[A-Z0-9]/.test(c) ? 0.47 : /[a-z]/.test(c) ? 0.38 : /[ -~]/.test(c) ? 0.4 : 0.72), 0);
     const escH = t => String(t || '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -4037,7 +4099,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
       const side = (ep.brandLook || {}).thumb === 'poster' ? 'left' : TSC.side[ep.ep] || 'left';
       if (!Number.isFinite(time) || time < 0) { toast('0 이상의 원본 시각을 입력해 주세요.'); return; }
       TSC.busy[ep.ep] = true; TSC.err[ep.ep] = ''; repaint('youtube', true);
-      runnerFetch('/thumbframe', { ep: ep.ep, scene: { t: time, x, why: '직접 고른 장면' } }).then(f => { const d = ytThumbDraft(ep); d[side] = f; if (side === 'left') d.img = false; }).catch(e => { TSC.err[ep.ep] = e.message; }).finally(() => { TSC.busy[ep.ep] = false; repaint('youtube', true); ytThPrevMount(); }); return; }
+      runnerFetch('/thumbframe', { ep: ep.ep, scene: { t: time, x, why: '직접 고른 장면', ...(thfOk() ? { fr: { cx: 0.5, cy: 0.5, z: 1, r: 0 } } : {}) } }).then(f => { const d = ytThumbDraft(ep); d[side] = f; if (side === 'left') d.img = false; }).catch(e => { TSC.err[ep.ep] = e.message; }).finally(() => { TSC.busy[ep.ep] = false; repaint('youtube', true); ytThPrevMount(); if (thfOk() && !TSC.err[ep.ep]) document.getElementById('plThPrev')?.scrollIntoView({ block: 'center', behavior: 'smooth' }); }); return; }
     if (t.hasAttribute('data-pl-thidea')) { const { it } = evalSteps('youtube'); const ep = it.ep; if (!ep) return; const lang = (typeof ytChTarget === 'function' && ytChTarget(ep.channel).lang) || 'both';
       TCI.busy[ep.ep] = true; TCI.err[ep.ep] = ''; repaint('youtube', true);
       runnerFetch('/thumbcopy', { ep: ep.ep, lang, note: TCI.note[ep.ep] || '' }).then(r => { ep.thumbIdeas = r; }).catch(e => { TCI.err[ep.ep] = '추천 실패: ' + (e.message || e); }).finally(() => { TCI.busy[ep.ep] = false; runnerRefresh().finally(() => repaint('youtube', true)); }); return; }

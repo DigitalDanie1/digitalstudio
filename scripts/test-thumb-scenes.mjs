@@ -11,7 +11,7 @@ fs.writeFileSync(fake, `#!${process.execPath}\nconsole.log(JSON.stringify({scene
 process.env.FIELDNOTE_CLAUDE = fake;
 process.env.FIELDNOTE_CHROME = path.join(tmp, 'no-chrome');
 const { ff, probe } = await import('../runner/util.mjs');
-const { thumbSceneValue, thumbSceneFrame, thumbSceneIdeas, AI_FN } = await import('../runner/ai.mjs');
+const { sceneFr, sceneFrFilter, thumbSceneValue, thumbSceneFrame, thumbSceneIdeas, AI_FN } = await import('../runner/ai.mjs');
 const ctx = { log() {}, aborted: () => false, setChild() {} };
 const E = { dir: tmp, p: (...a) => path.join(tmp, ...a), s: { channel: 'yt-wrestling', look: 'yt-christian' } };
 const write = (f, v) => fs.writeFileSync(E.p(f), JSON.stringify(v));
@@ -48,5 +48,23 @@ try {
   assert.equal((await probe(E.p(poster.path), ctx)).height, 480);
   await AI_FN.aithumb(E, ctx);
   assert.ok(fs.existsSync(E.p('편집/AI썸네일_장면.jpg')));
+  // 직접 맞춘 화면 (api 175): 위치·크기·기울기가 저장되고 실제 썸네일에 반영돼요
+  assert.equal(sceneFr(null), null); assert.deepEqual(sceneFr({ cx: 9, cy: -1, z: 99, r: 'x' }), { cx: 1, cy: 0, z: 4, r: 0 });
+  assert.equal(poster.fw, 640); assert.equal(poster.fh, 360); assert.ok(fs.existsSync(E.p(poster.full)));
+  // 왼쪽 위 네모만 빨간 그림으로 자리를 재요: 그 네모를 가운데 놓으면 가운데가 빨강, 90도 가까이 돌려도 가운데는 그대로
+  await ff(['-y', '-f', 'lavfi', '-i', 'color=blue:s=640x360,drawbox=x=100:y=60:w=80:h=80:color=red:t=fill', '-frames:v', '1', E.p('mark.png')], ctx);
+  const px = async (fr, x, y) => { const o = E.p('px.raw'); await ff(['-y', '-i', E.p('mark.png'), '-filter_complex', sceneFrFilter(sceneFr(fr), 640, 360, 270, 480) + `;[v]crop=2:2:${x}:${y},format=rgb24[o]`, '-map', '[o]', '-frames:v', '1', '-f', 'rawvideo', o], ctx); const b = fs.readFileSync(o); return b[0] > 150 && b[2] < 90 ? 'red' : 'blue'; };
+  const c = { cx: 140 / 640, cy: 100 / 360 };
+  for (const [z, r] of [[1, 0], [2, 0], [1, 30], [0.5, 0], [0.5, -40]]) assert.equal(await px({ ...c, z, r }, 134, 240), 'red', `z ${z} r ${r}`);
+  assert.equal(await px({ cx: .5, cy: .5, z: 1, r: 0 }, 134, 240), 'blue');
+  assert.equal(await px({ cx: .5, cy: .5, z: .3164, r: 0 }, 59, 206), 'red');   // 전체 보이게: 네모가 제자리에
+  const before = fs.readFileSync(E.p('편집/AI썸네일_장면.jpg'));
+  E.s.thumbText.left = await thumbSceneFrame(E, { ...a, fr: { cx: .3, cy: .4, z: 1.6, r: 12 } });
+  await AI_FN.aithumb(E, ctx);
+  assert.deepEqual(JSON.parse(fs.readFileSync(E.p('편집/AI썸네일.json'))).left.fr, { cx: .3, cy: .4, z: 1.6, r: 12 });
+  assert.notDeepEqual(before, fs.readFileSync(E.p('편집/AI썸네일_장면.jpg')));
+  E.s.look = 'yt-christian'; E.s.thumbText.right = { t: 3, x: .5, fr: { cx: .5, cy: .5, z: .6, r: -8 } };
+  await AI_FN.aithumb(E, ctx);
+  assert.equal((await probe(E.p('편집/AI썸네일.jpg'), ctx)).height, 1920); assert.ok(!fs.existsSync(E.p('편집/AI썸네일_칸0.jpg')));
   console.log('썸네일 장면 검사 통과: 입력 검증, 서로 다른 프레임·크롭, 추천 후보 추출, 선택 시점의 최종 출력·카피 보존');
 } finally { fs.rmSync(tmp, { recursive: true, force: true }); }

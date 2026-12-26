@@ -4177,20 +4177,52 @@ export async function posterThumb(E, ctx, j, st, frame) {
 // 원본 시각을 사용: 재배치·슬로우가 있는 본편 시각과 혼동하지 않아요.
 export function thumbSceneValue(v, dur) {
   if (!v || typeof v !== 'object' || typeof v.t !== 'number' || !Number.isFinite(v.t) || v.t < 0 || v.t >= dur || typeof v.x !== 'number' || !Number.isFinite(v.x) || v.x < 0 || v.x > 1) throw new StepError('장면의 원본 시각·가로 위치가 올바르지 않아요.');
-  return { t: v.t, x: v.x, why: String(v.why || '직접 고른 장면').slice(0, 160) };
+  const fr = sceneFr(v.fr);
+  return { t: v.t, x: v.x, why: String(v.why || '직접 고른 장면').slice(0, 160), ...(fr ? { fr } : {}) };
+}
+// 직접 맞춘 화면 (api 175): cx·cy = 칸 가운데에 올 원본 자리(0~1), z = 크기(1 = 칸을 꽉 채움, 작으면 뒤는 같은 장면을 흐리게), r = 기울기(도, 시계 방향)
+export function sceneFr(f) {
+  if (!f || typeof f !== 'object') return null;
+  const n = (v, lo, hi, d) => typeof v === 'number' && Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d, k = (v, m) => Math.round(v * m) / m;
+  return { cx: k(n(f.cx, 0, 1, 0.5), 1e4), cy: k(n(f.cy, 0, 1, 0.5), 1e4), z: k(n(f.z, 0.2, 4, 1), 1e3), r: k(n(f.r, -45, 45, 0), 10) };
+}
+// 그 시각의 자르지 않은 장면 한 장 (작업판에서 끌어 맞추는 사진 = 실제 썸네일에 쓰는 사진)
+async function sceneFull(E, t, ctx = QUIET) {
+  const info = source(E), pr = await probe(info.file, ctx), plan = readJson(E.p('편집/AI컷.json'));
+  const key = crypto.createHash('sha1').update(JSON.stringify([info.file, fs.statSync(info.file).mtimeMs, plan.area, plan.burned, plan.crop_bottom, t])).digest('hex').slice(0, 20), out = `편집/썸네일장면/full_${key}.jpg`;
+  if (!exists(E.p(out))) {
+    fs.mkdirSync(E.p('편집/썸네일장면'), { recursive: true });
+    const cb = srcArea(plan) ? 0 : Math.min(0.25, Math.max(0, +plan.crop_bottom || 0));
+    await ff(['-y', '-ss', String(t), '-i', info.file, '-filter_complex', `${srcPre(plan, pr, '[0:v]', 'tf')}trim=end_frame=1,setpts=PTS-STARTPTS,${cb ? `crop=iw:trunc(ih*${(1 - cb).toFixed(3)}/2)*2:0:0,` : ''}setsar=1[v]`, '-map', '[v]', '-frames:v', '1', '-q:v', '2', E.p(out)], ctx);
+    if (!exists(E.p(out))) throw new StepError('이 시각의 장면을 읽지 못했어요. 조금 앞 시각을 골라 주세요.');
+  }
+  const q = await probe(E.p(out), ctx);
+  return { full: out, fw: q.width, fh: q.height };
+}
+// 맞춘 대로 w x h 칸에 그리는 필터. 작업판 미리보기(thfApply)와 같은 계산
+export function sceneFrFilter(fr, fw, fh, w, h) {
+  const s = Math.max(w / fw, h / fh) * fr.z, sw = Math.max(2, Math.round(fw * s)), sh = Math.max(2, Math.round(fh * s)), a = fr.r * Math.PI / 180;
+  const vx = (fr.cx - 0.5) * sw, vy = (fr.cy - 0.5) * sh, mx = w / 2 - (vx * Math.cos(a) - vy * Math.sin(a)), my = h / 2 - (vx * Math.sin(a) + vy * Math.cos(a));
+  const rot = fr.r ? `,format=rgba,rotate=${a.toFixed(6)}:c=none:ow='rotw(${a.toFixed(6)})':oh='roth(${a.toFixed(6)})'` : '';
+  return `[0:v]split[a][b];[a]scale=w=${w}:h=${h}:force_original_aspect_ratio=increase,crop=${w}:${h},gblur=sigma=${(w / 26).toFixed(1)},eq=brightness=-0.12[bg];[b]scale=${sw}:${sh}${rot}[fg];[bg][fg]overlay=x='${mx.toFixed(2)}-w/2':y='${my.toFixed(2)}-h/2',setsar=1[v]`;
+}
+async function sceneFrDraw(E, f, w, h, out, ctx) {
+  const F = await sceneFull(E, f.t, ctx);
+  await ff(['-y', '-i', E.p(F.full), '-filter_complex', sceneFrFilter(f.fr, F.fw, F.fh, w, h), '-map', '[v]', '-frames:v', '1', '-q:v', '2', out], ctx);
 }
 export async function thumbSceneFrame(E, v, ctx = QUIET) {
   const info = source(E), pr = await probe(info.file, ctx), f = thumbSceneValue(v, pr.duration), plan = readJson(E.p('편집/AI컷.json'));
   const poster = (styleOf(E).brand || {}).thumb === 'poster', w = 270, h = poster ? 480 : 380;
-  const key = crypto.createHash('sha1').update(JSON.stringify([info.file, fs.statSync(info.file).mtimeMs, plan.area, plan.burned, plan.crop_bottom, f.t, f.x, poster])).digest('hex').slice(0, 20);
+  const key = crypto.createHash('sha1').update(JSON.stringify([info.file, fs.statSync(info.file).mtimeMs, plan.area, plan.burned, plan.crop_bottom, f.t, f.x, poster, f.fr || 0])).digest('hex').slice(0, 20);
   const out = `편집/썸네일장면/${key}.jpg`;
   if (!exists(E.p(out))) {
     fs.mkdirSync(E.p('편집/썸네일장면'), { recursive: true });
     const cb = srcArea(plan) ? 0 : Math.min(0.25, Math.max(0, +plan.crop_bottom || 0));
-    await ff(['-y', '-ss', String(f.t), '-i', info.file, '-filter_complex', `${srcPre(plan, pr, '[0:v]', 'ts')}trim=end_frame=1,setpts=PTS-STARTPTS,${cb ? `crop=iw:trunc(ih*${(1 - cb).toFixed(3)}/2)*2:0:0,` : ''}scale=w=${w}:h=${h}:force_original_aspect_ratio=increase,crop=${w}:${h}:x='(iw-${w})*${f.x.toFixed(3)}':y='(ih-${h})/2',setsar=1[v]`, '-map', '[v]', '-frames:v', '1', '-q:v', '3', E.p(out)], ctx);
+    if (f.fr) await sceneFrDraw(E, f, w, h, E.p(out), ctx);
+    else await ff(['-y', '-ss', String(f.t), '-i', info.file, '-filter_complex', `${srcPre(plan, pr, '[0:v]', 'ts')}trim=end_frame=1,setpts=PTS-STARTPTS,${cb ? `crop=iw:trunc(ih*${(1 - cb).toFixed(3)}/2)*2:0:0,` : ''}scale=w=${w}:h=${h}:force_original_aspect_ratio=increase,crop=${w}:${h}:x='(iw-${w})*${f.x.toFixed(3)}':y='(ih-${h})/2',setsar=1[v]`, '-map', '[v]', '-frames:v', '1', '-q:v', '3', E.p(out)], ctx);
     if (!exists(E.p(out))) throw new StepError('이 시각의 장면을 읽지 못했어요. 조금 앞 시각을 골라 주세요.');
   }
-  return { ...f, path: out };
+  return { ...f, path: out, ...(await sceneFull(E, f.t, ctx)) };
 }
 export async function thumbSceneIdeas(E, ctx) {
   const info = source(E), plan = readJson(E.p('편집/AI컷.json')), dur = (await probe(info.file, ctx)).duration;
@@ -4353,15 +4385,20 @@ Dialogue: 1,0:00:00.00,0:00:05.00,B,,0,0,0,,{\\an5\\pos(${TW / 2},${BB[0] + BB[1
   if ((st.brand || {}).thumb === 'poster') {   // 채널 포스터: 왼쪽(액션) 장면 하나를 1080x1920 으로 꽉 채워 뽑고 크롬으로 그려요
     const fr = E.p('편집/AI썸네일_장면.jpg');
     if (useImg) await ff(['-y', '-i', myImgF, '-frames:v', '1', '-vf', `scale=w=${TW}:h=${TH}:force_original_aspect_ratio=increase,crop=${TW}:${TH}:x='(iw-${TW})*${ix.toFixed(3)}':y='(ih-${TH})*${iy.toFixed(3)}',setsar=1`, '-q:v', '2', fr], ctx);
+    else if (j.left.fr) await sceneFrDraw(E, j.left, TW, TH, fr, ctx);
     else await ff(['-y', '-ss', String(j.left.t), '-i', info.file, '-filter_complex', `${srcPre(plan, spr, '[0:v]', 'p0')}trim=end_frame=1,setpts=PTS-STARTPTS,${cb ? `crop=iw:trunc(ih*${(1 - cb).toFixed(3)}/2)*2:0:0,` : ''}scale=w=${TW}:h=${TH}:force_original_aspect_ratio=increase,crop=${TW}:${TH}:x='(iw-${TW})*${(+j.left.x).toFixed(3)}':y='(ih-${TH})/2',setsar=1[v]`, '-map', '[v]', '-frames:v', '1', '-q:v', '2', fr], ctx);
     if (await posterThumb(E, ctx, j, st, fr)) { j.layout = 'poster'; writeJson(E.p('편집/AI썸네일.json'), j); ctx.log(`완성: 편집/AI썸네일.jpg (채널 포스터) · 상단 "${j.top}" · 하단 "${j.bot}"`); prog({ stage: 'done', image: { path: '편집/AI썸네일.jpg', cap: '썸네일' } }); return; }
   }
   const cellImg = `[0:v]scale=w=${CW}:h=${CH}:force_original_aspect_ratio=increase,crop=${CW}:${CH}:x='(iw-${CW})*${ix.toFixed(3)}':y='(ih-${CH})*${iy.toFixed(3)}',setsar=1[c0]`;
-  await ff([...(useImg ? ['-loop', '1', '-t', '1', '-i', myImgF] : ['-ss', String(j.left.t), '-i', info.file]), '-ss', String(j.right.t), '-i', info.file, '-filter_complex',
-    `${useImg ? cellImg : cell(0, j.left.x)};${cell(1, j.right.x)};color=c=black:s=${TW}x${TH}:d=1[bg];[bg][c0]overlay=0:${VB[0]}:shortest=1[a];[a][c1]overlay=${CW}:${VB[0]}[b];` +
+  const own = {};   // 직접 맞춘 칸은 먼저 한 장으로 그려 둬요
+  for (const [i, side] of ['left', 'right'].entries()) if (j[side].fr && !(useImg && !i)) { own[side] = E.p(`편집/AI썸네일_칸${i}.jpg`); await sceneFrDraw(E, j[side], CW, CH, own[side], ctx); }
+  const still = f => ['-loop', '1', '-t', '1', '-i', f];
+  await ff([...(useImg ? still(myImgF) : own.left ? still(own.left) : ['-ss', String(j.left.t), '-i', info.file]), ...(own.right ? still(own.right) : ['-ss', String(j.right.t), '-i', info.file]), '-filter_complex',
+    `${useImg ? cellImg : own.left ? '[0:v]setsar=1[c0]' : cell(0, j.left.x)};${own.right ? '[1:v]setsar=1[c1]' : cell(1, j.right.x)};color=c=black:s=${TW}x${TH}:d=1[bg];[bg][c0]overlay=0:${VB[0]}:shortest=1[a];[a][c1]overlay=${CW}:${VB[0]}[b];` +
     `[b]drawbox=x=${CW - 4}:y=${VB[0]}:w=8:h=${VB[1]}:color=0xFFE600:t=fill,drawbox=x=0:y=${BB[0]}:w=${TW}:h=${BB[1]}:color=${j.color === 'blue' ? '0x0047FF' : '0xE60012'}:t=fill,` +
     `subtitles=filename='${q(assF)}':fontsdir='${q(process.env.FIELDNOTE_AI_FONT_DIR || FONT_DIR)}'[v]`,
     '-map', '[v]', '-frames:v', '1', '-q:v', '2', E.p('편집/AI썸네일.jpg')], ctx);
+  for (const f of Object.values(own)) fs.rmSync(f, { force: true });
   ctx.log(`완성: 편집/AI썸네일.jpg · 상단 "${j.top}" · 하단 "${j.bot}"`);
   prog({ stage: 'done', image: { path: '편집/AI썸네일.jpg', cap: '썸네일' } });
 }
