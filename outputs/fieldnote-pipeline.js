@@ -3412,8 +3412,8 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
     });
     const cMk2 = card(7, {
       need: () => !fxDone ? (talk ? 'ai3' : 'ai5') : '',
-      body: () => fxDone && sport ? (runnerApi >= 76 ? (runnerApi >= 161 && ep ? `<div id="plMv" data-keep-id="mv-${esc(ep.ep)}" data-ep="${esc(ep.ep)}"></div>` : '<p class="small">맥 실행기를 업데이트하면 예상 동작 멈춤(빨강·파랑으로 다음 동작 보여 주기)을 넣을 수 있어요.</p>') + '<div class="mk" id="plMk" data-mode="hl" data-only="hl" data-keep-id="mk-hl"></div>' : '<p class="small">맥 실행기를 업데이트하면 하이라이트를 칠할 수 있어요.</p>') : '',
-      desc: !fxDone ? '자막까지 끝나면 열려요.' : !sport ? '이 스타일에는 하이라이트를 넣을 수 없어요. 다음 단계로 넘어가세요.' : '결정적 순간에 멈춰 다음 동작을 먼저 보여 주거나, 강조하고 싶은 인물·영역을 칠해 하이라이트해요. 넣을 게 없으면 다음 단계로 넘어가세요.',
+      body: () => (fxDone && sport ? (runnerApi >= 76 ? (runnerApi >= 161 && ep ? `<div id="plMv" data-keep-id="mv-${esc(ep.ep)}" data-ep="${esc(ep.ep)}"></div>` : '<p class="small">맥 실행기를 업데이트하면 예상 동작 멈춤(빨강·파랑으로 다음 동작 보여 주기)을 넣을 수 있어요.</p>') + '<div class="mk" id="plMk" data-mode="hl" data-only="hl" data-keep-id="mk-hl"></div>' : '<p class="small">맥 실행기를 업데이트하면 하이라이트를 칠할 수 있어요.</p>') : '') + (window.FNHyperFrames ? FNHyperFrames.html(ep) : ''),
+      desc: !fxDone ? '자막까지 끝나면 열려요. 아래 HyperFrames Motion Labs 모션그래픽 블록은 지금 미리 골라 둘 수 있어요.' : !sport ? '아래 HyperFrames 452 모션그래픽 · Motion Labs 블록을 골라 적용하거나 다음 단계로 넘어가세요.' : '결정적 순간에 멈춰 다음 동작을 먼저 보여 주거나, 하이라이트 칠하기·HyperFrames Motion Labs 모션그래픽 블록을 골라 적용해요.',
       hideBtn: () => true,
       disabled: () => off || !fxDone,
       isDone: () => fxDone,
@@ -4104,7 +4104,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
   window.ytRepaint = function () { repaint('youtube'); };
   function afterPaint(c) {
     if (c === 'youtube') wipKeep();
-    if (c === 'youtube') { ytDeskRefresh(); setTimeout(ytPrevSync, 0); setTimeout(ytUpTextHydrate, 0); setTimeout(ytSubEdMount, 0); setTimeout(ytThPrevMount, 0); setTimeout(ytBrPrevMount, 0); setTimeout(ytDraftMount, 0); setTimeout(() => window.FNVoice && FNVoice.hydrate(), 0); setTimeout(ytCutEdMount, 0); setTimeout(ytSfxMount, 0); setTimeout(ytMvMount, 0); setTimeout(ytStPrevMount, 0); setTimeout(ytMkMount, 0); }
+    if (c === 'youtube') { ytDeskRefresh(); setTimeout(ytPrevSync, 0); setTimeout(ytUpTextHydrate, 0); setTimeout(ytSubEdMount, 0); setTimeout(ytThPrevMount, 0); setTimeout(ytBrPrevMount, 0); setTimeout(ytDraftMount, 0); setTimeout(() => window.FNVoice && FNVoice.hydrate(), 0); setTimeout(() => window.FNHyperFrames && FNHyperFrames.hydrate(), 0); setTimeout(ytCutEdMount, 0); setTimeout(ytSfxMount, 0); setTimeout(ytMvMount, 0); setTimeout(ytStPrevMount, 0); setTimeout(ytMkMount, 0); }
     if (window.CodexImg) setTimeout(() => CodexImg.hydrate(), 0);
     if (c === 'insta') setTimeout(() => window.InstaToon && window.InstaToon.hydrateArt(), 0);
     if (c === 'youtube' && T.logOpen) { const el = document.getElementById('plLog'), ep = ytItem().ep; if (el && ep) runnerFetch(`/log?ep=${encodeURIComponent(ep.ep)}&step=${T.logOpen}&tail=6000`).then(t => { el.textContent = t || '(로그 없음)'; el.scrollTop = el.scrollHeight; }).catch(e => { el.textContent = '로그를 못 읽었어요: ' + e.message; }); }
