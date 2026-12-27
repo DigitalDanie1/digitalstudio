@@ -3283,9 +3283,11 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
           + LOOK_USE.map(([t, ids]) => grp(t, '', [...ids.map(id => news.find(x => x.id === id)).filter(Boolean), ...(t.startsWith('💬') ? picks : [])])).join('')
           + grp('그 밖', '', news.filter(x => !used.has(x.id))) + grp('레퍼런스 쇼츠', '조회수 순 · 구조만 따르고 겉은 내 틀', refs) + grp('📼 예전 틀', '', olds) + '</details>' : '';
         const setBox = bandBox() + slowBox() + asiaBox();
+        const hfBox = window.FNHyperFrames ? `<details class="pl-peek" style="margin-top:12px"><summary>✨ HyperFrames 452 모션그래픽 · Motion Labs 블록 고르기</summary>${FNHyperFrames.html(ep)}</details>` : '';
         return grp('추천', '쓰임새를 보고 고르세요. 고민되면 "어떤 영상이든"이요.', rec).replace('class="pl-looks"', 'class="pl-looks pl-looks-rec"') + more
           + ytMarkPv(pick, refLooks)
           + (setBox ? `<h4 class="pl-lk-g">세부 설정 <span class="small">안 바꿔도 돼요</span></h4>${setBox}` : '')
+          + hfBox
           + `<p class="small" style="margin-top:10px">레퍼런스를 고르면 스타일 입히기 때 AI가 그 쇼츠를 받아 보고 컷 리듬·후크·자막 방식(구조)만 따라요. 색·글꼴·틀은 가장 가까운 MAT STORY 틀 그대로예요. <a href="#ytRefs">레퍼런스 더 넣기</a></p>` + tail;
       },
     });
@@ -3412,6 +3414,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
     });
     const cMk2 = card(7, {
       need: () => !fxDone ? (talk ? 'ai3' : 'ai5') : '',
+      peek: true,
       body: () => (fxDone && sport ? (runnerApi >= 76 ? (runnerApi >= 161 && ep ? `<div id="plMv" data-keep-id="mv-${esc(ep.ep)}" data-ep="${esc(ep.ep)}"></div>` : '<p class="small">맥 실행기를 업데이트하면 예상 동작 멈춤(빨강·파랑으로 다음 동작 보여 주기)을 넣을 수 있어요.</p>') + '<div class="mk" id="plMk" data-mode="hl" data-only="hl" data-keep-id="mk-hl"></div>' : '<p class="small">맥 실행기를 업데이트하면 하이라이트를 칠할 수 있어요.</p>') : '') + (window.FNHyperFrames ? FNHyperFrames.html(ep) : ''),
       desc: !fxDone ? '자막까지 끝나면 열려요. 아래 HyperFrames Motion Labs 모션그래픽 블록은 지금 미리 골라 둘 수 있어요.' : !sport ? '아래 HyperFrames 452 모션그래픽 · Motion Labs 블록을 골라 적용하거나 다음 단계로 넘어가세요.' : '결정적 순간에 멈춰 다음 동작을 먼저 보여 주거나, 하이라이트 칠하기·HyperFrames Motion Labs 모션그래픽 블록을 골라 적용해요.',
       hideBtn: () => true,

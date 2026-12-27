@@ -749,6 +749,12 @@ const routes = {
     const E = getEp(body.ep); mustIdle(E); E.s.asiaOff = normAsiaOff(body.off); save(E);
     return { json: { ok: true, off: E.s.asiaOff, restyle: exists(E.p('편집/AI스타일.json')) } };
   },
+  'POST /hfblocks': ({ body }) => {
+    const E = getEp(body.ep);
+    E.s.hfBlocks = Array.isArray(body.blocks) ? body.blocks.map(x => String(x || '').trim()).filter(Boolean).slice(0, 30) : [];
+    save(E);
+    return { json: { ok: true, blocks: E.s.hfBlocks } };
+  },
   'POST /band': ({ body }) => {
     const E = getEp(body.ep); mustIdle(E); E.s.band = !!body.band; save(E);
     return { json: { ok: true, band: E.s.band, restyle: exists(E.p('편집/AI스타일.json')) } };

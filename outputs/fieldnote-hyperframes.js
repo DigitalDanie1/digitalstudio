@@ -40,6 +40,9 @@
 
   function saveSel(epId, list) {
     try { localStorage.setItem(keyOf(epId), JSON.stringify(list)); } catch {}
+    if (epId && epId !== 'default' && typeof window.runnerFetch === 'function') {
+      window.runnerFetch('/hfblocks', { method: 'POST', body: JSON.stringify({ ep: epId, blocks: list }) }).catch(() => {});
+    }
   }
 
   async function ensureCatalog(cb) {
