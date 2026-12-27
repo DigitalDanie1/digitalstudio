@@ -23,8 +23,9 @@ export const lfVoiceKey = (s, sampleAt = 0, sampleLang = 'ko') => !s.engine || s
   : (s.engine === 'clone' ? [s.engine, s.cloneModel || 'hq', s.seed ?? SEED, sampleAt, ...(sampleLang === 'en' ? ['en'] : [])] : [s.engine, s.edgeVoice, s.rate]).join('|');
 export const CARD_KINDS = ['chapter', 'title', 'list', 'number', 'vs', 'quote'];
 export const PARTS = ['hook', 'intro', 'point', 'twist', 'summary', 'cta', 'sponsor'];
-export const LF_STYLES = ['youmat', 'maestro', 'baron', 'classic'];
+export const LF_STYLES = ['siseon', 'youmat', 'maestro', 'baron', 'classic'];
 export const STYLE_META = {
+  siseon: { id: 'siseon', name: '④ 격투시선 · 시네마 분석', file: '결과/롱폼_siseon.mp4', dl: '4_격투시선_시네마_분석.mp4' },
   youmat: { id: 'youmat', name: '① 유맛 · 풀영상 다큐', file: '결과/롱폼_youmat.mp4', dl: '1_유맛_풀영상_다큐.mp4' },
   maestro: { id: 'maestro', name: '② 스포츠마에스트로 · 스포츠다큐', file: '결과/롱폼_maestro.mp4', dl: '2_스포츠마에스트로_스포츠다큐.mp4' },
   baron: { id: 'baron', name: '③ Baron · 캐릭터·일러스트', file: '결과/롱폼_baron.mp4', dl: '3_Baron_캐릭터_일러스트.mp4' },
@@ -187,8 +188,9 @@ export function createLongform({ root, homeRoot }) {
   const timeline = J => { let t = 0; return J.s.scenes.map(s => { const d = Math.max(1.4, (s.dur || clean(s.say).length / CPS) + 0.2), a = t; t += d; return { a, b: t, d }; }); };
   const detail = J => {
     const tl = timeline(J), total = tl.length ? tl[tl.length - 1].b : 0, rd = f => { try { return fs.readFileSync(p(J, f), 'utf8'); } catch { return ''; } };
-    const st = LF_STYLES.includes(J.s.style) ? J.s.style : 'maestro';
+    const st = LF_STYLES.includes(J.s.style) ? J.s.style : 'siseon';
     const sf = {
+      siseon: exists(p(J, STYLE_META.siseon.file)) ? STYLE_META.siseon.file : '',
       youmat: exists(p(J, STYLE_META.youmat.file)) ? STYLE_META.youmat.file : '',
       maestro: exists(p(J, STYLE_META.maestro.file)) ? STYLE_META.maestro.file : '',
       baron: exists(p(J, STYLE_META.baron.file)) ? STYLE_META.baron.file : '',
@@ -226,7 +228,7 @@ export function createLongform({ root, homeRoot }) {
     const J = { id, dir: path.join(root, id), s: {}, ctrl: {} };
     for (const d of ['조사', '목소리', '카드', '소스', '조각', '결과']) fs.mkdirSync(p(J, d), { recursive: true });
     J.s = { created: Date.now(), ch: String(b.ch || '').replace(/[^\w-]/g, '').slice(0, 40), topic, angle: str(b.angle, 400), minutes: [3, 4, 5, 6, 7, 8].includes(+b.minutes) ? +b.minutes : 5, voice: LF_VOICES.includes(b.voice) ? b.voice : 'Eddy', rate: 205,
-      style: LF_STYLES.includes(b.style) ? b.style : 'maestro', noVoice: b.noVoice !== false,
+      style: LF_STYLES.includes(b.style) ? b.style : 'siseon', noVoice: b.noVoice !== false,
       title: '', titles: [], thumb: { l1: '', l2: '' }, desc: '', tags: [], sources: [], scenes: [], done: {}, run: null, ctx: normCtx(b.ctx) };
     jobs.set(id, J); save(J); return detail(J);
   }
@@ -481,8 +483,15 @@ JSON 하나만 답해라:
   const ts = x => { x = Math.max(0, x); return `${Math.floor(x / 3600)}:${String(Math.floor(x % 3600 / 60)).padStart(2, '0')}:${(x % 60).toFixed(2).padStart(5, '0')}`; };
   const assEsc = s => String(s).replace(/[{}\\]/g, '');
 
-  // ---- 3가지 비교 스타일 오버레이 & 자막 생성기 ----
+  // ---- 4가지 비교 스타일 오버레이 & 자막 생성기 ----
+  function siseonLabelHtml(s, J) {
+    const raw = clean((s && s.clip && s.clip.note) || (s && s.card && (s.card.sub || s.card.title)) || '');
+    const lbl = raw.replace(/^출처:\s*/i, '').slice(0, 64);
+    if (!lbl) return '';
+    return `<div style="position:absolute;left:44px;top:27px;font-size:21px;font-weight:600;color:#b4bac4;letter-spacing:-0.2px">${hesc(lbl)}</div>`;
+  }
   function overlayHtmlFor(style, s, J) {
+    if (style === 'siseon') return siseonLabelHtml(s, J);
     const card = (s && s.card) || {};
     const k = card.kind || 'title';
     if (style === 'youmat') {
@@ -551,7 +560,9 @@ JSON 하나만 답해라:
     return `<div style="position:absolute;left:440px;right:84px;top:50%;transform:translateY(-54%);background:rgba(248,243,232,.95);border:5px solid #181c22;border-radius:22px;padding:34px 40px;box-shadow:12px 14px 0 rgba(0,0,0,.65)">${inner}</div>`;
   }
   function buildStyleAss(style, scenes, J, assPath) {
-    const cfg = style === 'youmat'
+    const cfg = style === 'siseon'
+      ? { def: `Style: Sub,${FONT_NAME},38,&H00FFFFFF&,&H000000FF&,&H00000000&,&H00000000&,-1,0,0,0,100,100,0,0,1,0,0,2,80,80,30,1`, maxC: 34 }
+      : style === 'youmat'
       ? { def: `Style: Sub,${FONT_NAME},40,&H00FFFFFF&,&H000000FF&,&H40000000&,&H55000000&,-1,0,0,0,100,100,0,0,3,11,0,2,40,40,36,1`, maxC: 30 }
       : style === 'maestro'
       ? { def: `Style: Sub,${FONT_NAME},46,&H00FFFFFF&,&H000000FF&,&H00000000&,&H80000000&,-1,0,0,0,100,100,0,0,1,3,2,2,50,50,48,1`, maxC: 28 }
@@ -616,18 +627,23 @@ JSON 하나만 답해라:
       const clipRel = style === 'classic'
         ? (s.show === 'clip' && s.clipFile && exists(p(J, s.clipFile)) ? s.clipFile : '')
         : findNearestClip(scenes, i, J);
-      const ovPng = (style !== 'classic' && s.show === 'card')
-        ? await shotTransparent(overlayHtmlFor(style, s, J), p(J, `카드/st_${style}_${s.id}_${sha(JSON.stringify(s.card) + badgeLabel)}.png`), ctx)
+      const ovHtml = style === 'siseon' ? siseonLabelHtml(s, J) : (style !== 'classic' && s.show === 'card' ? overlayHtmlFor(style, s, J) : '');
+      const ovPng = ovHtml
+        ? await shotTransparent(ovHtml, p(J, `카드/st_${style}_${s.id}_${sha(ovHtml + badgeLabel)}.png`), ctx)
         : '';
-      const seg = `조각/${style}_${s.id}_${sha(['v3', style, clipRel, ovPng ? path.basename(ovPng) : '', s.show === 'card' ? JSON.stringify(s.card) : s.say, s.vf, x.d.toFixed(2), A.mascot, A.avatar].join('|'))}.mp4`;
+      const seg = `조각/${style}_${s.id}_${sha(['v4', style, clipRel, ovPng ? path.basename(ovPng) : '', s.show === 'card' ? JSON.stringify(s.card) : s.say, s.vf, x.d.toFixed(2), A.mascot, A.avatar].join('|'))}.mp4`;
       if (!exists(p(J, seg))) {
         const aF = `[1:a]aresample=48000,aformat=channel_layouts=stereo,apad=whole_dur=${x.d.toFixed(3)}[a]`;
         if (clipRel) {
-          const srcPath = p(J, clipRel), pr = style === 'maestro' ? await probe(srcPath, ctx).catch(() => ({})) : {};
-          const isNarrow = style === 'maestro' && pr.width && pr.height && (pr.width / pr.height) < 1.48;
+          const srcPath = p(J, clipRel), pr = (style === 'maestro' || style === 'siseon') ? await probe(srcPath, ctx).catch(() => ({})) : {};
+          const isNarrow = pr.width && pr.height && (pr.width / pr.height) < 1.48;
           const ins = ['-stream_loop', '-1', '-i', srcPath, '-i', p(J, s.vf)];
           let idxNext = 2;
-          let fc = isNarrow
+          let fc = style === 'siseon'
+            ? (isNarrow
+              ? `[0:v]scale=1920:896:force_original_aspect_ratio=decrease,pad=1920:896:(ow-iw)/2:(oh-ih)/2:color=black,pad=1920:1080:0:82:color=black,setsar=1,fps=30,tpad=stop_mode=clone:stop_duration=${x.d.toFixed(3)},trim=duration=${x.d.toFixed(3)},setpts=PTS-STARTPTS[v0]`
+              : `[0:v]scale=1920:896:force_original_aspect_ratio=increase,crop=1920:896,pad=1920:1080:0:82:color=black,setsar=1,fps=30,tpad=stop_mode=clone:stop_duration=${x.d.toFixed(3)},trim=duration=${x.d.toFixed(3)},setpts=PTS-STARTPTS[v0]`)
+            : (style === 'maestro' && isNarrow)
             ? `[0:v]fps=30,trim=duration=${x.d.toFixed(3)},setpts=PTS-STARTPTS,split=2[bg0][fg0];[bg0]scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080,gblur=sigma=28,eq=brightness=-0.22:saturation=0.8[bg];[fg0]scale=1380:840:force_original_aspect_ratio=decrease,pad=iw+6:ih+6:3:3:color=0xc8cfd8[fg];[bg][fg]overlay=(W-w)/2:(H-h)/2-24[v0]`
             : (() => {
               const grade = style === 'youmat' ? ',eq=contrast=1.06:saturation=1.08:brightness=-0.02,vignette=PI/7' : (style === 'baron' && ovPng ? ',eq=brightness=-0.12' : '');
@@ -671,7 +687,7 @@ JSON 하나만 답해라:
       const af = bgm ? `;[${bi}:a]volume=0.07,atrim=0:${total.toFixed(2)},afade=t=out:st=${Math.max(0, total - 3).toFixed(2)}:d=3[bg];[0:a][bg]amix=inputs=2:duration=first:normalize=0[a]` : ';[0:a]anull[a]';
       await ff(['-y', ...ins, '-filter_complex', vf + af, '-map', '[v]', '-map', '[a]', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20', '-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart', '-t', total.toFixed(2), out], ctx);
     }
-    const added = !opts.preview ? await wrapChannel(J, out, ctx) : { intro: 0, outro: 0 };
+    const added = (!opts.preview && !opts.noWrap) ? await wrapChannel(J, out, ctx) : { intro: 0, outro: 0 };
     exportToDownloads(J, outRel, opts.preview ? '' : meta.dl);
     if (!opts.preview && outRel !== '결과/롱폼.mp4' && !opts.keepMain) {
       fs.copyFileSync(out, p(J, '결과/롱폼.mp4'));
@@ -686,18 +702,18 @@ JSON 하나만 답해라:
     await stepVoice(J, { ...ctx, pct: () => {} });
     const req = (opts.style === 'all' || LF_STYLES.includes(opts.style)) ? opts.style : (LF_STYLES.includes(J.s.style) ? J.s.style : 'classic');
     if (req === 'all' && !opts.preview) {
-      const list = ['youmat', 'maestro', 'baron'];
+      const list = ['siseon', 'youmat', 'maestro', 'baron'];
       let total = 0, intro = 0;
       for (const [k, st] of list.entries()) {
-        const r = await renderOneStyle(J, ctx, st, { ...opts, keepMain: st !== 'maestro' }, k * 33, 33);
+        const r = await renderOneStyle(J, ctx, st, { ...opts, keepMain: st !== 'siseon' }, k * 25, 25);
         total = r.total;
-        if (st === 'maestro') intro = r.intro;   // 챕터는 대표본(롱폼.mp4 = maestro) 기준
+        if (st === 'siseon') intro = r.intro;
       }
       writeUpload(J, timeline(J), intro);
-      ctx.log(`3종 스타일 완성 (${mmss(total)}) · ~/Downloads/${J.id}/ 에 모두 저장했어요`);
+      ctx.log(`4종 스타일 완성 (${mmss(total)}) · ~/Downloads/${J.id}/ 에 모두 저장했어요`);
       return;
     }
-    const st = LF_STYLES.includes(req) ? req : 'maestro';
+    const st = LF_STYLES.includes(req) ? req : 'siseon';
     const r = await renderOneStyle(J, ctx, st, opts, 0, 100);
     if (!opts.preview) { J.s.style = st; writeUpload(J, timeline(J), r.intro); }
     ctx.log(`완성 (${mmss(r.total)}) · ~/Downloads/${J.id}/ 에 저장했어요`);
