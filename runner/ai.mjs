@@ -12,6 +12,7 @@ import crypto from 'node:crypto';
 import { HOME, FFMPEG, YTDLP, FONT_DIR, FONT_NAME, StepError, StopError, run, ff, probe, lastLines, exists, parseVtt, rangeSecs, ensureH264 } from './util.mjs';
 import { voiceLines, voiceMixFilter } from './voice.mjs';
 import { movesClean, withMoves, drawMove } from './moves.mjs';
+import MOTS, { bakeMots, motsPlain } from './mots.mjs';
 
 export function captionFontDir(E) {
   if (E.s.channel === 'yt-asia') {
@@ -1859,6 +1860,15 @@ async function aistyle(E, ctx) {
     prog({ stage: 'done' });
     return;
   }
+  if (E.s.motsOnly) {   // 효과만 바꾸기 (api 181): 본편은 다시 안 그리고, 효과 전 영상 위에 다시 얹어요
+    E.s.motsOnly = false;
+    const prog = progOf(E, 'aistyle', [['render', '효과 얹기'], ['done', '끝']]), d = +readJson(E.p('편집/AI컷.json')).duration || 0, holds = holdsFor(E), n = MOTS.clean(E.s.mots, d).length;
+    ctx.log(n ? `효과 ${n}개를 얹어요 (Claude 없이, 본편은 그대로)` : '효과를 모두 빼요');
+    prog({ stage: 'render', info: [['효과', n ? `${n}개` : '없음']] });
+    for (const f of ['편집/AI스타일본.mp4', '편집/AI완성.mp4']) if (exists(E.p(f))) await drawMots(E, ctx, f, d, holds);
+    prog({ stage: 'done' });
+    return;
+  }
   if (E.s.marksOnly) {   // 동그라미만 고쳐 다시 그리기: 조사·제목·라벨·자막은 그대로, Claude 없이. 자막까지 만든 본편(AI완성.mp4)도 같이 다시 그려요
     E.s.marksOnly = false;
     const prog = progOf(E, 'aistyle', [['render', '고친 동그라미로 다시 그리기'], ['done', '끝']]);
@@ -2451,6 +2461,21 @@ ${out.join('\n')}
 const HOLD_C = new Map();
 // 예상 동작 멈춤 목록. 수다 리액션(yt-talk)은 끝에 장면이 더 붙는 틀이라 넣지 않아요
 export const movesFor = (E, d) => E.s.moves && styleOf(E).skin !== 'talk' ? movesClean(E.s.moves, d, IN_D) : [];
+// 최종 효과 (E.s.mots, api 181): 숫자·쿵·펜. 시각은 멈춤 전 기준으로 저장하고, 다 그린 영상 위에 마지막으로 얹어요
+const MOT_NAMES = { count: '숫자', flash: '쿵', pen: '펜' };
+async function drawMots(E, ctx, outRel, d, holds) {
+  const han = /[가-힣ㄱ-ㅎ]/, en = v => E.s.englishOutput && han.test(v || '') ? '' : v;   // 영어판에는 한글 단위·이름을 빼요
+  const list = MOTS.clean(E.s.mots, d).map(m => m.k === 'count' ? { ...m, pre: en(m.pre), unit: en(m.unit) } : m);
+  const q = p => p.replace(/\\/g, '/').replace(/:/g, '\\:').replace(/'/g, "\\'");
+  try { if (await bakeMots(E.p(outRel), list, { holds, q, fontsDir: captionFontDir(E), recolor: x => chPal(E, x) }, ctx)) ctx.log(`효과 ${list.length}개: ${list.map(m => `${r1(m.t)}초 ${MOT_NAMES[m.k]}`).join(', ')}`); }
+  catch (e) { if (e instanceof StopError) throw e; throw new StepError('효과를 얹지 못했어요: ' + (lastLines(e.err) || e.message)); }
+}
+// 작업판 미리보기: 효과를 얹기 전 완성 영상과 멈춤 시각
+export function motsView(E) {
+  const rel = ['편집/AI완성.mp4', '편집/AI스타일본.mp4'].find(f => exists(E.p(f))); if (!rel) throw new StepError('스타일 입히기를 먼저 해 주세요.');
+  const d = r1(+readJson(E.p('편집/AI컷.json')).duration || 0), f = motsPlain(E.p(rel));
+  return { mots: MOTS.clean(E.s.mots, d), dur: d, holds: holdsFor(E), base: path.join(path.dirname(rel), path.basename(f)), at: Math.round(fs.statSync(f).mtimeMs) };
+}
 export function holdsFor(E) {
   if (E.s.look === 'yt-xray') return [];
   try { const a = E.p('편집/AI컷.json'), b = E.p('편집/AI스타일.json'); if (!exists(a) || !exists(b)) return [];
@@ -3469,6 +3494,7 @@ export async function render(E, ctx, st, plan, fin, outRel) {
     if (e instanceof StopError) throw e;
     throw new StepError(/No such filter: 'subtitles'|Filter not found/.test(e.err || '') ? 'ffmpeg 에 자막 기능(libass)이 없어요.' : 'ffmpeg 오류: ' + (lastLines(e.err) || `${e.message} (오류 글 없이 꺼졌어요: 맥이 메모리 부족 등으로 강제로 끈 것일 수 있어요. 다시 눌러 주세요)`));
   }
+  await drawMots(E, ctx, outRel, d, holds);
   ctx.log('완성: ' + outRel);
 }
 

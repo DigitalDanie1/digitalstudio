@@ -99,12 +99,8 @@
       "destination": "/outputs/fieldnote-voice.js"
     },
     {
-      "source": "/fieldnote-hyperframes.js",
-      "destination": "/outputs/fieldnote-hyperframes.js"
-    },
-    {
-      "source": "/hyperframes-catalog.json",
-      "destination": "/outputs/hyperframes-catalog.json"
+      "source": "/fieldnote-mots.js",
+      "destination": "/outputs/fieldnote-mots.js"
     },
     {
       "source": "/fieldnote-longform.js",
