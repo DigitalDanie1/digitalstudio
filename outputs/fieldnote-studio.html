@@ -189,7 +189,7 @@
 <script src="./fieldnote-plan.js?v=plan2"></script>
 <script src="./fieldnote-voice.js?v=3"></script>
 <script src="./fieldnote-hyperframes.js?v=1"></script>
-<script src="./fieldnote-pipeline.js?v=studio181"></script>
+<script src="./fieldnote-pipeline.js?v=bank1229"></script>
 <script src="./fieldnote-shortspv.js?v=1"></script>
 <script src="./fieldnote-ytformula.js?v=2"></script>
 <script src="./fieldnote-stickman.js?v=2"></script>
@@ -848,13 +848,82 @@ const WRESTLING_BANK_SEEDS=[
  {id:'wrestling-meme',title:'레슬링 웃긴 밈',note:'경기 장면과 예상 밖 음악·웃긴 발라드를 결합하는 짧은 밈 또는 모음집.'},
  {id:'referee-view',title:'유명 경기를 심판의 관점으로',note:'유명 경기의 판정 장면을 심판의 위치·시야·적용 규칙·판정 맥락에서 다시 보는 시리즈. 원본 영상과 경기·대회·규칙을 확인하고 내 해석을 구분한다. 참고 릴: https://www.instagram.com/reel/Df9uzbmNktx/?dmpr=YmJoa2Fia3R3OXRr'},
  {id:'pokemon-wrestling',title:'포켓몬들이 레슬링을 한다면?',note:'포켓몬 근육몬을 비롯한 포켓몬들이 레슬링 시합을 하는 상상. 캐릭터별 기술·대결 구도·웃긴 상황을 쇼츠, 밈 또는 뮤직비디오로 발전시키기. 포켓몬 캐릭터와 영상의 이용 권리 및 플랫폼 수익화 조건을 확인한다.'},
+ {id:"long-lives",group:"long",title:"레슬링 전설들의 인생 1시간",note:"운전·일할 때 듣는 인물 이야기 모음. 심권호, 카렐린 등 한 사람에 5~10분씩."},
+ {id:"long-sleep",group:"long",title:"잠잘 때 듣는 레슬링 역사",note:"고대 올림픽부터 지금까지, 낮은 목소리로 천천히. 효과음과 큰 웃음 없음."},
+ {id:"long-calls",group:"long",title:"레슬링 역사상 제일 황당한 판정 10개",note:"일·집안일 하며 듣는 사건 모음. 판정 하나에 5분 안팎."},
+ {id:"long-talk",group:"long",title:"무술인들이 편하게 떠드는 1시간",note:"운전할 때 듣는 수다. 레슬링·유도·주짓수 하는 사람 2~3명."},
+ {id:"short-throws",group:"short",title:"큰 던지기만 연속 5개",note:"시원한 한 방. 보는 느낌: 통쾌함."},
+ {id:"short-loop",group:"short",title:"끝이 처음으로 이어지는 기술 하나",note:"반복 재생. 보는 느낌: 중독."},
+ {id:"short-oops",group:"short",title:"세리머니하다 역전당한 선수",note:"황당한 순간. 보는 느낌: 웃음."},
+ {id:"short-power",group:"short",title:"상대를 그냥 들어 올리는 장면",note:"힘 자랑. 보는 느낌: 강함."},
+ {id:"short-cats",group:"short",title:"레슬러 vs 고양이 싸움",note:"동물 밈 비교. 보는 느낌: 귀여움, 웃음."},
 ];
+// 카드마다 찾아 둔 유튜브 원본 후보 (2026-12-29 확인): [영상 id, 우리말 설명, 채널, 길이, 원제목]. '작업판에 올리기'를 눌러야 작업이 생겨요
+const WRESTLING_BANK_VIDS={
+ "mix-hour":[
+  ["7eLLDc78gn0", "그레코로만 큰 던지기 5분", "United World Wrestling", "5:10", "5 Minutes of Crazy Greco-Roman Wrestling Throws"],
+  ["0q4-YtB2eFU", "올림픽 자유형 테이크다운 10분", "Olympic Games", "9:59", "10 minutes of insane takedowns in men's freestyle wrestling! 🤼‍♀️ 💪"],
+  ["ov-ejavXAMU", "2025 세계선수권 자유형 명장면 8분", "United World Wrestling", "8:27", "Eight minutes of the craziest freestyle moves from the 2025 World Championships"],
+  ["tH5JsAhrPBE", "2026 자그레브 오픈 그레코 던지기 14분", "United World Wrestling", "14:15", "14 minutes of the craziest Greco-Roman throws from the 2026 Zagreb Open"]],
+ "long-lives":[
+  ["ODZnuL2Lz-Q", "심권호: 몰랐던 7가지 사실", "I want to know him.", "5:54", "전세계를 놀라게한 레슬러 심권호, 당신이 몰랐던 7가지 사실"],
+  ["2nV26k2qdnk", "심권호: 방송에서 털어놓은 근황", "MBN Entertainment", "13:05", "[최고의 5분] 레슬링의 전설 심권호 두문불출 지내는 속사정 .. 특종세상 스타멘터리"],
+  ["9zrCilBkL7k", "카렐린: 레슬링에서 정치까지", "Olympic Games", "9:30", "From Wrestling to Politics - The Story of Aleksandr Karelin | Legends Live On"],
+  ["N1hTbgOPdNI", "사이티예프: 자유형의 천재", "Grappler Kingdom", "10:14", "Buvaisar Saitiev - Genius of freestyle wrestling (Бувайсар Саитиев - гений вольной борьбы)"]],
+ "long-sleep":[
+  ["PTHyUdh67Bw", "고대 올림픽 6번 우승, 크로톤의 밀론", "Olympic Games", "5:08", "The inspiring story of the six-time Olympic champion Milon of Croton | Heroes Ep. 2"],
+  ["JtLhqG9vzho", "벽화 속 씨름부터 조선시대까지", "EBSCulture (EBS 교양)", "5:11", "역사채널e - The history channel e_씨름"],
+  ["dC7CD-Wrolg", "인도의 오래된 흙바닥 레슬링장", "Olympic Games", "5:00", "The fight is for life in India’s oldest Wrestling club | Can't Stay Down"],
+  ["Fqi_PGZXz6w", "세계 레슬링 종류 10분 정리", "Plainly Put", "10:12", "Every WRESTLING STYLE Explained In 10 Minutes"]],
+ "long-calls":[
+  ["56HpCQak9AQ", "리우 2016: 코치들이 옷을 벗고 항의한 판정", "Jomboy Media", "5:51", "Wrestling Coaches Strip in Protest at the 2016 Olympics, a breakdown"],
+  ["o6H960HUaNg", "베이징 2008: 동메달을 빼앗긴 아브라하미안", "newties21", "2:51", "Abrahamian Disqualified & Medal Stripped, Beijing Olympics"],
+  ["w05rryWLR_s", "2019 파이널X: 마지막 순간 비디오 판독", "FloWrestling", "11:24", "The MOST CONTROVERSIAL ending ever?! Zain Retherford vs. Yianni Diakomihalis | Final X 2019"],
+  ["UXSikhg5Bc0", "2026 세계선수권 결승: 이 마무리, 몇 점일까", "United World Wrestling", "10:14", "How would you score this ending sequence?! Trent HIDLAY (USA) vs. Amanula GADZHIMAGOMEDOV (RUS)"]],
+ "long-talk":[
+  ["Bhy-btX7ejo", "유도 대 레슬링, 두 종목 레전드가 만나면", "StungunTV", "20:35", "유도 vs 레슬링, 실전 최강 무술은? 두 종목 레전드 한판 붙다!!!"],
+  ["c422dFhl8Nk", "복싱·레슬링·주짓수·유도 최강자 토론", "StungunTV", "23:28", "복싱&레슬링&주짓수&유도, 실전 싸움 최강자는?"],
+  ["vHWBmsNJ6CI", "실전 최강 무술 논란", "StungunTV", "33:00", "실전 최강 무술 논란 종결하겠습니다."],
+  ["xhMDLAo79_o", "유도·레슬링·주짓수를 다 한 코치의 1시간 대화", "The Ageless Warrior Lab", "69:27", "Justin Flores on Connecting Judo, Wrestling & Jiujitsu | EP 38"]],
+ "short-throws":[
+  ["4Xc-wxNSsTk", "2025 세계선수권 그레코 던지기 9분", "United World Wrestling", "9:07", "Nine minutes of insane Greco-Roman throws from the 2025 World Championships"],
+  ["yhibAgrAbsw", "2019년 던지기 TOP 10", "United World Wrestling", "1:29", "Top-10 Throws from 2019"],
+  ["4a-me5dWOtc", "5점짜리 수플렉스 한 방 (2014 팬암)", "United World Wrestling", "0:26", "Incredible Suplex! G.Gonzales (HON) scores five at 2014 Pan-Am Championships!"],
+  ["7eLLDc78gn0", "그레코로만 큰 던지기 5분", "United World Wrestling", "5:10", "5 Minutes of Crazy Greco-Roman Wrestling Throws"]],
+ "short-loop":[
+  ["EQ72r1786Eo", "런던 2012: 다리 감아 연속으로 굴리기", "Olympic Games", "10:43", "Yogeshwar Dutt Wins Freestyle Wrestling 60kg Bronze v Ri Jong Myong - London 2012 Olympics"],
+  ["OIkDB4lUuzA", "스펜서 리의 다리 감아 굴리기 모음", "Wrestling Rabbit Hole", "2:21", "Spencer Lee 57 KG Leg Lace Highlight"],
+  ["O1R_bHolizg", "다리 감아 굴리기 (1분 3초부터)", "brentkoch", "2:37", "Sick Leg Lace at (1min 3secs. in)"]],
+ "short-oops":[
+  ["56HpCQak9AQ", "리우 2016: 끝나기 전에 기뻐하다 동메달을 놓침", "Jomboy Media", "5:51", "Wrestling Coaches Strip in Protest at the 2016 Olympics, a breakdown"],
+  ["qVMKrZdcmHY", "이기고 있다가 등이 닿은 순간 (세리머니 아님)", "United World Wrestling", "9:01", "BLADES was leading… then ended up on her BACK! 😱 ZHUMANAZAROVA’s stunning pin! | 2026 Worlds"],
+  ["5iygKOmf0nI", "도쿄 올림픽 준결승 막판 역전 (세리머니 아님)", "Olympic Games", "3:05", "Ravi Kumar's incredible semi-final comeback to fight for gold | #Tokyo2020 Highlights"],
+  ["IYm1ZxSBPO8", "30초에 8점, 순식간에 뒤집기 (세리머니 아님)", "United World Wrestling", "13:34", "Magomed RAMAZANOV (BUL) scores 8 points in 30 seconds against Mahamedkhabib KADZIMAHAMEDAU (UWW)"]],
+ "short-power":[
+  ["uVFs28GuQLg", "21살 카렐린, 1989 세계선수권", "DPS Breakdowns", "0:32", "21 Year Old Aleksandr Karelin at 1989 Worlds"],
+  ["GcwAIBWptDk", "카렐린 들어 던지기 모음", "Wrestrus-Online2", "2:11", "karelin highlights"],
+  ["fXdrca9rvnY", "카렐린 1994 세계선수권 결승", "Güreşin Fatih'i", "5:42", "The World's Best Wrestler Aleksandr Karelin's Unforgettable Match"],
+  ["CDe7qHVSRms", "카렐린, 몸통을 안고 그대로 넘기기", "luchamx", "0:16", "Turca Karelin 005 - Reverse Body Lock"]],
+ "short-cats":[
+  ["6ehubZVLGk0", "토르와 꼬미의 레슬링 놀이", "ThorPapa", "4:01", "고양이 레슬링 제대로 한판"],
+  ["E1gMxCWaUhY", "고양이 테이크다운", "The Animals", "0:27", "Cat Takedown Wrestling Cats"],
+  ["J_GC5S6u9qY", "고양이 바디슬램", "Tom & Mimi", "0:15", "Cat Body Slams Another Cat"]]
+};
 const WRESTLING_DRAFTS={
  'mix-hour':{title:'1시간 레슬링 하이라이트 | 집중력 폭발하는 에너지 믹스',thumb:'WRESTLING\nENERGY MIX\n1 HOUR',tag:'60분 · 롱폼 / 플레이리스트',body:'콘셉트: 레슬링 경기의 역동적인 장면을 한 시간 분량의 에너지 음악과 함께 감상하는 영상.\n\n00:00–00:20 가장 강렬한 테이크다운으로 시작, 영상 타이틀 등장\n00:20–15:00 속도감 있는 경기 장면과 리듬감 있는 음악\n15:00–30:00 선수별 시그니처 기술 모음\n30:00–45:00 역전·수비·반격 장면으로 리듬 변화\n45:00–60:00 피크 장면 모음과 엔딩\n\n변형 시리즈: 크리스마스 믹스 / 운동 에너지 믹스 / 예상 밖 웃긴 발라드.\n음악과 경기 영상은 각각 사용 권리 및 수익화 가능 여부 확인. Here Comes the Boom은 분위기 참고 후보.'},
  'athlete-mv':{title:'한 선수의 레슬링이 이렇게 아름다울 수 있다고? | 하이라이트 MV',thumb:'ONE ATHLETE\nONE STORY',tag:'3–5분 · 선수 뮤직비디오',body:'콘셉트: 선수 한 명의 특징과 경기 흐름을 음악에 맞춰 보여 주는 영상. 선수와 대회는 자료를 확인한 뒤 정한다.\n\n00:00–00:08 대표 기술 한 장면 + 선수 이름\n00:08–00:35 도입부: 준비·진입 장면\n00:35–01:30 1절: 시그니처 기술과 연결 동작\n01:30–02:30 후렴: 빠른 전환, 득점 장면을 비트에 맞춰 편집\n02:30–끝: 결승 장면 또는 핵심 기술의 여운 + 출처\n\n제목 후보: 이 선수의 기술은 한 번 보면 잊히지 않는다 / 레슬링이 예술처럼 보이는 순간. 실제 선수·전적·경기 결과와 사용 권리 확인.'},
  'wrestling-meme':{title:'진지한 레슬링에 발라드를 깔면 벌어지는 일',thumb:'이 음악이\n왜 여기서 나와?',tag:'15–30초 · 쇼츠 / 밈',body:'콘셉트: 경기 중 긴장감과 엉뚱하게 어울리는 음악의 대비로 웃음을 만드는 짧은 영상.\n\n00:00–00:03 진지한 대치 장면 + 자막 “결승전 시작”\n00:03–00:08 예상 밖의 느린 발라드 분위기로 전환\n00:08–00:18 기술에 실패하거나 멈칫하는 장면에 짧은 상황 자막\n00:18–00:25 반전 장면 + “내 마음도 같이 넘어졌다”\n\n다른 편: 크리스마스 캐럴 × 치열한 스파링 / 지나치게 웅장한 등장곡 × 평범한 연습. 원본 맥락과 사용 권리를 확인하고 실제 인물을 조롱하지 않는 방향으로 편집.'},
  'referee-view':{title:'이 장면, 심판은 왜 점수를 줬을까? | 심판 시점 레슬링',thumb:'심판은\n무엇을 봤을까?',tag:'45–90초 · 분석 시리즈',body:'콘셉트: 유명 경기의 논쟁적이거나 흥미로운 한 장면을 심판의 위치와 시야, 해당 대회 규칙에서 살펴보는 시리즈.\n\n00:00–00:05 판정 장면 일부와 질문: “여기서 왜 점수가 나왔을까?”\n00:05–00:15 경기·선수·대회 및 판정 당시 상황 소개\n00:15–00:35 심판의 위치와 화면에서 확인되는 동작을 표시\n00:35–00:55 당시 대회·종목 규칙과 판정 근거 설명 [공식 규정 확인 필요]\n00:55–01:10 다른 각도나 불확실한 부분을 구분해 요약\n\n첫 회 후보 경기와 심판의 실제 판단은 아직 미정. 당시 규정과 공식 결과 확인 후 작성. 참고: https://www.instagram.com/reel/Df9uzbmNktx/'},
- 'pokemon-wrestling':{title:'포켓몬들이 레슬링 시합을 한다면? | 근육몬의 첫 경기',thumb:'근육몬 vs ?\n레슬링 대결',tag:'30–60초 · 캐릭터 밈 / 애니메이션',body:'콘셉트: 포켓몬들이 레슬링 매트 위에서 각자의 특징을 살려 대결하는 상상 속 시리즈.\n\n00:00–00:04 관중 소리와 함께 “포켓몬 레슬링 챔피언십”\n00:04–00:10 근육몬 등장, 상대 캐릭터 공개 [선택 필요]\n00:10–00:25 각자의 특징을 살린 레슬링 셋업과 수비\n00:25–00:40 뜻밖의 반전: 너무 열정적인 세리머니 또는 코믹한 판정\n00:40–00:50 승자 발표, 다음 대결 후보 질문\n\n연출 후보: 코믹 해설 / 게임 중계 패러디 / 음악에 맞춘 짧은 MV. 캐릭터와 관련 영상·음악의 사용 권리 및 수익화 조건을 확인.'}
+ 'pokemon-wrestling':{title:'포켓몬들이 레슬링 시합을 한다면? | 근육몬의 첫 경기',thumb:'근육몬 vs ?\n레슬링 대결',tag:'30–60초 · 캐릭터 밈 / 애니메이션',body:'콘셉트: 포켓몬들이 레슬링 매트 위에서 각자의 특징을 살려 대결하는 상상 속 시리즈.\n\n00:00–00:04 관중 소리와 함께 “포켓몬 레슬링 챔피언십”\n00:04–00:10 근육몬 등장, 상대 캐릭터 공개 [선택 필요]\n00:10–00:25 각자의 특징을 살린 레슬링 셋업과 수비\n00:25–00:40 뜻밖의 반전: 너무 열정적인 세리머니 또는 코믹한 판정\n00:40–00:50 승자 발표, 다음 대결 후보 질문\n\n연출 후보: 코믹 해설 / 게임 중계 패러디 / 음악에 맞춘 짧은 MV. 캐릭터와 관련 영상·음악의 사용 권리 및 수익화 조건을 확인.'},
+ "long-lives":{title:"레슬링 전설들의 인생 1시간 | 틀어 놓고 듣는 이야기",thumb:"레슬링 전설들\n1시간",tag:"60분 · 롱폼 / 인물 이야기",body:"00:00–00:30 제일 궁금한 이야기 하나를 먼저 예고\n00:30–10:00 1번 이야기: 심권호\n10:00–20:00 2번 이야기: 카렐린\n20:00–60:00 3~6번 이야기 [인물 선택 필요]\n\n한 사람 이야기 순서: 어떤 사람인지 → 가장 힘들었던 때 → 결정적 경기 → 그 뒤의 삶.\n기록·대회·일화는 출처를 확인한 것만 쓴다.\n\n소리만 들어도 이해되게 동작을 말로 그린다 (\"여기 보시면\" 대신 \"왼손으로 목을 감고\"). 이야기는 5~10분씩 나눠 중간부터 들어도 따라오게."},
+ "long-sleep":{title:"잠잘 때 듣는 레슬링 역사 | 고대 올림픽부터",thumb:"잠잘 때 듣는\n레슬링 역사",tag:"60–120분 · 롱폼 / 수면",body:"00:00–00:30 오늘 들려줄 이야기 예고 (조용하게)\n00:30–10:00 고대 올림픽의 레슬링\n10:00–끝 시대 순서로 5~10분씩 [이야기 목록 정하기]\n\n낮고 느린 목소리, 같은 소리 크기. 효과음·큰 웃음·갑자기 커지는 음악은 넣지 않는다. 화면은 어둡고 움직임이 적게.\n연도와 사실은 출처를 확인한다.\n\n소리만 들어도 이해되게 동작을 말로 그린다 (\"여기 보시면\" 대신 \"왼손으로 목을 감고\"). 이야기는 5~10분씩 나눠 중간부터 들어도 따라오게."},
+ "long-calls":{title:"레슬링 역사상 제일 황당한 판정 10개",thumb:"황당한 판정\nTOP 10",tag:"50–60분 · 롱폼 / 사건 모음",body:"00:00–00:30 1위 사건을 살짝 예고\n00:30–50:00 10위부터 1위까지 하나씩 [경기 선택 필요]\n50:00–끝 규칙이 그 뒤 어떻게 됐는지\n\n사건 하나 순서: 상황 → 판정 → 왜 논란이었나 → 당시 규칙과 공식 결과.\n경기·선수·판정은 공식 기록으로 확인하고, 내 의견은 따로 구분한다. 심판 개인을 조롱하지 않는다.\n\n소리만 들어도 이해되게 동작을 말로 그린다 (\"여기 보시면\" 대신 \"왼손으로 목을 감고\"). 이야기는 5~10분씩 나눠 중간부터 들어도 따라오게."},
+ "long-talk":{title:"무술인들이 편하게 떠드는 1시간",thumb:"무술인 수다\n1시간",tag:"60분 · 롱폼 / 수다",body:"00:00–00:30 제일 웃기거나 궁금한 대목 먼저\n00:30–10:00 첫 주제: 처음 운동 시작한 날\n10:00–60:00 주제마다 5~10분 [출연자·주제 정하기]\n\n주제 후보: 제일 아팠던 부상 / 직장 다니며 운동하기 / 다른 종목과 붙어 본 날.\n마이크를 사람마다 따로 두고 소리 크기를 맞춘다. 출연 동의를 받는다.\n\n소리만 들어도 이해되게 동작을 말로 그린다 (\"여기 보시면\" 대신 \"왼손으로 목을 감고\"). 이야기는 5~10분씩 나눠 중간부터 들어도 따라오게."},
+ "short-throws":{title:"큰 던지기 5개, 숨 쉴 틈 없음",thumb:"큰 던지기\n5연속",tag:"10–25초 · 숏폼 / 통쾌함",body:"0–2초 얼굴이 보이는 맞대결 + 큰 자막 한 줄\n2–20초 던지기 5개를 갈수록 크게, 설명 없이\n끝 제일 큰 던지기\n\n매트에 닿는 소리를 살린다. 원본 출처 표시."},
+ "short-loop":{title:"이 기술, 끝나는 순간이 없음",thumb:"계속 보게 되는\n기술 하나",tag:"10–15초 · 숏폼 / 반복 재생",body:"0–2초 잡는 순간부터 바로 시작\n2–12초 기술 하나를 처음부터 끝까지\n끝 첫 장면과 자세·화면 위치가 비슷한 곳에서 자르기\n\n이음새가 보이지 않게 아웃트로 없이 끝낸다. 소리도 이어지게."},
+ "short-oops":{title:"이긴 줄 알았는데",thumb:"세리머니가\n너무 빨랐다",tag:"10–25초 · 숏폼 / 웃음",body:"0–2초 세리머니 얼굴 + 자막 “이긴 줄 알았다”\n2–15초 멈추지 않은 경기, 역전\n끝 표정 한 장면\n\n경기 결과를 확인하고 쓴다. 선수를 조롱하지 않고 상황이 웃기게."},
+ "short-power":{title:"사람을 이렇게 든다고?",thumb:"그냥\n들어 버림",tag:"10–20초 · 숏폼 / 강함",body:"0–2초 들리기 직전 두 사람 + 큰 자막 한 줄\n2–12초 들어 올리는 장면 원속도 → 느리게\n끝 내려놓는 순간의 소리\n\n체급·몸무게는 확인된 것만 적는다."},
+ "short-cats":{title:"고양이가 먼저 하고 있던 기술",thumb:"레슬러 vs\n고양이",tag:"10–25초 · 숏폼 / 밈",body:"0–2초 고양이와 레슬러가 같은 자세인 장면을 위아래로\n2–18초 닮은 동작 3쌍, 갈수록 더 똑같이\n끝 고양이 표정\n\n장난치는 영상만 쓰고 다치는 장면은 쓰지 않는다. 고양이 영상의 사용 허락을 확인."}
 };
 function wrestlingDraftModal(item){
  const draft=WRESTLING_DRAFTS[item.id]||{title:item.title,thumb:item.title,tag:'제작 기획',body:item.note};
@@ -866,6 +935,8 @@ function wrestlingBank(){
  if(typeof window.ytPlaylistMigrate==='function')window.ytPlaylistMigrate();
  const topic=db.interests.find(i=>i.id==='yt-wrestling-music');if(topic&&typeof topic.note==='string')topic.note=topic.note.replace(' · 근육몬 - 레슬링 (정확한 계정 확인 필요)','');
  if(!db.wrestlingBankPokemonAdded){if(!db.wrestlingIdeaBank.some(i=>i.id==='pokemon-wrestling'))db.wrestlingIdeaBank.push({...WRESTLING_BANK_SEEDS.find(i=>i.id==='pokemon-wrestling')});db.wrestlingBankPokemonAdded=true}
+ // 롱폼(틀어 놓는)·숏폼(멍하니 보는) 형식 9개는 딱 한 번만 넣어요: 지운 카드는 다시 안 생겨요
+ if(!db.wrestlingBankFormatsAdded){for(const x of WRESTLING_BANK_SEEDS)if(x.group&&!db.wrestlingIdeaBank.some(i=>i.id===x.id))db.wrestlingIdeaBank.push({...x});db.wrestlingBankFormatsAdded=true;persist()}
  return db.wrestlingIdeaBank;
 }
 function injectWrestlingIdeaBank(){
@@ -874,8 +945,12 @@ function injectWrestlingIdeaBank(){
  const section=document.createElement('section');section.id='wrestlingIdeaBank';section.className='panel';section.style.margin='0 0 20px';
  // 카드 이름과 같은 묶음으로 작업판에 올린 영상([북한 레슬러] …)을 카드 안에서 바로 열어요
  const wibVids=i=>{const k='['+String(i.title||'').trim()+']',l=db.ideas.filter(d=>d.ytStarted&&!d.ytHidden&&String(d.title||'').startsWith(k));return l.length?`<div style="display:grid;gap:6px;margin:0 0 12px"><b class="small">🎬 작업판에 올린 영상 ${l.length}개 · 누르면 열려요</b>${l.map(d=>`<button type="button" class="btn ghost" data-pl-bankvid="${esc(d.id)}" style="text-align:left;justify-content:flex-start;white-space:normal;height:auto">▶ ${esc(d.title.slice(k.length).trim()||d.title)}</button>`).join('')}</div>`:''};
- const cards=wrestlingBank().map(i=>`<article class="idea"><h3>${esc(i.title)}</h3><p style="max-height:none">${esc(i.note)}</p>${wibVids(i)}<div class="actions"><button class="btn primary" data-wib-draft="${esc(i.id)}">유튜브 시안 보기</button><button class="btn ghost" data-wib-edit="${esc(i.id)}">수정</button><button class="btn ghost danger" data-wib-delete="${esc(i.id)}">삭제</button></div></article>`).join('');
- section.innerHTML=`<div class="sectionhead" style="margin:0 0 8px"><div><h2>💡 레슬링 아이디어 뱅크</h2><p class="small">떠오른 콘셉트를 보관하고 나중에 발전시켜요.</p></div><button class="btn" data-wib-add>＋ 아이디어</button></div><div class="idea-grid">${cards||'<p class="small">저장된 아이디어가 없어요.</p>'}</div><p class="help">참고: <a href="https://www.instagram.com/reel/Df9uzbmNktx/" target="_blank" rel="noopener noreferrer">인스타 릴</a> · <a href="https://www.youtube.com/watch?v=q-ZFpbrokMg" target="_blank" rel="noopener noreferrer">음악 영상</a> · <a href="https://www.youtube.com/@wrestlingrewatch" target="_blank" rel="noopener noreferrer">Wrestling Rewatch</a></p><p class="help">음악과 경기 영상은 각각 사용 권리와 수익화 가능 여부를 확인하세요.</p>`;
+ const wibGone=typeof ytGoneVids==='function'?ytGoneVids():new Set(),wibOn=v=>db.ideas.some(d=>d.ytStarted&&!d.ytHidden&&(d.ytChannel||'yt-wrestling')===(ytLock||ytTab())&&String(d.sources||'').includes(v));
+ const wibCands=i=>{const l=(WRESTLING_BANK_VIDS[i.id]||[]).filter(x=>!wibGone.has(x[0]));return l.length?`<div style="display:grid;gap:10px;margin:0 0 14px"><b class="small">찾아 둔 영상 ${l.length}개</b>${l.map(([v,t,ch,dur])=>`<div style="display:grid;grid-template-columns:104px minmax(0,1fr);gap:10px;align-items:start"><a href="https://www.youtube.com/watch?v=${v}" target="_blank" rel="noopener noreferrer" aria-label="${esc(t)} 유튜브에서 보기"><img src="https://i.ytimg.com/vi/${v}/mqdefault.jpg" alt="" loading="lazy" style="display:block;width:104px;aspect-ratio:16/9;object-fit:cover;border-radius:6px"></a><div><div style="font-weight:600;line-height:1.4">${esc(t)}</div><div class="small" style="margin:2px 0 4px">${esc(ch)} · ${esc(dur)}</div><button type="button" class="pl-link" data-wib-vid="${v}" data-wib-card="${esc(i.id)}">${wibOn(v)?'작업판에서 열기':'작업판에 올리기'}</button></div></div>`).join('')}</div>`:''};
+ const wibCard=i=>`<article class="idea"><h3>${esc(i.title)}</h3><p style="max-height:none">${esc(i.note)}</p>${wibCands(i)}${wibVids(i)}<div class="actions"><button class="btn primary" data-wib-draft="${esc(i.id)}">유튜브 시안 보기</button><button class="btn ghost" data-wib-edit="${esc(i.id)}">수정</button><button class="btn ghost danger" data-wib-delete="${esc(i.id)}">삭제</button></div></article>`;
+ const all=wrestlingBank(),wibG=i=>i.group||(i.id==='mix-hour'?'long':''),wibSec=(g,h,d,x='')=>{const l=all.filter(i=>wibG(i)===g);return l.length?`<h3 style="margin:22px 0 4px">${h}</h3><p class="small" style="margin:0 0 10px">${d}</p>${x}<div class="idea-grid">${l.map(wibCard).join('')}</div>`:''};
+ const cards=wibSec('long','롱폼: 틀어 놓는 영상','30분~2시간. 운전·일·운동·잠잘 때 들어요.','<details style="margin:0 0 12px"><summary>만들 때 지킬 것 4가지</summary><ul class="small"><li>소리만으로 이해되게: "여기 보시면" 대신 "왼손으로 목을 감고"</li><li>5~10분짜리 이야기로 나누기: 중간부터 들어도 따라오게</li><li>소리 크기를 고르게. 잠잘 때 듣는 편에는 효과음과 큰 웃음 빼기</li><li>앞 30초에 제일 궁금한 이야기 예고하기</li></ul></details>')+wibSec('short','숏폼: 멍하니 보는 영상','10~25초. 설명 없이 느낌 하나만 줘요.')+wibSec('','그 밖의 아이디어','떠오른 콘셉트와 직접 추가한 카드예요.');
+ section.innerHTML=`<div class="sectionhead" style="margin:0 0 8px"><div><h2>💡 레슬링 아이디어 뱅크</h2><p class="small">떠오른 콘셉트를 보관하고 나중에 발전시켜요.</p></div><button class="btn" data-wib-add>＋ 아이디어</button></div>${cards||'<p class="small">저장된 아이디어가 없어요.</p>'}<p class="help">참고: <a href="https://www.instagram.com/reel/Df9uzbmNktx/" target="_blank" rel="noopener noreferrer">인스타 릴</a> · <a href="https://www.youtube.com/watch?v=q-ZFpbrokMg" target="_blank" rel="noopener noreferrer">음악 영상</a> · <a href="https://www.youtube.com/@wrestlingrewatch" target="_blank" rel="noopener noreferrer">Wrestling Rewatch</a></p><p class="help">음악과 경기 영상은 각각 사용 권리와 수익화 가능 여부를 확인하세요.</p>`;
  const nav=content.querySelector('.workspace-nav');if(nav)nav.after(section);else content.prepend(section);
 }
 document.addEventListener('click',e=>{

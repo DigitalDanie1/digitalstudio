@@ -4186,6 +4186,15 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
     }
     const bank = e.target.closest('[data-pl-bankvid]');   // 아이디어 카드 안의 영상 → 그 영상 작업으로
     if (bank) { selectYt(bank.dataset.plBankvid); T.view.youtube = null; T.err.youtube = ''; render(); wipKeep(); showStep(); return; }
+    const wv = e.target.closest('[data-wib-vid]');   // 아이디어 카드의 찾아 둔 영상 → 작업으로 (이미 있으면 그 작업을 열어요)
+    if (wv) {
+      const vid = wv.dataset.wibVid, card = wrestlingBank().find(i => i.id === wv.dataset.wibCard), x = (WRESTLING_BANK_VIDS[wv.dataset.wibCard] || []).find(q => q[0] === vid); if (!card || !x) return;
+      const ch = ytLock || ytTab(), same = db.ideas.filter(i => ytCh(i) === ch && String(i.sources || '').includes(vid));   // 지금 채널의 작업만
+      let idea = same.find(i => i.ytStarted && !i.ytHidden) || same.find(i => i.preferredChannel === 'youtube');
+      if (!idea) { idea = { id: 'bank-' + vid + '-' + ch, title: `[${card.title}] ${x[1]}`, note: `원본 · ${x[4]} (${x[2]}) · ${x[3]}`, sources: 'https://www.youtube.com/watch?v=' + vid, preferredChannel: 'youtube', ytChannel: ch, ytFormat: (card.group || (card.id === 'mix-hour' ? 'long' : '')) === 'long' ? 'long' : 'shorts', sample: false, created: Date.now(), fromLinks: true }; db.ideas.unshift(idea); }
+      if (!idea.ytStarted) idea.ytStarted = Date.now(); delete idea.ytHidden; persist();
+      selectYt(idea.id); T.view.youtube = null; T.err.youtube = ''; render(); wipKeep(); showStep(); return;
+    }
     const root = e.target.closest('#plRoot'); if (!root) return;
     const c = root.dataset.c, v = +root.dataset.v, t = e.target.closest('button, a'); if (!t) return;
     const ctx = () => evalSteps(c);
