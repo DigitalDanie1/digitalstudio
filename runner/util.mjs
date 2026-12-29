@@ -46,8 +46,9 @@ export function parseRanges(input) {
 export const rangeSpeed = r => { const m = /x(\d*\.?\d+)$/.exec(String(r)); return m ? +m[1] : 1; };
 export const rangeSecs = r => r === ALL_RANGE ? [0, Infinity] : String(r).replace(/x\d*\.?\d+$/, '').split('-').map(parseTime);
 
+// 이모지 한가운데서 잘리면 반쪽 글자가 남아 폴더 이름과 작업 이름이 달라져요 → 반쪽은 버려요
 export const sanitize = (t, n = 40) =>
-  String(t || '').replace(/[\\/:*?"<>|#%&{}$!'`@+=~^;,\[\]()]/g, '').replace(/\s+/g, ' ').trim().slice(0, n).trim();
+  String(t || '').replace(/[\\/:*?"<>|#%&{}$!'`@+=~^;,\[\]()]/g, '').replace(/\s+/g, ' ').trim().slice(0, n).replace(/[\ud800-\udbff]$/, '').trim();
 
 export const exists = p => { try { fs.accessSync(p); return true; } catch { return false; } };
 
