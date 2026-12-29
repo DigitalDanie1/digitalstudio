@@ -155,7 +155,7 @@ function aiAcquire(id, ctx) {
   });
 }
 function aiRelease(id) {
-  const L = laneOf(id), w = L.queue.shift();
+  const L = laneOf(id), k = L.queue.findIndex(x => !x.ctx.auto?.()), w = L.queue.splice(Math.max(0, k), 1)[0];   // 사람이 직접 누른 일이 지속 모드보다 먼저
   if (!w) { L.busy = false; return; }
   clearInterval(w.timer);
   w.ctx.log?.(`  ${ENGINE_NAMES[id]} 차례가 왔어요.`);

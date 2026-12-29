@@ -3683,12 +3683,71 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
     const st = window.YT_STUDIO; if (!st || !st.ids || !(Number(i.ytStarted) >= st.since)) return false;
     return (String(i.sources || '').match(/(?:youtu\.be\/|[?&]v=|\/shorts\/)[\w-]{11}/g) || []).some(m => st.ids.has(m.slice(-11)));
   }
+  // ===== 지속 모드 (실행기 api 182): 고른 영상을 1차 컷까지 저절로 이어서. 순서는 실행기가 기억해요 =====
+  const AU = { open: false, sel: null, busy: false };
+  const auQ = () => (runnerData && runnerData.auto) || { on: false, items: [] };
+  const auOf = i => { const ep = (ytEp(i) || {}).ep; return auQ().items.find(x => x.id === i.id || (ep && x.ep === ep)) || null; };
+  const auLive = x => !!x && (x.state === 'wait' || x.state === 'run');
+  // 넣을 수 있는 영상: 1차 컷이 아직 없는 쇼츠, 지금 안 도는 것
+  function auCan(i) {
+    const ep = ytEp(i); if (!AI_CH[ytCh(i)] || ytFormatOf(i) === 'long' || auLive(auOf(i))) return false;
+    if (ep) return !ep.running && !(ep.steps || []).some(x => x.id === 'aicut' && x.status === 'done');
+    return /^(https?:\/\/|\/|~\/)/m.test(String(i.sources || '').trim());
+  }
+  function auChip(i) {
+    const x = auOf(i); if (!x) return '';
+    if (x.state === 'run') return '<i class="b run">지속 모드</i>';
+    if (x.state === 'wait') return `<i class="b">${auQ().on ? '지속 모드 대기 ' + (auQ().items.filter(y => y.state === 'wait').indexOf(x) + 1) + '번째' : '지속 모드 멈춤'}</i>`;
+    return x.state === 'fail' ? '<i class="b fail">두 번 실패</i>' : '';
+  }
+  function auHtml(list) {
+    if (!runnerData || runnerOnline === false || !list.length) return '';
+    if (!(runnerApi >= 182)) return '<div class="pl-au"><b>지속 모드</b><span class="small">실행기를 업데이트하면 쓸 수 있어요. 위의 "실행기 업데이트"를 누르세요.</span></div>';
+    const Q = auQ(), n = k => Q.items.filter(x => x.state === k).length, live = n('run') + n('wait'), can = list.filter(auCan), dis = AU.busy ? 'disabled' : '';
+    const cnt = [['run', '하는 중'], ['wait', '대기'], ['done', '끝'], ['fail', '실패'], ['hold', '직접 하는 중']].filter(([k]) => n(k)).map(([k, l]) => `${l} ${n(k)}`).join(' · ');
+    const line = Q.on ? '1차 컷까지 저절로 이어서 만들어요.' : Q.why ? '' : live ? '멈춰 있어요. 다시 켜면 이어서 해요.' : Q.endedAt && Q.items.length ? '다 끝났어요.' : '고른 영상을 1차 컷까지 저절로 이어서 만들어요.';
+    const sel = AU.sel || new Set(), picked = can.filter(i => sel.has(i.id));
+    const row = i => `<label class="pl-au-row"><input type="checkbox" data-au-pick="${esc(i.id)}" ${sel.has(i.id) ? 'checked' : ''}><span>${esc(i.title)}</span><span class="small">${ytEp(i) ? '가안' + ((ytEp(i).steps || []).some(x => x.id === 'aidraft' && x.status === 'done') ? ' 끝남' : ' 전') : '시작 안 함'}</span></label>`;
+    const begun = can.filter(i => ytEp(i)), fresh = can.filter(i => !ytEp(i));
+    const waits = Q.items.filter(x => x.state === 'wait');
+    return `<div class="pl-au ${Q.on ? 'on' : ''}"><div class="pl-au-h"><b>지속 모드 ${Q.on ? '켜짐' : '꺼짐'}</b><span class="small">${line}${cnt ? ` ${cnt}` : ''}</span><span class="pl-au-btns">${Q.on ? `<button type="button" class="btn small" data-au="off" ${dis}>멈추기</button>` : live ? `<button type="button" class="btn small primary" data-au="on" ${dis}>다시 켜기</button>` : ''}${can.length ? `<button type="button" class="btn small ${live || AU.open ? '' : 'primary'}" data-au="open" aria-expanded="${AU.open}">${AU.open ? '닫기' : '영상 고르기'}</button>` : ''}</span></div>
+      ${!Q.on && Q.why ? `<p class="pl-error" role="alert">${esc(Q.why)} 해결한 뒤 "다시 켜기"를 누르면 이어서 해요.</p>` : ''}
+      ${AU.open ? `<div class="pl-au-pick" id="plAuPick"><p class="small">가안은 1번으로 골라요. 동시에 2개까지 돌고, 실패하면 한 번 더 해 본 뒤 다음 영상으로 가요. 그동안 다른 영상은 직접 고쳐도 돼요.</p>
+        ${begun.length ? `<b class="small">시작한 영상 ${begun.length}개</b>${begun.map(row).join('')}` : ''}${fresh.length ? `<b class="small">아직 시작 안 한 영상 ${fresh.length}개</b>${fresh.map(row).join('')}` : ''}
+        </div><p><button type="button" class="btn primary" data-au="add" ${picked.length && !AU.busy ? '' : 'disabled'}>${picked.length ? `${picked.length}개 돌리기` : '영상을 골라 주세요'}</button></p>
+        ${waits.length ? `<div class="pl-au-pick" id="plAuWait"><b class="small">기다리는 영상 ${waits.length}개</b>${waits.map(x => `<div class="pl-au-row"><span>${esc(x.title)}</span><button type="button" class="pl-link" data-au-out="${esc(x.id)}">빼기</button></div>`).join('')}</div>` : ''}` : ''}</div>`;
+  }
+  async function auDo(p, body, msg) {
+    if (AU.busy) return; AU.busy = true; repaint('youtube', true);
+    try { const r = await runnerFetch(p, body); if (runnerData) runnerData.auto = r.auto; if (msg) toast(msg(r)); await runnerRefresh(); }
+    catch (e) { toast(e.message); }
+    finally { AU.busy = false; repaint('youtube', true); }
+  }
+  document.addEventListener('change', e => {
+    const c = e.target.closest && e.target.closest('[data-au-pick]'); if (!c) return;
+    const s = AU.sel || (AU.sel = new Set()); if (c.checked) s.add(c.dataset.auPick); else s.delete(c.dataset.auPick);
+    repaint('youtube', true);
+  });
+  document.addEventListener('click', e => {
+    const out = e.target.closest && e.target.closest('[data-au-out]'); if (out) { auDo('/auto/remove', { ids: [out.dataset.auOut] }); return; }
+    const b = e.target.closest && e.target.closest('[data-au]'); if (!b || b.disabled) return;
+    const act = b.dataset.au, list = ytWipList();
+    if (act === 'open') { AU.open = !AU.open; if (AU.open) AU.sel = new Set(list.filter(i => auCan(i) && ytEp(i)).map(i => i.id)); repaint('youtube', true); return; }   // 시작해 둔 영상은 미리 골라 둬요
+    if (act === 'on' || act === 'off') { auDo('/auto', { on: act === 'on' }, () => act === 'on' ? '지속 모드를 다시 켰어요.' : '지금 하던 단계만 마치고 멈춰요.'); return; }
+    if (act !== 'add') return;
+    const items = list.filter(i => AU.sel && AU.sel.has(i.id) && auCan(i)).map(i => { const ep = ytEp(i) || {};
+      return { id: i.id, ep: ep.ep || '', title: i.title, note: i.note || '', channel: ytCh(i), resub: !!i.ytResub, brief: i.ytBrief || '',
+        urls: String(i.sources || '').split(/\n+/).map(x => x.trim()).filter(x => /^(https?:\/\/|\/|~\/)/.test(x)).slice(0, 5),
+        vtype: (ytPipe.vtypeIdea === i.id && ytPipe.vtype) || ep.vtype || 'highlight', target: ytPipe.targetIdea === i.id && ytPipe.target != null ? ytPipe.target : ep.target || 0 }; });
+    if (!items.length) return;
+    AU.open = false; AU.sel = null; auDo('/auto/add', { items }, r => `${r.added}개를 1차 컷까지 이어서 만들어요.`);
+  });
   function ytWipHtml(curId) {
     const list = ytWipList(), studio = list.filter(ytFromStudio), rest = list.filter(i => !studio.includes(i));
     const stat = new Map(list.map(i => [i.id, ytWipStatus(i)])), cnt = k => [...stat.values()].filter(x => x.st === k).length;
     const legend = Object.keys(WIP_ST).filter(cnt).map(k => `<span class="pl-wst s-${k}">${WIP_ST[k]} ${cnt(k)}</span>`).join('');
     const card = i => { const th = ytThumb(i), fromSt = studio.includes(i), { st, html } = stat.get(i.id);
-      return `<div class="pl-wc s-${st} ${i.id === curId ? 'on' : ''}${fromSt ? ' st' : ''}"><button type="button" class="pl-wc-main" data-pl-wip="${esc(i.id)}" ${i.id === curId ? 'aria-current="true"' : ''}><span class="pl-wc-img">${th ? `<img src="${esc(th)}" alt="" loading="lazy" draggable="false">` : '<span class="pl-wc-ph" aria-hidden="true">🎬</span>'}<span class="pl-wst s-${st}">${WIP_ST[st]}</span></span>${fromSt ? '<span class="pl-wc-from">📈 스튜디오 리서치</span>' : ''}<span class="pl-wc-t">${esc(i.title)}</span><span class="pl-wc-s">${html}</span></button><button type="button" class="pl-wc-x" data-pl-wiphide="${esc(i.id)}" aria-label="완전히 지우기" title="완전히 지우기">×</button></div>`; };
+      return `<div class="pl-wc s-${st} ${i.id === curId ? 'on' : ''}${fromSt ? ' st' : ''}"><button type="button" class="pl-wc-main" data-pl-wip="${esc(i.id)}" ${i.id === curId ? 'aria-current="true"' : ''}><span class="pl-wc-img">${th ? `<img src="${esc(th)}" alt="" loading="lazy" draggable="false">` : '<span class="pl-wc-ph" aria-hidden="true">🎬</span>'}<span class="pl-wst s-${st}">${WIP_ST[st]}</span></span>${fromSt ? '<span class="pl-wc-from">📈 스튜디오 리서치</span>' : ''}<span class="pl-wc-t">${esc(i.title)}</span><span class="pl-wc-s">${html}${auChip(i) ? `<span class="pl-wbs">${auChip(i)}</span>` : ''}</span></button><button type="button" class="pl-wc-x" data-pl-wiphide="${esc(i.id)}" aria-label="완전히 지우기" title="완전히 지우기">×</button></div>`; };
     // 손댄 영상을 맨 위에 모아요: 작업 중(돌아가는 것 먼저) → 완료 → 스튜디오 리서치 → 시작 안 함. 스튜디오에서 온 카드는 어디 있든 배지가 붙어요
     const run = i => (ytEp(i) || {}).running ? 0 : 1, is = (l, ...k) => l.filter(i => k.includes(stat.get(i.id).st));
     const wip = is(list, 'wip').sort((a, b) => run(a) - run(b)), done = is(list, 'done'), stNew = is(studio, 'idle', 'unknown'), restNew = is(rest, 'idle', 'unknown');
@@ -3699,7 +3758,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
     const gone = ytGoneList().filter(x => ytCh(x.idea) === ytTab());
     const goneHtml = gone.length ? `<details class="pl-wpub"><summary>🗑 지운 영상 ${gone.length}개</summary><ul class="pl-gone">${gone.map(x => `<li><span>${esc(x.idea.title || '제목 없음')}</span><button type="button" class="btn small" data-yt-restore="${esc(x.id)}">복구해</button></li>`).join('')}</ul></details>` : '';
     const stale = typeof runnerStale !== 'undefined' && runnerStale ? `<p class="pl-error" role="alert"><b>맥 실행기에 새 버전이 들어와 있어요.</b> 다시 켜야 새 기능(내 영상 올리기 등)이 돼요. ${runnerStale.api >= 15 ? '<button type="button" class="pl-link" data-pl-ytrestart>실행기 다시 켜기</button>' : '이번 한 번만 맥에서 <code>~/Desktop/유투브/실행기/자동실행 켜기.command</code> 를 더블클릭하세요. 다음부터는 여기 버튼으로 돼요.'}</p>` : '';
-    return stale + `<div class="pl-wip" aria-label="작업 중인 영상"><div class="pl-wip-h"><b>작업 목록 ${list.length}개</b>${legend}${runnerApi >= 20 ? '<button type="button" class="pl-wip-reset" data-pl-ytupdate title="GitHub 의 최신 실행기 파일을 맥에 받고 다시 켜요">실행기 업데이트</button>' : ''}<button type="button" class="pl-wip-reset" data-pl-ytreset title="유튜브 작업 기록을 모두 지워요 (영상 파일은 휴지통으로)">유튜브 초기화</button>${list.length ? '' : '<span class="small">작업 중인 영상이 없어요. 링크를 넣어 시작하세요.</span>'}</div><div class="pl-wip-row" id="plWipRow" data-ch="${ytTab()}"><button type="button" class="pl-wc pl-wc-new" data-pl-ytchange>＋ 새 링크로 시작</button>${groups}</div>${pubHtml}${goneHtml}</div>`;
+    return stale + `<div class="pl-wip" aria-label="작업 중인 영상"><div class="pl-wip-h"><b>작업 목록 ${list.length}개</b>${legend}${runnerApi >= 20 ? '<button type="button" class="pl-wip-reset" data-pl-ytupdate title="GitHub 의 최신 실행기 파일을 맥에 받고 다시 켜요">실행기 업데이트</button>' : ''}<button type="button" class="pl-wip-reset" data-pl-ytreset title="유튜브 작업 기록을 모두 지워요 (영상 파일은 휴지통으로)">유튜브 초기화</button>${list.length ? '' : '<span class="small">작업 중인 영상이 없어요. 링크를 넣어 시작하세요.</span>'}</div>${auHtml(list)}<div class="pl-wip-row" id="plWipRow" data-ch="${ytTab()}"><button type="button" class="pl-wc pl-wc-new" data-pl-ytchange>＋ 새 링크로 시작</button>${groups}</div>${pubHtml}${goneHtml}</div>`;
   }
   // 이 브라우저의 기록 지우기 (× 와 '유튜브 초기화'가 같이 써요): 주제 + 그 주제의 YouTube 글·초안 + 선택·열림·단계 기록
   function ytCleanLocal(ids) {
@@ -3727,6 +3786,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
     try {
       let msg = '지웠어요. 영상 파일은 휴지통에 있어요.';
       let eps = null, api = 0;
+      if (auQ().items.some(x => x.id === id)) { try { await runnerFetch('/auto/remove', { ids: [id] }); } catch (_) {} }   // 지속 모드에서 기다리던 것도 빼요
       try { const h = await runnerFetch('/health'); api = Number.isInteger(h.api) ? h.api : 0; } catch (_) { api = -1; }   // -1 = 실행기 꺼짐
       if (api >= 7) {
         try { eps = ((await runnerFetch('/status')).episodes || []).filter(e => e.ideaId === id); }
@@ -4430,7 +4490,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
 .pl-wc.s-idle .pl-wc-img img{filter:grayscale(1) brightness(.5)}.pl-wc.s-idle .pl-wc-img::after,.pl-wc.s-unknown .pl-wc-img::after{border-width:2px}
 .pl-wc-t{padding:0 10px;font-size:14px;font-weight:700;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:2.7em}
 .pl-wc-s{padding:0 10px;font-size:12px;color:var(--muted);line-height:1.4}
-.pl-wc-group{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:2px 10px;align-items:baseline;margin-top:6px;padding:8px 2px 4px;border-top:1px solid var(--line);font-size:14px}.pl-wc-group span{font-size:12px;color:var(--muted)}.pl-wc-group.st b{color:#5cc8ff}.pl-wc-group.wip b{color:#ff9f1c}.pl-wc-group.done b{color:#2fd06f}
+.pl-wc-group{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:2px 10px;align-items:baseline;margin-top:6px;padding:8px 2px 4px;border-top:1px solid var(--line);font-size:14px}.pl-wc-group span{font-size:12px;color:var(--muted)}.pl-wc-group.st b{color:#5cc8ff}.pl-au{border:1px solid var(--line);border-radius:10px;padding:10px 14px;margin:0 0 10px;display:grid;gap:8px}.pl-au.on{border-color:#ff9f1c}.pl-au.on .pl-au-h>b{color:#ff9f1c}.pl-au p{margin:0}.pl-au-h{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center}.pl-au-btns{display:flex;gap:8px;margin-left:auto}.pl-au-pick{max-height:300px;overflow:auto;display:grid;gap:2px}.pl-au-row{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;padding:5px 0;font-size:14px;cursor:pointer}.pl-au-row input{width:18px;height:18px}div.pl-au-row{grid-template-columns:minmax(0,1fr) auto;cursor:default}.pl-wc-group.wip b{color:#ff9f1c}.pl-wc-group.done b{color:#2fd06f}
 .pl-wc.st{border-color:#2b6f96}.pl-wc.st.on{border-color:var(--pc)}.pl-wc-from{align-self:flex-start;margin:4px 10px 0;padding:2px 8px;border-radius:999px;background:#12394f;color:#9bdcff;font-size:12px;font-weight:700}
 .pl-wbs{display:flex;gap:4px;flex-wrap:wrap;margin-top:3px}.pl-wbs .b{font-style:normal;font-size:11px;padding:1px 6px;border-radius:999px;border:1px solid var(--line);color:var(--text)}
 .pl-wbs .run{border-color:#3ddc84;color:#3ddc84}.pl-wbs .gate{border-color:#f2c94c;color:#f2c94c}.pl-wbs .fail{border-color:#ff6b6b;color:#ff6b6b}.pl-wbs .vid{border-color:var(--pc,#9ad);color:var(--text);background:#1d2630}
