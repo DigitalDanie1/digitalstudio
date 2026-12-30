@@ -2342,14 +2342,24 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
     runnerFetch(`/markframe?ep=${encodeURIComponent(epId)}&t=${t}`).then(r => { M.frames[k] = r.path; mkStage(epId); }).catch(() => { M.frames[k] = ''; mkStage(epId); });
     return 0;
   }
-  const mkDirty = M => !!M.list && (JSON.stringify(M.list) !== M.orig || JSON.stringify(M.grays || []) !== (M.gOrig || '[]') || JSON.stringify(M.pics || []) !== (M.pOrig || '[]'));
+  // 💬 수다 리액션 대사 고치기 (api 186): 사진·밈 칸의 대사 목록에서 바로. M.capEd = { 자막 번호: {was, aside, text} } 고친 것만
+  const mkTalk = M => runnerApi >= 186 && M.d && M.d.talk || null, capEdN = M => Object.keys(M.capEd || {}).length;
+  const capOf = (M, c) => { const T = mkTalk(M); return T ? T.caps.find(x => x.a === c[0] && x.b === c[1]) || null : null; };
+  function capSet(M, i, k, v) { const x = mkTalk(M).caps.find(q => q.i === i); if (!x) return; const E = M.capEd = M.capEd || {}, n = { was: x.was, aside: x.aside, text: x.text, ...(E[i] || {}), [k]: v }; if (n.aside.trim() === x.aside && n.text.trim() === x.text) delete E[i]; else E[i] = n; }
+  const mkDarkDue = M => { const T = mkTalk(M); return !!T && T.darkSec != null && (M.dark || T.darkSec) !== T.darkDone; };   // 고른 검은 배경 길이가 아직 영상에 없음
+  const capRows = (M, caps) => caps.map((c, i) => { const x = capOf(M, c), e = x && (M.capEd || {})[x.i], open = x && M.capOpen === x.i;
+    const txt = e ? (e.aside.trim() || e.text.trim() ? `${e.aside.trim() ? `(${e.aside.trim()}) ` : ''}${e.text.trim().replace(/\n/g, ' ')}` : '(이 자막 빼기)') : capText(c[2]);
+    return `<div class="pic-capr"><button type="button" class="pic-cap" data-mk-cap="${i}"><b>${(+c[0]).toFixed(1)}</b><span>${x && x.dark ? '🌑 ' : ''}<span data-cap-txt="${x ? x.i : ''}">${esc(txt)}</span></span></button>${x ? `<button type="button" class="btn pic-ce${e ? ' primary' : ''}" data-mk-cedit="${x.i}" aria-expanded="${!!open}">${open ? '닫기' : e ? '고침' : '고치기'}</button>` : ''}</div>${open ? `<div class="pic-cf"><label>괄호 속 한마디 <span class="small">(비우면 없음)</span><input class="pl-input" data-mk-cf="aside" maxlength="24" value="${esc(e ? e.aside : x.aside)}"></label><label>대사 <span class="small">(엔터 = 줄 나누기, 3줄까지)</span><textarea class="pl-input" data-mk-cf="text" rows="2" maxlength="120">${esc(e ? e.text : x.text)}</textarea></label><p class="small" style="margin:0">글자 색과 자리는 그대로예요. 두 칸을 다 비우면 이 자막을 빼요.</p>${e ? `<button type="button" class="btn ghost" data-mk-cundo="${x.i}">원래 글로</button>` : ''}</div>` : ''}`; }).join('');
+  const DARKS = [1.5, 2.5, 3.5, 5];
+  const darkBox = M => { const T = mkTalk(M); if (!T || T.darkSec == null) return ''; const now = M.dark || T.darkSec; return `<div class="mk-time" style="margin:12px 0"><b>🌑 마지막 검은 배경 길이</b><div class="mk-ctl">${[...new Set([...DARKS, now])].sort((a, b) => a - b).map(v => `<button type="button" class="btn${v === now ? ' primary' : ''}" data-mk-dark="${v}" aria-pressed="${v === now}">${v}초</button>`).join('')}</div><p class="small" style="margin:0">반전 자막이 검은 화면에 이만큼 떠 있어요. 말이 먼저 끝나면 나머지는 소리 없이 이어지고, 그다음 ㅋㅋㅋ가 나와요.</p></div>`; };
+  const mkDirty = M => !!M.list && (capEdN(M) > 0 || (!!M.dark && !!mkTalk(M) && M.dark !== mkTalk(M).darkSec) || JSON.stringify(M.list) !== M.orig || JSON.stringify(M.grays || []) !== (M.gOrig || '[]') || JSON.stringify(M.pics || []) !== (M.pOrig || '[]'));
   // 동그라미 자동 저장 (12/24 Daniel: 고친 동그라미가 다시 그리기·새로고침 때 사라짐): 고치는 즉시 브라우저에 저장, 다시 열면 되살려요. "저장"으로 영상에 넣으면 지워요.
   const mkCutOf = ep => { const s = (ep.steps || []).find(x => x.id === 'aicut'); const o = ((s && s.outputs) || []).find(o => o.path === '편집/AI컷.json'); return String((o && o.mtime) || ''); };
   function mkAutoSave(epId, M, dirty) {
     if (!dirty || !M.list) return;
-    const sig = JSON.stringify([M.list, M.grays || [], M.pics || []]); if (M.savedSig === sig) return;
+    const sig = JSON.stringify([M.list, M.grays || [], M.pics || [], M.capEd || {}, M.dark || 0]); if (M.savedSig === sig) return;
     const ep = (runnerData && runnerData.episodes || []).find(e => e.ep === epId);
-    M.savedSig = sig; (db.ytMkEdits = db.ytMkEdits || {})[epId] = { list: M.list, grays: M.grays || [], pics: M.pics || [], cut: ep ? mkCutOf(ep) : '', at: Date.now() }; persist();
+    M.savedSig = sig; (db.ytMkEdits = db.ytMkEdits || {})[epId] = { list: M.list, grays: M.grays || [], pics: M.pics || [], caps: M.capEd || {}, dark: M.dark || 0, cut: ep ? mkCutOf(ep) : '', at: Date.now() }; persist();
   }
   function mkDropSaved(epId) { if (db.ytMkEdits && db.ytMkEdits[epId]) { delete db.ytMkEdits[epId]; persist(); } }
   // 동그라미 고치기 칸은 동그라미만, 최종 효과 칸(data-mode="hl")은 하이라이트(스포트라이트)만 보여 줘요. 저장은 둘 다 같이
@@ -2420,8 +2430,8 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
     el.querySelectorAll('[data-mk-sel]').forEach(b => { const x = M.list[+b.dataset.mkSel]; b.textContent = `${x.a.toFixed(1)}~${x.b.toFixed(1)}초 · ${x.t || (hl ? '하이라이트' : '(글 없음)')}`; b.classList.toggle('del', !!x.del); });
     const dirty = mkDirty(M), ep = ytItem().ep, run = !!(ep && ep.running); mkAutoSave(epId, M, dirty);
     const sv = el.querySelector('[data-mk-act="save"]'), rs = el.querySelector('[data-mk-act="reset"]'), ms = el.querySelector('.mk-msg');
-    if (sv) sv.disabled = !dirty || M.busy || run; if (rs) rs.disabled = !dirty || M.busy;
-    if (ms) ms.textContent = m && mkCut(m) ? '⚠ 이름표가 화면 밖으로 잘려요. 동그라미를 옮기거나 이름표 쪽을 바꾸세요.' : M.busy ? '다시 그리는 중…' : run ? '다른 단계가 도는 중이에요. 끝나면 다시 그릴 수 있어요.' : dirty ? '고친 게 있어요. 다시 그려야 영상에 들어가요.' : '영상과 같아요.';
+    const due = mkDarkDue(M); if (sv) sv.disabled = !(dirty || due) || M.busy || run; if (rs) rs.disabled = !dirty || M.busy;
+    if (ms) ms.textContent = m && mkCut(m) ? '⚠ 이름표가 화면 밖으로 잘려요. 동그라미를 옮기거나 이름표 쪽을 바꾸세요.' : M.busy ? '다시 그리는 중…' : run ? '다른 단계가 도는 중이에요. 끝나면 다시 그릴 수 있어요.' : dirty ? `고친 게 있어요${capEdN(M) ? ` (대사 ${capEdN(M)}줄)` : ''}. 다시 그려야 영상에 들어가요.` : due ? `지금 영상은 검은 배경이 예전 길이예요. 다시 그리면 ${M.dark || mkTalk(M).darkSec}초로 바뀌어요.` : '영상과 같아요.';
     const dl = el.querySelector('[data-mk-act="del"]'); if (dl && m) dl.textContent = m.del ? '되살리기' : hl ? '이 하이라이트 빼기' : '이 동그라미 빼기';
     el.querySelectorAll('[data-mk-psel]').forEach(b => { const p = (M.pics || [])[+b.dataset.mkPsel], s0 = b.querySelector('span'); if (p && s0) s0.textContent = picLabel(p); });
     const pw = el.querySelector('.pic-when'), ps = (M.pics || [])[M.psel]; if (pw && ps) pw.textContent = `${ps.a.toFixed(1)} ~ ${ps.b.toFixed(1)}초 (${(ps.b - ps.a).toFixed(1)}초)`;
@@ -2443,7 +2453,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
       const dr = tl.querySelector('.mk-drag'); if (dr) { if (M.tlDrag) { const [x0, x1] = [Math.min(...M.tlDrag), Math.max(...M.tlDrag)]; dr.style.display = 'block'; dr.style.left = pct(x0); dr.style.width = `calc(${pct(x1)} - ${pct(x0)})`; } else dr.style.display = 'none'; }
       tl.querySelectorAll('[data-mk-seg]').forEach(b => { const x = M.list[+b.dataset.mkSeg]; if (!x) return; b.style.left = pct(x.a); b.style.width = `calc(${pct(x.b)} - ${pct(x.a)})`; b.classList.toggle('on', +b.dataset.mkSeg === M.sel); b.classList.toggle('del', !!x.del); });
     }
-    if (pt) { const k = (D.caps || []).findIndex(c => t >= c[0] - 0.02 && t < c[1]); el.querySelectorAll('[data-mk-cap]').forEach(b => { const on = +b.dataset.mkCap === k; if (on && !b.classList.contains('now') && v && !v.paused) { const bx = b.parentElement; bx.scrollTop = Math.max(0, b.offsetTop - bx.offsetTop - bx.clientHeight / 2); } b.classList.toggle('now', on); });
+    if (pt) { const k = (D.caps || []).findIndex(c => t >= c[0] - 0.02 && t < c[1]); el.querySelectorAll('[data-mk-cap]').forEach(b => { const on = +b.dataset.mkCap === k; if (on && !b.classList.contains('now') && v && !v.paused) { const bx = b.closest('.pic-caps'); bx.scrollTop = Math.max(0, b.offsetTop - bx.offsetTop - bx.clientHeight / 2); } b.classList.toggle('now', on); });
       const gn = el.querySelector('.mk-gone'); if (gn) gn.hidden = !picGone(M); }
     if (v && hl && !M.fin) { const g = (M.grays || []).some(x => t >= x[0] && t < x[1]); v.style.filter = D.gray || g ? 'grayscale(1)' : ''; }
     const tc = el.querySelector('.mk-tc'); if (tc) tc.textContent = `${t.toFixed(1)} / ${(+D.dur || 0).toFixed(1)}초`;
@@ -2496,9 +2506,9 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
     if (pt && !mOld) memeLoad(epId);
     const pPanel = pOld ? '<p class="small">맥 실행기를 업데이트하면 사진을 넣을 수 있어요 (위 "실행기 업데이트" 버튼).</p>' : `<div class="mk-list">${P.map((x, i) => `<button type="button" class="mk-chip pic-chip${i === M.psel ? ' on' : ''}" data-mk-psel="${i}" aria-pressed="${i === M.psel}"><img src="${esc(picImg(epId, x))}" alt="">${picVid(x) ? '<i>▶</i>' : ''}<span></span></button>`).join('')}<label class="mk-chip add pic-add">＋ 사진·밈 올리기<input type="file" accept="image/*,video/*,.gif" multiple data-mk-pfile hidden></label></div>
       ${M.pUp ? `<p class="small">${esc(M.pUp)}</p>` : ''}${mOld ? '<p class="small">맥 실행기를 업데이트하면 움직이는 밈(GIF·영상)과 밈 서랍도 쓸 수 있어요.</p>' : ''}
-      ${!ps ? `${caps.length ? `<div class="mk-time" style="margin-bottom:12px"><b>대사 보고 고르기</b><p class="small" style="margin:0">대사를 누르면 그 장면부터 소리와 함께 나와요. 멈춘 뒤 사진·밈을 고르면 <b>그 대사에</b> 붙어요.</p><div class="pic-caps">${caps.map((c, i) => `<button type="button" class="pic-cap" data-mk-cap="${i}"><b>${(+c[0]).toFixed(1)}</b>${esc(capText(c[2]))}</button>`).join('')}</div></div>` : ''}<div class="pic-drop">사진·밈을 여기로 끌어다 놓거나 <b>＋ 사진·밈 올리기</b>를 누르세요.<br><span class="small">선수 얼굴·대진표·기사 캡처 같은 사진, 리액션 짤(GIF·mp4, 15초까지)이 좋아요.</span></div>${drawer}` : `<div class="mk-f">
+      ${!ps ? `${caps.length ? `<div class="mk-time" style="margin-bottom:12px"><b>대사 보고 고르기</b><p class="small" style="margin:0">대사를 누르면 그 장면부터 소리와 함께 나와요. 멈춘 뒤 사진·밈을 고르면 <b>그 대사에</b> 붙어요.${mkTalk(M) ? ' 글을 바꾸려면 오른쪽 <b>고치기</b>를 누르세요.' : ''}</p><div class="pic-caps">${capRows(M, caps)}</div></div>` : ''}${darkBox(M)}<div class="pic-drop">사진·밈을 여기로 끌어다 놓거나 <b>＋ 사진·밈 올리기</b>를 누르세요.<br><span class="small">선수 얼굴·대진표·기사 캡처 같은 사진, 리액션 짤(GIF·mp4, 15초까지)이 좋아요.</span></div>${drawer}` : `<div class="mk-f">
         <div class="wide mk-time"><b>언제 나올까 · <span class="pic-when"></span></b>
-          ${caps.length ? `<p class="small" style="margin:0">자막 줄을 누르면 그 말이 나오는 동안 사진이 떠요. 바로 다음 줄을 더 누르면 길어져요.</p><div class="pic-caps">${caps.map((c, i) => `<button type="button" class="pic-cap" data-mk-cap="${i}"><b>${(+c[0]).toFixed(1)}</b>${esc(capText(c[2]))}</button>`).join('')}</div>` : '<p class="small" style="margin:0">자막 줄이 없어요. 왼쪽 시간 막대를 끌어서 구간을 정하세요.</p>'}
+          ${caps.length ? `<p class="small" style="margin:0">자막 줄을 누르면 그 말이 나오는 동안 사진이 떠요. 바로 다음 줄을 더 누르면 길어져요.</p><div class="pic-caps">${capRows(M, caps)}</div>${darkBox(M)}` : '<p class="small" style="margin:0">자막 줄이 없어요. 왼쪽 시간 막대를 끌어서 구간을 정하세요.</p>'}
           <div class="mk-ctl"><button type="button" class="btn" data-mk-act="pA">⟵ 지금부터</button><button type="button" class="btn" data-mk-act="pB">지금까지 ⟶</button><button type="button" class="btn ghost" data-mk-act="pSeek">▶ 확인</button></div>
           <details><summary class="small">시간 직접 고치기 · 시간 막대 끌기</summary><p class="small" style="margin:6px 0">왼쪽 시간 막대를 왼쪽에서 오른쪽으로 끌면 그만큼이 구간이 돼요.</p><div class="mk-f"><label>나오는 시각 (초)<input class="pl-input" type="number" data-mk-pf="a" min="0" max="${D.dur}" step="0.1"></label><label>사라지는 시각 (초)<input class="pl-input" type="number" data-mk-pf="b" min="0" max="${D.dur}" step="0.1"></label></div></details></div>
         <div class="wide mk-time"><b>어떻게 보일까</b>
@@ -2521,7 +2531,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
       ${hl ? `<div class="mk-gray" style="border-top:1px solid var(--line);padding-top:10px;margin-top:10px"><b>⚫ 흑백 장면</b> <span class="small">이 시간 동안 경기 화면만 흑백이 돼요. 위에서 칠한 하이라이트는 컬러로 남아서 더 튀어요.</span>
         <div style="display:grid;gap:6px;margin-top:6px">${(M.grays || []).map((g, i) => `<div style="display:flex;gap:4px;align-items:center;flex-wrap:wrap"><input class="pl-input" type="number" step="0.1" min="0" data-mk-g="${i}:0" value="${(+g[0]).toFixed(1)}" style="width:72px;padding:4px 6px" aria-label="흑백 시작 초">~<input class="pl-input" type="number" step="0.1" min="0" data-mk-g="${i}:1" value="${(+g[1]).toFixed(1)}" style="width:72px;padding:4px 6px" aria-label="흑백 끝 초">초<button type="button" class="btn ghost" data-mk-act="gB" data-i="${i}" style="padding:3px 8px">⏱ 지금까지</button><button type="button" class="btn ghost" data-mk-act="gDel" data-i="${i}" style="padding:3px 8px">빼기</button></div>`).join('') || '<span class="small">아직 없어요.</span>'}</div>
         <button type="button" class="btn" data-mk-act="gAdd" style="margin-top:8px">＋ 지금부터 흑백</button></div>` : ''}`}
-      <div class="mk-go"><button type="button" class="btn primary" data-mk-act="save">${hl ? (pt ? '사진·밈 넣어 다시 그리기' : el.dataset.only ? '하이라이트·흑백 넣어 다시 그리기' : '사진·하이라이트·흑백 넣어 다시 그리기') : '고친 동그라미로 다시 그리기'}</button><button type="button" class="btn" data-mk-act="reset">되돌리기</button><span class="small mk-msg" role="status"></span></div>
+      <div class="mk-go"><button type="button" class="btn primary" data-mk-act="save">${hl ? (pt ? (mkTalk(M) ? '고친 대로 다시 그리기' : '사진·밈 넣어 다시 그리기') : el.dataset.only ? '하이라이트·흑백 넣어 다시 그리기' : '사진·하이라이트·흑백 넣어 다시 그리기') : '고친 동그라미로 다시 그리기'}</button><button type="button" class="btn" data-mk-act="reset">되돌리기</button><span class="small mk-msg" role="status"></span></div>
       <p class="small">자막·인트로까지 만들었으면 그것도 같이 다시 붙여요 (글은 그대로).</p></div></div></section>`;
     const v = el.querySelector('#plMkStage video');
     if (v) { v.playbackRate = rate; const go = () => { try { v.currentTime = Math.min(mkPost(M, M.t || 0), Math.max(0, (v.duration || 9e9) - 0.05)); } catch {} mkLive(el, M); };
@@ -2543,13 +2553,15 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
       M.d = d; M.list = d.marks.map(x => ({ k: x.k, a: +x.a, b: +x.b, t: x.t || '', r: +x.r || 0.11, side: x.side || 'auto', look: x.look === 'spot' ? 'spot' : 'ring', area: Array.isArray(x.area) ? x.area : [], ...(x.hold != null ? { hold: +x.hold } : {}), px: +x.px, py: +x.py, del: false }));
       M.grays = (d.grays || []).map(g => [+g[0], +g[1]]); M.gOrig = JSON.stringify(M.grays);
       M.pics = (d.pics || []).map(x => ({ f: x.f, a: +x.a, b: +x.b, mode: x.mode || 'card', x: +x.x || 540, y: +x.y || 960, s: +x.s || 560, ...(/\.mp4$/.test(x.f) ? { snd: x.snd !== false } : {}) })); M.pOrig = JSON.stringify(M.pics); M.psel = Math.min(M.psel || 0, Math.max(0, M.pics.length - 1));
+      M.capEd = {}; M.dark = 0; M.capOpen = null;
       M.orig = JSON.stringify(M.list); M.sel = Math.min(M.sel || 0, Math.max(0, M.list.length - 1));
       const dr = (db.ytMkEdits || {})[epId], ep = (runnerData && runnerData.episodes || []).find(e => e.ep === epId);
-      if (dr && Array.isArray(dr.list) && dr.list.length) {
+      const drCaps = mkTalk(M) ? Object.fromEntries(Object.entries(dr && dr.caps || {}).filter(([i, q]) => M.d.talk.caps.some(x => x.i === +i && x.was === q.was))) : {};
+      if (dr && Array.isArray(dr.list) && (dr.list.length || Object.keys(drCaps).length || dr.dark)) {
         if (!dr.cut || !ep || dr.cut === mkCutOf(ep)) {   // 같은 1차 컷이면 그대로 되살려요
-          M.list = dr.list; M.grays = dr.grays || M.grays; M.pics = dr.pics || M.pics; M.savedSig = JSON.stringify([M.list, M.grays, M.pics]);
+          M.list = dr.list; M.grays = dr.grays || M.grays; M.pics = dr.pics || M.pics; M.capEd = drCaps; M.dark = mkTalk(M) && dr.dark || 0; M.savedSig = JSON.stringify([M.list, M.grays, M.pics, M.capEd, M.dark]);
           M.sel = Math.min(M.sel || 0, Math.max(0, M.list.length - 1));
-          toast('저장 안 한 동그라미를 되살렸어요. "저장"을 눌러야 영상에 들어가요.');
+          toast(Object.keys(drCaps).length ? '고치다 만 대사를 되살렸어요. "다시 그리기"를 눌러야 영상에 들어가요.' : '저장 안 한 동그라미를 되살렸어요. "저장"을 눌러야 영상에 들어가요.');
         } else toast('1차 컷이 새로 바뀌어서 예전에 고친 동그라미(' + new Date(dr.at).toLocaleString('ko-KR') + ')는 시간이 안 맞아 자동으로 못 옮겼어요.');
       }
       mkPaint(epId);
@@ -2665,6 +2677,10 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
         const P = c.M.pics || [], ps = P[c.M.psel], pick = i => { c.M.psel = i; c.M.t = P[i].a + 0.05; mkPaint(c.id); seek(c, c.M.t); };
         const tl = e.target.closest('#plMkTl'); if (tl) { if (c.M.tlJust) { c.M.tlJust = false; return; } const sg = e.target.closest('[data-mk-pseg]'); if (sg) { pick(+sg.dataset.mkPseg); return; } const R = tl.getBoundingClientRect(); seek(c, (e.clientX - R.left) / R.width * c.M.d.dur); return; }
         const ch = e.target.closest('[data-mk-psel]'); if (ch) { pick(+ch.dataset.mkPsel); return; }
+        const ce = e.target.closest('[data-mk-cedit],[data-mk-cundo],[data-mk-dark]');
+        if (ce) { const top = el.querySelector('.pic-caps')?.scrollTop || 0;
+          if (ce.dataset.mkDark) c.M.dark = +ce.dataset.mkDark; else if (ce.dataset.mkCundo) delete c.M.capEd[ce.dataset.mkCundo]; else { const i = +ce.dataset.mkCedit; c.M.capOpen = c.M.capOpen === i ? null : i; if (c.M.capOpen === i) { const v = vid(); if (v) v.pause(); } }
+          mkPaint(c.id); const bx = el.querySelector('.pic-caps'), ta = el.querySelector('.pic-cf textarea'); if (bx) bx.scrollTop = top; if (ta && ce.dataset.mkCedit) { ta.focus({ preventScroll: true }); ta.closest('.pic-cf').scrollIntoView({ block: 'nearest' }); } return; }
         const cp = e.target.closest('[data-mk-cap]'); if (cp && !ps) { const x = (c.M.d.caps || [])[+cp.dataset.mkCap]; if (x) { seek(c, x[0] + 0.02); const v = vid(); if (v && v.paused) v.play().catch(() => {}); } return; }
         if (cp && ps) { picCapPick(ps, c.M.d.caps || [], +cp.dataset.mkCap); mkStage(c.id); seek(c, ps.a + 0.05); return; }
         const md = e.target.closest('[data-mk-pmode]'); if (md && ps) { ps.mode = md.dataset.mkPmode; mkPaint(c.id); return; }
@@ -2705,12 +2721,14 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
       if (act === 'gAdd' || act === 'gB' || act === 'gDel') { const v = vid(), t = Math.round((v ? v.currentTime : c.M.t || 0) * 10) / 10, D = c.M.d, G = c.M.grays = c.M.grays || [], i = +e.target.closest('[data-mk-act]').dataset.i;
         if (act === 'gAdd') G.push([t, Math.round(Math.min(+D.dur || t + 2, t + 2) * 10) / 10]); else if (act === 'gB' && G[i]) G[i][1] = Math.max(G[i][0] + 0.1, t); else if (act === 'gDel') G.splice(i, 1);
         mkPaint(c.id); return; }
-      if (act === 'reset') { mkDropSaved(c.id); c.M.savedSig = ''; c.M.pics = JSON.parse(c.M.pOrig || '[]'); c.M.psel = 0; c.M.grays = JSON.parse(c.M.gOrig || '[]'); c.M.list = JSON.parse(c.M.orig); c.M.sel = Math.min(c.M.sel, Math.max(0, c.M.list.length - 1)); mkPaint(c.id); return; }
+      if (act === 'reset') { mkDropSaved(c.id); c.M.savedSig = ''; c.M.capEd = {}; c.M.dark = 0; c.M.capOpen = null; c.M.pics = JSON.parse(c.M.pOrig || '[]'); c.M.psel = 0; c.M.grays = JSON.parse(c.M.gOrig || '[]'); c.M.list = JSON.parse(c.M.orig); c.M.sel = Math.min(c.M.sel, Math.max(0, c.M.list.length - 1)); mkPaint(c.id); return; }
       if (act === 'save') { const edits = c.M.list.map(x => ({ k: x.k, px: x.px, py: x.py, r: x.r, t: x.t, side: x.side, look: x.look || 'ring', area: x.area || [], a: x.a, b: x.b, ...(x.hold != null ? { hold: x.hold } : {}), del: x.del }));
         c.M.busy = true; mkStage(c.id);
-        runnerFetch('/run', { ep: c.id, steps: ['aistyle'], marks: { edits, ...(runnerApi >= 80 ? { grays: c.M.grays || [] } : {}), ...(runnerApi >= 85 ? { pics: (c.M.pics || []).map(({ f, a, b, mode, x, y, s, snd }) => ({ f, a, b, mode, x, y, s, snd })) } : {}) } }).then(() => { mkDropSaved(c.id); toast(mkHl(el) ? '사진·하이라이트 넣어 다시 그려요 (Claude 없이, 1분 안팎).' : '고친 동그라미로 다시 그려요 (Claude 없이, 1분 안팎).'); runnerRefresh(); })
+        runnerFetch('/run', { ep: c.id, steps: ['aistyle'], marks: { edits, ...(runnerApi >= 80 ? { grays: c.M.grays || [] } : {}), ...(runnerApi >= 85 ? { pics: (c.M.pics || []).map(({ f, a, b, mode, x, y, s, snd }) => ({ f, a, b, mode, x, y, s, snd })) } : {}), ...(mkTalk(c.M) ? { caps: Object.entries(c.M.capEd || {}).map(([i, q]) => ({ i: +i, was: q.was, aside: q.aside, text: q.text })), ...(mkTalk(c.M).darkSec != null ? { darkSec: c.M.dark || mkTalk(c.M).darkSec } : {}) } : {}) } }).then(() => { mkDropSaved(c.id); toast(mkTalk(c.M) ? '고친 대로 다시 그려요 (AI 없이, 1분 안팎).' : mkHl(el) ? '사진·하이라이트 넣어 다시 그려요 (Claude 없이, 1분 안팎).' : '고친 동그라미로 다시 그려요 (Claude 없이, 1분 안팎).'); runnerRefresh(); })
           .catch(err => { c.M.busy = false; mkStage(c.id); toast(err.message); }); }
     });
+    el.addEventListener('input', e => { const f = e.target.closest('[data-mk-cf]'), c = f && cur(); if (!c || c.M.capOpen == null) return; const i = c.M.capOpen; capSet(c.M, i, f.dataset.mkCf, f.value);
+      const q = c.M.capEd[i], x = mkTalk(c.M).caps.find(z => z.i === i), s = q || x, t = el.querySelector(`[data-cap-txt="${i}"]`); if (t) t.textContent = s.aside.trim() || s.text.trim() ? `${s.aside.trim() ? `(${s.aside.trim()}) ` : ''}${s.text.trim().replace(/\n/g, ' ')}` : '(이 자막 빼기)'; mkStage(c.id); });
   }
   function ytMkMount() {
     const el = document.getElementById('plMk'); if (!el || !(runnerApi >= 48)) return;
@@ -3170,8 +3188,8 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
         <figure class="pl-vid" style="margin:0"><video id="plBAb_${aId}" data-ba-role="b" muted playsinline preload="metadata" src="${esc(ytSrc(ep, ob.path, ob.mtime))}" style="width:100%;background:#000;border-radius:8px"></video><figcaption class="small"><b>전</b> · ${esc(labB)}</figcaption></figure>
         <figure class="pl-vid" style="margin:0"><video id="plBAa_${aId}" data-ba-role="a" controls playsinline preload="metadata" src="${esc(ytSrc(ep, oa.path, oa.mtime))}" style="width:100%;background:#000;border-radius:8px"></video><figcaption class="small"><b>후</b> · ${esc(labA)} · <a class="pl-link" href="${esc(ytSrc(ep, oa.path, oa.mtime))}" target="_blank" rel="noopener noreferrer">새 창 ↗</a></figcaption></figure>
         <p class="small" style="grid-column:1/-1;margin:0">오른쪽(후)을 재생·이동하면 왼쪽(전)이 같은 순간을 따라가요. 무엇이 바뀌었는지 나란히 보세요.</p></div>`; };
-    const runLine = ids => () => { if (!runIn(ids)) return ''; const pct = Number.isFinite(ep.progress) ? ep.progress : null;
-      return `<b>${pct != null ? pct + '%' : '실행 중…'}</b> · ${esc(st(ep.running).name || ep.running)} 하는 중. AI가 영상을 보는 단계는 몇 분 걸려요 (%는 지난번 걸린 시간으로 어림). 끝나면 자동으로 바뀌어요.${pct != null ? `<div style="height:8px;border-radius:99px;background:var(--line);margin-top:6px;overflow:hidden"><div style="height:100%;width:${pct}%;background:var(--accent,#ff5b5b);transition:width .6s"></div></div>` : ''}`; };
+    const runLine = ids => () => { if (!runIn(ids)) return ''; const pct = Number.isFinite(ep.progress) ? ep.progress : null, ai = window.runnerAiText && runnerAiText(ep);
+      return `<b>${pct != null ? pct + '%' : '실행 중…'}</b> · ${esc(st(ep.running).name || ep.running)}${ai ? ` · <b>${esc(ai.line)}</b>.${ai.moved ? ' ' + esc(ai.moved) : ''}` : ' 하는 중.'} AI가 영상을 보는 단계는 몇 분 걸려요 (%는 지난번 걸린 시간으로 어림). 끝나면 자동으로 바뀌어요.${pct != null ? `<div style="height:8px;border-radius:99px;background:var(--line);margin-top:6px;overflow:hidden"><div style="height:100%;width:${pct}%;background:var(--accent,#ff5b5b);transition:width .6s"></div></div>` : ''}`; };
     const stopOr = (ids, attrs) => () => runIn(ids) ? 'data-ya-act="stop"' : attrs;
     const card = (i, o) => ({ id: 'ai' + i, name: names[i], title: names[i], run: () => {}, ...o });
     const CUT = ['research', 'download', 'aicut'], cutDone = ok('aicut'), lookOk = !!ep && aiLookOk(ep.look);
@@ -3653,6 +3671,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
   function ytWipList() { return db.ideas.filter(i => ideaPlatform(i) === 'YouTube' && ytCh(i) === ytTab() && ytIsWip(i)).sort((a, b) => (b.ytStarted || b.created || 0) - (a.ytStarted || a.created || 0)); }
   // 카드 상태 색: done 완료(초록) · wip 작업 중(주황, 한 단계라도 했거나·실패했거나·돌아가는 중. 12/29 Daniel) · idle 시작 안 함(회색, 아직 아무 단계도 안 함) · unknown 실행기가 꺼져 모름
   const WIP_ST = { wip: '작업 중', done: '완료', idle: '시작 안 함', unknown: '상태 모름' };
+  const ytAiChip = ep => { const a = window.runnerAiText && runnerAiText(ep); return '<i class="b run">실행 중</i>' + (a && a.wait ? `<i class="b gate">${esc(a.wait)}</i>` : '') + (a && a.from ? `<i class="b gate">${esc(a.from)}</i>` : ''); };
   function ytWipStatus(i) {
     const ep = ytEp(i);
     if (ep) {
@@ -3663,14 +3682,14 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
         let an, ak; const af = [true, ok('aidraft') || ok('aicut'), ok('aicut'), ok('aicut') && aiLookOk(ep.look), ok('aistyle'), ok('aistyle'), subOk, subOk, subOk, ok('aibrand'), ok('aithumb'), ok('aibrand') && ok('aithumb')]; an = af.filter(Boolean).length; ak = af.findIndex(x => !x);
         const AN = ['원본 링크', '가안', '1차 컷', '스타일 선택', '스타일 입히기', '동그라미 고치기', '자막·대본·목소리', '사진·밈·효과음', '최종 효과', '인트로·아웃트로', '썸네일', '다운로드'], ab = [];
         if (ytIsTalk(ep)) { af[4] = af[4] && subOk; af.splice(6, 1); AN.splice(6, 1); an = af.filter(Boolean).length; ak = af.findIndex(x => !x); }   // 수다 리액션: 자막 단계 없음
-        if (ep.running) ab.push('<i class="b run">실행 중</i>'); else if (ep.keep && ep.keep.hold) ab.push('<i class="b">한도 대기</i>');
+        if (ep.running) ab.push(ytAiChip(ep)); else if (ep.keep && ep.keep.hold) ab.push('<i class="b">한도 대기</i>');
         if ((ep.steps || []).some(x => ['research', 'download', 'aicut', 'aistyle', 'aibrand', 'aithumb', ...(ytIsTalk(ep) ? ['aisubs'] : [])].includes(x.id) && x.status === 'failed')) ab.push('<i class="b fail">실패</i>');
         return { st: ep.running ? 'wip' : ak < 0 ? 'done' : begun ? 'wip' : 'idle', html: `${an}/${af.length} 단계 · ${esc(ak < 0 ? '끝' : AN[ak])}${ab.length ? `<span class="pl-wbs">${ab.join('')}</span>` : ''}` };
       }
       const flags = [true, !!ep.look, !!(ep.fxPack || (ep.round || 0) >= 1 || (ok('research') && ok('download'))), ok('research') && ok('download'), r >= 1, fb || r >= 2, r >= 2 && !fb, ok('upload')], n = flags.filter(Boolean).length, k = flags.findIndex(x => !x);
       const nx = k < 0 ? null : { g: { name: YT_PLACEHOLDER[k] } };
       const b = [];
-      if (ep.running) b.push('<i class="b run">실행 중</i>');
+      if (ep.running) b.push(ytAiChip(ep));
 
       if ((ep.steps || []).some(x => x.status === 'failed')) b.push('<i class="b fail">실패</i>');
       if (ytEditVideo(ep)) b.push('<i class="b vid">▶ 편집본</i>');
@@ -3767,7 +3786,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
     const stat = new Map(list.map(i => [i.id, ytWipStatus(i)])), cnt = k => [...stat.values()].filter(x => x.st === k).length;
     const legend = Object.keys(WIP_ST).filter(cnt).map(k => `<span class="pl-wst s-${k}">${WIP_ST[k]} ${cnt(k)}</span>`).join('');
     const card = i => { const th = ytThumb(i), fromSt = studio.includes(i), { st, html } = stat.get(i.id);
-      return `<div class="pl-wc s-${st} ${i.id === curId ? 'on' : ''}${fromSt ? ' st' : ''}"><button type="button" class="pl-wc-main" data-pl-wip="${esc(i.id)}" ${i.id === curId ? 'aria-current="true"' : ''}><span class="pl-wc-img">${th ? `<img src="${esc(th)}" alt="" loading="lazy" draggable="false">` : '<span class="pl-wc-ph" aria-hidden="true">🎬</span>'}<span class="pl-wst s-${st}">${WIP_ST[st]}</span></span>${fromSt ? '<span class="pl-wc-from">📈 스튜디오 리서치</span>' : ''}<span class="pl-wc-t">${esc(i.title)}</span><span class="pl-wc-s">${html}${auChip(i) ? `<span class="pl-wbs">${auChip(i)}</span>` : ''}</span></button><button type="button" class="pl-wc-x" data-pl-wiphide="${esc(i.id)}" aria-label="완전히 지우기" title="완전히 지우기">×</button></div>`; };
+      return `<div class="pl-wc s-${st} ${i.id === curId ? 'on' : ''}${fromSt ? ' st' : ''}"><button type="button" class="pl-wc-main" data-pl-wip="${esc(i.id)}" ${i.id === curId ? 'aria-current="true"' : ''}><span class="pl-wc-img">${th ? `<img src="${esc(th)}" alt="" loading="lazy" draggable="false">` : '<span class="pl-wc-ph" aria-hidden="true">🎬</span>'}<span class="pl-wst s-${st}">${WIP_ST[st]}</span></span>${fromSt ? '<span class="pl-wc-from">📈 스튜디오 리서치</span>' : ''}<span class="pl-wc-t">${esc(i.title)}</span><span class="pl-wc-s">${html}${auChip(i) ? `<span class="pl-wbs">${auChip(i)}</span>` : ''}</span></button><button type="button" class="pl-wc-x" data-pl-wiphide="${esc(i.id)}" aria-label="완전히 지우기" title="완전히 지우기">×</button>${st === 'wip' && window.runnerAiPick ? runnerAiPick(ytEp(i)) : ''}</div>`; };
     // 손댄 영상을 맨 위에 모아요: 작업 중(돌아가는 것 먼저) → 완료 → 스튜디오 리서치 → 시작 안 함. 스튜디오에서 온 카드는 어디 있든 배지가 붙어요
     const run = i => (ytEp(i) || {}).running ? 0 : 1, is = (l, ...k) => l.filter(i => k.includes(stat.get(i.id).st));
     const wip = is(list, 'wip').sort((a, b) => run(a) - run(b)), done = is(list, 'done'), stNew = is(studio, 'idle', 'unknown'), restNew = is(rest, 'idle', 'unknown');
@@ -4516,6 +4535,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
 .pl-wc.st{border-color:#2b6f96}.pl-wc.st.on{border-color:var(--pc)}.pl-wc-from{align-self:flex-start;margin:4px 10px 0;padding:2px 8px;border-radius:999px;background:#12394f;color:#9bdcff;font-size:12px;font-weight:700}
 .pl-wbs{display:flex;gap:4px;flex-wrap:wrap;margin-top:3px}.pl-wbs .b{font-style:normal;font-size:11px;padding:1px 6px;border-radius:999px;border:1px solid var(--line);color:var(--text)}
 .pl-wbs .run{border-color:#3ddc84;color:#3ddc84}.pl-wbs .gate{border-color:#f2c94c;color:#f2c94c}.pl-wbs .fail{border-color:#ff6b6b;color:#ff6b6b}.pl-wbs .vid{border-color:var(--pc,#9ad);color:var(--text);background:#1d2630}
+.pl-wc-ai{margin:0 10px 10px;display:flex}.pl-wc-ai select{appearance:none;-webkit-appearance:none;field-sizing:content;width:auto;max-width:100%;min-height:0;height:26px;border:0;border-radius:999px;padding:0 24px 0 11px;font-family:inherit;font-size:12px;font-weight:700;line-height:26px;color:#111;cursor:pointer;background:var(--ai)}.pl-wc-ai{position:relative;width:fit-content}.pl-wc-ai::after{content:'▾';position:absolute;right:9px;top:50%;transform:translateY(-50%);font-size:11px;color:#111;pointer-events:none}.pl-wc-ai select:focus-visible{outline:2px solid #fff;outline-offset:2px}.pl-wc-ai option{color:#111;background:#fff}.pl-wc-ai.claude{--ai:#f08a4b}.pl-wc-ai.codex{--ai:#b4bac3}.pl-wc-ai.gemini{--ai:linear-gradient(90deg,#ff8f8f,#ffc46b,#f3ec78,#86e29b,#7cc4ff,#c79bff)}.pl-wc-ai.off{opacity:.6}.pl-wc-ai.off:hover,.pl-wc-ai.off:focus-within{opacity:1}
 .pl-wc-x{position:absolute;top:4px;right:4px;width:28px;height:28px;border-radius:50%;border:0;background:rgba(0,0,0,.65);color:#fff;font-size:16px;line-height:1;cursor:pointer}
 .pl-wc-new{display:grid;place-items:center;min-height:120px;border-style:dashed;border-color:var(--pc);background:transparent;color:var(--pc);font-weight:700;font-size:15px;cursor:pointer;padding:0 10px}
 .pl-wpub{margin-top:6px;font-size:13px;color:var(--muted)}.pl-wpub ul{margin:6px 0 0;padding-left:18px}.pl-wpub ul.pl-gone{padding:0;list-style:none;max-height:300px;overflow:auto}.pl-gone li{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--line)}.pl-gone li span{min-width:0;overflow-wrap:anywhere}.pl-gone .btn{flex:none}
@@ -4654,7 +4674,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
 .meme-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:8px;margin-top:10px;max-height:300px;overflow:auto}.meme{position:relative;border:1px solid var(--line);border-radius:8px;background:#000;padding:0;overflow:hidden;cursor:pointer;aspect-ratio:1;color:#fff;font:inherit}.meme:hover,.meme:focus-visible{border-color:var(--pc);outline:none}.meme img,.meme video{width:100%;height:100%;object-fit:cover;display:block}.meme i{position:absolute;top:4px;left:4px;font-style:normal;font-size:10px;font-weight:700;background:rgba(0,0,0,.7);border-radius:4px;padding:1px 5px}.meme span{position:absolute;left:0;right:0;bottom:0;font-size:11px;padding:10px 5px 4px;background:linear-gradient(transparent,rgba(0,0,0,.85));white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:left}
 .pic-drop{border:2px dashed var(--line);border-radius:12px;padding:28px 16px;text-align:center;line-height:1.7;color:#c3c8cf}
 .br-el{cursor:move;touch-action:none;user-select:none;-webkit-user-select:none}.br-el:hover{outline:1px dashed #fff}.br-el.on,.br-el:focus-visible{outline:2px solid #4da3ff;outline-offset:2px}.br-el [data-br-size]{position:absolute;right:-9px;bottom:-9px;width:16px;height:16px;border-radius:50%;background:#4da3ff;border:2px solid #fff;cursor:nwse-resize;-webkit-text-stroke:0}.br-mid::after{content:'';position:absolute;left:50%;top:0;bottom:0;width:1px;background:#4da3ff}.br-tools{display:grid;gap:10px;max-width:614px;margin-top:14px;padding:14px;border:1px solid var(--line);border-radius:12px;background:var(--panel2)}.br-tools input[type=range]{width:100%;accent-color:var(--pc)}
-.pic-cap.now{box-shadow:inset 4px 0 0 #ffd840;background:color-mix(in srgb,#ffd840 14%,transparent)}.pic-caps{display:grid;grid-auto-rows:max-content;gap:4px;max-height:260px;overflow:auto;padding-right:2px}.pic-cap{display:flex;gap:10px;align-items:baseline;text-align:left;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--text);font:inherit;font-size:14px;padding:8px 10px;cursor:pointer;min-height:40px}.pic-cap b{flex:none;font-variant-numeric:tabular-nums;color:var(--muted);font-weight:600;font-size:12px;width:34px}.pic-cap.on{border-color:var(--pc);background:color-mix(in srgb,var(--pc) 16%,transparent)}.pic-cap.on b{color:var(--pc)}
+.pic-cap.now{box-shadow:inset 4px 0 0 #ffd840;background:color-mix(in srgb,#ffd840 14%,transparent)}.pic-caps:has(.pic-cf){max-height:460px}.pic-capr{display:flex;gap:6px;align-items:stretch}.pic-capr .pic-cap{flex:1;min-width:0}.pic-ce{flex:none;min-width:64px;padding:0 10px;font-size:13px}.pic-cf{display:grid;gap:8px;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--panel2)}.pic-cf label{display:grid;gap:4px;font-size:13px}.pic-cf textarea{resize:vertical;min-height:58px}.pic-caps{display:grid;grid-auto-rows:max-content;gap:4px;max-height:260px;overflow:auto;padding-right:2px}.pic-cap{display:flex;gap:10px;align-items:baseline;text-align:left;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--text);font:inherit;font-size:14px;padding:8px 10px;cursor:pointer;min-height:40px}.pic-cap b{flex:none;font-variant-numeric:tabular-nums;color:var(--muted);font-weight:600;font-size:12px;width:34px}.pic-cap.on{border-color:var(--pc);background:color-mix(in srgb,var(--pc) 16%,transparent)}.pic-cap.on b{color:var(--pc)}
 .mk-tl.pic{cursor:col-resize}.mk-drag{position:absolute;top:3px;bottom:3px;display:none;border-radius:5px;background:color-mix(in srgb,#fff 35%,transparent);border:2px solid #fff;pointer-events:none}
 .mk[data-mode=hl] .mk-col{width:360px}.mk[data-mode=hl] .mk-stage{cursor:pointer}.mk[data-mode=hl] details summary{cursor:pointer}
 @media (max-width:640px){.mk-row{flex-direction:column;align-items:center}.mk-side{width:100%}.mk-f{grid-template-columns:1fr}}

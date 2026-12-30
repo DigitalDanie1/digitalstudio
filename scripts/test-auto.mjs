@@ -29,11 +29,14 @@ end(c, 'Claude 사용 한도에 걸렸어요.'); A.tick(); let v = A.view(); ass
 end(n); A.tick(); assert.equal(st(A, 'n'), 'wait', '꺼져 있으면 하던 단계까지만');
 A.power(true); assert.equal(st(A, 'c'), 'run');
 // 풀리는 시각을 알면 (api 184): 켜진 채로 기다렸다 이어서, 엔진을 바꾸면 바로, 새 버전이 기다리면 새로 시작 안 함
-{ let en = 'claude', hold = false; const D2 = { ...deps, file: path.join(dir, 'q2.json'), running: () => 0, engine: () => en, pause: () => hold }, z = mk('z', D); const Z = makeAuto(D2); Z.add([{ id: 'z', title: 'z' }]); assert.equal(st(Z, 'z'), 'run');
+{ let en = 'claude', hold = false; const pick = {}; const D2 = { ...deps, file: path.join(dir, 'q2.json'), running: () => 0, engine: it => pick[it.id] || en, pause: () => hold }, z = mk('z', D); const Z = makeAuto(D2); Z.add([{ id: 'z', title: 'z' }]); assert.equal(st(Z, 'z'), 'run');
   const lim = ms => { end(z, 'Claude 사용 한도에 걸렸어요.'); z.fail = { limit: { engine: 'claude', until: Date.now() + ms } }; Z.tick(); };
   lim(1e6); assert.equal(Z.view().on, true); assert.equal(st(Z, 'z'), 'wait'); assert.ok(Z.view().until); Z.tick(); assert.equal(st(Z, 'z'), 'wait');
   en = 'codex'; z.fail = null; Z.tick(); assert.equal(st(Z, 'z'), 'run'); assert.equal(Z.view().until, 0); en = 'claude';
-  lim(-1); assert.equal(st(Z, 'z'), 'run', '풀렸으면 바로'); hold = true; z.fail = null; end(z, '깨짐'); Z.tick(); assert.equal(st(Z, 'z'), 'wait'); hold = false; Z.tick(); assert.equal(st(Z, 'z'), 'run'); eps.delete('z'); } assert.equal(st(A, 'n'), 'run'); assert.equal(st(A, 'e'), 'wait');
+  lim(-1); assert.equal(st(Z, 'z'), 'run', '풀렸으면 바로'); hold = true; z.fail = null; end(z, '깨짐'); Z.tick(); assert.equal(st(Z, 'z'), 'wait'); hold = false; Z.tick(); assert.equal(st(Z, 'z'), 'run');
+  // 영상마다 AI 가 다르면 한 영상의 한도가 다른 영상을 막지 않아요 (api 186)
+  pick.y = 'codex'; const y = mk('y', D); lim(1e6); assert.ok(Z.view().until); Z.add([{ id: 'y', title: 'y' }]); assert.equal(st(Z, 'y'), 'run'); assert.equal(st(Z, 'z'), 'wait'); assert.equal(Z.view().until, 0, '도는 영상이 있으면 다 멈춘 것처럼 말하지 않아요');
+  pick.z = 'gemini'; z.fail = null; Z.tick(); assert.equal(st(Z, 'z'), 'run', '카드에서 AI 를 바꾸면 바로'); eps.delete('z'); eps.delete('y'); y.running = null; } assert.equal(st(A, 'n'), 'run'); assert.equal(st(A, 'e'), 'wait');
 // 실행기가 꺼졌다 켜짐
 for (const E of [c, n]) { E.running = null; E.s.steps.aicut = { status: 'failed', error: '실행기가 꺼지면서' }; }
 A = makeAuto(deps); assert.equal(A.view().on, true); A.tick(); assert.equal(st(A, 'c'), 'run', '꺼진 건 실패로 안 세요');

@@ -124,23 +124,54 @@ window.runnerEnginePanel = function () {
   const current = engines.find(e => e.id === d?.selected);
   const blocked = aiBlockedReason(current);
   const busy = runnerEngineBusy || !!ep?.running;
-  return `<section class="fn-engines" aria-label="AI 엔진 선택"><div class="fn-engine-head"><div><b>AI 엔진</b><p class="small">고른 AI로 다음 작업을 실행해요. 한도에 걸리면 다른 AI를 직접 선택해 이어가세요.</p></div><button type="button" class="btn ghost" data-ai-refresh ${runnerEngineBusy ? 'disabled' : ''}>${runnerEngineBusy ? '조회 중…' : '사용량 새로고침'}</button></div>
+  const live = (runnerApi >= 186 && runnerData && runnerData.ai) || null, auto = live ? live.fallback : false, usable = engines.filter(e => !aiBlockedReason(e));
+  const lane = id => { const l = live && live.lanes[id]; return l && (l.busy || l.waiting) ? `<p class="small"><b>지금 ${l.busy ? '작업 중' : '쉬는 중'}${l.waiting ? ` · ${l.waiting}개 대기` : ''}</b></p>` : ''; };
+  return `<section class="fn-engines" aria-label="AI 엔진 선택"><div class="fn-engine-head"><div><b>AI 엔진</b><p class="small">${auto ? '고른 AI를 먼저 써요. 한도에 걸리거나 로그인이 풀리면, 하던 일과 기다리던 일을 다른 AI가 이어받아요.' : '고른 AI로 다음 작업을 실행해요. 한도에 걸리면 다른 AI를 직접 선택해 이어가세요.'}</p></div><button type="button" class="btn ghost" data-ai-refresh ${runnerEngineBusy ? 'disabled' : ''}>${runnerEngineBusy ? '조회 중…' : '사용량 새로고침'}</button></div>
     ${runnerApi !== null && runnerApi < 84 ? '<p class="pl-error">엔진 선택을 쓰려면 위의 실행기 업데이트를 눌러 주세요.</p>' : ''}
-    ${blocked ? `<p role="status" class="fn-engine-alert">선택한 ${esc(current.name)} 실행 불가 · ${blocked}. 다른 AI를 선택해 주세요.</p>` : ''}
+    ${blocked ? `<p role="status" class="fn-engine-alert">선택한 ${esc(current.name)} 실행 불가 · ${blocked}. ${auto && usable.length ? `지금은 ${esc(usable.map(e => e.name).join(' · '))} 로 이어서 해요.` : '다른 AI를 선택해 주세요.'}</p>` : ''}
+    ${live ? `<label style="display:flex;gap:8px;align-items:center;margin:0 0 12px"><input type="checkbox" data-ai-fallback ${auto ? 'checked' : ''} ${runnerEngineBusy ? 'disabled' : ''}><span>막히면 다른 AI로 자동으로 넘기기</span></label>` : runnerApi !== null && runnerApi >= 84 ? '<p class="small">위의 실행기 업데이트를 누르면, 막혔을 때 다른 AI로 저절로 넘길 수 있어요.</p>' : ''}
     <div class="fn-engine-grid" role="group" aria-label="사용할 AI">${engines.map(e => {
       const reason = aiBlockedReason(e), selected = d?.selected === e.id;
       const status = reason || (e.windows.some(w => w.resetsAt && w.resetsAt <= Date.now()) || e.quotaError || runnerEngineError || e.status === 'limited' ? '확인 필요' : e.status === 'ready' ? '연결됨' : '확인 중');
       return `<article class="fn-engine-card${selected ? ' selected' : ''}${reason ? ' blocked' : ''}"><div class="fn-engine-head"><b>${esc(e.name)}</b><span class="small fn-engine-status">${status}</span></div>
-      <button type="button" class="btn ${selected && !reason ? 'primary' : 'ghost'}" data-ai-select="${e.id}" aria-pressed="${selected}" ${busy || reason || !d ? 'disabled' : ''}>${reason ? '⛔ ' + esc(e.name) + ' 실행 불가' : selected ? '✓ 선택됨' : esc(e.name) + ' 선택'}</button>
+      <button type="button" class="btn ${selected && !reason ? 'primary' : 'ghost'}" data-ai-select="${e.id}" aria-pressed="${selected}" ${busy || reason || !d ? 'disabled' : ''}>${reason ? '⛔ ' + esc(e.name) + ' 실행 불가' : selected ? '✓ 선택됨' : esc(e.name) + ' 선택'}</button>${lane(e.id)}
       ${e.windows.length ? e.windows.map(w => aiQuotaRow(e, w)).join('') : '<p class="small">사용량: 조회 불가<br>잔여량: 조회 불가<br>리셋 날짜·시간: 조회 불가</p>'}
       ${e.quotaError ? `<p class="small fn-engine-warning">${esc(e.quotaError)}${e.windows.length ? ' · 위 수치는 이전 조회 결과예요.' : ''}</p>` : ''}
       ${reason === '한도 소진' && e.limitDetail ? `<p class="small fn-engine-warning">${esc(e.limitDetail)}</p>` : ''}
       <p class="small">${esc(e.hint || '실행기에 연결하면 사용량을 조회해요.')}</p>${e.usageUrl ? `<a class="small" href="${esc(e.usageUrl)}" target="_blank" rel="noopener noreferrer">사용량 페이지 ↗</a>` : ''}
       <p class="small">마지막 확인: ${esc(e.checkedAt ? aiDate(e.checkedAt) : '아직 없음')}${e.checkedAt && Date.now() - e.checkedAt > 300000 ? ' · 이전 수치' : ''}</p></article>`; }).join('')}</div>
       <p class="small">모든 날짜·시간: 싱가포르 (SGT, UTC+8). 사용량은 계정 전체의 해당 한도 기준이며 조회 시점의 수치예요.</p>
-      ${failed ? `<p class="small">멈춘 단계: ${esc(failed.name || failed.id)} · 완료된 영상과 설정을 그대로 사용해요.</p><button type="button" class="btn primary" data-ai-retry="${esc(failed.id)}" ${busy || blocked || !d ? 'disabled' : ''}>선택한 AI로 멈춘 단계 다시 실행</button>` : ''}
+      ${failed ? `<p class="small">멈춘 단계: ${esc(failed.name || failed.id)} · 완료된 영상과 설정을 그대로 사용해요.</p><button type="button" class="btn primary" data-ai-retry="${esc(failed.id)}" ${busy || (blocked && !(auto && usable.length)) || !d ? 'disabled' : ''}>${auto ? '' : '선택한 AI로 '}멈춘 단계 다시 실행</button>` : ''}
       ${runnerEngineError ? `<p class="pl-error" role="alert">${esc(runnerEngineError)}</p>` : ''}</section>`;
 };
+// 이 영상이 지금 어떤 AI 로 도는지 (실행기 api 186 의 ep.ai)
+const AI_NAME = { claude: 'Claude', codex: 'Codex', gemini: 'Gemini' };
+window.runnerAiText = function (ep) {
+  const a = ep && ep.running && ep.ai; if (!a) return null;
+  const n = AI_NAME[a.engine] || 'AI';
+  return { wait: a.state === 'wait' && a.pos > 0 ? `대기 ${a.pos}번째` : '', from: a.from ? `${AI_NAME[a.from]} ${a.why || '한도'}로 넘어옴` : '',
+    line: a.state === 'wait' && a.pos > 0 ? `${n} 차례를 기다리는 중 (${a.pos}번째)` : a.state === 'idle' ? `AI 답은 받았고 맥이 영상을 만드는 중 (${n} 씀)` : `${n} 로 하는 중`,
+    moved: a.from ? `${AI_NAME[a.from]} 가 막혀서(${a.why || '한도'}) ${n} 로 넘어왔어요.` : '' };
+};
+// 작업 카드의 AI 이름표: 지금 도는 AI (쉬는 영상은 다음에 쓸 AI, 흐리게). 누르면 이 영상만 다른 AI 로
+window.runnerAiPick = function (ep) {
+  if (!ep || !(runnerApi >= 186)) return '';
+  const base = (runnerData && runnerData.ai && runnerData.ai.selected) || 'claude', live = ep.running && ep.ai, failed = (ep.steps || []).some(x => x.status === 'failed');
+  const now = (live && live.engine) || ep.aiPick || (failed && ep.aiLast) || base, st = id => aiBlockedReason(((runnerEngines && runnerEngines.engines) || []).find(e => e.id === id));
+  return `<span class="pl-wc-ai ${esc(now)}${live ? '' : ' off'}"><select data-ai-move="${esc(ep.ep)}" data-now="${esc(now)}" aria-label="이 영상을 돌릴 AI" title="누르면 이 영상만 다른 AI로 바꿔요">${Object.keys(AI_NAME).map(id => { const why = st(id); return `<option value="${id}" ${id === now ? 'selected' : ''} ${why && id !== now ? 'disabled' : ''}>${AI_NAME[id]}${why && id !== now ? ` (${esc(why)})` : ''}</option>`; }).join('')}${ep.aiPick ? `<option value="">기본 AI 따르기 (${AI_NAME[base]})</option>` : ''}</select></span>`;
+};
+document.addEventListener('change', async ev => {
+  const b = ev.target.closest && ev.target.closest('[data-ai-move]'); if (!b) return;
+  const id = b.value, name = AI_NAME[id] || '기본 AI', ep = ((runnerData && runnerData.episodes) || []).find(e => e.ep === b.dataset.aiMove); b.disabled = true; b.blur();
+  try {
+    const r = await runnerFetch('/ai/move', { ep: b.dataset.aiMove, engine: id });
+    // 실패한 영상은 멈춘 단계를 고른 AI 로 바로 다시 (사용자가 멈춘 것은 그대로 둬요)
+    const bad = id && ep && !ep.running && (ep.steps || []).find(x => x.status === 'failed' && /^ai/.test(x.id) && !/사용자가 멈췄/.test(x.error || ''));
+    if (bad) await runnerFetch('/run', { ep: ep.ep, step: bad.id });
+    toast(bad ? `${name} 로 멈춘 단계를 다시 실행해요.` : r.moved ? `${name} 로 옮겼어요.` : `이 영상은 다음 AI 작업부터 ${name} 로 해요.`);
+  } catch (e) { toast('AI를 못 바꿨어요: ' + e.message); b.value = b.dataset.now; b.disabled = false; }
+  await runnerRefresh();
+});
 function runnerEnginePaint() { if (typeof ytRepaint === 'function') ytRepaint(); }
 async function runnerEngineLoad(refresh = false) {
   if (runnerEngineBusy) return;
@@ -159,6 +190,13 @@ document.addEventListener('click', async ev => {
       const extra = b.dataset.aiRetry === 'aisubs' && memo && memo.dataset.ep === ep.ep ? { keyMemo: memo.value } : {};
       await runnerFetch('/run', { ep: ep.ep, step: b.dataset.aiRetry, ...extra }); await runnerRefresh(); }
   } catch (e) { runnerEngineError = e.message; }
+  finally { runnerEngineBusy = false; runnerEnginePaint(); }
+});
+document.addEventListener('change', async ev => {
+  const b = ev.target.closest && ev.target.closest('[data-ai-fallback]'); if (!b || runnerEngineBusy) return;
+  const on = b.checked; runnerEngineBusy = true; runnerEngineError = ''; runnerEnginePaint();
+  try { runnerEngines = await runnerFetch('/ai/fallback', { on }); if (runnerData && runnerData.ai) runnerData.ai.fallback = on; toast(on ? '막히면 다른 AI로 넘겨요.' : '막히면 멈춰요. 다른 AI는 직접 골라 주세요.'); }
+  catch (e) { runnerEngineError = e.message; }
   finally { runnerEngineBusy = false; runnerEnginePaint(); }
 });
 

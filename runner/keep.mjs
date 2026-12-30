@@ -1,6 +1,6 @@
 // 지속 모드 (api 184): 도는 중에 누른 수정 예약 · 한도가 풀리는 시각. 판단만 여기, 실행은 server.mjs. 영상 순서는 auto.mjs
 export const AUTO_STEPS = ['research', 'download', 'aidraft', 'aicut'];   // 1차 컷이 바뀌는 단계
-const MARK_KEYS = ['sfx', 'moves', 'pics', 'grays'];
+const MARK_KEYS = ['sfx', 'moves', 'pics', 'grays', 'caps'];
 
 // 'resets 1:40am (Asia/Singapore)' · 'resets Jan 3 at 5pm (…)' → 그 시각 (ms). 못 읽으면 null
 export function resetAt(text, now = Date.now()) {
@@ -28,7 +28,7 @@ export const stepsOf = b => Array.isArray(b.steps) ? b.steps : [String(b.step ||
 const SKIP = new Set(['ep', 'queue', 'step', 'steps', 'vtype', 'target', 'brief', 'keyMemo', 'shortLang']);
 export const kindOf = b => isMarks(b) ? 'marks' : [stepsOf(b).join('+'), ...Object.keys(b).filter(k => !SKIP.has(k)).sort()].join(':');
 export function pendName(b) {
-  if (isMarks(b)) { const n = { sfx: '효과음', moves: '예상 동작', pics: '사진', grays: '흑백 장면' }, l = MARK_KEYS.filter(k => Array.isArray(b.marks[k])).map(k => n[k]); return [...(b.marks.edits.length ? ['동그라미'] : []), ...l].join('·') || '동그라미'; }
+  if (isMarks(b)) { const n = { sfx: '효과음', moves: '예상 동작', pics: '사진', grays: '흑백 장면', caps: '대사' }, l = MARK_KEYS.filter(k => Array.isArray(b.marks[k])).map(k => n[k]); return [...(b.marks.edits.length ? ['동그라미'] : []), ...l].join('·') || '동그라미'; }
   const s = stepsOf(b);
   if (s[0] === 'aistyle') return b.title ? '위 제목' : b.top ? 'TOP 5 글자' : b.mots ? '최종 효과' : b.kimLook ? '제목판 디자인' : b.subClean ? '원본 자막 지우기' : '스타일 입히기';
   return { aisubs: '자막', aibrand: '인트로·아웃트로', aien: '영어판', aithumb: '썸네일', aicheck: '마지막 점검', aiupload: '업로드 글' }[s[0]] || '다시 만들기';

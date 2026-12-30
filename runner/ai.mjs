@@ -446,7 +446,7 @@ function thinkLog(E, ctx, ask) {
   };
   save(true);
   return { onOut: d => { buf += d; let k; while ((k = buf.indexOf('\n')) >= 0) { const line = buf.slice(0, k).trim(); buf = buf.slice(k + 1); if (!line) continue; try { onEv(JSON.parse(line)); } catch {} } },
-    note: (kind, text) => push(kind, text), done: () => { P.ended = Date.now(); save(true); } };
+    engine: n => { if (P.engine !== n) { P.engine = n; save(true); } }, note: (kind, text) => push(kind, text), done: () => { P.ended = Date.now(); save(true); } };
 }
 // Claude 가 한글 경로를 옮겨 적다 틀려서(예: 분석 -> 분析) 파일을 못 읽고 맴도는 일이 있어요.
 // 그래서 프레임 폴더는 영어 이름(AN)으로, 에피소드 폴더는 영어 이름 바로가기(~/.fieldnote/ep/<해시>)로 알려 줘요.
@@ -526,7 +526,7 @@ async function askClaude(E, ctx, prompt, check, tries = 2) {
     const tl = thinkLog(E, ctx, what.slice(0, 200));
     if (i) tl.note('retry', '답을 고쳐 달라고 한 번 더 물어요');
     let out;
-    try { ({ out } = await askEngine(p, ctx, { cwd: E.dir, dirs: [alias, E.dir, SKILL_DIR], onOut: tl.onOut })); }
+    try { ({ out } = await askEngine(p, ctx, { cwd: E.dir, dirs: [alias, E.dir, SKILL_DIR], onOut: tl.onOut, onEngine: tl.engine })); }
     finally { tl.done(); }
     const text = out;
     const s = text.indexOf('{'), e = text.lastIndexOf('}');
@@ -1812,7 +1812,10 @@ export async function marksOf(E) {
     const [X, Yp] = ringAt(f, conv, +x[0]), rx = ringR(f), ry = Math.round(rx * 0.8), cy = Math.min(L.vy + L.vh - ry - 10, Math.max(L.vy + ry + 10, Yp));
     marks.push({ k, a: r1(+x[0]), b: r1(+x[1]), t: String(f.t || ''), r: +(+f.r || 0.11).toFixed(3), side: f.side || 'auto', look: f.look === 'spot' ? 'spot' : 'ring', area: areaOf(f), hold: holdOf(f), px: X, py: cy, moved: hasPx(f) }); });
   let caps = []; try { caps = (readJson(E.p(exists(E.p('편집/AI완성.json')) ? '편집/AI완성.json' : '편집/AI스타일.json')).captions || []).map(c => [r1(+c[0]), r1(+c[1]), String(c[2] || '').replace(/\{[^}]*\}/g, '').replace(/\\N|\n/g, ' ').replace(/\[\[|\]\]/g, '').trim()]).filter(c => c[2] && c[1] > c[0]).slice(0, 80); } catch {}
-  return { w: W, h: H, vy: L.vy, vh: L.vh, vx: L.vx || 0, vw: L.vw || W, gray: !!st.gray, dur: plan.duration, caps, pics: picsClean(E.s.pics, plan.duration), col: '#' + (st.stepsMode ? 'FFD840' : st.ring || st.yellow || 'FFD600'), glow: !!st.glow, marks, base: markBase(E, st), at: fs.statSync(E.p('편집/AI스타일.json')).mtimeMs };
+  let talk = null;   // 수다 리액션은 자막 편집기가 따로 없어서 사진·밈 칸에서 대사를 고쳐요 (api 186)
+  if (st.skin === 'talk') try { const f = readJson(E.p('편집/AI완성.json')), D = talkDark({ ...f, darkSec: E.s.darkSec }, plan), z = D.rows.at(-1);
+    talk = { caps: (f.captions || []).map((c, i) => { const p = talkParse(c[2]); return { i, a: r1(+c[0]), b: r1(+c[1]), was: String(c[2]), aside: p.aside, text: p.lines.map(talkPlain).join('\n'), dark: p.dark }; }), darkSec: z?.dark ? +E.s.darkSec || DARK_SEC : null, darkDone: E.s.darkDone || 0 }; } catch {}
+  return { talk, w: W, h: H, vy: L.vy, vh: L.vh, vx: L.vx || 0, vw: L.vw || W, gray: !!st.gray, dur: plan.duration, caps, pics: picsClean(E.s.pics, plan.duration), col: '#' + (st.stepsMode ? 'FFD840' : st.ring || st.yellow || 'FFD600'), glow: !!st.glow, marks, base: markBase(E, st), at: fs.statSync(E.p('편집/AI스타일.json')).mtimeMs };
 }
 // 그 시각의 깨끗한 화면 (제목·자막·동그라미 없이, 틀만) → 편집/동그라미/f_<0.1초>.jpg
 export async function markFrame(E, t) {
@@ -1908,6 +1911,11 @@ async function aistyle(E, ctx) {
     writeJson(E.p('편집/AI스타일.json'), j); saveMyRings(E, j.fx, plan);   // 내가 고친 동그라미 따로 저장 (스타일을 바꿔도 지켜요)
     const hadMain = exists(E.p('편집/AI완성.mp4'));
     let fin = j; try { fin = { ...readJson(E.p('편집/AI완성.json')), fx: j.fx }; } catch {}
+    const ce = E.s.capsEdit; E.s.capsEdit = null;
+    if (ce?.length && st.skin === 'talk' && fin !== j) {   // 사진·밈 칸에서 고친 대사
+      const R = applyCaps(fin.captions, ce); fin.captions = R.caps; ctx.log(`고친 대사 ${R.n}줄을 넣었어요.${R.n < ce.length ? ` (${ce.length - R.n}줄은 자막이 새로 바뀌어서 못 넣었어요)` : ''}`);
+      try { const f = readJson(E.p('편집/AI자막.json')); f.ai = (f.ai || []).flatMap(c => { const k = c[2] + '@' + c[0]; return !R.map.has(k) ? [c] : R.map.get(k) === null ? [] : [[c[0], c[1], R.map.get(k), ...c.slice(3)]]; }); writeJson(E.p('편집/AI자막.json'), f); } catch {}
+    }
     writeJson(E.p('편집/AI완성.json'), fin);
     const n = j.fx.filter(x => x && x[2] && x[2].type === 'ring').length;
     ctx.log(`동그라미 ${n}개로 다시 그려요 (Claude 없이)${hadMain ? ' · 자막 넣은 본편도 같이' : ''}`);
@@ -2631,6 +2639,7 @@ function capBand(add, a, b, t, en, yB, red, hi, cx=540) {
 // ---------- 💬 수다 리액션 (캠터리 흐름): 쌓이는 핵심어 자막 + 둥근 영상 카드 + 암전 펀치 + 웃음 꼬리 ----------
 export const TALK_FONT = 'AppleSDGothicNeo-Heavy';   // (\fn 에는 PostScript 이름이어야 Heavy 로 그려져요)
 const TALK_MINT = '45E6E0', TALK_GREEN = '3DFF4F';   // 레퍼런스 색: 민트 자막 줄, 제목 둘째 줄
+export const DARK_SEC = 2.5;   // 마지막 암전 펀치(검은 배경)가 적어도 이만큼은 보여요 (12/30 Daniel: 너무 짧다). 말이 먼저 끝나면 검은 화면을 소리 없이 더 이어요. 작업판에서 바꿔요 (E.s.darkSec, api 186)
 export const TALK_TAIL = 1.6;   // 끝에 붙는 ㅋㅋㅋ 웃음 꼬리(초). plan.duration 은 본편 길이 그대로, render 가 뒤에 더해요
 // [[노랑]] [[!빨강]] [[~민트]] → ASS 색 (base = 나머지 글자 색)
 export const talkHi = (q, base, Y, R) => esc(q).replace(/\[\[!(.+?)\]\]/g, `{\\c${R}}$1{\\c${base}}`).replace(/\[\[~(.+?)\]\]/g, `{\\c${bgr(TALK_MINT)}}$1{\\c${base}}`).replace(/\[\[(.+?)\]\]/g, `{\\c${Y}}$1{\\c${base}}`);
@@ -2666,6 +2675,27 @@ export function talkBeats(captions, end, speakers = 0) {
     return beat.map((r, k) => ({ ...r, side, top, first: !k }));
   }).filter(r => r.b > r.a);
 }
+// 마지막 암전을 want 초까지: { rows, hold } (hold = 본편 뒤에 더 붙는 검은 화면 초). 마지막 자막이 암전이 아니면 그대로
+export function talkDark(fin, plan) {
+  const end = plan.duration, rows = talkBeats(fin.captions, end, plan.speakers), z = rows.at(-1); if (!z || !z.dark) return { rows, hold: 0 };
+  let k = rows.length - 1; while (k > 0 && rows[k - 1].dark && rows[k].a - rows[k - 1].b < 0.05) k--;
+  z.b = Math.max(z.b, Math.round((rows[k].a + (+fin.darkSec || DARK_SEC)) * 100) / 100); if (z.b < end && end - z.b < 0.3) z.b = end;
+  return { rows, hold: Math.max(0, Math.round((z.b - end) * 100) / 100) };
+}
+// 작업판에서 고친 대사 넣기: 자리([CT])·암전(■)·줄 색은 그대로 두고 글만. 뒤 자막이 같은 줄을 이어서 쌓고 있으면 그 줄도 같이. 다 비우면 그 자막을 빼요
+export function applyCaps(caps, edits) {
+  const src = (caps || []).map(c => [...c]), P = src.map(c => talkParse(c[2])), head = src.map(c => (/^(?:\s*(?:■|\[[LRC][TB]?\]))*/.exec(String(c[2])) || [''])[0].trim()), done = new Map();
+  const clean = (t, n) => String(t || '').replace(/[{}\\]|\[\[|\]\]/g, '').replace(/^\s*■/, '').trim().slice(0, n);
+  const paint = (was, now) => { if (!was || talkPlain(was) === now) return was || now; const m = /^\[\[([!~]?)(.+?)\]\]$/.exec(was.trim()); if (m) return `[[${m[1]}${now}]]`; const w = /\[\[([!~]?)(.+?)\]\]/.exec(was); return w && now.includes(w[2]) ? now.replace(w[2], () => w[0]) : now; };
+  for (const e of edits || []) { const p = P[e.i]; if (!p || String(src[e.i][2]) !== e.was) continue;
+    done.set(e.i, { aside: clean(e.aside, 24).replace(/[()]/g, ''), lines: String(e.text || '').split('\n').map(x => clean(x, 40)).filter(Boolean).slice(0, 3).map((x, k) => paint(p.lines[k], x)) }); }
+  for (const [i, q] of [...done]) for (let j = i + 1; j < P.length && !done.has(j) && P[j].dark === P[i].dark && P[j].aside === P[i].aside && P[i].lines.length && P[i].lines.every((l, k) => talkPlain(l) === talkPlain(P[j].lines[k] || '')); j++)
+    if (P[i].aside || P[j].lines.length > P[i].lines.length) done.set(j, { aside: q.aside, lines: [...q.lines, ...P[j].lines.slice(P[i].lines.length)] }); else break;
+  const map = new Map(); let n = 0;
+  const out = src.filter((c, i) => { const q = done.get(i); if (!q) return true; const old = String(c[2]); n++; if (!q.aside && !q.lines.length) { map.set(old + '@' + c[0], null); return false; }
+    c[2] = [head[i], q.aside && `(${q.aside})`, q.lines.join('\n')].filter(Boolean).join(' '); map.set(old + '@' + c[0], c[2]); return true; });
+  return { caps: out, n, map };
+}
 // 자막 한 상태 그리기 (레퍼런스 실측). 위 자리 = 괄호 382 · 첫 줄 488 / 아래 자리 = 괄호 1134 · 첫 줄 1238, 줄 간격 128 / 암전 = 640 · 694 부터 68 간격
 // 색 줄은 같은 색으로 번지는 테두리(글로우), 노랑·빨강 줄은 같은 색 밑줄 (민트는 셋째 줄에 올 때만)
 function talkCap(add, r, Y, R) {
@@ -2685,9 +2715,9 @@ function talkCap(add, r, Y, R) {
     }
   });
 }
-// 카드 틀 전체: 둥근 모서리 + 제목 2줄 + 브랜드 줄 + 자막 + 암전 + 웃음 꼬리 자막. end = 본편 길이
+// 카드 틀 전체: 둥근 모서리 + 제목 2줄 + 브랜드 줄 + 자막 + 암전 + 웃음 꼬리 자막. end = 본편 길이 + 더 이어 준 검은 화면
 function talkCard(add, fin, plan, st, L, Y, R) {
-  const end = plan.duration, all = end + TALK_TAIL, Wh = '&H00FFFFFF&';
+  const { rows, hold } = talkDark(fin, plan), end = plan.duration + hold, all = end + TALK_TAIL, Wh = '&H00FFFFFF&';
   const x0 = L.vx + L.edge, y0 = L.vy, x1 = L.vx + L.vw - L.edge, y1 = L.vy + L.vh, r = L.r, k = Math.round(r * 0.45);
   add(0, all, 1, 'Draw', `{\\an7\\pos(0,0)\\1c&H000000&\\bord0\\shad0\\p1}m ${x0 - 4} ${y0} l ${x0} ${y0} ${x0} ${y1} ${x0 - 4} ${y1} m ${x1} ${y0} l ${x1 + 4} ${y0} ${x1 + 4} ${y1} ${x1} ${y1}`);
   add(0, all, 1, 'Draw', `{\\an7\\pos(0,0)\\1c&H000000&\\bord0\\shad0\\p1}`
@@ -2699,7 +2729,6 @@ function talkCard(add, fin, plan, st, L, Y, R) {
     add(0, all, 5, 'CapT', `{\\an5\\pos(540,${y})\\fn${TALK_FONT}\\fs${fs}\\bord2\\fsp-2\\c${col}}${talkHi(t, col, Y, R)}`); };
   title(fin.frame?.l1, 180, Wh); title(fin.frame?.l2, 268, bgr(TALK_GREEN));
   add(0, all, 5, 'CapA', `{\\an5\\pos(540,1657)\\fn${TALK_FONT}\\fs35\\bord0\\fsp2\\c${bgr('8A8478')}}{\\c${bgr('F1EBDD')}}MAT STORY{\\c${bgr('8A8478')}} · 퇴근 후 수다`);
-  const rows = talkBeats(fin.captions, end, plan.speakers);
   for (const q of rows) {
     if (q.dark) add(q.a, q.b, 2, 'Draw', `{\\an7\\pos(0,0)\\1c&H000000&\\bord0\\shad0\\p1}m ${x0} ${y0} l ${x1} ${y0} ${x1} ${y1} ${x0} ${y1}`);
     talkCap(add, q, Y, R);
@@ -2768,10 +2797,11 @@ export function talkCheck(caps, d, synced = false, lang = 'ko', last = false) {
 }
 // 웃음 꼬리 바탕 (ㅋ 글자는 talkCard 의 ASS). tail {a,b} = 원본에서 누가 웃는 순간 → 그 영상·소리를 다른 컷처럼 카드에.
 // 없으면 마지막 장면 얼굴을 그대로 멈춰 두고(암전이 걷히면서 얼굴이 다시 보여요) 소리는 무음
-function talkTail({ plan, pr, file, base, tail, grade, n, lay }) {
+function talkTail({ plan, pr, file, base, tail, grade, n, lay, dark = 0 }) {
   const T = TALK_TAIL, a = +tail?.a, len = Math.min(T, +tail?.b - a), live = a >= 0 && len > 0.1 && (!pr.duration || a < pr.duration - 0.1);
-  const end = `setsar=1,format=yuv420p[tv]`, hold = `tpad=stop_mode=clone:stop_duration=${T},trim=0:${T},setpts=PTS-STARTPTS`;
-  const silent = `anullsrc=r=48000:cl=stereo,atrim=0:${T}[ta]`;
+  const wait = dark ? `,adelay=${Math.round(dark * 1000)}:all=1` : '';   // 검은 화면을 더 보여 준 다음에 웃음 꼬리
+  const end = `setsar=1,format=yuv420p${dark ? `,tpad=start_duration=${dark}:color=black` : ''}[tv]`, hold = `tpad=stop_mode=clone:stop_duration=${T},trim=0:${T},setpts=PTS-STARTPTS`;
+  const silent = `anullsrc=r=48000:cl=stereo,atrim=0:${T}${wait}[ta]`;
   if (live) {
     // 화면 잡기·위아래 자르기는 renderCut 과 같게: 그 시각이 든 컷(없으면 마지막 컷)의 확대·위치
     const c = (plan.cuts || []).find(c => a >= +c.a && a < +c.b) || (plan.cuts || []).at(-1), fr = cutFrameOf(c), VW = lay.vw, VH = lay.vh;
@@ -2779,7 +2809,7 @@ function talkTail({ plan, pr, file, base, tail, grade, n, lay }) {
     const zw = 2 * Math.round(VW * fr.zoom / 2), zh = 2 * Math.round(VH * fr.zoom / 2);
     return { inputs: ['-ss', String(a), '-t', len.toFixed(2), '-i', file],
       chains: [`${srcPre(burnAt(plan, a, a + len), pr, `[${n}:v]`, 'tl', true)}${crop}setpts=PTS-STARTPTS,scale=${zw}:${zh}:force_original_aspect_ratio=increase,crop=${VW}:${VH}:(iw-ow)*${fr.panX.toFixed(4)}:(ih-oh)*${fr.panY.toFixed(4)},fps=30,${hold},${grade}pad=${W}:${H}:${lay.vx}:${lay.vy}:black,${end}`],
-      audio: pr.hasAudio ? `[${n}:a]aresample=48000,aformat=channel_layouts=stereo,apad,atrim=0:${T},asetpts=PTS-STARTPTS[ta]` : silent };
+      audio: pr.hasAudio ? `[${n}:a]aresample=48000,aformat=channel_layouts=stereo,apad,atrim=0:${T},asetpts=PTS-STARTPTS${wait}[ta]` : silent };
   }
   return { inputs: ['-ss', Math.max(0, plan.duration - 0.1).toFixed(2), '-i', base],
     chains: [`[${n}:v]trim=end_frame=1,fps=30,${hold},${grade}${end}`], audio: silent };
@@ -3064,7 +3094,7 @@ function buildAssLay(fin, plan, st, src) {
     for (const [a, b, t] of fin.credits || []) add(a, b, 4, 'Credit', `{\\an2\\pos(540,1880)}${cred}: ${esc(t)}`);
   } else if (sk === 'talk') {   // 💬 수다 리액션 카드 틀
     talkCard(add, fin, plan, st, L, Y, R);
-    for (const [a, b, t] of fin.credits || []) add(a, +b >= end - 0.2 ? end + TALK_TAIL : b, 5, 'Credit', `{\\an2\\pos(540,1890)}${cred}: ${esc(t)}`);
+    for (const [a, b, t] of fin.credits || []) add(a, +b >= end - 0.2 ? end + talkDark(fin, plan).hold + TALK_TAIL : b, 5, 'Credit', `{\\an2\\pos(540,1890)}${cred}: ${esc(t)}`);
   } else {   // full
     const lines = fin.frame && (fin.frame.l1 || fin.frame.l2);
     if (st.band) {   // 제목 띠: 두 줄(흰 + 노랑)이 영상 내내 띠 안에 (선수 소개 카드는 제목 없이 카드만)
@@ -3399,8 +3429,10 @@ export async function render(E, ctx, st, plan, fin, outRel) {
   const studio = korean && matLike && E.s.subsOpt?.kimHeader !== false &&
     ['yt-wrestling','yt-wrestling-kr'].includes(E.s.channel);
   const header = studio ? kimTitles(lay.vy, E.s.subsOpt?.kimLook, plan.duration) : null;
-  const talk = lay === LAY.card, tailD = talk ? TALK_TAIL : 0;
-  if (talk) fin = { ...fin, fx: [] };   // 수다 리액션: 동그라미·멈춤·효과음 없음
+  const talk = lay === LAY.card;
+  if (talk) fin = { ...fin, fx: [], darkSec: E.s.darkSec };   // 수다 리액션: 동그라미·멈춤·효과음 없음
+  if (talk && fin.captions?.length) E.s.darkDone = +fin.darkSec || DARK_SEC;   // 이 영상에 들어간 검은 배경 길이 (작업판이 '아직 예전 길이'를 알려 줘요)
+  const dark = talk ? talkDark(fin, plan).hold : 0, tailD = talk ? TALK_TAIL + dark : 0;
   const assF = E.p('편집/AI완성.ass'); fs.writeFileSync(assF, st.stepsMode ? stepSheet(fin,plan,st,src,header?.card) : st.xray ? xraySheet(fin,plan.duration,false) : chPal(E, buildAss(fin, plan, { ...st, serNo, ...(markPath ? { watermark: null, hideMark: true } : {}) }, src)));
   const bgmDir = path.join(E.homeRoot || path.join(HOME, 'Desktop/유투브'), '소리/BGM');
   const bgm = !talk && exists(bgmDir) ? fs.readdirSync(bgmDir).filter(f => /\.(mp3|m4a|wav|aac)$/i.test(f)).sort()[0] : null;   // 수다 리액션은 말소리가 주인공이라 BGM 없음
@@ -3511,7 +3543,7 @@ export async function render(E, ctx, st, plan, fin, outRel) {
   }
   let tl = { inputs: [], chains: [] };
   if (talk) {
-    tl = talkTail({ plan, pr, file: info.file, base: E.p(base), tail: fin.tail || plan.tail, grade, lay,
+    tl = talkTail({ plan, pr, file: info.file, base: E.p(base), tail: fin.tail || plan.tail, grade, lay, dark,
       n: li + ovs.length + [...pf.inputs, ...sfxIn, ...voIn].filter(x => x === '-i').length });
     af = af.replace(/\[ao\]$/, '[mx]') + `;[mx]apad,atrim=0:${d},asetpts=PTS-STARTPTS,aformat=sample_rates=48000:channel_layouts=stereo[mm];${tl.audio};[mm][ta]concat=n=2:v=0:a=1[ao]`;
   }

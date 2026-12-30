@@ -1324,6 +1324,11 @@ try {
     const busy = await J('/reset', { scope: 'youtube' }); assert.equal(busy.r.status, 409, JSON.stringify(busy.d)); assert.match(busy.d.error, /영상 단계/);
     const sw = await J('/ai/engine', { engine: 'codex' }); assert.equal(sw.r.status, 200, '작업이 돌고 있어도 AI 엔진은 바꿀 수 있어요 ' + JSON.stringify(sw.d));
     assert.equal(sw.d.selected, 'codex'); assert.ok(sw.d.running.length >= 1, '돌고 있는 작업을 알려 줘요'); assert.equal((await J('/ai/engine', { engine: 'nope' })).r.status, 400);
+    // 이 영상만 다른 AI 로 (/ai/move, api 186): 그리는 중이면 도는 걸 안 끊고 다음 AI 일부터 · 막히면 넘기기 켜고 끄기
+    const epOf = async () => (await J('/status')).d.episodes.find(x => x.ep === before[0]);
+    const mv = await J('/ai/move', { ep: before[0], engine: 'gemini' }); assert.equal(mv.r.status, 200, JSON.stringify(mv.d)); assert.equal(mv.d.moved, ''); { const x = await epOf(); assert.equal(x.aiPick, 'gemini'); assert.ok(x.running, '영상 만드는 일은 안 끊겨요'); }
+    assert.equal((await J('/ai/move', { ep: before[0], engine: 'toString' })).r.status, 400); assert.equal((await J('/ai/move', { ep: before[0], engine: '' })).d.engine, 'codex'); assert.equal((await epOf()).aiPick, '');
+    assert.equal((await J('/ai/fallback', { on: false })).d.fallback, false); assert.equal((await J('/status')).d.ai.fallback, false); assert.equal((await J('/ai/fallback', { on: true })).d.fallback, true);
     assert.deepEqual((await J('/status')).d.episodes.map(x => x.ep).sort(), before, '막혔을 땐 아무것도 안 옮겨요');
     for (const n of before) assert.ok(fs.existsSync(path.join(dataDir, n)));
     assert.deepEqual(fs.existsSync(trash) ? fs.readdirSync(trash).sort() : [], trashBefore, '휴지통도 그대로');

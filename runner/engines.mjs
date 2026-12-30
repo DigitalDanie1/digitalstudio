@@ -1,4 +1,4 @@
-// Interchangeable local subscription engines. Never switches providers without a user's choice.
+// Interchangeable local subscription engines. 고른 AI 가 먼저예요. 한도·로그인에 막혔을 때만 다른 AI 로 넘겨요 (작업판에서 끌 수 있어요, api 186).
 import { limitUntil } from './keep.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -12,10 +12,25 @@ const stateFile = () => process.env.FIELDNOTE_ENGINE_STATE || path.join(HOME, '.
 const read = () => { try { return JSON.parse(fs.readFileSync(stateFile(), 'utf8')); } catch { return {}; } };
 function update(fn) { const s = read(); fn(s); fs.mkdirSync(path.dirname(stateFile()), { recursive: true }); fs.writeFileSync(stateFile() + '.tmp', JSON.stringify(s, null, 2), { mode: 0o600 }); fs.renameSync(stateFile() + '.tmp', stateFile()); return s; }
 export const engineOf = ctx => ctx?.aiEngine || read().selected || 'claude';
-export const engineName = ctx => ENGINE_NAMES[engineOf(ctx)] || 'AI';
+export const engineName = ctx => ENGINE_NAMES[ctx?.aiNow || engineOf(ctx)] || 'AI';   // aiNow = 막혀서 넘어간 경우 실제로 도는 AI
 export function selectEngine(id) {
   if (!Object.hasOwn(ENGINE_NAMES, id)) throw new StepError('Claude, Codex, Gemini 중에서 골라 주세요.');
   update(s => { s.selected = id; }); return id;
+}
+// ---------- 막히면 다른 AI 로 (api 186) ----------
+export const fallbackOn = () => read().fallback !== false;
+export function setFallback(on) { update(s => { s.fallback = !!on; }); }
+// 지금 한도에 걸려 있나: 계정 전체 한도가 0% 이고 아직 안 풀렸거나, 30분 안에 한도 오류를 받음 (30분 뒤에는 풀렸는지 다시 불러 봐요). 모델 하나만의 한도(7일 · Opus)는 안 세요
+export function limitedNow(e, now = Date.now()) {
+  if (!e) return false;
+  if ((e.windows || []).some(w => w.remainingPercent === 0 && w.resetsAt > now && !/^7일 · (?!전체)/.test(w.label))) return true;
+  return e.status === 'limited' && now - (e.limitedAt || 0) < 30 * 60e3;
+}
+const blockedKind = e => !(e instanceof StepError) ? '' : /사용 한도에 걸렸어요/.test(e.message) ? '한도' : /로그인이 필요해요\. 맥 터미널/.test(e.message) ? '로그인' : /실행 프로그램이 없어요/.test(e.message) ? '설치 안 됨' : '';
+// 다음에 써 볼 AI: 고른 것 → 나머지 순서로, 막힌 것은 빼고. 다 막혔으면 고른 AI 를 한 번은 직접 불러 봐요 (진짜 오류 글을 보여 주려고)
+function nextEngine(want, tried) {
+  const st = read().engines || {}, left = [want, ...Object.keys(ENGINE_NAMES).filter(x => x !== want)].filter(x => !tried.has(x));
+  return left.find(x => !limitedNow(st[x]) && (x === want || (engineBin(x) && st[x]?.status !== 'login'))) || (left.includes(want) ? want : null);
 }
 // Claude 데스크톱 앱이 받아 둔 Claude Code (버전 폴더가 업데이트마다 바뀌어서 최신 버전부터 찾아요)
 export function desktopClaudeBins(root = path.join(HOME, 'Library/Application Support/Claude/claude-code')) {
@@ -140,15 +155,24 @@ export function engineAnswer(id, out) {
 // 같은 엔진으로 여러 개를 한꺼번에 부르면 한도가 금방 차서 전부 중간에 멈춰요. 영상 자르기(ffmpeg) 같은 다른 일은 늘 같이 돌아요.
 const AI_LANES = {};   // 엔진 id → { busy, queue: [{ resolve, ctx, timer }] }
 const laneOf = id => (AI_LANES[id] ||= { busy: false, queue: [] });
+export const aiQueuePos = ctx => { for (const L of Object.values(AI_LANES)) { const i = L.queue.findIndex(w => w.ctx === ctx); if (i >= 0) return i + 1; } return 0; };   // 몇 번째로 기다리나 (0 = 안 기다림)
 export const aiQueueState = () => Object.fromEntries(Object.keys(ENGINE_NAMES).map(id => [id, { busy: !!AI_LANES[id]?.busy, waiting: AI_LANES[id]?.queue.length || 0 }]));
+// 하던·기다리던 AI 일을 고른 AI 로 옮기기 (작업 카드에서 AI 를 바꿨을 때). 'wait' = 줄에서 바로 옮김 · 'run' = 부른 쪽이 지금 도는 프로그램을 멈춰 줘야 새 AI 로 다시 물어봐요
+class MoveSignal extends Error {}
+export function moveAi(ctx, id) {
+  if (!ENGINE_NAMES[id]) throw new StepError('AI를 선택해 주세요.');
+  ctx.aiEngine = id; ctx.moveTo = id;
+  for (const L of Object.values(AI_LANES)) { const i = L.queue.findIndex(w => w.ctx === ctx); if (i >= 0) { const [w] = L.queue.splice(i, 1); clearInterval(w.timer); w.reject(new MoveSignal()); return 'wait'; } }
+  return 'run';
+}
 function aiAcquire(id, ctx) {
   const L = laneOf(id);
   if (!L.busy) { L.busy = true; return Promise.resolve(); }
   return new Promise((resolve, reject) => {
-    const w = { resolve, ctx, timer: null };
+    const w = { resolve, reject, ctx, timer: null };
     L.queue.push(w);
     const other = Object.keys(ENGINE_NAMES).filter(x => x !== id).map(x => ENGINE_NAMES[x]).join('·');
-    ctx.log?.(`  다른 영상이 ${ENGINE_NAMES[id]} 를 쓰는 중이라 차례를 기다려요 (대기 ${L.queue.length}번째). 같은 엔진은 한도를 아끼려고 하나씩 돌아요. 바로 돌리려면 AI 엔진을 ${other} 로 바꿔 새로 시작하세요.`);
+    ctx.log?.(`  다른 영상이 ${ENGINE_NAMES[id]} 를 쓰는 중이라 차례를 기다려요 (대기 ${L.queue.length}번째). 같은 엔진은 한도를 아끼려고 하나씩 돌아요. ${fallbackOn() ? `${ENGINE_NAMES[id]} 가 막히면 다른 AI 로 넘어가요.` : `바로 돌리려면 AI 엔진을 ${other} 로 바꿔 새로 시작하세요.`}`);
     w.timer = setInterval(() => {
       if (!ctx.aborted?.()) return;
       clearInterval(w.timer);
@@ -165,12 +189,37 @@ function aiRelease(id) {
   w.resolve();
 }
 export async function askEngine(prompt, ctx = {}, opts = {}) {
-  const id = engineOf(ctx);
-  await aiAcquire(id, ctx);
-  try { return await askEngineNow(prompt, ctx, opts); } finally { aiRelease(id); }
+  let want = engineOf(ctx); const tried = new Map(), auto = fallbackOn(); ctx.moveTo = '';
+  const moved = () => { const to = ctx.moveTo; if (!to || ctx.aborted?.()) return ''; ctx.moveTo = ''; want = to; tried.clear(); ctx.log?.(`  고른 대로 ${ENGINE_NAMES[to]} 로 옮겨요.`); return (auto && nextEngine(to, tried)) || to; };
+  const tell = (id, state) => { ctx.aiNow = id; ctx.onAi?.({ engine: id, state, from: id === want ? '' : want, why: id === want ? '' : tried.get(want)?.kind || '한도' }, ctx); };
+  let id = auto ? nextEngine(want, tried) : want;
+  if (id !== want) ctx.log?.(`  ${ENGINE_NAMES[want]} 한도가 차 있어서 ${ENGINE_NAMES[id]} 로 돌려요.`);
+  for (;;) {
+    tell(id, 'wait');
+    try { await aiAcquire(id, ctx); } catch (e) { const to = e instanceof MoveSignal && moved(); if (to) { id = to; continue; } throw e instanceof MoveSignal ? new StopError('사용자가 멈췄어요.') : e; }
+    let next = null, hop = '';
+    try {
+      // 기다리는 사이에 이 AI 가 막혔으면 부르지 않고 바로 다른 AI 로
+      if (auto && limitedNow(read().engines?.[id]) && (next = nextEngine(want, new Map([...tried, [id, 1]]))) && next !== id) tried.set(id, { kind: '한도', e: null });
+      else { next = null; tell(id, 'run'); opts.onEngine?.(ENGINE_NAMES[id]); return await askEngineNow(prompt, ctx, opts, id); }
+    } catch (e) {
+      hop = moved(); const kind = blockedKind(e); if (!hop && (!auto || !kind)) throw e;
+      if (!hop) { tried.set(id, { kind, e }); next = nextEngine(want, tried); }
+      if (!hop && !next) {   // 다 막힘: 고른 AI 의 오류를 앞에 두고 나머지도 알려 줘요
+        const main = tried.get(want)?.e || e, rest = [...tried].filter(([x]) => x !== want).map(([x, t]) => `${ENGINE_NAMES[x]} ${t.kind}`);
+        if (rest.length) main.message += ` (다른 AI 도 막혔어요: ${rest.join(', ')})`;
+        const st = read().engines || {}, lims = Object.keys(ENGINE_NAMES).filter(x => tried.get(x)?.kind === '한도' || (engineBin(x) && limitedNow(st[x]))).map(x => tried.get(x)?.e?.limit?.until || limitUntil(st[x]?.limitDetail, st[x]?.windows));
+        if (lims.length) main.limit = { engine: want, until: Math.min(...lims) };   // 가장 먼저 풀리는 AI 를 기다리게 (지속 모드)
+        throw main;
+      }
+    } finally { aiRelease(id); ctx.onAi?.({ engine: id, state: 'idle', from: id === want ? '' : want, why: tried.get(want)?.kind || '' }, ctx); }
+    if (hop) { id = hop; continue; }
+    ctx.log?.(`  ${ENGINE_NAMES[id]} 가 막혀서(${tried.get(id).kind}) ${ENGINE_NAMES[next]} 로 넘겨요.`);
+    id = next;
+  }
 }
-async function askEngineNow(prompt, ctx = {}, opts = {}) {
-  const id = engineOf(ctx), bin = engineBin(id), name = ENGINE_NAMES[id];
+async function askEngineNow(prompt, ctx, opts, id) {
+  const bin = engineBin(id), name = ENGINE_NAMES[id];
   if (!bin) throw new StepError(`${name} 실행 프로그램이 없어요. ${id === "gemini" ? "Antigravity" : id} CLI를 설치하고 로그인해 주세요.`);
   const cwd = opts.cwd || path.join(HOME, '.fieldnote', 'plan'); fs.mkdirSync(cwd, { recursive: true });
   const dirs = (opts.dirs || []).filter(exists);
@@ -197,7 +246,7 @@ async function askEngineNow(prompt, ctx = {}, opts = {}) {
     remember(id, { status: 'ready', lastRunAt: Date.now(), limitDetail: '' });
     return { out: answer, engine: id };
   } catch (e) {
-    if (e instanceof StopError) throw e;
+    if (e instanceof StopError || ctx.moveTo) throw e;   // moveTo = 다른 AI 로 옮기려고 우리가 멈춘 것 (한도로 오해하지 않게)
     const text = errorText(e.message, e.out, e.err);
     const err = failure(id, text, id === 'claude' && AUTH_RE.test(text) ? { loggedIn: await claudeLoggedIn(bin) } : {});
     if (err) throw err;
@@ -241,7 +290,7 @@ export async function engineStatus(refresh = false) {
     await inFlight;
   }
   const s = read();
-  return { selected: engineOf(), mode: 'manual', engines: Object.entries(ENGINE_NAMES).map(([id, name]) => {
+  return { selected: engineOf(), mode: fallbackOn() ? 'auto' : 'manual', fallback: fallbackOn(), engines: Object.entries(ENGINE_NAMES).map(([id, name]) => {
     const e = s.engines?.[id] || {}, installed = !!engineBin(id);
     return { id, name, installed, status: installed ? e.status || 'unverified' : 'missing', windows: e.windows || [], checkedAt: e.checkedAt || null, lastRunAt: e.lastRunAt || null, limitDetail: e.limitDetail || '', quotaError: e.quotaError || '', source: e.source || '',
       usageUrl: id === 'claude' ? 'https://claude.ai/settings/usage' : id === 'codex' ? 'https://chatgpt.com/codex/settings/usage' : null,

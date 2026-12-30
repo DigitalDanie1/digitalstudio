@@ -21,8 +21,9 @@ else if(a.includes('--verbose')){console.log(JSON.stringify({type:'result',resul
 else console.log(JSON.stringify({response:'{"answer":"gemini"}',stats:{models:{}}}));
 `, { mode: 0o755 });
 for (const k of ['FIELDNOTE_CLAUDE', 'FIELDNOTE_CODEX_BIN', 'FIELDNOTE_GEMINI_BIN']) process.env[k] = fake;
-const { askEngine, selectEngine, engineOf, engineStatus, quotaWindow, codexWindows, geminiWindows, claudeWindows, readCodexQuota, engineAnswer, claudeLoggedIn, claudeQuotaPatch, errorText } = await import('../runner/engines.mjs');
+const { askEngine, selectEngine, engineOf, engineStatus, quotaWindow, codexWindows, geminiWindows, claudeWindows, readCodexQuota, engineAnswer, claudeLoggedIn, claudeQuotaPatch, errorText, setFallback, fallbackOn, limitedNow } = await import('../runner/engines.mjs');
 try {
+  assert.equal(fallbackOn(), true, '처음에는 켜져 있어요'); setFallback(false);   // 아래는 끈 상태 (예전처럼 고른 AI 만)
   assert.throws(() => selectEngine('unknown'));
   process.env.ANTHROPIC_API_KEY = process.env.OPENAI_API_KEY = process.env.GEMINI_API_KEY = 'TEST_KEY_MUST_NOT_REACH_CLI';
   for (const id of ['claude', 'codex', 'gemini']) {
@@ -247,4 +248,53 @@ setTimeout(() => { fs.appendFileSync(${JSON.stringify(d)} + '/spans', JSON.strin
     assert.deepEqual(aiQueueState().claude, { busy: false, waiting: 0 });
   } finally { [process.env.FIELDNOTE_CLAUDE, process.env.FIELDNOTE_CODEX_BIN] = keep; }
   console.log('AI engine lanes passed.');
+}
+
+// 막히면 다른 AI 로 (api 186): 한도·로그인·기다리던 일·다 막힘·한도가 풀림
+{
+  const { askEngine, selectEngine, setFallback, limitedNow, aiQueuePos, engineName, moveAi } = await import('../runner/engines.mjs');
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'fieldnote-fall-')), f = path.join(d, 'f.mjs'), S = path.join(d, 's.json');
+  // FALL 폴더의 <엔진>.limit·<엔진>.login 파일이 있으면 그 오류를 내요
+  fs.writeFileSync(f, `#!/usr/bin/env node
+import fs from 'node:fs';
+const a = process.argv.slice(2), D = ${JSON.stringify(d)}, eng = a[0] === 'exec' ? 'codex' : a.includes('--verbose') ? 'claude' : 'gemini', has = k => fs.existsSync(D + '/' + eng + '.' + k);
+if (a[0] === 'auth') { console.log('{"loggedIn":false}'); process.exit(0); }
+fs.appendFileSync(D + '/calls', eng + '\\n');
+setTimeout(() => {
+  if (has('limit')) { console.error('You have hit your weekly limit · resets 8pm'); process.exit(1); }
+  if (has('login')) { console.error('Failed to authenticate'); process.exit(1); }
+  if (has('boom')) { console.error('boom'); process.exit(1); }
+  const t = JSON.stringify({ by: eng });
+  console.log(JSON.stringify(eng === 'codex' ? { type: 'item.completed', item: { type: 'agent_message', text: t } } : eng === 'claude' ? { type: 'result', result: t } : { response: t }));
+}, 150);
+`, { mode: 0o755 });
+  const K = ['FIELDNOTE_CLAUDE', 'FIELDNOTE_CODEX_BIN', 'FIELDNOTE_GEMINI_BIN', 'FIELDNOTE_ENGINE_STATE'], keep = K.map(k => process.env[k]);
+  for (const k of K.slice(0, 3)) process.env[k] = f; process.env.FIELDNOTE_ENGINE_STATE = S;
+  const on = (...x) => x.forEach(n => fs.writeFileSync(path.join(d, n), '')), reset = () => { for (const n of fs.readdirSync(d)) if (n !== 'f.mjs') fs.rmSync(path.join(d, n)); selectEngine('claude'); };
+  const calls = () => fs.readFileSync(path.join(d, 'calls'), 'utf8').trim().split('\n').join(' ');
+  const mk = () => { const seen = [], logs = []; return { seen, logs, child: null, log: l => logs.push(l), aborted() { return !!this.stop; }, setChild(c) { this.child = c; }, aiEngine: 'claude', onAi: x => seen.push(`${x.engine}:${x.state}${x.from ? '<' + x.from + ':' + x.why : ''}`) }; };
+  const ask = async c => JSON.parse((await askEngine('x', c, { cwd: d, noTools: true })).out).by;
+  try {
+    reset(); let c = mk(); assert.equal(await ask(c), 'claude', '안 막히면 고른 AI'); assert.deepEqual(c.seen, ['claude:wait', 'claude:run', 'claude:idle']);
+    reset(); on('claude.limit'); c = mk(); assert.equal(await ask(c), 'codex'); assert.equal(calls(), 'claude codex'); assert.ok(c.seen.includes('codex:run<claude:한도')); assert.equal(engineName(c), 'Codex');
+    assert.ok(c.logs.some(l => /Claude 가 막혀서\(한도\) Codex 로/.test(l)));
+    assert.equal(await ask(mk()), 'codex'); assert.equal(calls(), 'claude codex codex', '막힌 걸 알면 다시 안 불러요');
+    // 30분이 지나면 고른 AI 로 돌아와요
+    fs.rmSync(path.join(d, 'claude.limit')); const s = JSON.parse(fs.readFileSync(S, 'utf8')); s.engines.claude.limitedAt -= 31 * 60e3; fs.writeFileSync(S, JSON.stringify(s)); assert.equal(await ask(mk()), 'claude');
+    // 셋이 같은 AI 에 줄 서 있다가 첫 일이 막히면, 기다리던 둘은 막힌 AI 를 부르지 않고 넘어가요
+    reset(); on('claude.limit'); const cs = [mk(), mk(), mk()], ps = cs.map(ask); await new Promise(r => setTimeout(r, 40)); assert.deepEqual(cs.map(aiQueuePos), [0, 1, 2]);
+    assert.deepEqual(await Promise.all(ps), ['codex', 'codex', 'codex']); assert.equal(calls().split(' ').filter(x => x === 'claude').length, 1);
+    reset(); on('claude.login', 'codex.limit'); assert.equal(await ask(mk()), 'gemini', '로그인·한도 둘 다 건너뛰기');
+    reset(); on('claude.limit', 'codex.limit', 'gemini.login'); await assert.rejects(ask(mk()), e => /^Claude 사용 한도에 걸렸어요/.test(e.message) && /Codex 한도, Gemini 로그인/.test(e.message), '다 막히면 고른 AI 오류를 앞에');
+    reset(); on('claude.boom'); await assert.rejects(ask(mk()), /Claude 실행 실패/); assert.equal(calls(), 'claude', '한도·로그인이 아닌 오류는 안 넘겨요');
+    reset(); setFallback(false); on('claude.limit'); await assert.rejects(ask(mk()), /Claude 사용 한도/); assert.equal(calls(), 'claude', '끄면 예전처럼 멈춰요');
+    // 카드에서 AI 를 바꾸기: 하던 일은 멈추고 새 AI 로, 기다리던 일은 줄에서 바로 옮겨요. 옮기려고 멈춘 걸 한도·실패로 적지 않아요
+    reset(); { const a = mk(), b = mk(), pa = ask(a), pb = ask(b); await new Promise(r => setTimeout(r, 60)); assert.equal(moveAi(b, 'gemini'), 'wait'); assert.equal(moveAi(a, 'codex'), 'run'); a.child.kill('SIGTERM');
+      assert.deepEqual(await Promise.all([pa, pb]), ['codex', 'gemini']); assert.equal(JSON.parse(fs.readFileSync(S, 'utf8')).engines?.claude?.status, undefined); assert.equal(await ask(mk()), 'claude', '옮긴 뒤 Claude 줄이 비어 있어요'); }
+    // 옮기는 중에 사용자가 멈추면 다시 시작하지 않아요
+    reset(); { const a = mk(), pa = ask(a); await new Promise(r => setTimeout(r, 60)); moveAi(a, 'codex'); a.stop = true; a.child.kill('SIGTERM'); await assert.rejects(pa); assert.ok(!/codex/.test(fs.existsSync(path.join(d, 'calls')) ? calls() : '')); }
+    const now = 1e12, w = (label, left, at) => ({ windows: [{ label, remainingPercent: left, resetsAt: at }] });
+    assert.equal(limitedNow(w('5시간', 0, now + 1), now), true); assert.equal(limitedNow(w('5시간', 0, now - 1), now), false); assert.equal(limitedNow(w('7일 · Opus', 0, now + 1), now), false); assert.equal(limitedNow(w('7일 · 전체', 0, now + 1), now), true);
+  } finally { K.forEach((k, i) => { if (keep[i] === undefined) delete process.env[k]; else process.env[k] = keep[i]; }); fs.rmSync(d, { recursive: true, force: true }); }
+  console.log('AI engine fallback passed.');
 }

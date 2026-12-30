@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { AI_STYLES, styleOf, readRefAnalysis, renderCut, render, buildAss, talkParse, talkBeats, talkCheck, talkLow, TALK_TAIL, aibrand, cutFrames, wordsFrom, wordsOnCuts, capsByWord } from '../runner/ai.mjs';
+import { AI_STYLES, styleOf, readRefAnalysis, renderCut, render, buildAss, talkParse, talkBeats, talkCheck, talkLow, TALK_TAIL, DARK_SEC, talkDark, applyCaps, aibrand, cutFrames, wordsFrom, wordsOnCuts, capsByWord } from '../runner/ai.mjs';
 import { probe } from '../runner/util.mjs';
 
 const SRC = process.argv[2] || '/private/tmp/claude-501/s/456638471285/scratchpad/talk/src/wj_full.mp4';
@@ -78,6 +78,16 @@ console.log('파서·박자·검사 통과');
   const ass = buildAss({ frame: { l1: '첫 줄', l2: '둘째 줄ㅋㅋ' }, laugh: '각자 홈그라운드ㅋ', fx: [], captions: [[0, 5, '[C] (가) 하나'], [5, 10, '■ (나) 펀치\n[[!끝]]']] }, plan0, st0);
   const L = ass.split('\n'), tl = L.filter(l => /^Dialogue/.test(l) && +l.split(',')[1].split(':')[2] >= 10 && l.split(',')[1].startsWith('0:00:1'));
   assert.equal(TALK_TAIL, 1.6, '웃음 꼬리 1.6초');
+  // 마지막 검은 배경은 적어도 DARK_SEC 초 (api 186). 이미 길면 그대로
+  { const P = { duration: 30.9, speakers: 2 }, C = [[29.6, 30.45, '[CB] 레슬링으로 오면?', ''], [30.45, 31.7, '[CB] ■ [[!저도 귀여워요ㅋ]]', '']];
+    const D = talkDark({ captions: C }, P); assert.equal(D.hold, Math.round((30.45 + DARK_SEC - 30.9) * 100) / 100); assert.ok(D.rows.at(-1).dark);
+    assert.equal(talkDark({ captions: C, darkSec: 4 }, P).hold, 3.55); assert.equal(talkDark({ captions: [[0, 26, '[C] 하나'], [26, 30.9, '■ 둘']] }, P).hold, 0); assert.equal(talkDark({ captions: C.slice(0, 1) }, P).hold, 0);
+    // 대사 고치기: 자리·암전·색은 그대로, 쌓이는 줄은 뒤 자막까지, 비우면 빼기, 그새 바뀐 자막은 안 건드림
+    const K = [[0, 1, '[CT] (가) 하나', ''], [1, 2, '[CT] (가) 하나\n[[!둘]]', ''], ...C];
+    let R = applyCaps(K, [{ i: 0, was: K[0][2], aside: '나(ㅋ)', text: '한나{}' }, { i: 3, was: K[3][2], aside: '진심', text: '제가 더 귀여워요' }]);
+    assert.deepEqual(R.caps.map(c => c[2]), ['[CT] (나ㅋ) 한나', '[CT] (나ㅋ) 한나\n[[!둘]]', '[CB] 레슬링으로 오면?', '[CB] ■ (진심) [[!제가 더 귀여워요]]']); assert.equal(R.n, 3);
+    assert.ok(talkParse(R.caps[3][2]).dark); assert.equal(K[0][2], '[CT] (가) 하나', '원본은 안 바꿔요');
+    R = applyCaps(K, [{ i: 2, was: K[2][2], aside: '', text: '' }, { i: 0, was: '옛 글', aside: '', text: '엉뚱' }]); assert.deepEqual(R.caps.map(c => c[2]), [K[0][2], K[1][2], K[3][2]]); }
   assert.ok(L.some(l => l.includes('MAT STORY') && l.includes('퇴근 후 수다')), '아래 MAT STORY · 퇴근 후 수다 줄');
   assert.ok(L.some(l => l.includes('\\pos(540,180)') && l.includes('첫 줄')) && L.some(l => l.includes('\\pos(540,268)') && l.includes('둘째 줄ㅋㅋ')), '위 제목 2줄 (흰 + 초록)');
   const big = tl.filter(l => /\}\{\\c&H0000E6FF&\}(ㅋ+)\{/.test(l)).map(l => l.match(/\}\{\\c&H0000E6FF&\}(ㅋ+)\{/)[1]);

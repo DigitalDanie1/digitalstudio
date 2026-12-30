@@ -39,10 +39,12 @@ export function makeAuto(d) {
   }
   const tryBegin = it => { try { begin(it); } catch (e) { set(it, 'fail', String(e.message || e).slice(0, 300)); } };
 
+  // 한도가 풀리기를 기다리는 중 (영상마다 AI 가 다를 수 있어서 영상마다 따로, api 186). 그 영상의 AI 를 바꾸면 바로 이어서
+  const isHeld = it => !!it.until && Date.now() < it.until && d.engine?.(it) === it.engine;
   function tick() {
     if (d.closing()) return;
-    const held = () => !!S.until && Date.now() < S.until && d.engine?.() === S.engine;   // 한도가 풀리기를 기다리는 중
-    if (S.until && !held()) S.until = 0;
+    const held = it => isHeld(it);
+    for (const it of S.items) if (it.until && !held(it)) { delete it.until; delete it.engine; }
     for (const it of S.items.filter(x => x.state === 'run')) {
       const E = d.find(it);
       if (!E) { drop(it); continue; }
@@ -50,12 +52,12 @@ export function makeAuto(d) {
       if (st(E, 'aicut').status === 'done') { set(it, 'done'); continue; }
       if (E.ctrl.aborted) { set(it, 'hold', '직접 멈췄어요.'); continue; }
       const bad = [...PRE, 'aicut'].map(id => st(E, id)).find(x => x.status === 'failed');
-      if (bad && E.fail?.limit) { it.state = 'wait'; S.until = Math.max(S.until || 0, E.fail.limit.until); S.engine = E.fail.limit.engine; continue; }
+      if (bad && E.fail?.limit) { it.state = 'wait'; it.until = E.fail.limit.until; it.engine = E.fail.limit.engine; continue; }
       if (bad && STOP_ALL.test(bad.error || '')) { it.state = 'wait'; S.on = false; S.why = bad.error; continue; }
       if (bad && (it.tries = (it.tries || 0) + 1) > 1) { set(it, 'fail', bad.error || ''); continue; }
-      if (S.on && !held() && !d.pause?.()) tryBegin(it); else it.state = 'wait';
+      if (S.on && !d.pause?.()) tryBegin(it); else it.state = 'wait';
     }
-    if (S.on && !held() && !d.pause?.()) for (const it of S.items.filter(x => x.state === 'wait')) {
+    if (S.on && !d.pause?.()) for (const it of S.items.filter(x => x.state === 'wait' && !held(x))) {
       if (d.running() >= S.slots) break;
       const E = d.find(it); if (E && E.running) continue;   // 사람이 돌리는 중이면 다음 영상 먼저
       tryBegin(it);
@@ -64,9 +66,12 @@ export function makeAuto(d) {
     save();
   }
 
+  // 남은 영상이 모두 한도를 기다릴 때만 '몇 시에 이어서'를 알려요 (가장 이른 것)
+  const waiting = () => { const L = S.items.filter(x => LIVE.includes(x.state)), h = L.filter(isHeld).sort((a, b) => a.until - b.until); return h.length && h.length === L.length ? { until: h[0].until, engine: h[0].engine } : { until: 0, engine: '' }; };
+  const free = () => { for (const it of S.items) { delete it.until; delete it.engine; } };
   return {
     tick,
-    view: () => ({ on: S.on, slots: S.slots, why: S.why, until: S.until || 0, engine: S.engine || '', endedAt: S.endedAt, items: S.items.map(({ id, ep, title, state, error, endedAt }) => ({ id, ep: ep || '', title, state, error: error || '', endedAt: endedAt || 0 })) }),
+    view: () => ({ on: S.on, slots: S.slots, why: S.why, ...waiting(), endedAt: S.endedAt, items: S.items.map(({ id, ep, title, state, error, endedAt }) => ({ id, ep: ep || '', title, state, error: error || '', endedAt: endedAt || 0 })) }),
     add(list) {
       const fresh = [];
       for (const x of list) {
@@ -78,10 +83,10 @@ export function makeAuto(d) {
       if (S.items.some(x => LIVE.includes(x.state))) { S.on = true; S.why = ''; }
       tick(); save(); return fresh.length;
     },
-    power(on) { S.on = !!on && S.items.some(x => LIVE.includes(x.state)); S.why = ''; S.until = 0; tick(); save(); },
+    power(on) { S.on = !!on && S.items.some(x => LIVE.includes(x.state)); S.why = ''; free(); tick(); save(); },
     // 기다리는 것·끝난 것만 빼요. 도는 것은 먼저 멈춰야 해요
     remove(ids) { S.items = S.items.filter(x => !ids.includes(x.id) || x.state === 'run'); tick(); save(); },
-    clear() { S.items = []; S.on = false; S.why = ''; S.until = 0; save(); },
+    clear() { S.items = []; S.on = false; S.why = ''; save(); },
     touch(ep) { const it = S.items.find(x => LIVE.includes(x.state) && d.find(x)?.s.ep === ep); if (it) { set(it, 'hold', '직접 작업해서 지속 모드에서 뺐어요.'); save(); } },
   };
 }

@@ -24,8 +24,12 @@ setTimeout(() => { if (m === 'limit') return out("You've hit your 5-hour limit �
 if (kind === 'draft') return out(JSON.stringify({ drafts: [1, 2].map(n => ({ concept: 'c' + n, engine: 'x', question: 'q', punch: 'p', scenes: [{ a: n, b: n + 5, role: 'hook', why: 'w' }] })) }));
 if (kind === 'pick') return out('{"n":2,"why":"시작이 세요"}'); out('not json'); }, 300);
 `, { mode: 0o755 });
+// 막히면 다른 AI 로 넘어가니까(api 186) 다른 두 AI 도 가짜로: 늘 한도. 진짜 Codex·Gemini 를 부르면 안 돼요
+const other = path.join(tmp, 'other'); fs.writeFileSync(other, `#!${process.execPath}
+require('fs').appendFileSync(${JSON.stringify(calls)}, 'other\\n'); console.error("You've hit your weekly limit · resets Jan 3 at 5pm (Asia/Seoul)"); process.exit(1);
+`, { mode: 0o755 });
 assert.equal(spawnSync(FFMPEG, ['-y', '-loglevel', 'error', '-f', 'lavfi', '-i', 'testsrc=s=640x360:d=20', '-f', 'lavfi', '-i', 'sine=d=20', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-shortest', clip]).status, 0);
-const env = { ...process.env, FIELDNOTE_RUNNER_PORT: PORT, FIELDNOTE_RUNNER_DATA: data, FIELDNOTE_RUNNER_HOME: path.join(tmp, 'home'), FIELDNOTE_TRASH_DIR: path.join(tmp, 'trash'), FIELDNOTE_ENGINE_STATE: path.join(tmp, 'engines.json'), FIELDNOTE_NO_DOWNLOADS: '1', FIELDNOTE_CLAUDE: bin }; delete env.XPC_SERVICE_NAME;
+const env = { ...process.env, FIELDNOTE_RUNNER_PORT: PORT, FIELDNOTE_RUNNER_DATA: data, FIELDNOTE_RUNNER_HOME: path.join(tmp, 'home'), FIELDNOTE_TRASH_DIR: path.join(tmp, 'trash'), FIELDNOTE_ENGINE_STATE: path.join(tmp, 'engines.json'), FIELDNOTE_NO_DOWNLOADS: '1', FIELDNOTE_CLAUDE: bin, FIELDNOTE_CODEX_BIN: other, FIELDNOTE_GEMINI_BIN: other }; delete env.XPC_SERVICE_NAME;
 let srv; const start = () => new Promise((res, rej) => { srv = spawn(process.execPath, ['server.mjs'], { cwd: path.join(ROOT, 'runner'), env, stdio: ['ignore', 'pipe', 'inherit'] }); srv.stdout.on('data', d => /실행기 주소/.test(d) && res()); srv.once('exit', c => rej(new Error('꺼짐 ' + c))); }), stop = () => new Promise(r => { srv.once('exit', r); srv.kill('SIGTERM'); });
 const J = async (p, b) => { const r = await fetch(B + p, b ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) } : {}); return { s: r.status, d: await r.json() }; };
 const get = async n => (await J('/status')).d.episodes.find(e => e.ep === n), wait = async (f, what, ms = 60000) => { for (const t = Date.now(); Date.now() - t < ms;) { const v = await f(); if (v) return v; await new Promise(r => setTimeout(r, 150)); } throw new Error('시간 초과: ' + what); };
@@ -38,8 +42,8 @@ try {
   // 지속 모드가 한도에 걸리면: 켜진 채로 풀리는 시각까지 기다려요. 껐다 켜도 기억
   fs.writeFileSync(mode, 'limit'); assert.equal((await add(a)).d.added, 1);
   const h = await wait(async () => { const q = await au(); return q.until && q; }, '한도'); assert.equal(h.on, true); assert.ok(h.until > Date.now()); assert.equal((await it(a)).state, 'wait');
-  await sleep(2500); assert.equal(nCalls('draft'), 1, '기다리는 동안 다시 부르지 않아요');
-  await stop(); fs.writeFileSync(mode, ''); const Q = path.join(data, '.지속모드.json'), q = JSON.parse(fs.readFileSync(Q, 'utf8')); q.until = 1; fs.writeFileSync(Q, JSON.stringify(q)); await start();
+  await sleep(2500); assert.equal(nCalls('draft'), 1, '기다리는 동안 다시 부르지 않아요'); assert.equal(nCalls('other'), 2, '다른 AI 도 한 번씩은 써 봐요'); assert.equal(h.engine, 'claude');
+  await stop(); fs.writeFileSync(mode, ''); const Q = path.join(data, '.지속모드.json'), q = JSON.parse(fs.readFileSync(Q, 'utf8')); for (const x of q.items) x.until = 1; fs.writeFileSync(Q, JSON.stringify(q)); await start();
   // 풀리면 가안 → AI 가 2번 고름 → 1차 컷 (가짜라 실패)
   await wait(async () => (await get(a)).keep.pick, 'AI 가 고름'); assert.equal((await get(a)).keep.pick.i, 1); assert.equal(nCalls('pick'), 1);
   const no = await J('/run', { ep: a, steps: ['aisubs'], queue: true }); if ((await get(a)).running) { assert.equal(no.s, 409); assert.match(no.d.error, /1차 컷/); }
