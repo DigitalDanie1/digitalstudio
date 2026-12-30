@@ -2402,7 +2402,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
   }
   const capSvg = (M, t) => { const V = M.cv; if (!V || (M.capHeld && t >= M.d.dur - 0.06)) return ''; const D = M.d, r = V.rows.find(q => t >= q.a && t < q.b) || (M.capHold ? V.rows[V.rows.length - 1] : null); if (!r) return '';
     const F = "font-family:'Apple SD Gothic Neo','AppleSDGothicNeo-Heavy',sans-serif;font-weight:900;paint-order:stroke;stroke-linejoin:round", an = { L: 'start', C: 'middle', R: 'end' };
-    const tx = (o, glow) => `<text x="${o.x}" y="${o.y + o.fs * 0.3}" text-anchor="${an[o.side]}" xml:space="preserve" style="${F};font-size:${(o.fs * 0.83).toFixed(1)}px;letter-spacing:${o.sp}px;stroke:${glow || '#000'};stroke-width:${(glow ? 19 : o.bord) * 2}px${glow ? ';filter:blur(7px)' : ''}">${o.parts.map(([s, c]) => `<tspan fill="${glow || c}">${esc(s)}</tspan>`).join('')}</text>`;
+    const tx = (o, glow) => `<text x="${o.x}" y="${o.y + o.fs * 0.3}" text-anchor="${an[o.side]}" xml:space="preserve" style="${F};font-size:${(o.fs * 0.83).toFixed(1)}px;letter-spacing:${o.sp}px${o.it ? ';font-style:italic' : ''};stroke:${glow || '#000'};stroke-width:${(glow ? 19 : o.bord) * 2}px${glow ? ';filter:blur(7px)' : ''}">${o.parts.map(([s, c]) => `<tspan fill="${glow || c}">${esc(s)}</tspan>`).join('')}</text>`;
     return (r.dark ? `<rect x="${D.vx || 0}" y="${D.vy}" width="${D.vw || 1080}" height="${D.vh}" fill="#000"/>` : '') + r.T.filter(o => o.glow).map(o => tx(o, o.glow)).join('') + r.T.map(o => tx(o)).join('') + r.B.map(o => `<rect x="${o.x}" y="${o.y}" width="${o.w}" height="${o.h}" fill="${o.c}" stroke="#000" stroke-width="${o.bord * 2}" paint-order="stroke"/>`).join(''); };
   // 말이 먼저 끝나면 검은 화면을 고른 시간만큼 멈춰서 보여 주고, 그다음 ㅋㅋㅋ
   function capTick(el, M, v) {

@@ -18,6 +18,7 @@ for (const look of ['yt-mat', 'yt-replay', 'yt-talk']) {
   assert.ok(p.caps.includes('role who')); assert.equal(p.fx, base.fx); assert.equal(p.skin, base.skin); assert.equal(p.title, base.title);
   if (look === 'yt-talk') assert.equal(p.cut, base.cut); else assert.equal(p.cut, VTYPES.profile.cut);
 }
+for (const vt of ['info', 'top5', 'analysis']) { const b = styleOf(E('yt-talk', 'highlight')), p = styleOf(E('yt-talk', vt)); assert.ok(p.caps.endsWith(b.caps) && p.caps.includes('■'), vt + ': 수다 리액션 자막 규칙이 안 사라져요'); assert.equal(p.fx, b.fx); assert.equal(p.title, b.title); }
 // 슬로우 넣기는 소개 컷이 아니라 경기 컷에
 const pl = { cuts: [good[0], c(5, 14, 'who'), c(60, 66, 'main'), good[4]].map(x => ({ ...x })) };
 applySlow({ s: { slow: 'on' } }, pl); const s = pl.cuts.find(x => x.role === 'slow'); assert.ok(s && s.a >= 60 && s.b <= 66);

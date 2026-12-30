@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { AI_STYLES, styleOf, readRefAnalysis, renderCut, render, buildAss, talkParse, talkBeats, talkCheck, talkLow, TALK_TAIL, DARK_SEC, talkDark, talkGeo, applyCaps, aibrand, cutFrames, wordsFrom, wordsOnCuts, capsByWord } from '../runner/ai.mjs';
+import { AI_STYLES, styleOf, readRefAnalysis, renderCut, render, buildAss, talkParse, talkBeats, talkCheck, talkLow, TALK_TAIL, DARK_SEC, talkDark, talkGeo, tikiGeo, tikiRows, applyCaps, aibrand, cutFrames, wordsFrom, wordsOnCuts, capsByWord } from '../runner/ai.mjs';
 import { probe } from '../runner/util.mjs';
 
 const SRC = process.argv[2] || '/private/tmp/claude-501/s/456638471285/scratchpad/talk/src/wj_full.mp4';
@@ -85,6 +85,11 @@ console.log('파서·박자·검사 통과');
     // 작업판 실시간 미리보기(talkGeo) = 실제로 그리는 자막(buildAss)과 같은 자리·크기 (api 187)
     { const st = st0, F = { captions: [[0, 2, '[CB] (가) [[!하나]]', ''], [2, 4, '[LT] 둘\n[[셋]]', ''], ...C], credits: [] }, ass = buildAss({ ...F, frame: { l1: 'a', l2: 'b' }, fx: [] }, { ...P, cuts: [] }, st, {}), B = v => '&H00' + v.match(/../g).reverse().join('') + '&';
       for (const r of talkDark(F, P).rows) for (const o of [talkGeo(r, B(st.yellow), B(st.red))].flatMap(g => g.T)) assert.ok(ass.includes(`\\pos(${o.x},${o.y})\\fnAppleSDGothicNeo-Heavy\\fs${o.fs}\\`), `미리보기 자리 ${o.x},${o.y} 크기 ${o.fs}`); }
+    // 💬 토크 티키타카: 같은 카드 틀, 계단 자막·기울인 노란 제목·중간 암전. 수다 리액션(위)은 그대로
+    { const lk = 'ref-40bZ2B6srcs', t = styleOf({ ...E0, s: { ...E0.s, look: lk, refStyle: { look: lk, ...readRefAnalysis('40bZ2B6srcs', 'sport').style } } }), F = { captions: [[0, 1, '[CB] 몇 킬로 빼요?'], [1, 3, '[CB] 몇 킬로 빼요?\n[[~하루에 7킬로]]'], [3, 5, '■ [[!뺀다고요?]]'], [5, 10, '[CT] 네']], frame: { l1: '가', l2: '근데 나ㅋㅋ' }, laugh: 'ㅋ', fx: [] };
+      assert.ok(t.tiki && t.skin === 'talk' && t.lay === 'card' && !st0.tiki); assert.equal(talkCheck(F.captions, 10, false, 'ko', false, true), ''); assert.match(talkCheck(F.captions.filter((_, i) => i !== 2), 10, false, 'ko', false, true) || '적어요', /암전|적어요/);
+      const out = buildAss(F, plan0, t), g = tikiRows(talkDark(F, plan0).rows).map(tikiGeo); assert.deepEqual([g[0].T[0].x, g[0].T[0].y], [g[1].T[0].x, g[1].T[0].y], '둘째 줄이 쌓여도 첫 줄은 그대로'); assert.ok(g[1].T[1].x > g[1].T[0].x && g[1].T[1].y > g[1].T[0].y, '계단'); assert.ok(g[2].dark && !g[3].dark);
+      for (const o of g.flatMap(q => q.T)) assert.ok(out.includes(`\\pos(${o.x},${o.y})`) && o.x - 0 > 60 && o.x < 1020); assert.match(out, /\\i1\\c&H0*00E6FF&\}근데 나/); assert.ok(!/\\i1/.test(ass), '수다 리액션 글자는 안 기울어요'); }
     // 대사 고치기: 자리·암전·색은 그대로, 쌓이는 줄은 뒤 자막까지, 비우면 빼기, 그새 바뀐 자막은 안 건드림
     const K = [[0, 1, '[CT] (가) 하나', ''], [1, 2, '[CT] (가) 하나\n[[!둘]]', ''], ...C];
     let R = applyCaps(K, [{ i: 0, was: K[0][2], aside: '나(ㅋ)', text: '한나{}' }, { i: 3, was: K[3][2], aside: '진심', text: '제가 더 귀여워요' }]);

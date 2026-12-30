@@ -155,6 +155,23 @@ const TALK_FUN = `- **재미가 먼저다.** 받아쓰기가 아니라 예능 �
   · 맹물 줄 금지: "안 되지", "하자고 했는데", "그래서", "UFC 선수"처럼 빼도 뜻이 안 바뀌는 줄, 앞 줄을 다른 말로 되풀이하는 줄은 쓰지 않는다. 쓸 말이 없으면 2줄에서 끝낸다. 말하는 사람의 센 단어·사투리·속어는 순하게 바꾸지 말고 그대로 살린다(욕설 제외).
   · 괄호 한마디는 요약·정보가 아니라 옆에서 보는 편집자의 속마음이다: 과장된 별명, 상황 비유, 태연한 딴지 (예 "철강왕 내구성ㅋ", "광대 승천ㅋ", "국대 무릎 꿇음ㅋ"). 박자마다 다른 종류로 쓰고, "일단 인정부터", "결론", "선언" 같은 설명 제목은 쓰지 않는다. 상대 선수를 깎아내리거나 화면에 없는 행동을 지어내지 않는다.
   · 첫 자막은 넘기려던 손이 멈출 만큼 센 말. 같은 펀치 문구를 두 번 쓰지 않는다. ■ 펀치가 영상 전체에서 제일 세야 한다.`;
+// 💬 토크 티키타카 (12/30 Daniel "김민석 편이랑 비슷하게 묶어줘. 말 많을 때, 토크할 때", 레퍼런스 40bZ2B6srcs): 수다 리액션과 같은 카드 틀(skin talk)에 tiki 표시만 더한 형제 스타일.
+// 다른 점: 기울인 제목(둘째 줄 노랑, 반전을 먼저 말함) · 실제 말 그대로 짧게, 묻고 받는 말이 계단처럼 대각선 · 강조 줄 = 기울인 흰 글자 + 색 번짐 + 흰 밑줄 · 암전은 중간의 되묻는 말에 크게
+const TIKI_CUT = `이 스타일은 두 사람 이상이 묻고 답하는 토크 영상용이다. 위·아래 기본 규칙의 기술·슬로우·되감기·MONEY, "hook 은 뒤쪽 장면을 앞으로" 는 적용하지 않는다. 컷은 원본 시간순, 모두 speed 1.
+흐름: 첫 컷(intro)은 인사·설명 없이 사건이 되는 말 한마디부터 → 묻고 답하기를 짧게 주고받기 (한 컷 1~3초, 말하는 사람 얼굴로 바로 넘김) → 되묻거나 어이없어하는 순간 → 이유가 밝혀짐 → 마지막 한마디(outro)에서 뚝 끝낸다. 말 사이 빈 곳과 군말은 잘라 숨 돌릴 틈이 없게 한다. 단 어이없어서 말이 막힌 표정은 0.5~1초 남긴다.
+ㅋㅋㅋ 웃음 꼬리는 실행기가 끝에 자동으로 붙이므로 컷으로 만들지 않는다.`;
+const TIKI_CAPS = `- 토크 티키타카 자막 = **실제로 한 말 그대로 짧게 끊어서** (한 줄 2~9글자, 많아도 13자). 요약하거나 새로 지어내지 않는다. "어", "그" 같은 군말과 되풀이만 뺀다. 한 자막 최대 3줄.
+- **주고받기가 한 묶음이다**: 묻는 말이 첫 줄, 받는 말이 다음 줄. 받는 말이 나오는 순간 첫 줄은 그대로 두고 둘째 줄을 **쌓는다** (자막마다 지금까지 쌓인 전체를 쓴다). 예: [0.2,1.6,"[CB] 몇 킬로 빼요?"], [1.6,2.8,"[CB] 몇 킬로 빼요?\n[[~하루에 7킬로]]"]. 줄은 실행기가 왼쪽 위에서 오른쪽 아래로 계단처럼 놓는다. 한 사람이 길게 말하면 말을 토막 내 같은 방식으로 쌓는다. 주고받기가 끝나면 새 자막으로 비우고 다시 시작한다.
+- 자막 맨 앞에 자리 태그: [CB] 아래(기본) · [CT] 위. 얼굴·입을 가리지 않는 쪽. 위(T)는 2줄까지만.
+- 색 줄은 두세 자막에 한 줄만: 답·자랑·좋은 말 [[~초록]], 놀람·따짐·나쁜 일 [[!분홍]], 맞장구·비꼼 [[노랑]]. 색은 줄 전체에 건다. 보통 말은 흰 줄 그대로 둔다.
+- ■ 암전: 어이없어서 **되묻는 말**이나 핵심 한마디에서 화면을 까맣게 하고 글자만 크게 (소리는 계속). 자막 맨 앞에 ■ (예: "■ [[~하루에 7킬로를]]", 다음 "■ [[~하루에 7킬로를]]\n[[!뺀다고요?]]"). 영상 가운데쯤 1번, 많아도 2번, 한 번에 1~2초.
+- 괄호 편집자 한마디는 쓰지 않는다. 물음표·느낌표는 실제로 묻거나 외친 줄에만.
+- "ㅋㅋㅋ" 웃음 꼬리는 자동이다. laugh 칸에 그 위에 붙일 괄호 한마디(괄호 없이 4~10자)를 적는다. 화면에 웃는 모습이 없으면 말 내용으로 쓴다.`;
+const TIKI_TITLE = '위 제목: 2줄 (l1, l2 각 14자 이내, 흰 줄 + 노란 줄). l1 = 무슨 일이 있었는지, l2 = 그런데 앞뒤가 안 맞는 반전을 "근데 …ㅋㅋ" 로 먼저 말해 버린다 ("어쩌다가?" 가 궁금해서 보게). 영상에서 실제로 나온 내용만. 예: "하루에 7킬로 뺀 선수" / "근데 시합은 다음 날ㅋㅋ". 레퍼런스 문장은 베끼지 않는다.';
+const TIKI_FUN = `- **대화의 재미가 먼저다.** 편집자가 끼어들지 않고, 두 사람이 주고받는 박자만으로 웃긴다.
+  · 첫 자막은 넘기려던 손이 멈출 만큼 센 말. 앞 설명 없이 바로 시작한다.
+  · 묻는 줄에서 궁금하게 끊고, 받는 줄에서 터뜨린다. 답을 묻는 줄보다 먼저 띄우지 않는다.
+  · 센 단어·사투리·속어는 그대로 살린다(욕설 제외). 빼도 뜻이 안 바뀌는 말은 줄로 만들지 않는다. 사람을 깎아내리지 않는다.`;
 AI_STYLES['yt-talk'] = { ...MAT, lay: 'card', skin: 'talk', ring: 'FFE600', glow: false, yellow: 'FFE600', red: 'FF3B30', hideMark: true, grade: 'eq=saturation=1.06:contrast=1.04',
   cut: TALK_CUT, caps: TALK_CAPS, title: TALK_TITLE, fx: '동그라미·라벨·팝업·줌·효과음을 쓰지 않는다 (fx 는 빈 배열).' };
 // 선수 소개 틀 (12/12): 한 선수를 소개하는 쇼츠. 처음에 크림 인사기록카드(PLAYER FILE)가 뜨고, 장면마다 MOVE 01·02 기술 이름표, 끝에 빨간 SCOUTED 도장.
@@ -401,7 +418,7 @@ const REF_FX = { 'yt-mat': 'badge, ring', 'yt-top5': 'ring', 'yt-post': 'ring' }
 export const styleOf = E => { const rs = isRefLook(E.s.look) && E.s.refStyle && E.s.refStyle.look === E.s.look ? E.s.refStyle : null;
   // 레퍼런스는 구조(컷 리듬·후크·자막 방식)만 따르고 겉(색·글꼴·틀)은 MAT STORY 브랜드 틀 그대로 (skin 이 있는 레슬링 틀)
   // 단 경기 화면은 늘 컬러 (바탕이 BREAKDOWN 이어도 흑백을 물려받지 않음, 레퍼런스 영상은 컬러)
-  const rb = rs && AI_STYLES[rs.base], st = rs ? { ...rb, ...rs.over, ...(rb && rb.skin ? { yellow: rb.yellow, red: rb.red } : {}), gray: false } : (E.s.channel === 'yt-asia' && !E.s.look ? AI_STYLES['yt-asia'] : AI_STYLES[E.s.look || ''] || AI_STYLES[CH_STYLE[E.s.channel] || 'yt-mat']); const v = st.kind === 'sport' && VTYPES[E.s.vtype], s2 = !v ? st : v.add ? { ...st, vname: v.vname, caps: `${st.caps || ''}\n${v.caps}`, ...(st.skin === 'talk' ? {} : { pick: v.pick, cut: v.cut, roles: v.roles, profile: true }) } : { ...st, ...v }; const s2b = s2.skin === 'clean' ? (o => ({ ...s2, off: o, grade: o.includes('gray') ? '' : s2.grade }))(normAsiaOff(E.s.asiaOff)) : s2, s3 = E.s.band === true && bandable(s2b) ? { ...s2b, band: true } : s2b, cp = CH_PAL[E.s.channel];
+  const rb = rs && AI_STYLES[rs.base], st = rs ? { ...rb, ...rs.over, ...(rb && rb.skin ? { yellow: rb.yellow, red: rb.red } : {}), gray: false } : (E.s.channel === 'yt-asia' && !E.s.look ? AI_STYLES['yt-asia'] : AI_STYLES[E.s.look || ''] || AI_STYLES[CH_STYLE[E.s.channel] || 'yt-mat']); const v = st.kind === 'sport' && VTYPES[E.s.vtype], s2 = !v ? st : v.add ? { ...st, vname: v.vname, caps: `${st.caps || ''}\n${v.caps}`, ...(st.skin === 'talk' ? {} : { pick: v.pick, cut: v.cut, roles: v.roles, profile: true }) } : { ...st, ...v, ...(st.skin === 'talk' ? { caps: `${v.caps ? v.caps + '\n' : ''}${st.caps}`, fx: st.fx, title: st.title } : {}) };   /* 수다·티키타카는 자막 규칙이 곧 스타일이라 영상 종류가 덮어쓰지 않아요 (api 188) */ const s2b = s2.skin === 'clean' ? (o => ({ ...s2, off: o, grade: o.includes('gray') ? '' : s2.grade }))(normAsiaOff(E.s.asiaOff)) : s2, s3 = E.s.band === true && bandable(s2b) ? { ...s2b, band: true } : s2b, cp = CH_PAL[E.s.channel];
   const s4 = s3.skin === 'clean' && E.s.channel !== 'yt-asia' ? { ...s3, ...CLEAN_KO } : s3;   // 흰 상자 틀을 한국 채널에서 고르면: 한국어 자막·한글 글꼴·만두귀 핸들·캐릭터
   if (E.s.channel === 'yt-asia' && cp) return { ...s4, ...ASIA_BRAND, name: s4.skin === 'clean' ? '' : ASIA_BRAND.name, watermark: s4.skin === 'clean' ? null : ASIA_BRAND.watermark, yellow: cp.accent, red: cp.cream, ring: cp.accent, cta: cp.accent, brand: { ...(s4.brand || {}), ...ASIA_BRAND.brand } };
   return cp ? { ...s4, yellow: cp.accent, red: cp.cream, ring: cp.accent, cta: cp.accent, brand: { ...(s4.brand || {}), tape: cp.accent, cream: cp.cream } } : s4; };
@@ -1695,16 +1712,37 @@ export const BUILTIN_REFS = {
     effects: ['줌·흔들림·플래시·효과음·스티커 없음', '펀치라인은 약 3초 암전 + 작은 글씨, 소리는 계속', '맨 끝은 웃는 얼굴 + 괄호 한마디 + 노란 ㅋㅋㅋ', '동그라미·화살표 없음'],
     attention: ['첫 핵심어를 0초에 띄우기', '말하면서 남을 쳐다보거나 손짓하는 순간에 괄호 한마디', '대답·반박하는 사람이 나오면 바로 그 얼굴로 컷', '제목의 답은 암전에서만 공개', '끝은 웃는 얼굴 + ㅋㅋㅋ 웃음 꼬리'],
     apply: ['대화·인터뷰·수다가 많은 레슬링 영상(선수 인터뷰, 팟캐스트, 코치 잔소리, 퇴근 후 체육관 수다)에 쓴다', '흐름: 깔기 → 받기 → 찌르기 → 당한 쪽 반응 → 암전 펀치 → 웃음 꼬리(자동)', '겉: 검은 바탕 + 둥근 영상 카드 + 위 제목 2줄(흰 + 초록) + 아래 MAT STORY 한 줄', '괄호 한마디는 김대리 말투: 놀리지 말고 같이 웃는 톤', '대사는 영상에서 실제로 한 말만 줄여 쓴다. 지어내지 않는다', '경기 기술 해설이 중심이면 이 스타일 말고 BREAKDOWN·NO WAY 를 쓴다'] },
+  // 40bZ2B6srcs = 미라디제이 (12/30, Daniel): 말이 많고 주고받는 토크용. 수다 리액션과 같은 카드 틀 + tiki
+  '40bZ2B6srcs': { title: '영양제 먹고 응급실 온 여자', dur: 25, at: 1798609000000, kind: 'sport', tiki: true,
+    name: '💬 토크 티키타카', desc: '말이 많고 주고받는 토크에 좋은 스타일 · 수다 리액션과 같은 카드 틀 + 계단처럼 쌓이는 실제 대사 + 색이 번지는 강조 줄 + 중간 암전',
+    summary: '실제 대사를 짧게 끊어 묻는 말과 받는 말을 계단처럼 쌓고, 어이없는 순간에 화면을 까맣게 해서 대화 박자만으로 끝까지 보게 한다.',
+    hook: { t: [0, 1.7], what: '검은 바탕 + 둥근 영상 카드, 기울인 제목 2줄(흰 + 노랑 "근데 …ㅋㅋ") 고정, 0초부터 바로 대사 자막', why: '제목이 앞뒤 안 맞는 반전을 먼저 말해서 "어쩌다가?" 가 궁금해짐', shot: 1 },
+    rhythm: '25초 동안 말이 거의 안 끊긴다. 한마디에 한 줄(약 1초마다 새 줄), 말하는 사람 얼굴로 바로 넘기고, 암전 2번(가운데와 3분의 2 지점), 마지막 한마디에서 뚝 끝.',
+    cuts: { times: [1, 2.6, 5, 6.9, 10.2, 11.7, 12.5, 15.3, 16.8, 17.9, 20], count: 12, avg: 2 },
+    timeline: [
+      [0.5, 'hook', '첫 프레임부터 대사 자막, 인사·설명 없음', '사건 한가운데서 시작해 넘길 틈이 없음'],
+      [4, 'text', '앞말은 왼쪽 위에 남고 다음 말이 오른쪽 아래에 쌓임', '눈이 대각선으로 내려가며 대화 순서가 바로 읽힘'],
+      [6, 'text', '강조 줄만 기울인 흰 글자 + 초록·노랑 번짐 + 밑줄', '글자는 늘 흰색이라 읽기 쉽고 감정만 색으로 보임'],
+      [10.6, 'reveal', '되묻는 말에서 화면을 까맣게, 큰 글자 두 줄', '그림을 빼서 어이없는 한마디만 남김'],
+      [14.5, 'reveal', '이유가 밝혀지는 말에 분홍 번짐', '반전이 어디인지 소리 없이도 보임'],
+      [17, 'reveal', '두 번째 암전: 따지는 말 한 줄', '긴장을 한 번 더 끌어올림'],
+      [22.9, 'text', '말이 막힌 표정을 잠깐 그대로 둠', '마지막 한마디 앞의 쉼표'],
+      [24, 'loop', '마지막 한마디에서 바로 끝', '여운 없이 끝나 다시 처음으로 돌아감'],
+    ],
+    emphasis: ['자막은 실제 대사를 짧게 끊은 것, 한마디에 한 줄', '묻는 말 → 받는 말이 왼쪽 위에서 오른쪽 아래로 계단처럼 쌓임', '보통 말은 흰 글자 + 검은 테두리, 강조 줄만 기울인 흰 글자에 색 번짐과 흰 밑줄', '괄호 편집자 한마디 없음', '위 2줄 제목은 기울여서 끝까지 고정, 둘째 줄 노랑'],
+    effects: ['줌·흔들림·플래시·스티커 없음', '중간 암전 1~2번, 글자는 크게, 소리는 계속', '동그라미·화살표 없음'],
+    attention: ['0초에 센 대사부터', '말하는 사람이 바뀌면 바로 그 얼굴로 컷', '되묻는 순간 암전', '말이 막힌 표정 뒤에 마지막 한마디'],
+    apply: ['두 사람 이상이 묻고 답하는 레슬링 토크(인터뷰, 코치와 제자, 체육관 잡담)에 쓴다', '한 사람이 혼자 길게 말하거나 편집자 드립으로 웃길 영상은 수다 리액션을 쓴다', '대사는 영상에서 실제로 한 말만. 지어내지 않는다'] },
 };
 function builtinRef(id, kind) {
   const b = BUILTIN_REFS[id]; if (!b || b.kind !== kind) return null;
-  const P = AI_STYLES['yt-talk'], dir = refDir(id), img = t => { const f = `장면/t_${String(t).replace('.', '_')}.jpg`; return exists(path.join(dir, f)) ? f : ''; };
+  const P = { ...AI_STYLES['yt-talk'], ...(b.tiki ? { cut: TIKI_CUT, caps: TIKI_CAPS, title: TIKI_TITLE } : {}) }, dir = refDir(id), img = t => { const f = `장면/t_${String(t).replace('.', '_')}.jpg`; return exists(path.join(dir, f)) ? f : ''; };
   const timeline = b.timeline.map(([t, k, what, why]) => ({ t, kind: k, what, why, img: img(t) }));
   const over = { yellow: 'FFE600', red: 'FF3B30',
     tone: P.tone + ' 예능 자막 말투: 짧고 가볍게, 같이 웃는 톤. 사람을 깎아내리거나 놀리지 않는다.',
     cut: P.cut + '\n레퍼런스 컷 리듬을 따른다: ' + b.rhythm,
     caps: P.caps + '\n- 레퍼런스 강조 방식: ' + b.emphasis.join(' / ') + '\n- 적용 규칙: ' + b.apply.join(' / '),
-    title: P.title, fx: P.fx };
+    title: P.title, fx: P.fx, ...(b.tiki ? { tiki: true } : {}) };
   return { v: 2, id, kind, title: b.title, dur: b.dur, at: b.at, builtin: true, name: b.name, desc: b.desc, summary: b.summary,
     hook: { t: b.hook.t, what: b.hook.what, why: b.hook.why, img: img(b.hook.shot) }, rhythm: b.rhythm, cuts: b.cuts, timeline,
     emphasis: b.emphasis, effects: b.effects, attention: b.attention, apply: b.apply, style: { base: 'yt-talk', lay: 'yt-talk', yellow: over.yellow, red: over.red, over } };
@@ -2228,12 +2266,12 @@ JSON 하나만 답해라: {${need.map(k => `"${k}":[[1,"..."],[2,"..."]]`).join(
     const talkAsk = beats && !memo ? `${common(E, st, info, plan, segs.length > 0)}
 이미 정한 위 제목: ${JSON.stringify(base.frame)}
 ${st.check}
-${seat ? `자막 자리 확인용 시트 (꼭 Read 로 본다. 실제로 보이는 카드 화면이다. 5칸씩 왼쪽 위부터, 칸마다 완성 영상 초: ${seat.times.join(', ')}): ${seat.f}\n칸마다 얼굴이 어디 있는지 보고 자리 태그를 정한다. 박자가 걸쳐 있는 칸을 모두 확인한다. 두 사람이 나란히 나오는 칸은 좌우 위(LT·RT)가 바로 얼굴 자리이니 쓰지 말고, 두 얼굴 사이 위가 비었으면 [CT], 아니면 아래(B)로 간다.\n` : ''}이번 할 일: 수다 리액션(캠터리 흐름) 자막. 완성 영상 길이 ${d}초. 말하는 사람 수: ${plan.speakers || '화면에서 확인'}.
+${seat ? `자막 자리 확인용 시트 (꼭 Read 로 본다. 실제로 보이는 카드 화면이다. 5칸씩 왼쪽 위부터, 칸마다 완성 영상 초: ${seat.times.join(', ')}): ${seat.f}\n칸마다 얼굴이 어디 있는지 보고 자리 태그를 정한다. 박자가 걸쳐 있는 칸을 모두 확인한다. 두 사람이 나란히 나오는 칸은 좌우 위(LT·RT)가 바로 얼굴 자리이니 쓰지 말고, 두 얼굴 사이 위가 비었으면 [CT], 아니면 아래(B)로 간다.\n` : ''}이번 할 일: ${st.tiki ? '토크 티키타카(주고받는 대화)' : '수다 리액션(캠터리 흐름)'} 자막. 완성 영상 길이 ${d}초. 말하는 사람 수: ${plan.speakers || '화면에서 확인'}.
 ${segs.length ? `받아 적은 말 (완성 영상 초):\n${segs.map(x => `[${x.s}-${x.e}] ${x.t}`).join('\n')}\n` : ''}${st.caps}
-${TALK_FUN}
+${st.tiki ? TIKI_FUN : TALK_FUN}
 ${aiLang === 'en' ? `- 영어로만 쓴다 (한글·ㅋ 금지, 웃음은 lol). 글자 수는 위 한국어 기준 대신: 한 줄 ${TALK_LIM.en.line}자 이내, ■ 줄 ${TALK_LIM.en.dark}자 이내, 괄호 한마디 ${TALK_LIM.en.aside}자 이내.\n` : ''}${words.length ? `단어가 실제로 나오는 순간 (번호:초:단어). 철자는 틀릴 수 있으니 위 받아 적은 말·화면 자막·조사로 바로잡되, 위 받아 적은 말이 같은 말만 되풀이하면 이 목록을 믿는다:\n${words.map(w => `${w.id}:${w.t}:${w.w}`).join(' ')}
-**자막 시각은 네가 초로 쓰지 않는다.** 위 규칙 예시의 [시작,끝,글] 대신 [단어 번호,"글"] 로 쓴다. 번호 = 이번에 새로 뜨는 줄의 **첫 단어를 말하는 바로 그 단어**의 번호. 새 줄에 적은 말이 아직 안 나왔는데 먼저 띄우거나, 다 지나간 뒤 띄우면 안 된다. 줄은 말한 순서대로 쌓고, 말에 있는 단어로 시작한다. 이 목록에 없는 말은 컷에서 잘려 안 들리는 말이니 자막 줄로 쓰지 않는다 (꼭 필요한 이름·배경은 괄호 한마디에). 말이 이어지는 동안 2초 넘게 자막이 그대로 멈춰 있지 않게 한다. ■ 암전도 그 말이 나오는 단어 번호로. 첫 자막은 처음 1초 안의 단어.\n` : ''}JSON 하나만 답해라: {"captions":${words.length ? '[[단어 번호,"[LT] (괄호 한마디) 줄1\\n줄2"]]' : '[[시작,끝,"[LT] (괄호 한마디) 줄1\\n줄2"]]'},"laugh":"웃음 꼬리 괄호 한마디","facts":["쓴 사실과 근거 한 줄씩"]}` : '';
-    const j = await askClaude(E, ctx, memo ? (beats ? '' : shortBrief(E.s))+memoCaptionPrompt(memo, plan, aiLang, st.tone, speech, srcRule) + (beats ? '\n' + st.caps + '\n' + TALK_FUN : '') : talkAsk || `${shortBrief(E.s)}${skills(ctx, ['shorts-blueprint'])}${common(E, st, info, plan, segs.length > 0)}
+**자막 시각은 네가 초로 쓰지 않는다.** 위 규칙 예시의 [시작,끝,글] 대신 [단어 번호,"글"] 로 쓴다. 번호 = 이번에 새로 뜨는 줄의 **첫 단어를 말하는 바로 그 단어**의 번호. 새 줄에 적은 말이 아직 안 나왔는데 먼저 띄우거나, 다 지나간 뒤 띄우면 안 된다. 줄은 말한 순서대로 쌓고, 말에 있는 단어로 시작한다. 이 목록에 없는 말은 컷에서 잘려 안 들리는 말이니 자막 줄로 쓰지 않는다 (꼭 필요한 이름·배경은 괄호 한마디에). 말이 이어지는 동안 2초 넘게 자막이 그대로 멈춰 있지 않게 한다. ■ 암전도 그 말이 나오는 단어 번호로. 첫 자막은 처음 1초 안의 단어.\n` : ''}JSON 하나만 답해라: {"captions":${words.length ? `[[단어 번호,"${st.tiki ? '[CB]' : '[LT] (괄호 한마디)'} 줄1\\n줄2"]]` : `[[시작,끝,"${st.tiki ? '[CB]' : '[LT] (괄호 한마디)'} 줄1\\n줄2"]]`},"laugh":"웃음 꼬리 괄호 한마디","facts":["쓴 사실과 근거 한 줄씩"]}` : '';
+    const j = await askClaude(E, ctx, memo ? (beats ? '' : shortBrief(E.s))+memoCaptionPrompt(memo, plan, aiLang, st.tone, speech, srcRule) + (beats ? '\n' + st.caps + '\n' + (st.tiki ? TIKI_FUN : TALK_FUN) : '') : talkAsk || `${shortBrief(E.s)}${skills(ctx, ['shorts-blueprint'])}${common(E, st, info, plan, segs.length > 0)}
 이미 정한 위 제목·라벨·팝업: ${JSON.stringify({ frame: base.frame, fx: base.fx })}
 ${st.check}
 이번 할 일: 기술 설명 자막 (해설 + 후크). 인트로와 아웃트로가 제일 중요하다. 둘 다 후크다.
@@ -2256,8 +2294,8 @@ ${aiLang === 'ko' ? '' : `- 언어: ${aiLang === 'en' ? '영어로만 쓴다 (�
 JSON 하나만 답해라: {"captions":[[시작,끝,"${aiLang === 'en' ? '영어' : '한국어'}"${aiLang === 'both' ? ',"영어"' : ''}]],"facts":["쓴 사실과 근거 한 줄씩"]}`,
       (x, last) => { const c = x.captions || []; if (!Array.isArray(c) || !c.length) return '자막이 없어요.';
         if (memo) { const err = checkMemoCaptions(memo, c, x.sources, d); if (err) return err; }
-        if (beats && words.length) { const r = capsByWord(c, words, d, last); if (r.err) return r.err; r.captions = talkTag(r.captions); if (last) r.captions = talkLow(r.captions); const bad = talkCheck(r.captions, d, true, aiLang, last); if (!bad) x.captions = r.captions; return bad; }
-        if (beats) { x.captions = talkTag(c); return talkCheck(x.captions, d, false, aiLang, last); }
+        if (beats && words.length) { const r = capsByWord(c, words, d, last); if (r.err) return r.err; r.captions = talkTag(r.captions); if (last) r.captions = talkLow(r.captions); const bad = talkCheck(r.captions, d, true, aiLang, last, st.tiki); if (!bad) x.captions = r.captions; return bad; }
+        if (beats) { x.captions = talkTag(c); return talkCheck(x.captions, d, false, aiLang, last, st.tiki); }
         const lim = aiLang === 'en' ? 34 : 18; if (aiLang === 'both' && c.some(q => !String(q[3] || '').trim())) return '영어 칸(네 번째)이 빈 자막이 있어요.';
         if (aiLang === 'en' && c.some(q => /[가-힣]/.test(String(q[2] || '')))) return '영어 자막(en)에 한글이 섞였어요. 영어로만 써 주세요.';
         for (const [i, q] of c.entries()) { if (!(q[0] >= 0 && q[1] > q[0] && q[1] <= d + 0.6)) return `자막 ${i + 1}번 시각이 0~${d}초 밖이에요.`;
@@ -2732,10 +2770,32 @@ export function talkGeo(r, Y, R) {
   });
   return { a: r.a, b: r.b, dark: d, T, B };
 }
+// 💬 토크 티키타카 자막 한 상태의 자리·크기·색 (레퍼런스 실측). 완성본(tikiCap)과 작업판 미리보기(talkView)가 같은 숫자를 써요
+const TIKI_GLOW = { '': 'FFE600', '!': 'FF2D6B', '~': '1FE05A' };
+const TIKI_AT = { X: [[540], [440, 640], [400, 540, 680]], B: [[1260], [1170, 1330], [1060, 1200, 1340]], T: [[500], [490, 660], [490, 650, 810]], D: [[960], [810, 1130], [720, 960, 1200]] };
+// 한 묶음이 끝까지 몇 줄이 되는지: 둘째 줄이 쌓여도 첫 줄이 안 움직이게
+export function tikiRows(rows) { let k = -1; const g = rows.map((r, i) => (r.first || !i ? ++k : k)), n = []; rows.forEach((r, i) => { n[g[i]] = Math.max(n[g[i]] || 1, Math.min(3, r.lines.length)); }); return rows.map((r, i) => ({ ...r, n: n[g[i]] })); }
+export function tikiGeo(r) {
+  const T = [], B = [], n = Math.max(r.n || 1, Math.min(3, r.lines.length) || 1), Y = TIKI_AT[r.dark ? 'D' : r.top ? 'T' : 'B'][n - 1], X = TIKI_AT.X[n - 1], shift = r.side === 'L' ? -60 : r.side === 'R' ? 60 : 0;
+  r.lines.slice(0, 3).forEach((l, i) => {
+    const t = talkPlain(l), mark = /\[\[([!~]?)/.exec(l)?.[1], hot = mark !== undefined, w1 = textW(t) * 0.98, fs = Math.round(Math.min(hot ? 118 : 112, 840 / Math.max(0.1, w1))), w = Math.round(w1 * fs), half = w / 2 + 16, x = Math.round(Math.min(1000 - half, Math.max(80 + half, X[i] + shift)));
+    T.push({ side: 'C', x, y: Y[i], fs, sp: -3, bord: 11, parts: [[t, '#FFFFFF']], glow: hot ? '#' + TIKI_GLOW[mark] : '', it: hot, i });
+    if (hot) B.push({ x: Math.round(x - w / 2), y: Math.round(Y[i] + fs * 0.47), w, h: 6, bord: 4, c: '#FFFFFF' });
+  });
+  if (r.aside && T.length) T.push({ side: 'C', x: T[0].x, y: Y[0] - 104, fs: 50, sp: -0.5, bord: 6, parts: [[`(${r.aside})`, '#FFFFFF']], glow: '', i: -1 });
+  return { a: r.a, b: r.b, dark: r.dark, T, B };
+}
+function tikiCap(add, r) {
+  const g = tikiGeo(r), pop = '\\fscx80\\fscy80\\t(0,100,\\fscx100\\fscy100)';
+  for (const o of g.T) { const pos = `\\an5\\pos(${o.x},${o.y})\\fn${TALK_FONT}\\fs${o.fs}\\fsp${o.sp}${o.it ? '\\i1' : ''}`, an = r.first || o.i >= r.keep ? pop : '', t = esc(o.parts[0][0]), c = o.glow && bgr(o.glow.slice(1));
+    if (c) add(r.a, r.b, 3, 'CapT', `{${pos}\\bord22\\blur9\\3c${c}\\c${c}${an}}${t}`);
+    add(r.a, r.b, 4, 'CapT', `{${pos}\\bord${o.bord}\\c&H00FFFFFF&${an}}${t}`); }
+  for (const o of g.B) add(r.a, r.b, 4, 'Draw', `{\\an7\\pos(${o.x},${o.y})\\bord${o.bord}\\shad0\\3c&H000000&\\1c&HFFFFFF&\\p1}m 0 0 l ${o.w} 0 ${o.w} ${o.h} 0 ${o.h}`);
+}
 export function talkView(E, edits, darkSec) {
   const st = styleOf(E); if (st.skin !== 'talk') throw new StepError('수다 리액션 영상에서만 볼 수 있어요.');
   const plan = readJson(E.p('편집/AI컷.json')), f = readJson(E.p('편집/AI완성.json')), D = talkDark({ captions: applyCaps(f.captions, edits).caps, darkSec: +darkSec || E.s.darkSec }, plan), Y = bgr(st.yellow), R = bgr(st.red);
-  return { rows: D.rows.map(r => talkGeo(r, Y, R)), hold: D.hold };
+  return { rows: st.tiki ? tikiRows(D.rows).map(tikiGeo) : D.rows.map(r => talkGeo(r, Y, R)), hold: D.hold };
 }
 // 카드 틀 전체: 둥근 모서리 + 제목 2줄 + 브랜드 줄 + 자막 + 암전 + 웃음 꼬리 자막. end = 본편 길이 + 더 이어 준 검은 화면
 function talkCard(add, fin, plan, st, L, Y, R) {
@@ -2748,12 +2808,12 @@ function talkCard(add, fin, plan, st, L, Y, R) {
     + `m ${x1} ${y1} l ${x1 - r} ${y1} b ${x1 - k} ${y1} ${x1} ${y1 - k} ${x1} ${y1 - r} `
     + `m ${x0} ${y1} l ${x0} ${y1 - r} b ${x0} ${y1 - k} ${x0 + k} ${y1} ${x0 + r} ${y1}`);
   const title = (t, y, col) => { if (!t) return; const plain = talkPlain(t), fs = Math.round(80 * Math.min(1, 1020 / Math.max(1, textW(plain) * 80 * 0.86)));
-    add(0, all, 5, 'CapT', `{\\an5\\pos(540,${y})\\fn${TALK_FONT}\\fs${fs}\\bord2\\fsp-2\\c${col}}${talkHi(t, col, Y, R)}`); };
-  title(fin.frame?.l1, 180, Wh); title(fin.frame?.l2, 268, bgr(TALK_GREEN));
+    add(0, all, 5, 'CapT', `{\\an5\\pos(540,${y})\\fn${TALK_FONT}\\fs${fs}\\bord2\\fsp-2${st.tiki ? '\\i1' : ''}\\c${col}}${talkHi(t, col, Y, R)}`); };
+  title(fin.frame?.l1, 180, Wh); title(fin.frame?.l2, 268, st.tiki ? Y : bgr(TALK_GREEN));
   add(0, all, 5, 'CapA', `{\\an5\\pos(540,1657)\\fn${TALK_FONT}\\fs35\\bord0\\fsp2\\c${bgr('8A8478')}}{\\c${bgr('F1EBDD')}}MAT STORY{\\c${bgr('8A8478')}} · 퇴근 후 수다`);
-  for (const q of rows) {
+  for (const q of st.tiki ? tikiRows(rows) : rows) {
     if (q.dark) add(q.a, q.b, 2, 'Draw', `{\\an7\\pos(0,0)\\1c&H000000&\\bord0\\shad0\\p1}m ${x0} ${y0} l ${x1} ${y0} ${x1} ${y1} ${x0} ${y1}`);
-    talkCap(add, q, Y, R);
+    if (st.tiki) tikiCap(add, q); else talkCap(add, q, Y, R);
   }
   // 웃음 꼬리: 얼굴 아래에 괄호 한마디 + 노란 ㅋ 가 하나씩 셋 (레퍼런스 끝 장면 그대로) · 2026-12-24 Daniel 확정, 바꾸지 말 것 (scripts/test-talk-card.mjs 잠금 검사)
   const laugh = String(fin.laugh || '').replace(/[(){}\\]/g, '').trim().slice(0, 16) || '여기서 다 터짐ㅋ';
@@ -2795,8 +2855,8 @@ export function talkTag(caps) {
 // 글자 수는 자막 언어마다 달라요 (전에는 영어도 한글 12자로 봐서 자막이 통째로 안 나왔어요). 긴 줄은 한꺼번에 알려 주고,
 // 마지막 답(last)에서는 모양 규칙(길이·느낌표·같은 자리)만 어긴 자막은 받아요: 그릴 때 폭에 맞춰 줄어들고, 자막이 아예 없는 것보다 나아요
 export const TALK_LIM = { ko: { line: 12, dark: 18, aside: 16 }, en: { line: 18, dark: 30, aside: 26 } };
-export function talkCheck(caps, d, synced = false, lang = 'ko', last = false) {
-  const LIM = TALK_LIM[lang] || TALK_LIM.ko, long = [];
+export function talkCheck(caps, d, synced = false, lang = 'ko', last = false, tiki = false) {
+  const L0 = TALK_LIM[lang] || TALK_LIM.ko, LIM = tiki ? { ...L0, line: L0.line + 2, dark: L0.line + 2 } : L0, long = [];
   if (!Array.isArray(caps) || caps.length < 4) return '자막이 너무 적어요.';
   for (const [i, q] of caps.entries()) {
     if (!(+q[0] >= 0 && +q[1] > +q[0] && +q[1] <= d + 0.6)) return `자막 ${i + 1}번 시각이 0~${d}초 밖이에요.`;
@@ -2809,12 +2869,12 @@ export function talkCheck(caps, d, synced = false, lang = 'ko', last = false) {
   if (long.length) return `긴 자막이 있어요. 모두 핵심어로 줄여 주세요: ${[...new Set(long)].join(', ')}`;
   { const k = caps.findIndex(q => { const p = talkParse(q[2]); return !p.dark && p.top && p.lines.length > 2; }); if (k >= 0) return `자막 ${k + 1}번: 위(T) 자리는 2줄까지만이에요 (3줄은 얼굴을 덮어요). 그 박자는 아래(B)로 옮기거나 2줄로 줄여 주세요.`; }
   { const n = caps.filter((q, i) => { const l = talkParse(q[2]).lines, was = i ? talkParse(caps[i - 1][2]).lines : []; return /[!?！？]/.test(talkPlain(l.at(-1)).slice(-1)) && talkPlain(l.at(-1)) !== talkPlain(was.at(-1) || ''); }).length;
-    if (!last && n > Math.max(4, caps.length * 0.3)) return `느낌표·물음표로 끝나는 줄이 ${n}개로 너무 많아요. 정말 외치는 3~4줄만 남겨 주세요.`;
+    if (!last && n > Math.max(4, caps.length * (tiki ? 0.6 : 0.3))) return `느낌표·물음표로 끝나는 줄이 ${n}개로 너무 많아요. 정말 외치는 3~4줄만 남겨 주세요.`;
     const beats = talkBeats(caps, d).filter(r => r.first && !r.dark), at = r => r.side + r.top;
-    if (!last && beats.some((r, i) => i > 1 && at(r) === at(beats[i - 1]) && at(r) === at(beats[i - 2]))) return '자막이 같은 자리에 3박자 연속이에요. 얼굴을 피해 위·아래·좌우로 옮겨 주세요.'; }
-  if (!caps.some(q => talkParse(q[2]).dark)) return '끝의 암전 펀치 자막(맨 앞 ■)이 없어요.';
+    if (!last && !tiki && beats.some((r, i) => i > 1 && at(r) === at(beats[i - 1]) && at(r) === at(beats[i - 2]))) return '자막이 같은 자리에 3박자 연속이에요. 얼굴을 피해 위·아래·좌우로 옮겨 주세요.'; }
+  if (!caps.some(q => talkParse(q[2]).dark)) return tiki ? '암전 자막(맨 앞 ■)이 없어요. 되묻는 말이나 핵심 한마디 하나를 암전으로 해 주세요.' : '끝의 암전 펀치 자막(맨 앞 ■)이 없어요.';
   if (+caps[0][0] > (synced ? 1.2 : 0.3)) return synced ? '첫 자막은 처음 1초 안에 나오는 단어에서 시작해야 해요.' : '첫 자막이 0초에 시작해야 해요.';
-  if (+caps[caps.length - 1][1] < d - 1.5) return '마지막 자막(■ 펀치)이 영상 끝까지 가야 해요.';
+  if (+caps[caps.length - 1][1] < d - 1.5) return `마지막 자막${tiki ? '' : '(■ 펀치)'}이 영상 끝까지 가야 해요.`;
   return '';
 }
 // 웃음 꼬리 바탕 (ㅋ 글자는 talkCard 의 ASS). tail {a,b} = 원본에서 누가 웃는 순간 → 그 영상·소리를 다른 컷처럼 카드에.
