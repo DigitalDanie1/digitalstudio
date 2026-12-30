@@ -3248,8 +3248,16 @@ export function picsClean(list, d) {
   const n = (v, lo, hi, df) => Number.isFinite(+v) ? Math.min(hi, Math.max(lo, +v)) : df;
   return (Array.isArray(list) ? list : []).filter(p => p && /^편집\/사진\/[\w.-]+\.(jpg|png|mp4)$/.test(String(p.f || ''))).slice(0, 12).map(p => {
     const a = r1(n(p.a, 0, Math.max(0, d - 0.3), 0)), b = r1(n(p.b, a + 0.3, d, a + 2)), vid = /\.mp4$/.test(p.f);
-    return { f: String(p.f), a, b, mode: PIC_MODES.includes(p.mode) ? p.mode : 'card', x: Math.round(n(p.x, 0, W, W / 2)), y: Math.round(n(p.y, 0, H, H / 2)), s: Math.round(n(p.s, 160, 1000, 560) / 2) * 2, ...(vid ? { snd: p.snd !== false } : {}) };
+    return { f: String(p.f), a, b, mode: PIC_MODES.includes(p.mode) ? p.mode : 'card', x: Math.round(n(p.x, 0, W, W / 2)), y: Math.round(n(p.y, 0, H, H / 2)), s: Math.round(n(p.s, 160, 1000, 560) / 2) * 2, ...(vid ? { snd: p.snd !== false } : {}), ...(/^[\w.-]{3,60}$/.test(p.src || '') ? { src: p.src } : {}) };
   }).filter(p => p.b - p.a >= 0.3).sort((p, q) => p.a - q.a);
+}
+// 찾아 넣은 사진은 떠 있는 동안 맨 아래 출처 줄에 사진 출처도 같이 (api 190)
+export function picCredits(credits, pics, en) {
+  const P = (pics || []).filter(p => p.src); if (!P.length) return credits;
+  return (credits || []).flatMap(([a, b, t]) => {
+    const cut = [...new Set([a, b, ...P.flatMap(p => [p.a, p.b])])].filter(x => x >= a && x <= b).sort((x, y) => x - y);
+    return cut.slice(1).map((e, i) => { const s = cut[i], on = [...new Set(P.filter(p => p.a < e && p.b > s).map(p => p.src))]; return [s, e, on.length ? `${t} · ${en ? 'Photo' : '사진'}: ${on.join(', ')}` : t]; });
+  });
 }
 // 사진마다 -loop 입력 하나 + 그 사진 구간에만 얹는 overlay. inLab = 지금까지의 화면 라벨, idx0 = 첫 사진 입력 번호
 export function picFilter(pics, lay, idx0, inLab) {
@@ -3515,7 +3523,7 @@ export async function render(E, ctx, st, plan, fin, outRel) {
   if (talk) fin = { ...fin, fx: [], darkSec: E.s.darkSec };   // 수다 리액션: 동그라미·멈춤·효과음 없음
   if (talk && fin.captions?.length) E.s.darkDone = +fin.darkSec || DARK_SEC;   // 이 영상에 들어간 검은 배경 길이 (작업판이 '아직 예전 길이'를 알려 줘요)
   const dark = talk ? talkDark(fin, plan).hold : 0, tailD = talk ? TALK_TAIL + dark : 0;
-  const assF = E.p('편집/AI완성.ass'); fs.writeFileSync(assF, st.stepsMode ? stepSheet(fin,plan,st,src,header?.card) : st.xray ? xraySheet(fin,plan.duration,false) : chPal(E, buildAss(fin, plan, { ...st, serNo, ...(markPath ? { watermark: null, hideMark: true } : {}) }, src)));
+  const assF = E.p('편집/AI완성.ass'); fs.writeFileSync(assF, st.stepsMode ? stepSheet(fin,plan,st,src,header?.card) : st.xray ? xraySheet(fin,plan.duration,false) : chPal(E, buildAss({ ...fin, credits: picCredits(fin.credits, picsClean(E.s.pics, plan.duration), st.en) }, plan, { ...st, serNo, ...(markPath ? { watermark: null, hideMark: true } : {}) }, src)));
   const bgmDir = path.join(E.homeRoot || path.join(HOME, 'Desktop/유투브'), '소리/BGM');
   const bgm = !talk && exists(bgmDir) ? fs.readdirSync(bgmDir).filter(f => /\.(mp3|m4a|wav|aac)$/i.test(f)).sort()[0] : null;   // 수다 리액션은 말소리가 주인공이라 BGM 없음
   const d = plan.duration, q = p => p.replace(/\\/g, '/').replace(/:/g, '\\:').replace(/'/g, "\\'");
