@@ -5,7 +5,7 @@ import path from 'node:path';
 import assert from 'node:assert/strict';
 process.env.FIELDNOTE_FFMPEG ||= '/opt/homebrew/bin/ffmpeg';
 const { ff, probe } = await import('../runner/util.mjs');
-const { AI_FN, normalizeBrandVar, BRAND_FONTS, INTRO_STYLES, normalizeIntroStyle, introStyleOf, introScenes, introPreview } = await import('../runner/ai.mjs');
+const { AI_FN, normalizeBrandVar, BRAND_FONTS, INTRO_STYLES, normalizeIntroStyle, introStyleOf, introScenes, introPreview, OUTRO_STYLES, normalizeOutroStyle, brandLookOf } = await import('../runner/ai.mjs');
 // 틀은 하나로 고정, 고를 수 있는 건 색·글꼴 (잘못된 값은 기본으로)
 assert.deepEqual(normalizeBrandVar({ tape: '#2f6bff', text: 'zz', font: 'nope' }), { tape: '2F6BFF', text: '', font: 'sd' });
 assert.deepEqual(normalizeBrandVar(null), { tape: '', text: '', font: 'sd' });
@@ -14,6 +14,8 @@ for (const id of Object.keys(BRAND_FONTS)) assert.ok(ui.includes(`'${id}'`), `�
 // 인트로 스타일 (api 178): 작업판과 실행기의 목록이 같고, 이상한 값은 기본으로
 for (const id of Object.keys(INTRO_STYLES)) assert.ok(ui.includes(`{ id: '${id}', name: '${INTRO_STYLES[id].name}'`), `작업판에 인트로 스타일 ${id}`);
 for (const v of ['highlight', 'analysis', 'top5', 'info', 'profile']) assert.equal(ui.split(`vt: ['${v}']`).length, 2, `영상 종류 ${v} 용 인트로는 하나`);
+for (const id of Object.keys(OUTRO_STYLES)) assert.ok(ui.includes(`{ id: '${id}', name: '${OUTRO_STYLES[id].name}'`), `작업판에 아웃트로 스타일 ${id}`);
+assert.equal(normalizeOutroStyle({ id: 'constructor' }).id, ''); assert.equal(normalizeOutroStyle(null).id, '');
 assert.deepEqual(normalizeIntroStyle(null), { id: '', scenes: [] }); assert.equal(normalizeIntroStyle({ id: 'constructor' }).id, '');
 assert.deepEqual(normalizeIntroStyle({ id: 'twist', scenes: [{ t: '1.26', x: 9 }] }).scenes, [{ t: 1.3, x: 1 }, { t: null, x: 0.5 }]);
 assert.equal(introStyleOf({ s: { channel: 'yt-asia', introStyle: { id: 'quiz' } } }).id, '', '영어 채널은 기본 인트로');
@@ -68,5 +70,24 @@ try {
   }
   E.s.introStyle = { id: '' }; E.s.brandText = {}; E.s.brandReuse = true; await AI_FN.aibrand(E, ctx);   // 기본으로 되돌리면 전처럼 첫 동작부터
   assert.ok(Math.abs((await probe(E.p('편집/AI최종.mp4'), ctx)).duration - 3.5) < .15, '기본 = 본편 그대로');
+  // 아웃트로 스타일 (api 189): 본편 + 3.2초. 한국어 쇼츠도 고르면 붙어요
+  for (const [id, S] of Object.entries(OUTRO_STYLES)) {
+    E.s.outroStyle = { id }; E.s.brandReuse = false; E.s.brandText = { intro: { l1: '가', l2: '나' }, outro: { l1: '누가 이길까요?', l2: '정답은?', cta: '구독' } }; E.s.introStyle = { id: 'quote' };
+    await AI_FN.aibrand(E, ctx);
+    const j = JSON.parse(fs.readFileSync(E.p('편집/AI인트로아웃트로.json'))), i = await probe(E.p('편집/AI인트로.mp4'), ctx), o = await probe(E.p('편집/AI아웃트로.mp4'), ctx), c = await probe(E.p('편집/AI최종.mp4'), ctx);
+    assert.equal(j.outroStyle, id); assert.equal(o.height, 1920); assert.ok(Math.abs(o.duration - 3.2) < .1); assert.ok(Math.abs(c.duration - i.duration - 3.5 - 3.2) < .2, `${id} 전체 ${c.duration}`);
+    if (id !== 'card') { const pv = await introPreview(E, { part: 'outro', style: { id } }, ctx), pd = await probe(pv.file, ctx); assert.equal(pd.width, 360); assert.ok(Math.abs(pd.duration - 3.2) < .1); assert.equal(j.outro.cta, ''); }
+    console.log(`통과: 아웃트로 스타일 ${id} · 전체 ${c.duration.toFixed(2)}초`);
+  }
+  // 토크: 고른 쪽만 붙고, 안 고르면 본편 그대로
+  const { readRefAnalysis } = await import('../runner/ai.mjs'), look = 'ref-32BtVOUel_U';
+  const T = { ...E, s: { channel: 'yt-wrestling', look, refStyle: { look, ...readRefAnalysis('32BtVOUel_U', 'sport').style }, brandText: { intro: { l1: '진짜 제일', l2: '무서운…' }, outro: { l1: '누가 이길까요?' } } } }, len = async () => (await probe(E.p('편집/AI최종.mp4'), ctx)).duration;
+  assert.equal(brandLookOf(T).introStyles, true, '토크도 인트로 스타일을 고를 수 있어요');
+  T.s.introStyle = { id: 'quote' }; T.s.outroStyle = { id: 'comment' }; await AI_FN.aibrand(T, ctx); const both = await len(); assert.ok(both > 3.5 + 2.2 + 3.1, `토크 둘 다 ${both}`);
+  T.s.outroStyle = { id: '' }; T.s.brandText = { intro: { l1: '진짜 제일', l2: '무서운…' } }; await AI_FN.aibrand(T, ctx); assert.ok(Math.abs(both - await len() - 3.2) < .2, '토크 인트로만');
+  T.s.introStyle = { id: '' }; T.s.outroStyle = { id: 'recall' }; T.s.brandText = { outro: { l1: '그래서', l2: '누구?' } }; await AI_FN.aibrand(T, ctx); assert.ok(Math.abs(await len() - 3.5 - 3.2) < .2, '토크 아웃트로만');
+  assert.equal(JSON.parse(fs.readFileSync(E.p('편집/AI인트로아웃트로.json'))).intro.l1, '', '안 고른 인트로 글은 비워요');
+  T.s.outroStyle = { id: '' }; T.s.brandText = {}; await AI_FN.aibrand(T, ctx); assert.ok(Math.abs(await len() - 3.5) < .15, '안 고르면 본편 그대로');
+  console.log('통과: 토크 인트로·아웃트로 고른 쪽만');
   assert.notDeepEqual(outputs[0], outputs[1]); assert.notDeepEqual(outputs[1], outputs[2]);
 } finally { if (!process.env.KEEP) fs.rmSync(tmp, { recursive: true, force: true }); else console.log(tmp); }
