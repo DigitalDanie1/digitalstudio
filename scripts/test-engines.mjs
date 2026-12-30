@@ -226,18 +226,19 @@ console.log('Memo caption prompt, source excerpts and timing passed.');
 import fs from 'node:fs';
 const eng = process.argv[2] === 'exec' ? 'codex' : 'claude', lock = ${JSON.stringify(d)} + '/lock-' + eng;
 try { fs.mkdirSync(lock); } catch { fs.appendFileSync(${JSON.stringify(d)} + '/overlap', eng + '\\n'); }
-setTimeout(() => { fs.rmSync(lock, { recursive: true, force: true });
+const t0 = Date.now();
+setTimeout(() => { fs.appendFileSync(${JSON.stringify(d)} + '/spans', JSON.stringify([eng, t0, Date.now()]) + '\\n'); fs.rmSync(lock, { recursive: true, force: true });
   console.log(JSON.stringify(eng === 'codex' ? { type: 'item.completed', item: { type: 'agent_message', text: '{"ok":1}' } } : { type: 'result', result: '{"ok":1}' })); }, 400);
 `, { mode: 0o755 });
   const keep = [process.env.FIELDNOTE_CLAUDE, process.env.FIELDNOTE_CODEX_BIN];
   process.env.FIELDNOTE_CLAUDE = process.env.FIELDNOTE_CODEX_BIN = slow;
   const logs = [], ctx = (eng, stop = () => false) => ({ log: l => logs.push(l), aborted: stop, setChild() {}, aiEngine: eng });
   try {
-    const t0 = Date.now();
     await Promise.all(['claude', 'claude', 'codex', 'codex'].map(e => askEngine('x', ctx(e), { cwd: d, noTools: true })));
-    const secs = (Date.now() - t0) / 1000;
+    // 걸린 시간 대신 실제로 겹쳐 돌았는지 봐요 (맥이 바빠도 안 틀리게)
+    const spans = fs.readFileSync(path.join(d, 'spans'), 'utf8').trim().split('\n').map(JSON.parse), of = e => spans.filter(s => s[0] === e);
     assert.ok(!fs.existsSync(path.join(d, 'overlap')), 'same engine never runs twice at once');
-    assert.ok(secs < 1.5, `Claude and Codex lanes run together (took ${secs}s, one-at-a-time would be ~1.6s+)`);
+    assert.ok(of('claude').some(a => of('codex').some(b => a[1] < b[2] && b[1] < a[2])), 'Claude and Codex lanes run together ' + JSON.stringify(spans));
     assert.ok(logs.some(l => /Claude 를 쓰는 중이라 차례를 기다려요/.test(l)) && logs.some(l => /Codex 차례가 왔어요/.test(l)));
     let stop = false; const first = askEngine('x', ctx('claude'), { cwd: d, noTools: true });
     const waiting = askEngine('x', ctx('claude', () => stop), { cwd: d, noTools: true });

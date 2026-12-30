@@ -2,6 +2,7 @@
 // Vercel 이 배포할 때마다 먼저 돌려요 (package.json 의 vercel-build). 하나라도 걸리면 배포가 멈추고, 사이트는 예전 버전 그대로예요.
 // 1) 모든 js·mjs 문법  2) 사이트가 불러오는 파일이 vercel.json 경로에 다 있는지  3) 실행기 파일 목록(설치·업데이트·사이트 업데이트)에 빠진 게 없는지  4) 실행기가 실제로 켜지는지
 import fs from 'node:fs';
+import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync, spawn } from 'node:child_process';
@@ -56,7 +57,7 @@ for (const f of [...instFiles, ...updFiles]) if (!fs.existsSync(path.join(ROOT, 
 ok(`${runnerFiles.length}개 파일`);
 
 console.log('4) 실행기 켜기');
-const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'fieldnote-check-')), port = 4700 + Math.floor(Math.random() * 60);
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'fieldnote-check-')), port = await new Promise((ok, no) => { const s = net.createServer().on('error', no).listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => ok(port)); }); });   // 빈 포트 (다른 검사와 안 겹치게)
 const want = Number((/const API_LEVEL = (\d+)/.exec(read('runner/server.mjs')) || [])[1]);
 const child = spawn(process.execPath, [path.join(ROOT, 'runner/server.mjs')], { env: { ...process.env, HOME: tmp, FIELDNOTE_RUNNER_PORT: String(port), FIELDNOTE_RUNNER_DATA: path.join(tmp, 'data'), FIELDNOTE_RUNNER_HOME: path.join(tmp, 'home') }, stdio: ['ignore', 'pipe', 'pipe'] });
 let err = ''; child.stderr.on('data', d => { err += d; }); child.stdout.on('data', () => {});

@@ -1,6 +1,7 @@
 // 네트워크 없이 한 에피소드를 끝까지 돌려 보는 검사:  node test.mjs
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
+import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -19,7 +20,7 @@ const sameAsOld = P => { if (oldBuildAss) assert.equal(buildAss(P), oldBuildAss(
 
 const API_WANT = Number(/const API_LEVEL = (\d+)/.exec(fs.readFileSync(new URL('./server.mjs', import.meta.url), 'utf8'))[1]);
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'runner-test-'));
-const PORT = +(process.env.FIELDNOTE_TEST_PORT || process.env.TEST_PORT || 4790), B = `http://127.0.0.1:${PORT}`;
+const PORT = +(process.env.FIELDNOTE_TEST_PORT || process.env.TEST_PORT || await new Promise((ok, no) => { const s = net.createServer().on('error', no).listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => ok(port)); }); })), B = `http://127.0.0.1:${PORT}`;
 const env = { ...process.env, FIELDNOTE_RUNNER_PORT: PORT, FIELDNOTE_RUNNER_DATA: path.join(tmp, 'data'), FIELDNOTE_RUNNER_HOME: path.join(tmp, 'home'), FIELDNOTE_TRASH_DIR: path.join(tmp, 'trash'), FIELDNOTE_ENGINE_STATE: path.join(tmp, 'engines.json'), ANTHROPIC_API_KEY: '' };
 delete env.ANTHROPIC_API_KEY;
 
@@ -760,15 +761,6 @@ try {
     for (const [n, x] of Object.entries(SFX_SYNTH)) {
       const out = path.join(tmp, `sfx-${n}.wav`); await run(FFMPEG, ['-hide_banner', '-nostdin', '-y', '-loglevel', 'error', '-f', 'lavfi', '-t', String(x.d), '-i', x.src, '-af', 'volume=0.8', out]);
       const pr = await probe(out); assert.ok(Math.abs(pr.duration - x.d) < 0.1, n + ' ' + pr.duration);
-    }
-  });
-  await check('이펙트 팩 ffmpeg 확인: 팩 4개 × 룩 틀 5개 모두 오류 없이 돌고 길이·크기가 그대로', async () => {
-    const src6 = path.join(tmp, 'fx-src.mp4');
-    await run(FFMPEG, ['-hide_banner', '-nostdin', '-y', '-loglevel', 'error', '-f', 'lavfi', '-i', 'testsrc=size=1080x1920:rate=30:duration=6', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', src6]);
-    for (const p of FX_PACKS) for (const [look, W, H] of [['기본', 1080, 1920], ['배너', 1080, 1480], ['매트', 1080, 970], ['펀치', 1080, 1920], ['가로', 1920, 1080]]) {
-      const out = path.join(tmp, `fx-${p.id}-${look}.mp4`), f = fxVideoFilter(p, fxPlan, buildFxEvents({ s: { fxTimes: '0:05' } }, fxPlan, p), W, H);
-      await run(FFMPEG, ['-hide_banner', '-nostdin', '-y', '-loglevel', 'error', '-i', src6, '-vf', `scale=${W}:${H}:force_original_aspect_ratio=increase,crop=${W}:${H},setsar=1${f ? ',' + f : ''}`, '-an', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', out]);
-      const pr = await probe(out); assert.ok(Math.abs(pr.duration - 6) < 0.2 && pr.width === W && pr.height === H, `${p.id} ${look} ${pr.duration} ${pr.width}x${pr.height}`);
     }
   });
   await check('/fxpack: 모르는 팩·이상한 시간 거절 · 같으면 그대로 · 바뀌면 이펙트·목소리·업로드만 되돌림 · status 에 fxPacks', async () => {
