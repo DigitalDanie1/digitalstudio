@@ -2844,7 +2844,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
     const ajOf = e => ((e.steps || []).find(x => x.id === 'aisubs') || {}).outputs?.find(o => o.path === '편집/AI자막.json' && o.exists);
     const amOf = e => { const o = ajOf(e); return o ? String(o.mtime || '') : ''; };
     const baseM = ep.steps?.find(x => x.id === 'aistyle')?.outputs?.find(o => o.path === '편집/AI스타일본.mp4' && o.exists)?.mtime;
-    if (box.childElementCount && box.dataset.baseM === String(baseM)) { const s0 = SED[epId]; if (s0 && s0.syncClean) s0.syncClean(ep); if (s0 && s0.sync && amOf(ep) && amOf(ep) !== s0.srcM) s0.sync(); return; }
+    if (box.childElementCount && box.dataset.baseM === String(baseM)) { const s0 = SED[epId]; if (s0 && s0.syncClean) s0.syncClean(ep); if (s0 && s0.syncEmpty) s0.syncEmpty(); if (s0 && s0.sync && amOf(ep) && amOf(ep) !== s0.srcM) s0.sync(); return; }
     if (box.childElementCount) {
       const oldV = box.querySelector('#plSeVid');
       if (oldV && SED[epId] && Number.isFinite(oldV.currentTime)) SED[epId].lastT = oldV.currentTime;
@@ -2868,7 +2868,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
       st.sc.boxes = scSaved.boxes.map(b => ({ ...b }));
     }
     box.innerHTML = `<section style="border:1px solid var(--line);border-radius:12px;padding:12px;margin:12px 0">
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><h3 style="margin:0;font-size:16px">자막 편집기 <span class="small" style="font-weight:400">— 내가 직접 쓰기: "모두 지우기" → 영상 멈추고 "＋ 지금 위치에 자막" → 글 쓰기 → "이 자막으로 그리기"</span></h3>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><h3 style="margin:0;font-size:16px">자막 편집기 <span class="small" style="font-weight:400">— AI가 먼저 쓴 초안을 줄마다 고치고 "이 자막으로 그리기". 처음부터 직접 쓰려면 "모두 지우기"</span></h3>
         <div style="display:flex;gap:6px;flex-wrap:wrap"><button type="button" class="btn" data-se="load-ai">자동 자막 불러오기</button><button type="button" class="btn" data-se="load-src">영어 원문만 불러오기</button><button type="button" class="btn ghost" data-se="clear">모두 지우기</button><button type="button" class="btn primary" data-se="keep">💾 작업 저장</button></div></div>
       <div id="plSeCleanBar" style="border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-top:10px;background:rgba(255,255,255,.02)">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
@@ -3052,6 +3052,11 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
       const go = () => { SK()[epId] = { rows: (st.rows || []).map(r => ({ s: r.s, e: r.e, kind: r.kind, ko: r.ko || '', en: r.en || '', ...(r.look ? { look: r.look } : {}), ...(r.pos ? { pos: r.pos } : {}) })), at: Date.now(), srcM: st.srcM || '', edited: !!st.edited, renderedSig: st.renderedSig || '' }; persist(); savedTxt('✓ 저장됨 ' + hhmm(SK()[epId].at) + ' · 고치면 자동 저장'); };
       if (now) go(); else { savedTxt('저장 중…'); keepT = setTimeout(go, 800); } };
     st.keep = () => keep(true);
+    // 자막이 아직 없을 때: 쓰는 중이면 그렇게, 아니면 여기서 바로 AI 초안을 받아요
+    const emptyHtml = () => { const e2 = (runnerData && runnerData.episodes || []).find(e => e.ep === epId) || ep, on = e2.running === 'aisubs', wait = !on && !!e2.running, bad = (e2.steps || []).find(x => x.id === 'aisubs')?.status === 'failed';
+      return on ? '<p class="small" role="status" data-se-empty="on"><b>AI가 자막 초안을 쓰는 중이에요…</b> 다 쓰면 여기에 줄마다 떠요. 그때 고치면 돼요.</p>'
+        : `<div data-se-empty="${wait ? 'wait' : bad ? 'bad' : 'off'}"><p class="small"><b>${bad ? '자막을 쓰다가 멈췄어요.' : '아직 자막이 없어요.'}</b> AI가 먼저 초안을 쓰면, 여기에서 줄마다 고칠 수 있어요.</p><p style="margin:8px 0"><button type="button" class="btn primary" data-ya-steps="aisubs" ${wait ? 'disabled' : ''}>✨ AI 자막 초안 받기</button>${wait ? ' <span class="small">지금 하는 작업이 끝나면 누를 수 있어요.</span>' : ''}</p><p class="small">직접 쓰려면 영상을 멈추고 "＋ 지금 위치에 자막"을 누르세요.</p></div>`; };
+    st.syncEmpty = () => { const el = list.querySelector('[data-se-empty]'); if (el) { const h = emptyHtml(), k = (h.match(/data-se-empty="(\w+)"/) || [])[1]; if (k !== el.dataset.seEmpty) list.innerHTML = h; } };
     const paint = () => {
       const rows = st.rows || [];
       list.innerHTML = rows.length ? rows.map((r, i) => `<div data-row="${i}" style="border:1px solid var(--line);border-radius:8px;padding:6px 8px;display:grid;grid-template-columns:auto 1fr auto;gap:6px;align-items:center">
@@ -3059,7 +3064,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
         <span style="display:flex;gap:3px;align-items:center;font-size:12px"><input class="pl-input" data-sef="s" data-i="${i}" type="number" step="0.1" min="0" value="${t1(r.s)}" style="width:62px;padding:3px 4px" aria-label="시작 초"><button type="button" class="btn ghost" data-se="now-s" data-i="${i}" title="지금 시각을 시작으로" style="padding:2px 4px;font-size:11px">⏱</button>~<input class="pl-input" data-sef="e" data-i="${i}" type="number" step="0.1" min="0" value="${t1(r.e)}" style="width:62px;padding:3px 4px" aria-label="끝 초"><button type="button" class="btn ghost" data-se="now-e" data-i="${i}" title="지금 시각을 끝으로" style="padding:2px 4px;font-size:11px">⏱</button></span>
         <span style="display:grid;gap:3px;grid-column:1/-1;order:9"><input class="pl-input" data-sef="${curEp.channel === 'yt-asia' && r.kind === 'sp' ? 'en' : 'ko'}" data-i="${i}" value="${escH(String(curEp.channel === 'yt-asia' && r.kind === 'sp' ? r.en || r.ko || '' : r.ko || '').replace(/\\n|\n/g, ' / '))}" placeholder="${curEp.channel === 'yt-asia' ? 'English caption' : r.kind === 'sp' ? '한국어 번역' : '자막 글'} ( / 로 줄바꿈, [[단어]] 강조)" style="padding:6px 8px;font-size:15px">${curEp.channel !== 'yt-asia' && r.kind === 'sp' ? `<input class="pl-input" data-sef="en" data-i="${i}" value="${escH(r.en)}" placeholder="영어 원문" style="padding:3px 6px;font-size:12px;opacity:.85">` : ''}</span>
         <span style="display:grid;gap:3px;justify-items:end"><select class="pl-input" data-sef="kind" data-i="${i}" style="padding:2px 4px;font-size:11px">${Object.entries(KIND).map(([k, v]) => `<option value="${k}" ${r.kind === k ? 'selected' : ''}>${v}</option>`).join('')}</select>${runnerApi >= 112 ? `<select class="pl-input" data-sef="look" data-i="${i}" aria-label="자막 모양" title="이 줄 모양" style="padding:2px 4px;font-size:11px">${Object.entries(CAP_LOOKS).map(([k, v]) => `<option value="${k}" ${(r.look || '') === k ? 'selected' : ''}>${v}</option>`).join('')}</select><select class="pl-input" data-sef="pos" data-i="${i}" aria-label="자막 자리" title="이 줄 자리" style="padding:2px 4px;font-size:11px">${Object.entries(CAP_POS).map(([k, v]) => `<option value="${k}" ${(r.pos || '') === k ? 'selected' : ''}>자리: ${v}</option>`).join('')}</select>` : ''}<button type="button" class="btn ghost" data-se="del" data-i="${i}" aria-label="이 자막 지우기" style="padding:2px 6px;font-size:11px">지우기</button></span></div>`).join('')
-        : amOf(ep) ? '<p class="small">자막이 없어요. 위에서 불러오거나, 영상을 멈추고 "＋ 지금 위치에 자막"을 누르세요.</p>' : '<p class="small"><b>아직 자막을 안 만들었어요.</b> 이 단계의 "자막 넣기"를 누르면 AI가 쓴 대사가 여기에 줄마다 떠요. 직접 쓰려면 영상을 멈추고 "＋ 지금 위치에 자막"을 누르세요.</p>';
+        : amOf(ep) ? '<p class="small">자막이 없어요. 위에서 불러오거나, 영상을 멈추고 "＋ 지금 위치에 자막"을 누르세요.</p>' : emptyHtml();
       draw(); checkLength();
       keep();
     };
@@ -3071,7 +3076,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
     const postT = t => { let acc = 0; t = +t || 0; for (const x of ep.holds || []) { if (x.t < t) acc += x.h; else break; } return Math.round((t + acc) * 10) / 10; };
     const fromJson = d0 => { const d = d0 && (d0.pre || !d0.edited) && (ep.holds || []).length ? { ...d0, speech: (d0.speech || []).map(x => ({ ...x, s: postT(x.s), e: postT(x.e) })), ai: (d0.ai || []).map(q => [postT(q[0]), postT(q[1]), ...q.slice(2)]), mine: (d0.mine || []).map(q => [postT(q[0]), postT(q[1]), ...q.slice(2)]) } : d0; return fromJson0(d); };
     const fromJson0 = d => [...(d.speech || []).map(x => ({ s: x.s, e: x.e, kind: 'sp', ko: x.ko || '', en: x.en || '', ...lp(x) })), ...(d.ai || []).map(q => ({ s: q[0], e: q[1], kind: 'ai', ko: String(q[2] || ''), en: '', ...lp(q[4]) })), ...(d.mine || []).map(q => ({ s: q[0], e: q[1], kind: 'my', ko: String(q[2] || ''), en: '' }))].filter(r => !junk(r.ko) && !junk(r.en) && (r.ko || r.en)).sort((a, b) => a.s - b.s);
-    const loadAi = () => { const o = has('aisubs', '편집/AI자막.json'); if (!o) { msg.textContent = '자동 자막이 아직 없어요. 위에서 "자막 넣기"를 먼저 누르세요.'; return Promise.resolve(false); }
+    const loadAi = () => { const o = has('aisubs', '편집/AI자막.json'); if (!o) { msg.textContent = 'AI 자막이 아직 없어요. "AI 자막 초안 받기"를 먼저 누르세요.'; return Promise.resolve(false); }
       const m = String(o.mtime || '');
       return fetch(fileUrl(o.path) + '&_=' + Date.now()).then(r => r.json()).then(d => { st.rows = fromJson(d); st.srcM = m; st.edited = false; st.cleared = false; st.renderedSig = ''; if (!box.isConnected) { ytSubEdMount(); st.repaint && st.repaint(); return true; } paint(); keep(true); msg.textContent = d.opt && d.opt.nobottom ? '하단 자막 안 함으로 만들어서 비어 있어요. 아래에서 켜고 "자막 넣기" 하거나, 여기서 직접 추가하세요.' : `만든 자막 ${st.rows.length}줄을 불러왔어요. 글은 바로 고치고, ⏱ 로 시각을 맞추세요.`; return true; }).catch(() => { msg.textContent = '자동 자막을 못 읽었어요.'; return false; }); };
     const loadSrc = () => runnerFetch('/segs?ep=' + encodeURIComponent(epId)).then(d => { st.rows = (d.segs || []).map(g => ({ s: g.s, e: g.e, kind: 'sp', ko: '', en: g.t })); paint(); msg.textContent = d.segs && d.segs.length ? `영어 원문 ${d.segs.length}줄을 불러왔어요. 한국어 칸을 채우세요.` : '이 영상은 원문 자막이 없어요.'; }).catch(e => { msg.textContent = e.message; });
@@ -3377,7 +3382,8 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
     // 스타일 카드만 고르고 "이 스타일로 바꾸기"를 안 눌러도, 입히기를 누르면 고른 스타일부터 저장하고 입혀요 (전엔 예전 스타일로 다시 입혀졌어요)
     const pend = ytPendLook(ep, it.idea), epS = ytEpPick(ep, it.idea), pendWait = !!pend && isRef(pend) && refWait(pend), pendName = pend ? ((refInfo(epS) || {}).name || aiLookName(pend)) : '';
     // 💬 수다 리액션은 쌓이는 자막이 곧 스타일이라, 스타일을 입히면 자막까지 이어서 넣고, 따로 있는 자막 단계는 건너뛰어요
-    const autoSub = talk;
+    // 다른 스타일도 AI가 자막 초안을 먼저 써 두고 자막 단계에서 고쳐요 (12/30 Daniel: "1차적으로 AI가 먼저 자막 만들어주고 내가 수정"). 내가 고친 자막이 있거나 하단 자막을 끄거나 건너뛰었으면 안 써요
+    const autoDraft = !talk && !!ep && ep.channel !== 'yt-asia' && !ytSubDraft(ep).nobottom && !(db.ytSubSkip || {})[ep.ep] && !ytSubPending(ep.ep), autoSub = talk || autoDraft;
     const TI = ytTitleDraft(ep), FR0 = (ep && ep.aiFrame) || {}, tiOk = runnerApi >= 40;
     const c3 = card(3, {
       need: () => !cutDone ? 'ai1' : !lookOk && !pend ? 'ai2' : '',
@@ -3385,8 +3391,8 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
         <label>첫째 줄 <span class="small">(노랑)</span><input class="pl-input" id="plTiL1" data-pl-ti="l1" maxlength="30" ${tiOk ? '' : 'disabled'} placeholder="${esc(FR0.l1 || '예: 키르기스 거한 슈플렉스')}" value="${esc(TI.l1)}"></label>
         <label>둘째 줄 <span class="small">(빨강)</span><input class="pl-input" id="plTiL2" data-pl-ti="l2" maxlength="30" ${tiOk ? '' : 'disabled'} placeholder="${esc(FR0.l2 || '예: 누구 붙어도 이기나 ㄷㄷ')}" value="${esc(TI.l2)}"></label>
         ${tiOk && styDone && !pend ? '<p style="margin:2px 0 0"><button type="button" class="btn" data-pl-retitle ' + (runnerBlk(ep) ? 'disabled' : '') + '>제목만 바꿔 다시 그리기</button> <span class="small">조사·라벨은 그대로, Claude 없이 바로 ' + (talk ? '(자막은 그대로예요)' : '(자막·인트로는 다시 만들어야 해요)') + '</span></p>' : ''}</div>${talk ? memoBox('aisubs', '자막') : ''}${isTop5(epS) ? ytTopForm(ep, styDone, runIn(ST) || busyElse(ST)) : ''}${ep ? `<div data-keep-id="stpv-${esc(ep.ep)}" id="plStPrev" data-ep="${esc(ep.ep)}"></div>` : ''}` : '',
-      desc: !lookOk && !pend ? '스타일을 고르면 열려요.' : (sport ? 'AI가 경기·선수·기록을 조사하고(A·B 등급 사실만), 위 2줄 제목(인트로 후크)·점수 팝업·기술 동그라미를 정해서 고른 스타일로 입혀요.' + (autoSub ? ' 이 스타일은 자막까지 한 번에 넣어요. 글은 다음 자막 단계에서 고쳐요.' : '') : 'AI가 화자·발언·배경을 조사하고(A·B 등급 사실만), 위 2줄 제목(인트로 후크)·화자 라벨을 정해서 고른 스타일로 입혀요.'),
-      btn: () => runIn(ST) ? '실행 멈춤' : (pend ? (styDone ? '이 스타일로 다시 입히기' : '이 스타일로 입히기') : styDone ? '다시 입히기' : '스타일 입히기') + (autoSub ? ' + 자막 넣기' : ''),
+      desc: !lookOk && !pend ? '스타일을 고르면 열려요.' : (sport ? 'AI가 경기·선수·기록을 조사하고(A·B 등급 사실만), 위 2줄 제목(인트로 후크)·점수 팝업·기술 동그라미를 정해서 고른 스타일로 입혀요.' + (talk ? ' 이 스타일은 자막까지 한 번에 넣어요. 글은 다음 자막 단계에서 고쳐요.' : autoDraft ? ' 이어서 AI가 자막 초안도 써 둬요. 글은 자막 단계에서 줄마다 고치면 돼요.' : '') : 'AI가 화자·발언·배경을 조사하고(A·B 등급 사실만), 위 2줄 제목(인트로 후크)·화자 라벨을 정해서 고른 스타일로 입혀요.'),
+      btn: () => runIn(ST) ? '실행 멈춤' : (pend ? (styDone ? '이 스타일로 다시 입히기' : '이 스타일로 입히기') : styDone ? '다시 입히기' : '스타일 입히기') + (talk ? ' + 자막 넣기' : autoDraft ? ' + AI 자막 초안' : ''),
       attrs: stopOr(ST, `data-ya-steps="${autoSub ? 'aistyle,aisubs' : 'aistyle'}"${pend ? ` data-ya-setlook="${esc(pend)}"` : ''}`), cls: runIn(ST) ? 'danger' : '',
       disabled: () => off || (!lookOk && !pend) || pendWait || !cutDone || busyElse(ST),
       isDone: () => styDone && (!talk || talkSubs), statusLine: runLine(ST),
