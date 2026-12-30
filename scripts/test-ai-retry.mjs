@@ -1,6 +1,6 @@
 // AI 답이 멀쩡한데 우리 검사가 퇴짜 놓아 "답을 쓸 수 없었어요"가 뜨던 것들 (2026-12-30)
 import assert from 'node:assert/strict';
-import { sceneFit, briefSpans, talkTag, talkCheck, capsByWord } from '../runner/ai.mjs';
+import { sceneFit, briefSpans, talkTag, talkCheck, capsByWord, burnAt, burnedCheck } from '../runner/ai.mjs';
 const scn = [174.9, 176.2, 177.3, 300];
 assert.deepEqual(sceneFit(176.3, 177.1, scn), { a: 176.3, b: 177.1 }, '장면 바뀜에 안 걸친 짧은 컷(슬로우)은 그대로');
 assert.match(sceneFit(174, 176, scn).err, /174\.9/, '걸친 짧은 컷은 되묻고, 어느 시각인지 알려 줘요');
@@ -15,4 +15,12 @@ const w = [{ id: 1, t: 0 }, { id: 2, t: 0.24 }, { id: 3, t: 0.24 }];
 assert.match(capsByWord([[1, '(가) 하나'], [2, '(나) 둘']], w, 2).err, /0\.4초/);
 assert.equal(capsByWord([[1, '(가) 하나'], [2, '(나) 둘']], w, 2, true).err, undefined, '마지막 답에서는 조금 빠른 자막도 받아요');
 assert.match(capsByWord([[2, '(가) 하나'], [3, '(나) 둘']], w, 2, true).err, /0\.4초/, '같은 순간이면 마지막에도 안 돼요');
+// 박힌 글자 지우기: 그 장면에만, 너무 크면 안 지움
+const P = { burned: [[0.8, 0.92, 208, 211], [0.02, 0.1]] };
+assert.deepEqual(burnAt(P, 209, 210).burned, [[0.02, 0.1], [0.8, 0.92]]);
+assert.deepEqual(burnAt(P, 868, 871).burned, [[0.02, 0.1]], '다른 장면은 안 건드려요');
+assert.deepEqual(burnAt({ burned: [[0.53, 0.73], [0.73, 0.93]] }, 1, 2).burned, [], '붙은 띠 둘 = 40% → 안 지워요');
+assert.deepEqual(burnAt({}, 1), {});
+assert.equal(burnedCheck({ burned: [[0.8, 0.9]] }), ''); assert.match(burnedCheck({ burned: [[0.8, 0.9]] }, true), /시작초/);
+assert.equal(burnedCheck({ burned: [[0.5, 0.95, 1, 2]] }, true), '', '높은 띠 때문에 다시 묻지 않아요');
 console.log('ok test-ai-retry');

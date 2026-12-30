@@ -915,7 +915,7 @@ JSON 하나만 답해라:
           if (f.a !== +x.a || f.b !== +x.b) { ctx.log(`  ${i + 1}번째 컷 ${x.a}~${x.b}초가 장면 바뀜에 걸쳐서 한 장면 ${f.a}~${f.b}초만 남겨요.`); x.a = f.a; x.b = f.b; } }
       }
       if (j.crop_bottom != null && !(+j.crop_bottom >= 0 && +j.crop_bottom <= 0.25)) return 'crop_bottom 은 0~0.25 여야 해요.';
-      { const bad = burnedCheck(j); if (bad) return bad; }
+      { const bad = burnedCheck(j, !!(picks || info.parts)); if (bad) return bad; }
       if (E.s.resub) { const bad = resubCheck(j); if (bad) return bad; }
       const total = c.reduce((t, x) => t + (x.b - x.a) / x.speed, 0);
       if (T) return total > T + tol ? `출력 길이가 ${r1(total)}초예요. ${T + tol}초 이하로 줄여라.` : total < T - tol ? `출력 길이가 ${r1(total)}초예요. ${T - tol}초 이상으로 늘려라.` : '';
@@ -926,7 +926,8 @@ JSON 하나만 답해라:
   if (BR) { E.s.briefGap = String(plan.brief_gap || '').trim().slice(0, 400);
     for (const x of plan.brief_fit || []) ctx.log(`  기획 반영: ${String(x).slice(0, 160)}`);
     ctx.log(E.s.briefGap ? `  기획에서 못 한 것: ${E.s.briefGap}` : '  기획을 전부 반영했어요.'); } else delete E.s.briefGap;
-  if (Array.isArray(plan.burned) && plan.burned.length) ctx.log(`  원본에 박힌 자막 ${plan.burned.length}개를 찾아 자연스럽게 지워요: ${plan.burned.map(b => `${Math.round(b[0] * 100)}~${Math.round(b[1] * 100)}%`).join(', ')}`);
+  if (Array.isArray(plan.burned) && plan.burned.length) ctx.log(`  원본에 박힌 자막 ${plan.burned.length}개를 찾아 자연스럽게 지워요: ${plan.burned.map(b => `${Math.round(b[0] * 100)}~${Math.round(b[1] * 100)}%${b.length > 3 ? ` (${r1(+b[2])}~${r1(+b[3])}초)` : ''}`).join(', ')}`);
+  for (const [i, c] of plan.cuts.entries()) if (!Array.isArray(plan.burned) || !plan.burned.length) break; else { const on = plan.burned.filter(q => q.length < 4 || (+q[2] <= +c.b && +q[3] >= +c.a)).length; if (on > burnAt(plan, +c.a, +c.b).burned.length) ctx.log(`  ${i + 1}번째 컷: 원본 글자가 화면을 너무 많이 차지해서 지우지 않고 그대로 둬요 (지우면 화면이 뭉개져요).`); }
   if (E.s.slow === 'off' || E.s.slow === 'on') { const p0 = { cuts: plan.cuts }; applySlow(E, p0); plan.cuts0 = p0.cuts0; plan.cuts = p0.cuts; plan.slowMode = p0.slowMode; ctx.log(`  슬로우 ${E.s.slow === 'off' ? '빼기' : '넣기'}: 컷 ${p0.cuts0.length}개 → ${plan.cuts.length}개`); }
   writeJson(E.p('편집/AI컷.json'), { window: win, target: T || null, vtype: E.s.vtype || 'highlight', brief: BR || null, sheets: fine, ...plan });
   prog({ stage: 'render', story: plan.story, why: `[${plan.story.engineName}] ${plan.story.question}`, cuts: plan.cuts.map(c => ({ a: r1(+c.a), b: r1(+c.b), role: c.role || '', beat: c.beat || '', tag: c.tag || '', speed: +c.speed || 1, note: String(c.step || c.note || c.why || '').slice(0, 60) })) });
@@ -980,10 +981,13 @@ const RESUB_CUT = `[재가공] 이 원본은 남이 이미 편집한 쇼츠다. 
 // [박힌 자막 감지] 재가공 여부와 상관없이 늘 켜 둬요: 경기 원본이라도 올린 사람·중계가 이미 박아 넣은 자막·번역·댓글 캡처가 있을 수 있어요(내가 나중에 넣을 자막과 겹치면 글자가 뭉개져요)
 const BURN_WATCH = `[박힌 자막] 프레임을 보다가 화면 안이나 위·아래 검은 여백에 이미 박힌 영어·외국어 자막·번역·댓글 캡처 같은 글자가 보이면(원본 업로더·중계·리포스터가 입힌 것이지 내가 나중에 넣을 자막이 아니다) 아래 burned 에 그 가로 띠를 적어라. 그 자리는 자연스럽게 지워지고 내 자막이 그 위에 새로 올라간다. 그런 글자가 전혀 없으면 빈 배열.`;
 const ok01 = (x, y) => +x >= 0 && +y <= 1 && +y > +x;
-const burnedCheck = j => !Array.isArray(j.burned) || j.burned.length > 3 || j.burned.some(b => !Array.isArray(b) || !ok01(b[0], b[1]) || +b[1] - +b[0] > 0.3)
-  ? 'burned 는 [[위, 아래], ...] 비율 0~3개 (띠 높이 0.3 이하) 여야 해요.' : '';
+// 여러 장면·여러 원본이면(many) 글자가 나오는 시각도 있어야 해요. 너무 높은 띠는 되묻지 않고 burnAt 이 안 지워요
+export const burnedCheck = (j, many = false) => {
+  if (!Array.isArray(j.burned) || j.burned.length > 6 || j.burned.some(b => !Array.isArray(b) || !ok01(b[0], b[1]) || (b.length > 2 && !(+b[2] >= 0 && +b[3] > +b[2])))) return 'burned 는 [[위, 아래, 시작초, 끝초], ...] 0~6개여야 해요 (위·아래는 비율 0~1, 초는 원본 시각).';
+  return many && j.burned.some(b => b.length < 4) ? 'burned 마다 그 글자가 나오는 원본 시작초·끝초를 적어라 ([위, 아래, 시작초, 끝초]). 안 적으면 다른 장면까지 지워져요.' : '';
+};
 const BURN_JSON = `,
- "burned": [[위, 아래], ...] 화면 안·검은 여백에 이미 박힌 자막·글자(원본에 있던 것, 내가 넣을 자막이 아님)가 나오는 가로 띠 비율 (0~3개, 없으면 [])`;
+ "burned": [[위, 아래, 시작초, 끝초], ...] 화면 안·검은 여백에 이미 박힌 자막·글자(원본에 있던 것, 내가 넣을 자막이 아님)가 나오는 가로 띠 비율과 그 글자가 나오는 원본 시각 (0~6개, 없으면 []. 글자가 없는 다른 장면까지 지워지지 않게 시각을 꼭 적는다)`;
 const RESUB_JSON = `,
  "area": [위, 아래] 진짜 영상이 나오는 칸의 위·아래 끝 비율. 올린 사람이 씌운 틀(위 제목 띠, 아래 종이 무늬·출처 칸, 검은 여백)은 뺀다. 틀이 없으면 [0, 1]`;
 const resubCheck = j => { const a = j.area; return !Array.isArray(a) || !ok01(a[0], a[1]) || +a[1] - +a[0] < 0.3 ? 'area 는 [위, 아래] 비율 (0~1, 높이 0.3 이상) 이어야 해요.' : ''; };
@@ -1132,6 +1136,14 @@ export function subCleanFilter(inLab, outLab, FW, FH, boxes, mode = 'auto', lay 
 // 인물 소개 컷(role who): 다른 컷의 점수판을 지우려고 잡은 위쪽 띠가 얼굴을 뭉개지 않게, 아래 자막 자리만 지워요
 export const faceSafe = plan => Array.isArray(plan.burned) ? { ...plan, burned: plan.burned.filter(b => +b[0] >= 0.7) } : plan;
 // 원본 한 장면 입력(inL)에 붙일 앞부분: 박힌 자막 띠 자연스럽게 제거 → 영상 칸만 자르기. 끝은 라벨이나 'filter,' 라서 뒤에 필터를 바로 이어 써요
+// 박힌 자막 지우기는 그 글자가 나오는 장면에만 (burned 의 3·4번째 칸 = 원본 시작·끝 초, 없으면 영상 전체).
+// 붙어 있는 띠가 화면 높이의 30% 를 넘으면 지우지 않아요: 글자보다 뭉개진 화면이 더 나빠요 (2026-12-30 존 윅 자막 때문에 다섯 장면이 다 뭉개짐)
+export function burnAt(plan, a, b = a) {
+  if (!Array.isArray(plan.burned) || !plan.burned.length) return plan;
+  const on = plan.burned.filter(q => q.length < 4 || (+q[2] <= b && +q[3] >= a)).map(q => [+q[0], +q[1]]).sort((x, y) => x[0] - y[0]), runs = [];
+  for (const q of on) { const w = runs.at(-1); if (w && q[0] - w.b < 0.03) { w.b = Math.max(w.b, q[1]); w.q.push(q); } else runs.push({ a: q[0], b: q[1], q: [q] }); }
+  return { ...plan, burned: runs.filter(w => w.b - w.a <= 0.3 + 1e-6).flatMap(w => w.q) };
+}
 function srcPre(plan, pr, inL, tag, soft = false) {   // soft = 박힌 자막 띠를 복원 대신 뿌옇게 (수다 리액션 카드 틀)
   const sw = pr.width, sh = pr.height; if (!sw || !sh) return inL;
   const ev = x => Math.max(0, Math.min(sh, 2 * Math.round(x * sh / 2)));
@@ -1481,7 +1493,7 @@ export async function renderCut(E, ctx, info, lay = LAY.mat, outRel = '편집/AI
     args.push('-ss', String(c.a), '-t', (c.b - c.a + 0.1).toFixed(3), '-i', info.file);
     // 화면 잡기 (작업판 장면 편집기): 확대한 만큼 크게 채운 뒤, 고른 위치(panX·panY)로 화면 칸만큼 잘라요. 기본(1·가운데) = 예전과 같아요
     const fr = cutFrameOf(c), zw = 2 * Math.round(VW * fr.zoom / 2), zh = 2 * Math.round(VH * fr.zoom / 2);
-    fc.push(`${srcPre(c.role === 'who' ? faceSafe(plan) : plan, pr, `[${i}:v]`, 'r' + i, lay === LAY.card)}${crop}setpts=(PTS-STARTPTS)/${s},scale=${zw}:${zh}:force_original_aspect_ratio=increase,crop=${VW}:${VH}:(iw-ow)*${fr.panX.toFixed(4)}:(ih-oh)*${fr.panY.toFixed(4)},fps=30,tpad=stop_mode=clone:stop_duration=1,trim=end_frame=${nf},setpts=PTS-STARTPTS,setsar=1,format=yuv420p[v${i}]`);
+    fc.push(`${srcPre(burnAt(c.role === 'who' ? faceSafe(plan) : plan, +c.a, +c.b), pr, `[${i}:v]`, 'r' + i, lay === LAY.card)}${crop}setpts=(PTS-STARTPTS)/${s},scale=${zw}:${zh}:force_original_aspect_ratio=increase,crop=${VW}:${VH}:(iw-ow)*${fr.panX.toFixed(4)}:(ih-oh)*${fr.panY.toFixed(4)},fps=30,tpad=stop_mode=clone:stop_duration=1,trim=end_frame=${nf},setpts=PTS-STARTPTS,setsar=1,format=yuv420p[v${i}]`);
     const at = []; let x = s; while (x < 0.5) { at.push('atempo=0.5'); x /= 0.5; } if (x < 0.999) at.push(`atempo=${+x.toFixed(3)}`);
     // 슬로우 구간은 배경음 없이 (늘어진 현장음은 지저분해요)
     fc.push(hasA && s >= 1 ? `[${i}:a]asetpts=PTS-STARTPTS${at.length ? ',' + at.join(',') : ''},aresample=48000,aformat=channel_layouts=stereo,apad,atrim=0:${sec},asetpts=PTS-STARTPTS[a${i}]`
@@ -2766,7 +2778,7 @@ function talkTail({ plan, pr, file, base, tail, grade, n, lay }) {
     const cb = srcArea(plan) ? 0 : Math.min(0.25, Math.max(0, +plan.crop_bottom || 0)), crop = cb ? `crop=iw:trunc(ih*${(1 - cb).toFixed(3)}/2)*2:0:0,` : '';
     const zw = 2 * Math.round(VW * fr.zoom / 2), zh = 2 * Math.round(VH * fr.zoom / 2);
     return { inputs: ['-ss', String(a), '-t', len.toFixed(2), '-i', file],
-      chains: [`${srcPre(plan, pr, `[${n}:v]`, 'tl', true)}${crop}setpts=PTS-STARTPTS,scale=${zw}:${zh}:force_original_aspect_ratio=increase,crop=${VW}:${VH}:(iw-ow)*${fr.panX.toFixed(4)}:(ih-oh)*${fr.panY.toFixed(4)},fps=30,${hold},${grade}pad=${W}:${H}:${lay.vx}:${lay.vy}:black,${end}`],
+      chains: [`${srcPre(burnAt(plan, a, a + len), pr, `[${n}:v]`, 'tl', true)}${crop}setpts=PTS-STARTPTS,scale=${zw}:${zh}:force_original_aspect_ratio=increase,crop=${VW}:${VH}:(iw-ow)*${fr.panX.toFixed(4)}:(ih-oh)*${fr.panY.toFixed(4)},fps=30,${hold},${grade}pad=${W}:${H}:${lay.vx}:${lay.vy}:black,${end}`],
       audio: pr.hasAudio ? `[${n}:a]aresample=48000,aformat=channel_layouts=stereo,apad,atrim=0:${T},asetpts=PTS-STARTPTS[ta]` : silent };
   }
   return { inputs: ['-ss', Math.max(0, plan.duration - 0.1).toFixed(2), '-i', base],
@@ -4419,7 +4431,7 @@ async function sceneFull(E, t, ctx = QUIET) {
   if (!exists(E.p(out))) {
     fs.mkdirSync(E.p('편집/썸네일장면'), { recursive: true });
     const cb = srcArea(plan) ? 0 : Math.min(0.25, Math.max(0, +plan.crop_bottom || 0));
-    await ff(['-y', '-ss', String(t), '-i', info.file, '-filter_complex', `${srcPre(plan, pr, '[0:v]', 'tf')}trim=end_frame=1,setpts=PTS-STARTPTS,${cb ? `crop=iw:trunc(ih*${(1 - cb).toFixed(3)}/2)*2:0:0,` : ''}setsar=1[v]`, '-map', '[v]', '-frames:v', '1', '-q:v', '2', E.p(out)], ctx);
+    await ff(['-y', '-ss', String(t), '-i', info.file, '-filter_complex', `${srcPre(burnAt(plan, +t), pr, '[0:v]', 'tf')}trim=end_frame=1,setpts=PTS-STARTPTS,${cb ? `crop=iw:trunc(ih*${(1 - cb).toFixed(3)}/2)*2:0:0,` : ''}setsar=1[v]`, '-map', '[v]', '-frames:v', '1', '-q:v', '2', E.p(out)], ctx);
     if (!exists(E.p(out))) throw new StepError('이 시각의 장면을 읽지 못했어요. 조금 앞 시각을 골라 주세요.');
   }
   const q = await probe(E.p(out), ctx);
@@ -4445,7 +4457,7 @@ export async function thumbSceneFrame(E, v, ctx = QUIET) {
     fs.mkdirSync(E.p('편집/썸네일장면'), { recursive: true });
     const cb = srcArea(plan) ? 0 : Math.min(0.25, Math.max(0, +plan.crop_bottom || 0));
     if (f.fr) await sceneFrDraw(E, f, w, h, E.p(out), ctx);
-    else await ff(['-y', '-ss', String(f.t), '-i', info.file, '-filter_complex', `${srcPre(plan, pr, '[0:v]', 'ts')}trim=end_frame=1,setpts=PTS-STARTPTS,${cb ? `crop=iw:trunc(ih*${(1 - cb).toFixed(3)}/2)*2:0:0,` : ''}scale=w=${w}:h=${h}:force_original_aspect_ratio=increase,crop=${w}:${h}:x='(iw-${w})*${f.x.toFixed(3)}':y='(ih-${h})/2',setsar=1[v]`, '-map', '[v]', '-frames:v', '1', '-q:v', '3', E.p(out)], ctx);
+    else await ff(['-y', '-ss', String(f.t), '-i', info.file, '-filter_complex', `${srcPre(burnAt(plan, +f.t), pr, '[0:v]', 'ts')}trim=end_frame=1,setpts=PTS-STARTPTS,${cb ? `crop=iw:trunc(ih*${(1 - cb).toFixed(3)}/2)*2:0:0,` : ''}scale=w=${w}:h=${h}:force_original_aspect_ratio=increase,crop=${w}:${h}:x='(iw-${w})*${f.x.toFixed(3)}':y='(ih-${h})/2',setsar=1[v]`, '-map', '[v]', '-frames:v', '1', '-q:v', '3', E.p(out)], ctx);
     if (!exists(E.p(out))) throw new StepError('이 시각의 장면을 읽지 못했어요. 조금 앞 시각을 골라 주세요.');
   }
   return { ...f, path: out, ...(await sceneFull(E, f.t, ctx)) };
@@ -4606,13 +4618,13 @@ Dialogue: 1,0:00:00.00,0:00:05.00,B,,0,0,0,,{\\an5\\pos(${TW / 2},${BB[0] + BB[1
 `));
   const q = p => p.replace(/\\/g, '/').replace(/:/g, '\\:').replace(/'/g, "\\'"), CW = TW / 2, CH = VB[1];
   const cb = srcArea(plan) ? 0 : Math.min(0.25, Math.max(0, +plan.crop_bottom || 0)), spr = await probe(info.file, ctx);
-  const cell = (i, x) => `${srcPre(plan, spr, `[${i}:v]`, 't' + i)}trim=end_frame=1,setpts=PTS-STARTPTS,${cb ? `crop=iw:trunc(ih*${(1 - cb).toFixed(3)}/2)*2:0:0,` : ''}scale=w=${CW}:h=${CH}:force_original_aspect_ratio=increase,crop=${CW}:${CH}:x='(iw-${CW})*${(+x).toFixed(3)}':y='(ih-${CH})/2',setsar=1[c${i}]`;
+  const cell = (i, x) => `${srcPre(burnAt(plan, +(i ? j.right : j.left)?.t || 0), spr, `[${i}:v]`, 't' + i)}trim=end_frame=1,setpts=PTS-STARTPTS,${cb ? `crop=iw:trunc(ih*${(1 - cb).toFixed(3)}/2)*2:0:0,` : ''}scale=w=${CW}:h=${CH}:force_original_aspect_ratio=increase,crop=${CW}:${CH}:x='(iw-${CW})*${(+x).toFixed(3)}':y='(ih-${CH})/2',setsar=1[c${i}]`;
   ctx.log('썸네일 그리는 중…');
   if ((st.brand || {}).thumb === 'poster') {   // 채널 포스터: 왼쪽(액션) 장면 하나를 1080x1920 으로 꽉 채워 뽑고 크롬으로 그려요
     const fr = E.p('편집/AI썸네일_장면.jpg');
     if (useImg) await ff(['-y', '-i', myImgF, '-frames:v', '1', '-vf', `scale=w=${TW}:h=${TH}:force_original_aspect_ratio=increase,crop=${TW}:${TH}:x='(iw-${TW})*${ix.toFixed(3)}':y='(ih-${TH})*${iy.toFixed(3)}',setsar=1`, '-q:v', '2', fr], ctx);
     else if (j.left.fr) await sceneFrDraw(E, j.left, TW, TH, fr, ctx);
-    else await ff(['-y', '-ss', String(j.left.t), '-i', info.file, '-filter_complex', `${srcPre(plan, spr, '[0:v]', 'p0')}trim=end_frame=1,setpts=PTS-STARTPTS,${cb ? `crop=iw:trunc(ih*${(1 - cb).toFixed(3)}/2)*2:0:0,` : ''}scale=w=${TW}:h=${TH}:force_original_aspect_ratio=increase,crop=${TW}:${TH}:x='(iw-${TW})*${(+j.left.x).toFixed(3)}':y='(ih-${TH})/2',setsar=1[v]`, '-map', '[v]', '-frames:v', '1', '-q:v', '2', fr], ctx);
+    else await ff(['-y', '-ss', String(j.left.t), '-i', info.file, '-filter_complex', `${srcPre(burnAt(plan, +j.left.t), spr, '[0:v]', 'p0')}trim=end_frame=1,setpts=PTS-STARTPTS,${cb ? `crop=iw:trunc(ih*${(1 - cb).toFixed(3)}/2)*2:0:0,` : ''}scale=w=${TW}:h=${TH}:force_original_aspect_ratio=increase,crop=${TW}:${TH}:x='(iw-${TW})*${(+j.left.x).toFixed(3)}':y='(ih-${TH})/2',setsar=1[v]`, '-map', '[v]', '-frames:v', '1', '-q:v', '2', fr], ctx);
     if (await posterThumb(E, ctx, j, st, fr)) { j.layout = 'poster'; writeJson(E.p('편집/AI썸네일.json'), j); ctx.log(`완성: 편집/AI썸네일.jpg (채널 포스터) · 상단 "${j.top}" · 하단 "${j.bot}"`); prog({ stage: 'done', image: { path: '편집/AI썸네일.jpg', cap: '썸네일' } }); return; }
   }
   const cellImg = `[0:v]scale=w=${CW}:h=${CH}:force_original_aspect_ratio=increase,crop=${CW}:${CH}:x='(iw-${CW})*${ix.toFixed(3)}':y='(ih-${CH})*${iy.toFixed(3)}',setsar=1[c0]`;
