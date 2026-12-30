@@ -518,7 +518,7 @@ async function poseTrack(E,ctx,base,d,beat,speech,remap=null) {
 async function askClaude(E, ctx, prompt, check, tries = 2) {
   const alias = epAlias(E.dir);
   const al = t => alias === E.dir ? t : String(t).split(E.dir).join(alias);
-  let p = al(prompt);
+  let p = al(prompt), why = '';
   const ls = String(prompt).split('\n').map(l => l.trim()).filter(l => l && !l.startsWith('#') && !/^[-=]{3,}/.test(l));
   const what = ls.find(l => /이번 할 일/.test(l)) || ls.find(l => /^너는/.test(l)) || ls[0] || '';
   for (let i = 0; i < tries; i++) {
@@ -536,11 +536,11 @@ async function askClaude(E, ctx, prompt, check, tries = 2) {
     tl.note(err ? 'bad' : 'ok', err ? '답에 문제: ' + err : '답을 받았어요');
     tl.done();
     if (!err) return j;
-    ctx.log('  답에 문제가 있어요: ' + err);
+    ctx.log('  답에 문제가 있어요: ' + err); why = err;
     const prev = s >= 0 && e > s ? text.slice(s, e + 1) : '';
     p = al(prompt) + `\n\n${prev ? `방금 네 답 (이것을 바탕으로 문제만 고쳐라, 프레임을 처음부터 다시 볼 필요 없다):\n${prev.slice(0, 12000)}\n\n` : ''}방금 네 답의 문제: ${err}\n고쳐서 JSON 하나만 다시 답해라.`;
   }
-  throw new StepError(engineName(ctx) + ' 답을 쓸 수 없었어요. 로그를 보고 다시 실행해 주세요.');
+  throw new StepError(engineName(ctx) + ` 답을 ${tries}번 받았는데 쓸 수 없었어요. 이유: ${why.slice(0, 220)}`);
 }
 
 function transcript(E, info) {
@@ -700,14 +700,14 @@ async function wordTimes(E, ctx, info, plan, lang) {
   return wordsOnCuts(words, plan.cuts);
 }
 // [[단어 번호, 글], …] → [[시작, 끝, 글], …]: 시작 = 그 단어가 나오는 순간, 끝 = 다음 자막이 뜨는 순간
-export function capsByWord(rows, words, d) {
+export function capsByWord(rows, words, d, last = false) {   // last: 마지막 답이면 0.2초 간격까지 받아요
   const at = new Map(words.map(w => [w.id, w.t]));
   // 0.4초 안에 바로 한 줄 더 쌓이는 자막은 되묻지 않고 합쳐요 (뒤 자막에 앞 줄이 다 들어 있으니 빠지는 말이 없어요)
   if (Array.isArray(rows)) rows = rows.reduce((o, q) => { const p = o.at(-1), gap = p && at.get(+q?.[0]) - at.get(+p[0]);
     if (p && gap >= 0 && gap < 0.4 && String(q[1]).replace(/\\n/g, '\n').startsWith(String(p[1]).replace(/\\n/g, '\n') + '\n')) o[o.length - 1] = [p[0], q[1]]; else o.push(q); return o; }, []);
   for (const [i, q] of rows.entries()) {
     if (!Array.isArray(q) || q.length !== 2 || !at.has(+q[0])) return { err: `자막 ${i + 1}번은 [단어 번호, "글"] 이어야 하고 번호가 단어 목록에 있어야 해요.` };
-    if (i && at.get(+q[0]) - at.get(+rows[i - 1][0]) < 0.4) return { err: `자막 ${i + 1}번이 앞 자막보다 0.4초 넘게 뒤 단어에서 시작해야 해요. 더 뒤 단어를 고르거나 두 자막을 합쳐 주세요.` };
+    if (i && at.get(+q[0]) - at.get(+rows[i - 1][0]) < (last ? 0.2 : 0.4)) return { err: `자막 ${i + 1}번이 앞 자막보다 0.4초 넘게 뒤 단어에서 시작해야 해요. 더 뒤 단어를 고르거나 두 자막을 합쳐 주세요.` };
   }
   return { captions: rows.map((q, i) => [at.get(+q[0]), i + 1 < rows.length ? at.get(+rows[i + 1][0]) : d, String(q[1])]) };
 }
@@ -862,7 +862,9 @@ JSON 하나만 답해라: {"engine":"${eks.join('|')}","question":"이 쇼츠가
   if (picks) { try { for (const f of fs.readdirSync(E.p(AN))) if (f.startsWith('fine_')) fs.rmSync(E.p(AN, f)); } catch {} const parts = []; for (const [k, [a, b]] of picks.entries()) parts.push(await sheets(E, ctx, info.file, `fine_${k + 1}`, a, b - a, 5, 5, 5, 384)); fine = parts.join('\n'); }
   else fine = await sheets(E, ctx, info.file, 'fine', win[0], win[1] - win[0], win[1] - win[0] > 60 ? 2 : 5, 5, 5, 384);
   prog({ stage: 'plan', window: P.window || win, fine: shots('fine') });
-  const scn = st.multi ? await sceneTimes(ctx, info.file, picks || [win]) : [];
+  // 기획에 시각을 직접 적은 구간 안의 화면 전환은 그 장면의 일부예요 (영화는 한 장면에도 카메라가 여러 번 바뀜) → 막지 않아요
+  const mySpans = briefSpans(BR, picks || [win]);
+  const scn = (st.multi ? await sceneTimes(ctx, info.file, picks || [win]) : []).filter(t => !mySpans.some(([a, b]) => t > a + 0.15 && t < b - 0.15));
   if (scn.length) ctx.log(`  원본에서 장면이 바뀌는 곳 ${scn.length}군데를 찾았어요 → 순위 컷 하나가 두 장면에 걸치지 않게 해요`);
   const plan = await askClaude(E, ctx, `${shortBrief(E.s)}${skills(ctx, ['shorts-blueprint', 'edit-plan-sheet'])}너는 ${st.genre} 쇼츠 편집자다. 아래는 "${info.title}" 의 ${picks ? `골라 둔 장면 ${picks.length}개(${picks.map(x => `${r1(x[0])}~${r1(x[1])}초`).join(', ')})` : `원본 ${r1(win[0])}~${r1(win[1])}초`}를 0.2초 간격으로 뽑은 프레임 시트다. Read 도구로 전부 봐라:
 ${fine}
@@ -904,9 +906,9 @@ JSON 하나만 답해라:
         if (!(+x.b > +x.a)) return `${i + 1}번째 컷의 b 가 a 보다 커야 해요.`;
         if (x.a < 0 || x.b > dur + 0.5) return `${i + 1}번째 컷이 영상 길이(0~${r1(dur)}초)를 벗어나요.`;
         if (!(+x.speed >= 0.1 && +x.speed <= 1)) return `${i + 1}번째 컷 speed 는 0.1~1 이어야 해요.`;
-        if (scn.length) { const [p, q] = oneShot(+x.a, +x.b, scn);
-          if (q - p < 2.5) return `${i + 1}번째 컷(${x.a}~${x.b}초)이 장면 바뀜(${scn.filter(t => t > +x.a && t < +x.b).join(', ')}초)에 걸쳐 있어요. 한 장면 안에서 2.5초 이상으로 다시 골라라.`;
-          if (p !== +x.a || q !== +x.b) { ctx.log(`  ${i + 1}번째 컷 ${x.a}~${x.b}초가 장면 바뀜에 걸쳐서 한 장면 ${p}~${q}초만 남겨요.`); x.a = p; x.b = q; } }
+        if (scn.length) { const f = sceneFit(+x.a, +x.b, scn);
+          if (f.err) return `${i + 1}번째 ${f.err}`;
+          if (f.a !== +x.a || f.b !== +x.b) { ctx.log(`  ${i + 1}번째 컷 ${x.a}~${x.b}초가 장면 바뀜에 걸쳐서 한 장면 ${f.a}~${f.b}초만 남겨요.`); x.a = f.a; x.b = f.b; } }
       }
       if (j.crop_bottom != null && !(+j.crop_bottom >= 0 && +j.crop_bottom <= 0.25)) return 'crop_bottom 은 0~0.25 여야 해요.';
       { const bad = burnedCheck(j); if (bad) return bad; }
@@ -942,6 +944,18 @@ export function oneShot(a, b, scn) {
   const pts = [a, ...ins, b]; let best = [a, a];
   for (let i = 0; i < pts.length - 1; i++) { const p = [i ? pts[i] + 0.05 : pts[i], i < pts.length - 2 ? pts[i + 1] - 0.05 : pts[i + 1]]; if (p[1] - p[0] > best[1] - best[0]) best = p; }
   return [Math.ceil(best[0] * 10 - 1e-6) / 10, Math.floor(best[1] * 10 + 1e-6) / 10];
+}
+// 장면 바뀜에 걸친 컷만 손봐요. 안 걸친 컷은 짧아도 그대로 (전에는 0.7초 슬로우 컷도 '걸쳐 있다'고 퇴짜 놔서 1차 컷이 계속 실패했어요 · 2026-12-30)
+export function sceneFit(a, b, scn) {
+  const [p, q] = oneShot(a, b, scn); if (p === a && q === b) return { a, b };
+  if (q - p < 2.5) return { err: `컷(${a}~${b}초)이 장면 바뀜(${scn.filter(t => t > a && t < b).join(', ')}초)에 걸쳐 있어요. 이 시각을 넘지 않게 한 장면 안에서 다시 골라라.` };
+  return { a: p, b: q };
+}
+// 기획에 "173.9~178.3" · "3:28~3:31" 처럼 시각을 적은 구간 (고른 장면과 1초 안으로 맞는 것만)
+export function briefSpans(brief, picks) {
+  const T = '(?:(\\d+):)?(\\d+(?:\\.\\d+)?)', sec = (m, s) => (+m || 0) * 60 + +s;
+  const own = [...String(brief || '').matchAll(new RegExp(`${T}\\s*[~\\-–]\\s*${T}`, 'g'))].map(m => [sec(m[1], m[2]), sec(m[3], m[4])]).filter(([a, b]) => b > a);
+  return (picks || []).filter(([a, b]) => own.some(([x, y]) => Math.abs(x - a) <= 1 && Math.abs(y - b) <= 1));
 }
 async function sceneTimes(ctx, file, wins) {
   const out = [];
@@ -2216,8 +2230,8 @@ ${aiLang === 'ko' ? '' : `- 언어: ${aiLang === 'en' ? '영어로만 쓴다 (�
 JSON 하나만 답해라: {"captions":[[시작,끝,"${aiLang === 'en' ? '영어' : '한국어'}"${aiLang === 'both' ? ',"영어"' : ''}]],"facts":["쓴 사실과 근거 한 줄씩"]}`,
       (x, last) => { const c = x.captions || []; if (!Array.isArray(c) || !c.length) return '자막이 없어요.';
         if (memo) { const err = checkMemoCaptions(memo, c, x.sources, d); if (err) return err; }
-        if (beats && words.length) { const r = capsByWord(c, words, d); if (r.err) return r.err; if (last) r.captions = talkLow(r.captions); const bad = talkCheck(r.captions, d, true, aiLang, last); if (!bad) x.captions = r.captions; return bad; }
-        if (beats) return talkCheck(c, d, false, aiLang, last);
+        if (beats && words.length) { const r = capsByWord(c, words, d, last); if (r.err) return r.err; r.captions = talkTag(r.captions); if (last) r.captions = talkLow(r.captions); const bad = talkCheck(r.captions, d, true, aiLang, last); if (!bad) x.captions = r.captions; return bad; }
+        if (beats) { x.captions = talkTag(c); return talkCheck(x.captions, d, false, aiLang, last); }
         const lim = aiLang === 'en' ? 34 : 18; if (aiLang === 'both' && c.some(q => !String(q[3] || '').trim())) return '영어 칸(네 번째)이 빈 자막이 있어요.';
         if (aiLang === 'en' && c.some(q => /[가-힣]/.test(String(q[2] || '')))) return '영어 자막(en)에 한글이 섞였어요. 영어로만 써 주세요.';
         for (const [i, q] of c.entries()) { if (!(q[0] >= 0 && q[1] > q[0] && q[1] <= d + 0.6)) return `자막 ${i + 1}번 시각이 0~${d}초 밖이에요.`;
@@ -2701,6 +2715,15 @@ async function talkSeat(E, ctx, st, plan) {
 export function talkLow(caps) {
   const key = t => { const p = talkParse(t); return p.dark ? '' : p.side + '|' + p.aside; }, tall = new Set(caps.filter(q => { const p = talkParse(q[2]); return !p.dark && p.top && p.lines.length > 2; }).map(q => key(q[2])));
   return caps.map(q => tall.has(key(q[2])) ? [q[0], q[1], String(q[2]).replace(/^\s*\[([LRC])T\]/, '[$1B]')] : q);
+}
+// 자리 태그를 덜 적었거나([B]·[L]) 뒤집어 적었거나([BL]) 빠뜨리면 되묻지 않고(몇 분 걸려요) 채워요: 좌우가 없으면 가운데, 위아래가 없으면 아래, 통째로 없으면 앞 자막 자리
+export function talkTag(caps) {
+  let was = 'CB';
+  return caps.map(q => { const m0 = q.length > 2 ? 2 : 1, t = String(q[m0] ?? '').trim();
+    if (/^■/.test(t) || talkParse(t).dark) return q;
+    const m = /^\[([LRCTB]{1,2})\]\s*/.exec(t), s = m ? m[1] : '';
+    const tag = s ? (/[LRC]/.exec(s)?.[0] || 'C') + (/[TB]/.exec(s)?.[0] || 'B') : was; was = tag;
+    const o = [...q]; o[m0] = `[${tag}] ` + t.slice(m ? m[0].length : 0); return o; });
 }
 // 글자 수는 자막 언어마다 달라요 (전에는 영어도 한글 12자로 봐서 자막이 통째로 안 나왔어요). 긴 줄은 한꺼번에 알려 주고,
 // 마지막 답(last)에서는 모양 규칙(길이·느낌표·같은 자리)만 어긴 자막은 받아요: 그릴 때 폭에 맞춰 줄어들고, 자막이 아예 없는 것보다 나아요
