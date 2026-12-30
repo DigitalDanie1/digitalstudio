@@ -23,4 +23,7 @@ assert.deepEqual(burnAt({ burned: [[0.53, 0.73], [0.73, 0.93]] }, 1, 2).burned, 
 assert.deepEqual(burnAt({}, 1), {});
 assert.equal(burnedCheck({ burned: [[0.8, 0.9]] }), ''); assert.match(burnedCheck({ burned: [[0.8, 0.9]] }, true), /시작초/);
 assert.equal(burnedCheck({ burned: [[0.5, 0.95, 1, 2]] }, true), '', '높은 띠 때문에 다시 묻지 않아요');
+// TOP 5 양식: 순위 개수 = 컷 개수. 컷이 6개여도 답이 통과해야 해요 (2~5개 규칙과 부딪혀 늘 실패했음, api 187)
+{ const { checkFinal } = await import('../runner/ai.mjs'), plan = { duration: 18, cuts: Array(6).fill({}) }, st = { lay: 'rank', skin: 'toplist' }, mk = n => ({ frame: { l1: '업어치기', l2: 'TOP 6' }, fx: [], ranks: Array.from({ length: n }, (_, i) => [i * 3, i * 3 + 3, '', '업어치기', '', 'Throw', '원본 화면에 보이는 동작']) });
+  assert.doesNotMatch(String(checkFinal(plan, false, st)(mk(6)) || ''), /ranks/); assert.match(checkFinal(plan, false, st)(mk(5)), /컷 개수\(6개\)/); assert.match(checkFinal(plan, false, { lay: 'rank' })(mk(6)), /2~5개/); }
 console.log('ok test-ai-retry');

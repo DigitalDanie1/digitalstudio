@@ -1566,7 +1566,7 @@ export function topProof(x) {
     if (!((sur && low.includes(sur.toLowerCase())) || kp.some(w => pf.includes(w)))) return `선수 "${kr || en}" 를 근거에서 확인할 수 없어요. 근거에 그 이름이 보인 곳(점수판 글자·이름 자막·조사 A·B 의 대회·상대)을 적거나, 확인 못 했으면 선수 이름을 "" 로 비운다.`; }
   return '';
 }
-function checkFinal(plan, needCaps, st = {}) {
+export function checkFinal(plan, needCaps, st = {}) {
   const d = plan.duration, inT = (a, b) => a >= 0 && b > a && b <= d + 0.6, in01 = v => +v >= 0 && +v <= 1;
   return j => {
     if (!needCaps && st.skin === 'talk') j.fx = [];   // 수다 리액션은 동그라미·라벨 없음
@@ -1579,7 +1579,7 @@ function checkFinal(plan, needCaps, st = {}) {
     }
     if (!needCaps && st.lay === 'rank') {
       const rankLim = st.en ? 28 : 14;
-      const r = j.ranks; if (!Array.isArray(r) || r.length < 2 || r.length > 5) return 'ranks 가 2~5개 있어야 해요.';
+      const r = j.ranks, top = st.skin === 'toplist'; if (!Array.isArray(r) || !top && (r.length < 2 || r.length > 5)) return top ? `ranks 는 컷 개수(${plan.cuts.length}개)만큼 있어야 해요.` : 'ranks 가 2~5개 있어야 해요.';   // TOP 5 양식은 컷 개수가 기준 (컷이 6개면 2~5개 규칙과 부딪혀 어떤 답도 통과 못 했어요, api 187)
       if (st.skin === 'toplist') {   // TOP 5 양식: 순위 = 컷 하나씩, 선수 이름은 모르면 비워도 되고 기술 이름은 꼭
         if (r.length !== plan.cuts.length) return `ranks 는 컷 개수(${plan.cuts.length}개)와 같아야 해요 (컷 하나 = 순위 하나).`;
         for (const [i, x] of r.entries()) { if (!inT(x[0], x[1])) return `ranks ${i + 1}번 시각이 0~${d}초 밖이에요.`;
@@ -1987,6 +1987,8 @@ async function aistyle(E, ctx) {
   prog({ stage: 'research', info: [['스타일', E.s.refStyle && E.s.refStyle.look === E.s.look ? E.s.refStyle.name + ' (레퍼런스)' : (st.name || E.s.look || '기본')]] });
   ctx.log('Claude 가 사실을 조사하고(source-check-research) 위 제목·기술 동그라미를 정해요…');
   fs.mkdirSync(E.p('조사'), { recursive: true });
+  if (st.skin === 'toplist' && !(plan.cuts?.length >= 2 && plan.cuts.length <= 10)) throw new StepError(`TOP 5 양식은 컷 하나가 순위 하나라 컷이 2~10개여야 해요 (지금 ${plan.cuts?.length || 0}개). 1차 컷 단계에서 컷을 줄이거나 영상 종류를 바꿔 주세요.`);
+  if (st.skin === 'toplist' && plan.cuts.length > 5) ctx.log(`컷이 ${plan.cuts.length}개라 순위도 ${plan.cuts.length}위부터 나와요. 순위 영상이 아니면 1차 컷 단계에서 영상 종류를 바꿔 주세요.`);
   const topF = st.skin === 'toplist' ? await topFrames(E, ctx, info, plan) : '';
   const j = await askClaude(E, ctx, `${shortBrief(E.s)}${skills(ctx, ['source-check-research', 'shorts-blueprint'])}${common(E, st, info, plan)}
 ${topF}
@@ -2714,6 +2716,26 @@ function talkCap(add, r, Y, R) {
       add(r.a, r.b, 4, 'Draw', `{\\an7\\pos(${ux},${uy})\\bord${d ? 2 : 5}\\shad0\\3c&H000000&\\1c${col}\\p1}m 0 0 l ${w} 0 ${w} ${h} 0 ${h}`);
     }
   });
+}
+// 작업판 실시간 미리보기 (api 187): talkCap 과 같은 치수를 화면용 숫자로. 치수를 바꾸면 둘 다 (scripts/test-talk-card.mjs 가 맞는지 봐요)
+const cssCol = c => { const m = /&H(?:[0-9A-F]{2})?([0-9A-F]{2})([0-9A-F]{2})([0-9A-F]{2})&?/i.exec(c); return m ? '#' + m[3] + m[2] + m[1] : '#FFFFFF'; };
+export function talkGeo(r, Y, R) {
+  const d = r.dark, side = d ? 'C' : r.side, x = { L: 92, C: 540, R: 988 }[side], size = d ? 60 : 124, y0 = d ? 694 : r.top ? 488 : 1238, gap = d ? 68 : 128;
+  const widest = Math.max(1, ...r.lines.map(l => textW(talkPlain(l)) * size * 0.86)), fs = Math.round(size * Math.min(1, (d ? 1000 : 880) / widest)), T = [], B = [];
+  if (r.aside) T.push({ side, x: x + (side === 'L' ? 8 : side === 'R' ? -8 : 0), y: d ? 640 : y0 - 104, fs: d ? 34 : 50, sp: -0.5, bord: d ? 3 : 6, parts: [[`(${r.aside})`, '#FFFFFF']] });
+  r.lines.slice(0, 3).forEach((l, i) => {
+    const mark = /\[\[([!~]?)/.exec(l)?.[1], c = k => k === '!' ? cssCol(R) : k === '~' ? '#' + TALK_MINT : cssCol(Y), parts = []; let at = 0;
+    for (const m of l.matchAll(/\[\[([!~]?)(.+?)\]\]/g)) { if (m.index > at) parts.push([l.slice(at, m.index), '#FFFFFF']); parts.push([m[2], c(m[1])]); at = m.index + m[0].length; }
+    if (at < l.length) parts.push([l.slice(at), '#FFFFFF']);
+    T.push({ side, x, y: y0 + i * gap, fs, sp: d ? -1 : -3, bord: d ? 4 : 12, parts, glow: mark !== undefined && !d ? c(mark) : '' });
+    if (mark !== undefined && !r.plain && (mark !== '~' || i === 2)) { const w = Math.round(textW(talkPlain(l)) * fs * 0.95 - talkPlain(l).length * (d ? 1 : 3)); B.push({ x: side === 'L' ? x : side === 'R' ? x - w : Math.round(x - w / 2), y: Math.round(y0 + i * gap + fs * 0.47), w, h: d ? 4 : 8, bord: d ? 2 : 5, c: c(mark) }); }
+  });
+  return { a: r.a, b: r.b, dark: d, T, B };
+}
+export function talkView(E, edits, darkSec) {
+  const st = styleOf(E); if (st.skin !== 'talk') throw new StepError('수다 리액션 영상에서만 볼 수 있어요.');
+  const plan = readJson(E.p('편집/AI컷.json')), f = readJson(E.p('편집/AI완성.json')), D = talkDark({ captions: applyCaps(f.captions, edits).caps, darkSec: +darkSec || E.s.darkSec }, plan), Y = bgr(st.yellow), R = bgr(st.red);
+  return { rows: D.rows.map(r => talkGeo(r, Y, R)), hold: D.hold };
 }
 // 카드 틀 전체: 둥근 모서리 + 제목 2줄 + 브랜드 줄 + 자막 + 암전 + 웃음 꼬리 자막. end = 본편 길이 + 더 이어 준 검은 화면
 function talkCard(add, fin, plan, st, L, Y, R) {

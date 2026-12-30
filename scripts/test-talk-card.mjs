@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { AI_STYLES, styleOf, readRefAnalysis, renderCut, render, buildAss, talkParse, talkBeats, talkCheck, talkLow, TALK_TAIL, DARK_SEC, talkDark, applyCaps, aibrand, cutFrames, wordsFrom, wordsOnCuts, capsByWord } from '../runner/ai.mjs';
+import { AI_STYLES, styleOf, readRefAnalysis, renderCut, render, buildAss, talkParse, talkBeats, talkCheck, talkLow, TALK_TAIL, DARK_SEC, talkDark, talkGeo, applyCaps, aibrand, cutFrames, wordsFrom, wordsOnCuts, capsByWord } from '../runner/ai.mjs';
 import { probe } from '../runner/util.mjs';
 
 const SRC = process.argv[2] || '/private/tmp/claude-501/s/456638471285/scratchpad/talk/src/wj_full.mp4';
@@ -82,6 +82,9 @@ console.log('파서·박자·검사 통과');
   { const P = { duration: 30.9, speakers: 2 }, C = [[29.6, 30.45, '[CB] 레슬링으로 오면?', ''], [30.45, 31.7, '[CB] ■ [[!저도 귀여워요ㅋ]]', '']];
     const D = talkDark({ captions: C }, P); assert.equal(D.hold, Math.round((30.45 + DARK_SEC - 30.9) * 100) / 100); assert.ok(D.rows.at(-1).dark);
     assert.equal(talkDark({ captions: C, darkSec: 4 }, P).hold, 3.55); assert.equal(talkDark({ captions: [[0, 26, '[C] 하나'], [26, 30.9, '■ 둘']] }, P).hold, 0); assert.equal(talkDark({ captions: C.slice(0, 1) }, P).hold, 0);
+    // 작업판 실시간 미리보기(talkGeo) = 실제로 그리는 자막(buildAss)과 같은 자리·크기 (api 187)
+    { const st = st0, F = { captions: [[0, 2, '[CB] (가) [[!하나]]', ''], [2, 4, '[LT] 둘\n[[셋]]', ''], ...C], credits: [] }, ass = buildAss({ ...F, frame: { l1: 'a', l2: 'b' }, fx: [] }, { ...P, cuts: [] }, st, {}), B = v => '&H00' + v.match(/../g).reverse().join('') + '&';
+      for (const r of talkDark(F, P).rows) for (const o of [talkGeo(r, B(st.yellow), B(st.red))].flatMap(g => g.T)) assert.ok(ass.includes(`\\pos(${o.x},${o.y})\\fnAppleSDGothicNeo-Heavy\\fs${o.fs}\\`), `미리보기 자리 ${o.x},${o.y} 크기 ${o.fs}`); }
     // 대사 고치기: 자리·암전·색은 그대로, 쌓이는 줄은 뒤 자막까지, 비우면 빼기, 그새 바뀐 자막은 안 건드림
     const K = [[0, 1, '[CT] (가) 하나', ''], [1, 2, '[CT] (가) 하나\n[[!둘]]', ''], ...C];
     let R = applyCaps(K, [{ i: 0, was: K[0][2], aside: '나(ㅋ)', text: '한나{}' }, { i: 3, was: K[3][2], aside: '진심', text: '제가 더 귀여워요' }]);
