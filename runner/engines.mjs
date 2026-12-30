@@ -1,4 +1,5 @@
 // Interchangeable local subscription engines. Never switches providers without a user's choice.
+import { limitUntil } from './keep.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawn, execFile } from 'node:child_process';
@@ -106,7 +107,9 @@ function failure(id, text, opts = {}) {
   if (LIMIT_RE.test(text)) {
     const detail = (/hit your (?:[\w-]+ ){0,2}limit[^\n"]*|resets\s+[^\n"]*|retry after[^\n"]*/i.exec(text)?.[0] || '').slice(0, 250);
     remember(id, { status: 'limited', limitedAt: Date.now(), limitDetail: detail });
-    return new StepError(`${name} 사용 한도에 걸렸어요.${detail ? ' ' + detail : ''} AI 엔진에서 다른 AI를 고른 뒤 이 단계를 다시 실행하세요. 완료된 단계는 유지돼요.`);
+    const e = new StepError(`${name} 사용 한도에 걸렸어요.${detail ? ' ' + detail : ''} AI 엔진에서 다른 AI를 고른 뒤 이 단계를 다시 실행하세요. 완료된 단계는 유지돼요.`);
+    e.limit = { engine: id, until: limitUntil(detail, read().engines?.[id]?.windows) };   // 지속모드가 이 시각에 이어서 해요 (api 184)
+    return e;
   }
   if (AUTH_RE.test(text)) { if (opts.loggedIn === true) return new StepError(`${name} 인증 오류가 났어요 (로그인은 돼 있어요). 이 단계를 다시 실행해 보세요.`); remember(id, { status: 'login' }); return new StepError(`${name} 로그인이 필요해요. 맥 터미널에서 ${id === 'gemini' ? 'agy login' : id}${id === 'codex' ? ' login' : ''} 을 실행해 로그인해 주세요.`); }
   return null;

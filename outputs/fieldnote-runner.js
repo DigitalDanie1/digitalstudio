@@ -162,11 +162,15 @@ document.addEventListener('click', async ev => {
   finally { runnerEngineBusy = false; runnerEnginePaint(); }
 });
 
+// 지속모드 (api 184): 도는 중에도 고칠 수 있는지. 1차 컷이 바뀌는 단계가 도는 중에는 시각이 안 맞아서 막아요
+const runnerBlk = ep => !!(ep && ep.running) && !(runnerApi >= 184 && !['research', 'download', 'aidraft', 'aicut'].includes(ep.running));
 async function runnerFetch(p, body) {
+  if (p === '/run' && body && runnerApi >= 184) body = { ...body, queue: true };   // 도는 중이면 거절 대신 예약
   const r = await fetch(RUNNER + p, body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {});
   const ct = r.headers.get('content-type') || '';
   const data = ct.includes('json') ? await r.json() : await r.text();
   if (!r.ok) throw new Error(data.error || data || r.status);
+  if (data.queued) setTimeout(() => toast(`${data.name} 수정을 예약했어요. 지금 도는 일이 끝나면 이어서 해요.`), 60);
   return data;
 }
 async function runnerRefresh() {

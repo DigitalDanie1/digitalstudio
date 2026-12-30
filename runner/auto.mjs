@@ -1,8 +1,8 @@
 // 지속 모드 (api 182): 고른 영상들을 1차 컷까지 저절로 이어서 돌려요.
-//  소스 확인 → 영상 받기 → 가안 → (가안 1번, 이미 고른 가안이 있으면 그것) → 1차 컷 → 다음 영상
+//  소스 확인 → 영상 받기 → 가안 → (가안은 AI 가 골라요, 이미 고른 가안이 있으면 그것) → 1차 컷 → 다음 영상
 //  - 동시에 slots 개까지. 사람이 직접 돌리는 영상도 같이 세서 맥이 느려지지 않게 해요
 //  - 실패하면 한 번만 다시, 또 실패하면 '실패'로 두고 다음 영상으로
-//  - AI 한도·로그인 문제면 전체를 멈춰요 (다음 영상도 똑같이 실패하니까)
+//  - AI 한도면 풀리는 시각까지 기다렸다 저절로 이어서 (엔진을 바꾸면 바로, api 184). 로그인 문제면 전체를 멈춰요
 //  - 사람이 그 영상을 직접 돌리거나 멈추면 손을 떼요 (hold)
 //  - 순서는 파일에 적어 둬서 실행기가 꺼졌다 켜져도 이어져요
 import fs from 'node:fs';
@@ -41,6 +41,8 @@ export function makeAuto(d) {
 
   function tick() {
     if (d.closing()) return;
+    const held = () => !!S.until && Date.now() < S.until && d.engine?.() === S.engine;   // 한도가 풀리기를 기다리는 중
+    if (S.until && !held()) S.until = 0;
     for (const it of S.items.filter(x => x.state === 'run')) {
       const E = d.find(it);
       if (!E) { drop(it); continue; }
@@ -48,11 +50,12 @@ export function makeAuto(d) {
       if (st(E, 'aicut').status === 'done') { set(it, 'done'); continue; }
       if (E.ctrl.aborted) { set(it, 'hold', '직접 멈췄어요.'); continue; }
       const bad = [...PRE, 'aicut'].map(id => st(E, id)).find(x => x.status === 'failed');
+      if (bad && E.fail?.limit) { it.state = 'wait'; S.until = Math.max(S.until || 0, E.fail.limit.until); S.engine = E.fail.limit.engine; continue; }
       if (bad && STOP_ALL.test(bad.error || '')) { it.state = 'wait'; S.on = false; S.why = bad.error; continue; }
       if (bad && (it.tries = (it.tries || 0) + 1) > 1) { set(it, 'fail', bad.error || ''); continue; }
-      if (S.on) tryBegin(it); else it.state = 'wait';
+      if (S.on && !held() && !d.pause?.()) tryBegin(it); else it.state = 'wait';
     }
-    if (S.on) for (const it of S.items.filter(x => x.state === 'wait')) {
+    if (S.on && !held() && !d.pause?.()) for (const it of S.items.filter(x => x.state === 'wait')) {
       if (d.running() >= S.slots) break;
       const E = d.find(it); if (E && E.running) continue;   // 사람이 돌리는 중이면 다음 영상 먼저
       tryBegin(it);
@@ -63,7 +66,7 @@ export function makeAuto(d) {
 
   return {
     tick,
-    view: () => ({ on: S.on, slots: S.slots, why: S.why, endedAt: S.endedAt, items: S.items.map(({ id, ep, title, state, error, endedAt }) => ({ id, ep: ep || '', title, state, error: error || '', endedAt: endedAt || 0 })) }),
+    view: () => ({ on: S.on, slots: S.slots, why: S.why, until: S.until || 0, engine: S.engine || '', endedAt: S.endedAt, items: S.items.map(({ id, ep, title, state, error, endedAt }) => ({ id, ep: ep || '', title, state, error: error || '', endedAt: endedAt || 0 })) }),
     add(list) {
       const fresh = [];
       for (const x of list) {
@@ -75,10 +78,10 @@ export function makeAuto(d) {
       if (S.items.some(x => LIVE.includes(x.state))) { S.on = true; S.why = ''; }
       tick(); save(); return fresh.length;
     },
-    power(on) { S.on = !!on && S.items.some(x => LIVE.includes(x.state)); S.why = ''; tick(); save(); },
+    power(on) { S.on = !!on && S.items.some(x => LIVE.includes(x.state)); S.why = ''; S.until = 0; tick(); save(); },
     // 기다리는 것·끝난 것만 빼요. 도는 것은 먼저 멈춰야 해요
     remove(ids) { S.items = S.items.filter(x => !ids.includes(x.id) || x.state === 'run'); tick(); save(); },
-    clear() { S.items = []; S.on = false; S.why = ''; save(); },
+    clear() { S.items = []; S.on = false; S.why = ''; S.until = 0; save(); },
     touch(ep) { const it = S.items.find(x => LIVE.includes(x.state) && d.find(x)?.s.ep === ep); if (it) { set(it, 'hold', '직접 작업해서 지속 모드에서 뺐어요.'); save(); } },
   };
 }

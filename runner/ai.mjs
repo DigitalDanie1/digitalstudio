@@ -801,6 +801,10 @@ async function aicut(E, ctx) {
   const rgs = (Array.isArray(info.ranges) ? info.ranges : []).map(r => rangeSecs(r)).filter(([a, b]) => Number.isFinite(a) && Number.isFinite(b) && b > a).map(([a, b]) => [Math.max(0, a - 2), Math.min(dur, b + 2)]);
   const span = rgs.length ? [Math.min(...rgs.map(x => x[0])), Math.max(...rgs.map(x => x[1]))] : [0, dur], spanDur = span[1] - span[0];
   let win = span, picks = rgs.length > 1 ? rgs : null, story = null;
+  if (E.s.autoPick) {   // 지속모드 (api 184): 사람이 고르지 않은 가안은 AI 가 골라요. 한도에 걸리면 autoPick 이 남아서 다시 골라요
+    if (!rgs.length && !E.s.draft && exists(E.p('편집/AI가안.json'))) E.s.draft = await pickDraft(E, ctx);
+    delete E.s.autoPick;
+  }
   const dr = !rgs.length && E.s.draft && Array.isArray(E.s.draft.picks) ? E.s.draft.picks.map(([a, b]) => [Math.max(0, +a), Math.min(dur, +b)]).filter(([a, b]) => b > a).sort((x, y) => x[0] - y[0]) : [];
   if (dr.length) { picks = dr.length > 1 ? dr : null; win = [dr[0][0], dr[dr.length - 1][1]]; story = E.s.draft.story || null;
     ctx.log(`고른 가안 ${(+E.s.draft.i || 0) + 1}번으로 잘라요: ${dr.map(x => `${r1(x[0])}~${r1(x[1])}`).join(', ')}`); }
@@ -4911,6 +4915,17 @@ JSON 하나만 답해라: {"drafts":[{"concept":"","engine":"${eks.join('|')}","
   }
   writeJson(E.p('편집/AI가안.json'), { brief: briefOf(E) || null, vtype: E.s.vtype || 'highlight', at: Date.now(), file: path.relative(E.dir, info.file), dur: r1(dur), parts: parts ? parts.map(p => ({ title: p.title, channel: p.channel, offset: p.offset, dur: p.dur })) : [{ title: info.title, channel: info.channel, offset: 0, dur: r1(dur) }], drafts });
   ctx.log(`가안 ${drafts.length}개: ${drafts.map((d, i) => `${i + 1}) ${d.concept}`).join(' · ')}`);
+}
+// 지속모드: 가안 2~3개 가운데 하나를 AI 가 골라요 (글만 보고, 영상은 다시 안 봐요)
+async function pickDraft(E, ctx) {
+  const J = readJson(E.p('편집/AI가안.json')), st = styleOf(E);
+  const j = await askClaude(E, ctx, `너는 ${st.genre} 쇼츠 편집자다. 이번 할 일: 아래 가안 중 1차 컷으로 만들 하나를 고른다. 파일은 읽지 말고 이 글만 보고 정해라.
+기준 (중요한 순서): ① 기획에 맞고 못 한 것(gap)이 적다 ② 첫 2초에 멈추게 하는 장면으로 시작한다 ③ 질문과 마무리가 한 이야기로 이어진다.
+${J.brief ? '기획: ' + J.brief : '기획: (없음)'}
+${JSON.stringify(J.drafts.map((d, i) => ({ n: i + 1, concept: d.concept, question: d.question, punch: d.punch, gap: d.gap || '', total: d.total, scenes: d.scenes.map(c => ({ role: c.role, sec: r1(c.b - c.a), why: c.why })) })))}
+JSON 하나만 답해라: {"n":1,"why":"고른 이유 한 줄"}`, x => J.drafts[+x.n - 1] ? '' : `n 은 1~${J.drafts.length} 이어야 해요.`);
+  ctx.log(`AI 가 가안 ${+j.n}번을 골랐어요: ${String(j.why || '').slice(0, 160)}`);
+  return { ...draftChoice(E, { i: +j.n - 1 }), auto: true, why: String(j.why || '').slice(0, 160) };
 }
 // 고른 가안 → 1차 컷에 넘길 장면·서사 (keep = 남길 장면 번호들)
 export function draftChoice(E, sel) {

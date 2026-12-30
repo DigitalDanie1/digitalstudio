@@ -1582,7 +1582,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
       v.addEventListener('pause', () => sfxTick(box, S)); v.addEventListener('seeked', () => { last = v.currentTime || 0; sfxTick(box, S); }); v.addEventListener('loadedmetadata', () => sfxTick(box, S));
       box.dataset.k = '';
     }
-    const key = JSON.stringify([S.list, S.sel, S.busy, !!ep.running, (SFX_LIB || []).length, S.msg || '']); if (box.dataset.k === key) return; box.dataset.k = key;
+    const key = JSON.stringify([S.list, S.sel, S.busy, runnerBlk(ep), !!ep.running, (SFX_LIB || []).length, S.msg || '']); if (box.dataset.k === key) return; box.dataset.k = key;
     const side = box.querySelector('.sfx-side'), dirty = JSON.stringify(S.list) !== S.orig, mine = SFX_LIB.filter(x => x.kind === 'file');
     const chip = x => `<button type="button" class="pl-chip ${S.sel === x.id ? 'on' : ''}" data-sfx-pick="${esc(x.id)}" aria-pressed="${S.sel === x.id}" title="누르면 들어 보고 골라요">🔈 ${esc(x.name)}</button>`;
     side.innerHTML = `<div class="mk-time"><b>소리 고르기</b> <span class="small">누르면 바로 들려요</span>
@@ -1590,7 +1590,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
         <p class="small" style="margin:8px 0 4px"><b>내 소리</b> ${mine.length ? '' : '— 아직 없어요. 밈 소리·유행어·효과음 파일(mp3·wav·m4a)을 올리면 다른 영상에서도 계속 써요.'}</p>
         <div style="display:flex;gap:6px;flex-wrap:wrap">${mine.map(chip).join('')}<label class="pl-chip" style="cursor:pointer">＋ 내 소리 올리기<input type="file" accept="audio/*,.mp3,.wav,.m4a,.aac,.ogg" multiple data-sfx-file hidden></label></div>
         ${SFX_DIR ? `<p class="small" style="margin:4px 0 0">폴더: ${esc(SFX_DIR)} (Finder 로 넣어도 돼요)</p>` : ''}
-        <p class="mk-ctl" style="margin-top:10px"><button type="button" class="btn primary" data-sfx="add" ${ep.running ? 'disabled' : ''}>＋ 지금 여기에 「${esc(sfxName(S.sel))}」</button></p></div>
+        <p class="mk-ctl" style="margin-top:10px"><button type="button" class="btn primary" data-sfx="add" ${runnerBlk(ep) ? 'disabled' : ''}>＋ 지금 여기에 「${esc(sfxName(S.sel))}」</button></p></div>
       <div class="mk-time"><b>넣은 효과음 ${S.list.length}개</b>
         ${S.list.length ? `<div style="display:grid;gap:6px;margin-top:6px">${S.list.map((x, i) => `<div data-sfx-row="${i}" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;border:1px solid var(--line);border-radius:8px;padding:6px 8px">
             <button type="button" class="btn ghost" data-sfx="hear" data-i="${i}" title="이 순간부터 영상과 같이 듣기" style="padding:2px 8px">▶</button>
@@ -1599,8 +1599,8 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
             <select class="pl-input" data-sfx-n="${i}" aria-label="소리" style="padding:3px 6px">${SFX_LIB.map(o => `<option value="${esc(o.id)}" ${o.id === x.n ? 'selected' : ''}>${esc(o.name)}</option>`).join('')}${SFX_LIB.some(o => o.id === x.n) ? '' : `<option value="${esc(x.n)}" selected>${esc(x.n)}</option>`}</select>
             <label class="small" style="display:flex;gap:4px;align-items:center">크기<input type="range" min="0.2" max="2" step="0.1" value="${x.v}" data-sfx-v="${i}" aria-label="소리 크기"></label>
             <button type="button" class="btn ghost" data-sfx="del" data-i="${i}" style="padding:2px 8px">빼기</button></div>`).join('')}</div>` : '<p class="small" style="margin:4px 0 0">아직 없어요. 영상을 멈추고 위에서 "＋ 지금 여기에"를 누르세요.</p>'}</div>
-      <div class="mk-go"><button type="button" class="btn primary" data-sfx="save" ${!dirty || S.busy || ep.running ? 'disabled' : ''}>효과음 넣어 다시 그리기</button><button type="button" class="btn" data-sfx="reset" ${dirty && !S.busy ? '' : 'disabled'}>되돌리기</button>
-        <span class="small" role="status">${esc(S.msg || (S.busy ? '다시 그리는 중…' : ep.running ? '다른 단계가 도는 중이에요.' : dirty ? '고친 게 있어요. 다시 그려야 영상에 들어가요.' : '영상과 같아요.'))}</span></div>
+      <div class="mk-go"><button type="button" class="btn primary" data-sfx="save" ${!dirty || S.busy || runnerBlk(ep) ? 'disabled' : ''}>효과음 넣어 다시 그리기</button><button type="button" class="btn" data-sfx="reset" ${dirty && !S.busy ? '' : 'disabled'}>되돌리기</button>
+        <span class="small" role="status">${esc(S.msg || (S.busy ? '다시 그리는 중…' : runnerBlk(ep) ? '다른 단계가 도는 중이에요.' : dirty ? '고친 게 있어요. 다시 그려야 영상에 들어가요.' : '영상과 같아요.'))}</span></div>
       <p class="small">자막·인트로까지 만들었으면 그것도 같이 다시 붙여요 (글은 그대로).</p>`;
     sfxTick(box, S);
   }
@@ -1641,10 +1641,10 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
       for (const n of ['timeupdate', 'seeked', 'play', 'pause', 'loadedmetadata']) v.addEventListener(n, tick);
       v.addEventListener('loadedmetadata', () => { v.currentTime = S.d.t0; }, { once: true });
     }
-    S.dirty = mvSig(S.list) !== S.orig; const off = S.busy || ep.running, m = S.list[S.sel];
-    const msg = box.querySelector('[data-mv-msg]'); msg.textContent = S.msg || (ep.running ? '다른 단계가 도는 중이에요.' : ''); box.querySelectorAll('[data-mv="find"],[data-mv="add"]').forEach(b => { b.disabled = !!off; });
+    S.dirty = mvSig(S.list) !== S.orig; const off = S.busy || runnerBlk(ep), m = S.list[S.sel];
+    const msg = box.querySelector('[data-mv-msg]'); msg.textContent = S.msg || (runnerBlk(ep) ? '다른 단계가 도는 중이에요.' : ''); box.querySelectorAll('[data-mv="find"],[data-mv="add"]').forEach(b => { b.disabled = !!off; });
     if (m && !m.pic && !S.busy && S.picTry !== m.t) { S.picTry = m.t; setTimeout(() => mvLook(box, S, m, m.who.filter(p => p.on).length === 2 ? m.who.map(p => [p.x, p.y]) : null, true), 0); }
-    const key = JSON.stringify([S.list, S.sel, S.busy, S.prev, S.dirty, !!ep.running]); if (box.dataset.k === key) return; box.dataset.k = key;
+    const key = JSON.stringify([S.list, S.sel, S.busy, S.prev, S.dirty, runnerBlk(ep), !!ep.running]); if (box.dataset.k === key) return; box.dataset.k = key;
     const side = box.querySelector('[data-mv-side]'), f = document.activeElement && side.contains(document.activeElement) && document.activeElement.dataset.mvF;
     const seg = (name, val, o) => `<span class="mv-seg" role="group">${o.map(([v, t]) => `<button type="button" class="pl-chip ${val === v ? 'on' : ''}" aria-pressed="${val === v}" data-mv-set="${name}" data-v="${v}" ${off ? 'disabled' : ''}>${t}</button>`).join('')}</span>`;
     side.innerHTML = `${S.list.length ? `<div class="mk-list">${S.list.map((x, i) => `<button type="button" class="mk-chip ${i === S.sel ? 'on' : ''}" data-mv-sel="${i}" aria-pressed="${i === S.sel}">${x.t.toFixed(1)}초</button>`).join('')}</div>` : `<p class="small">아직 없어요. "쓸 만한 순간 찾아 줘"를 누르거나, 영상을 멈추고 "이 순간에 넣기"를 누르세요.</p>`}
@@ -3301,7 +3301,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
       body: () => (lookOk || pend) && cutDone ? `${pend ? `<p class="pl-error" role="status" data-pl-pend><b>고른 스타일: ${esc(pendName)}</b> · ${pendWait ? '아직 분석 전이에요. 스타일 선택 단계에서 <b>분석하기</b>를 먼저 눌러 주세요.' : `아직 영상에는 안 입혔어요. 아래 <b>${styDone ? '이 스타일로 다시 입히기' : '이 스타일로 입히기'}</b>를 누르면 이 스타일로 바뀌어요.${ok('aisubs') || ok('aibrand') ? ' 자막·인트로·아웃트로는 다시 만들어야 해요.' : ''}`}</p>` : ''}${xrPanel(ep,out('aicut','편집/AI1차컷.mp4'))}<div class="pl-ya-form"><b>위 고정 제목 직접 쓰기</b> <span class="small">${tiOk ? '(영상 내내 위에 떠 있는 두 줄 · 비우면 AI가 써요 · [[단어]] 는 강조색)' : '(맥 실행기를 업데이트하면 쓸 수 있어요)'}</span>
         <label>첫째 줄 <span class="small">(노랑)</span><input class="pl-input" id="plTiL1" data-pl-ti="l1" maxlength="30" ${tiOk ? '' : 'disabled'} placeholder="${esc(FR0.l1 || '예: 키르기스 거한 슈플렉스')}" value="${esc(TI.l1)}"></label>
         <label>둘째 줄 <span class="small">(빨강)</span><input class="pl-input" id="plTiL2" data-pl-ti="l2" maxlength="30" ${tiOk ? '' : 'disabled'} placeholder="${esc(FR0.l2 || '예: 누구 붙어도 이기나 ㄷㄷ')}" value="${esc(TI.l2)}"></label>
-        ${tiOk && styDone && !pend ? '<p style="margin:2px 0 0"><button type="button" class="btn" data-pl-retitle ' + (runIn(ST) || busyElse(ST) ? 'disabled' : '') + '>제목만 바꿔 다시 그리기</button> <span class="small">조사·라벨은 그대로, Claude 없이 바로 ' + (talk ? '(자막은 그대로예요)' : '(자막·인트로는 다시 만들어야 해요)') + '</span></p>' : ''}</div>${talk ? memoBox('aisubs', '자막') : ''}${isTop5(epS) ? ytTopForm(ep, styDone, runIn(ST) || busyElse(ST)) : ''}${ep ? `<div data-keep-id="stpv-${esc(ep.ep)}" id="plStPrev" data-ep="${esc(ep.ep)}"></div>` : ''}` : '',
+        ${tiOk && styDone && !pend ? '<p style="margin:2px 0 0"><button type="button" class="btn" data-pl-retitle ' + (runnerBlk(ep) ? 'disabled' : '') + '>제목만 바꿔 다시 그리기</button> <span class="small">조사·라벨은 그대로, Claude 없이 바로 ' + (talk ? '(자막은 그대로예요)' : '(자막·인트로는 다시 만들어야 해요)') + '</span></p>' : ''}</div>${talk ? memoBox('aisubs', '자막') : ''}${isTop5(epS) ? ytTopForm(ep, styDone, runIn(ST) || busyElse(ST)) : ''}${ep ? `<div data-keep-id="stpv-${esc(ep.ep)}" id="plStPrev" data-ep="${esc(ep.ep)}"></div>` : ''}` : '',
       desc: !lookOk && !pend ? '스타일을 고르면 열려요.' : (sport ? 'AI가 경기·선수·기록을 조사하고(A·B 등급 사실만), 위 2줄 제목(인트로 후크)·점수 팝업·기술 동그라미를 정해서 고른 스타일로 입혀요.' + (autoSub ? ' 이 스타일은 자막까지 한 번에 넣어서 자막 단계가 따로 없어요.' : '') : 'AI가 화자·발언·배경을 조사하고(A·B 등급 사실만), 위 2줄 제목(인트로 후크)·화자 라벨을 정해서 고른 스타일로 입혀요.'),
       btn: () => runIn(ST) ? '실행 멈춤' : (pend ? (styDone ? '이 스타일로 다시 입히기' : '이 스타일로 입히기') : styDone ? '다시 입히기' : '스타일 입히기') + (autoSub ? ' + 자막 넣기' : ''),
       attrs: stopOr(ST, `data-ya-steps="${autoSub ? 'aistyle,aisubs' : 'aistyle'}"${pend ? ` data-ya-setlook="${esc(pend)}"` : ''}`), cls: runIn(ST) ? 'danger' : '',
@@ -3487,7 +3487,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
       desc: !cutDone ? '1차 컷이 끝나면 열려요.' : thAsIs(ep) ? '내가 올린 이미지에 내가 쓴 글을 얹어 썸네일로 써요.' : '내 이미지를 올려서 바로 쓰거나, 본편의 가장 강렬한 순간으로 세로 썸네일(1080x1920)을 만들어요.',
       btn: () => runIn(TH) ? '실행 멈춤' : thAsIs(ep) ? (thDone ? '이 이미지로 다시 만들기' : '이 이미지로 썸네일 만들기') : thDone ? '다시 만들기' : '썸네일 만들기',
       attrs: stopOr(TH, 'data-ya-steps="aithumb"'), cls: runIn(TH) ? 'danger' : '',
-      disabled: () => off || !cutDone || busyElse(TH),
+      disabled: () => off || !cutDone || (busyElse(TH) && runnerBlk(ep)),
       isDone: () => thDone, statusLine: runLine(TH),
       result: () => ep ? (thDone ? getf('aithumb', [['편집/AI썸네일.jpg', '썸네일 이미지']]) : '') + errOf(TH) + (runnerApi >= 19 && (runIn(TH) || thDone) ? ytStepLive(ep, TH[0], runIn(TH)) : '') + (thDone && thImg ? `<p><img src="${RUNNER}/file?ep=${encodeURIComponent(ep.ep)}&path=${encodeURIComponent(thImg.path)}&t=${thImg.mtime || ''}" alt="썸네일" style="width:100%;max-width:270px;border-radius:8px;border:1px solid var(--line)"></p>` : '') + logs(TH) : '',
     });
@@ -3663,7 +3663,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
         let an, ak; const af = [true, ok('aidraft') || ok('aicut'), ok('aicut'), ok('aicut') && aiLookOk(ep.look), ok('aistyle'), ok('aistyle'), subOk, subOk, subOk, ok('aibrand'), ok('aithumb'), ok('aibrand') && ok('aithumb')]; an = af.filter(Boolean).length; ak = af.findIndex(x => !x);
         const AN = ['원본 링크', '가안', '1차 컷', '스타일 선택', '스타일 입히기', '동그라미 고치기', '자막·대본·목소리', '사진·밈·효과음', '최종 효과', '인트로·아웃트로', '썸네일', '다운로드'], ab = [];
         if (ytIsTalk(ep)) { af[4] = af[4] && subOk; af.splice(6, 1); AN.splice(6, 1); an = af.filter(Boolean).length; ak = af.findIndex(x => !x); }   // 수다 리액션: 자막 단계 없음
-        if (ep.running) ab.push('<i class="b run">실행 중</i>');
+        if (ep.running) ab.push('<i class="b run">실행 중</i>'); else if (ep.keep && ep.keep.hold) ab.push('<i class="b">한도 대기</i>');
         if ((ep.steps || []).some(x => ['research', 'download', 'aicut', 'aistyle', 'aibrand', 'aithumb', ...(ytIsTalk(ep) ? ['aisubs'] : [])].includes(x.id) && x.status === 'failed')) ab.push('<i class="b fail">실패</i>');
         return { st: ep.running ? 'wip' : ak < 0 ? 'done' : begun ? 'wip' : 'idle', html: `${an}/${af.length} 단계 · ${esc(ak < 0 ? '끝' : AN[ak])}${ab.length ? `<span class="pl-wbs">${ab.join('')}</span>` : ''}` };
       }
@@ -3705,14 +3705,15 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
     if (!(runnerApi >= 182)) return '<div class="pl-au"><b>지속 모드</b><span class="small">실행기를 업데이트하면 쓸 수 있어요. 위의 "실행기 업데이트"를 누르세요.</span></div>';
     const Q = auQ(), n = k => Q.items.filter(x => x.state === k).length, live = n('run') + n('wait'), can = list.filter(auCan), dis = AU.busy ? 'disabled' : '';
     const cnt = [['run', '하는 중'], ['wait', '대기'], ['done', '끝'], ['fail', '실패'], ['hold', '직접 하는 중']].filter(([k]) => n(k)).map(([k, l]) => `${l} ${n(k)}`).join(' · ');
-    const line = Q.on ? '1차 컷까지 저절로 이어서 만들어요.' : Q.why ? '' : live ? '멈춰 있어요. 다시 켜면 이어서 해요.' : Q.endedAt && Q.items.length ? '다 끝났어요.' : '고른 영상을 1차 컷까지 저절로 이어서 만들어요.';
+    const line = Q.on && Q.until ? `${kpAi(Q.engine)} 한도에 걸려서 ${kpTime(Q.until)}에 저절로 이어서 해요.` : Q.on ? '1차 컷까지 저절로 이어서 만들어요.' : Q.why ? '' : live ? '멈춰 있어요. 다시 켜면 이어서 해요.' : Q.endedAt && Q.items.length ? '다 끝났어요.' : '고른 영상을 1차 컷까지 저절로 이어서 만들어요.';
     const sel = AU.sel || new Set(), picked = can.filter(i => sel.has(i.id));
     const row = i => `<label class="pl-au-row"><input type="checkbox" data-au-pick="${esc(i.id)}" ${sel.has(i.id) ? 'checked' : ''}><span>${esc(i.title)}</span><span class="small">${ytEp(i) ? '가안' + ((ytEp(i).steps || []).some(x => x.id === 'aidraft' && x.status === 'done') ? ' 끝남' : ' 전') : '시작 안 함'}</span></label>`;
     const begun = can.filter(i => ytEp(i)), fresh = can.filter(i => !ytEp(i));
     const waits = Q.items.filter(x => x.state === 'wait');
     return `<div class="pl-au ${Q.on ? 'on' : ''}"><div class="pl-au-h"><b>지속 모드 ${Q.on ? '켜짐' : '꺼짐'}</b><span class="small">${line}${cnt ? ` ${cnt}` : ''}</span><span class="pl-au-btns">${Q.on ? `<button type="button" class="btn small" data-au="off" ${dis}>멈추기</button>` : live ? `<button type="button" class="btn small primary" data-au="on" ${dis}>다시 켜기</button>` : ''}${can.length ? `<button type="button" class="btn small ${live || AU.open ? '' : 'primary'}" data-au="open" aria-expanded="${AU.open}">${AU.open ? '닫기' : '영상 고르기'}</button>` : ''}</span></div>
       ${!Q.on && Q.why ? `<p class="pl-error" role="alert">${esc(Q.why)} 해결한 뒤 "다시 켜기"를 누르면 이어서 해요.</p>` : ''}
-      ${AU.open ? `<div class="pl-au-pick" id="plAuPick"><p class="small">가안은 1번으로 골라요. 동시에 2개까지 돌고, 실패하면 한 번 더 해 본 뒤 다음 영상으로 가요. 그동안 다른 영상은 직접 고쳐도 돼요.</p>
+      ${kpRows(list)}
+      ${AU.open ? `<div class="pl-au-pick" id="plAuPick"><p class="small">${runnerApi >= 184 ? '가안은 AI가 비교해서 골라요. 한도에 걸리면 풀리는 시각에 이어서 해요.' : '가안은 1번으로 골라요.'} 동시에 2개까지 돌고, 실패하면 한 번 더 해 본 뒤 다음 영상으로 가요. 그동안 다른 영상은 직접 고쳐도 돼요.</p>
         ${begun.length ? `<b class="small">시작한 영상 ${begun.length}개</b>${begun.map(row).join('')}` : ''}${fresh.length ? `<b class="small">아직 시작 안 한 영상 ${fresh.length}개</b>${fresh.map(row).join('')}` : ''}
         </div><p><button type="button" class="btn primary" data-au="add" ${picked.length && !AU.busy ? '' : 'disabled'}>${picked.length ? `${picked.length}개 돌리기` : '영상을 골라 주세요'}</button></p>
         ${waits.length ? `<div class="pl-au-pick" id="plAuWait"><b class="small">기다리는 영상 ${waits.length}개</b>${waits.map(x => `<div class="pl-au-row"><span>${esc(x.title)}</span><button type="button" class="pl-link" data-au-out="${esc(x.id)}">빼기</button></div>`).join('')}</div>` : ''}` : ''}</div>`;
@@ -3741,6 +3742,25 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
         vtype: (ytPipe.vtypeIdea === i.id && ytPipe.vtype) || ep.vtype || 'highlight', target: ytPipe.targetIdea === i.id && ytPipe.target != null ? ytPipe.target : ep.target || 0 }; });
     if (!items.length) return;
     AU.open = false; AU.sel = null; auDo('/auto/add', { items }, r => `${r.added}개를 1차 컷까지 이어서 만들어요.`);
+  });
+  // 도는 일·예약한 수정·한도 대기·막 끝난 1차 컷 (실행기 api 184, /status 의 keep)
+  const kpTime = t => { const d = new Date(t), today = d.toDateString() === new Date().toDateString(); return (today ? '' : `${d.getMonth() + 1}/${d.getDate()} `) + d.toLocaleTimeString('ko-KR', { hour: 'numeric', minute: '2-digit' }); };
+  const kpAi = k => ({ claude: 'Claude', codex: 'Codex', gemini: 'Gemini' }[k] || 'AI');
+  function kpRows(list) {
+    if (!(runnerApi >= 184)) return '';
+    const all = [...new Set(list.map(i => ytEp(i)).filter(e => e && e.keep))], nm = (e, id) => esc(((e.steps || []).find(x => x.id === id) || {}).name || id), rows = [];
+    const b = (k, e, t, x = '') => `<button type="button" class="pl-link" data-kp="${k}" data-ep="${esc(e.ep)}" ${x}>${t}</button>`;
+    for (const e of all) if (e.running) rows.push(['run', '도는 중', e, `${nm(e, e.running)}${e.progress != null ? ` ${e.progress}%` : ''}`, '']);
+    for (const e of all) if (!e.running && e.keep.hold) rows.push(['hold', '한도 대기', e, `${kpTime(e.keep.hold.until)}에 ${nm(e, e.keep.hold.step)}부터 이어서`, b('unhold', e, '취소')]);
+    for (const e of all) e.keep.pend.forEach((x, i) => rows.push([e.keep.pendPause ? 'err' : 'wait', e.keep.pendPause ? '쉬는 예약' : '예약한 수정', e, esc(x.name), (e.keep.pendPause && !i ? b('resume', e, '이어서') + ' ' : '') + b('drop', e, '빼기', `data-id="${esc(x.id)}"`)]));
+    for (const e of all) if (e.keep.pendErr) rows.push(['err', '예약 실패', e, esc(e.keep.pendErr.slice(0, 140)), b('seen', e, '확인')]);
+    for (const x of auQ().items) { const e = x.state === 'done' && all.find(q => q.ep === x.ep); if (!e || e.running || (e.steps || []).some(q => q.id === 'aistyle' && q.status !== 'todo')) continue;
+      rows.push(['done', '1차 컷 완성', e, e.keep.pick ? `<span title="${esc(e.keep.pick.why)}">AI가 가안 ${e.keep.pick.i + 1}번을 골랐어요${e.keep.pick.why ? ': ' + esc(e.keep.pick.why) : ''}</span>` : '고른 가안대로 만들었어요.', '']); }
+    return rows.length ? `<ul class="kp-l">${rows.map(([k, t, e, x, a]) => `<li class="k-${k}"><i>${t}</i><button type="button" class="kp-t" ${e.ideaId ? `data-pl-wip="${esc(e.ideaId)}"` : 'disabled'}>${esc(e.title)}</button><span class="small">${x}</span><span class="kp-a">${a}</span></li>`).join('')}</ul>` : '';
+  }
+  document.addEventListener('click', e => {
+    const t = e.target.closest && e.target.closest('[data-kp]'); if (!t || t.disabled) return; const k = t.dataset.kp, ep = t.dataset.ep; t.disabled = true;
+    runnerFetch('/keep', k === 'drop' ? { drop: { ep, id: t.dataset.id } } : { [k]: ep }).then(() => runnerRefresh()).catch(err => { t.disabled = false; toast(err.message); });
   });
   function ytWipHtml(curId) {
     const list = ytWipList(), studio = list.filter(ytFromStudio), rest = list.filter(i => !studio.includes(i));
@@ -4478,6 +4498,8 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
 .pl-items select{min-width:0;width:100%;min-height:42px;background:var(--panel2);border:1px solid var(--line);color:var(--text);border-radius:9px;padding:0 10px;font-size:15px}
 .pl-newbtn{min-height:42px;padding:0 14px;border-radius:9px;border:1px dashed var(--pc);background:transparent;color:var(--pc);font-weight:700;font-size:15px;cursor:pointer;white-space:nowrap}
 .pl-wip{flex:1 1 100%;min-width:0}.pl-wip-h{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;margin-bottom:8px}.pl-wip-h b{font-size:16px}.pl-wip-reset{margin-left:auto;font:inherit;font-size:12px;padding:3px 10px;border-radius:999px;border:1px solid #c0392b;background:transparent;color:#c0392b;cursor:pointer}.pl-wip-reset:hover{background:#c0392b;color:#fff}.pl-wip-reset:focus-visible{outline:2px solid #c0392b;outline-offset:2px}
+.kp-l{list-style:none;margin:0;padding:0;max-height:260px;overflow-y:auto}.kp-l li{display:grid;grid-template-columns:88px minmax(0,1fr) minmax(0,1.2fr) 104px;gap:10px;align-items:center;padding:7px 0;border-top:1px solid var(--line)}.kp-l i{font-style:normal;font-size:12px;font-weight:700;color:var(--muted)}.kp-l .k-run i,.kp-l .k-hold i{color:#f2a33c}.kp-l .k-err i{color:#e0584a}.kp-l .k-done i{color:#3fae6a}
+.kp-l li>.small{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.kp-t{font:inherit;color:inherit;background:none;border:0;padding:0;text-align:left;cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.kp-t:hover:not(:disabled){text-decoration:underline}.kp-a{white-space:nowrap;text-align:right}@media(max-width:700px){.kp-l li{grid-template-columns:80px 1fr auto}.kp-l li>.small{grid-column:1/-1;grid-row:2}}
 .pl-wip-row{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px;align-items:start;max-height:min(620px,70vh);overflow-y:auto;padding:2px 4px 6px 2px}
 .pl-wc{position:relative;min-width:0;border:2px solid var(--line);border-radius:12px;background:var(--panel2);overflow:hidden}
 .pl-wc-main{touch-action:manipulation;-webkit-user-select:none;user-select:none}.pl-wc:hover{border-color:#4a5563}.pl-wc:has(.pl-wc-main:active){border-color:var(--pc);opacity:.75}

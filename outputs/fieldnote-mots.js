@@ -78,7 +78,7 @@ const MOTS = (() => {
     const id = box.dataset.ep, ep = epOf(id); if (!ep || !id) return;
     if (api() < NEED) { if (box.dataset.k !== 'old') { box.dataset.k = 'old'; box.innerHTML = '<div class="mot"><h4>효과 넣기</h4><p class="small" style="margin:6px 0 0">위 "실행기 업데이트"를 누르면 숫자·쿵·펜 효과를 내 영상 위에서 미리 보고 넣을 수 있어요.</p></div>'; } return; }
     const S = ST[id] || (ST[id] = { sel: -1 }), files = (ep.steps || []).flatMap(s => s.id === 'aistyle' || s.id === 'aisubs' ? (s.outputs || []).map(o => o.mtime || 0) : []);
-    const key = JSON.stringify([files, ep.mots || [], !!ep.running]);
+    const key = JSON.stringify([files, ep.mots || [], runnerBlk(ep), !!ep.running]);
     if (S.key !== key && !S.loading) { S.loading = true;
       runnerFetch(`/mots?ep=${encodeURIComponent(id)}`).then(d => { S.err = ''; const same = S.d && S.d.base === d.base && S.d.at === d.at; S.d = d; if (!S.list || !dirty(S)) { S.list = JSON.parse(JSON.stringify(d.mots)); S.orig = JSON.stringify(d.mots); if (S.sel >= S.list.length) S.sel = S.list.length - 1; } if (!same) box.dataset.shell = ''; })
         .catch(e => { S.err = e.message || String(e); }).finally(() => { S.key = key; S.loading = false; boxes().forEach(mount); }); }
@@ -95,7 +95,7 @@ const MOTS = (() => {
   }
   const dirty = S => JSON.stringify(MOTS.clean(S.list, S.d.dur)) !== JSON.stringify(MOTS.clean(JSON.parse(S.orig || '[]'), S.d.dur));
   function side(box, S, ep, keep) {
-    const R = box.querySelector('[data-mot-r]'); if (!R) return; const m = S.list[S.sel], off = S.busy || ep.running, act = document.activeElement;
+    const R = box.querySelector('[data-mot-r]'); if (!R) return; const m = S.list[S.sel], off = S.busy || runnerBlk(ep), act = document.activeElement;
     const tl = box.querySelector('[data-mot-tl]'), v = box.querySelector('video'), T = v.duration || post(S, S.d.dur) || 1;
     tl.innerHTML = S.list.map((x, i) => `<button type="button" class="${i === S.sel ? 'on' : ''}" data-mot-sel="${i}" title="${NAME[x.k]}" aria-label="${x.t.toFixed(1)}초 ${NAME[x.k]}" style="left:${post(S, x.t) / T * 100}%;width:${MOTS.len(x) / T * 100}%"></button>`).join('') + '<u></u>';
     if (keep) { stat(box, S, ep); return; }
@@ -117,9 +117,9 @@ const MOTS = (() => {
     stat(box, S, ep);
   }
   function stat(box, S, ep) {
-    const d = dirty(S), off = S.busy || ep.running, q = s => box.querySelector(s); if (!q('[data-mot-s]')) return;
+    const d = dirty(S), off = S.busy || runnerBlk(ep), q = s => box.querySelector(s); if (!q('[data-mot-s]')) return;
     q('[data-mot="save"]').disabled = !d || off; q('[data-mot="undo"]').disabled = !d || off;
-    q('[data-mot-s]').textContent = S.msg || (ep.running ? '맥에서 만드는 중이에요.' : d ? '아직 영상에는 안 들어갔어요.' : S.list.length ? '영상에 들어가 있어요.' : '');
+    q('[data-mot-s]').textContent = S.msg || (runnerBlk(ep) ? '맥에서 만드는 중이에요.' : d ? '아직 영상에는 안 들어갔어요.' : S.list.length ? '영상에 들어가 있어요.' : '');
   }
   // 고른 효과의 손잡이: 숫자·펜은 네모(끌어서 이동, 점으로 크기), 화살표는 양 끝 점, 쿵은 점선 동그라미
   function guide(box, S, on) {
@@ -179,7 +179,7 @@ const MOTS = (() => {
   document.addEventListener('pointerdown', e => { const c = ctxOf(e); if (!c) return; const { box, S, v, m } = c, tl = e.target.closest('[data-mot-tl]');
     const track = (mv, up) => { const M = ev => ev.pointerId === e.pointerId && mv(ev), U = ev => { if (ev.pointerId !== e.pointerId) return; for (const [n, h] of [['pointermove', M], ['pointerup', U], ['pointercancel', U]]) window.removeEventListener(n, h); if (up) up(); }; for (const [n, h] of [['pointermove', M], ['pointerup', U], ['pointercancel', U]]) window.addEventListener(n, h); };
     if (tl && !e.target.closest('button')) { const go = ev => { const R = tl.getBoundingClientRect(); seek(c, (ev.clientX - R.left) / R.width * (v.duration || 0)); }; go(e); track(go); return; }
-    const h = e.target.closest('[data-mot-h]'); if (!h || !m || S.busy || c.ep.running) return; e.preventDefault();
+    const h = e.target.closest('[data-mot-h]'); if (!h || !m || S.busy || runnerBlk(c.ep)) return; e.preventDefault();
     const R = box.querySelector('.mot-st').getBoundingClientRect(), f = 1080 / R.width, g = { ...m }, x0 = e.clientX, y0 = e.clientY, k = h.dataset.motH, cl = (x, a, b) => Math.round(Math.min(b, Math.max(a, x))), cx = R.left + g.x / f, cy = R.top + g.y / f, d0 = Math.max(12, Math.hypot(x0 - cx, y0 - cy));
     track(ev => { const dx = (ev.clientX - x0) * f, dy = (ev.clientY - y0) * f; S.msg = '';
       if (k === 'move') { m.x = cl(g.x + dx, 0, 1080); m.y = cl(g.y + dy, 0, 1920); }
