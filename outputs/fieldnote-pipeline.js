@@ -3768,6 +3768,9 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
   }
   // ===== 유튜브 "작업 중" 카드 띠 =====
   const ytThumb = idea => { const v = ytVidOf(ytFirstUrl(idea)); return v ? `https://i.ytimg.com/vi/${v}/mqdefault.jpg` : ''; };
+  // 인스타·내 파일은 주소로 그림을 못 가져와서, 받아 둔 원본의 6초 장면을 보여줘요 (아직 안 받았거나 실행기가 꺼져 있으면 예전처럼 🎬)
+  const ytCover = i => { const th = ytThumb(i); if (th) return th; const e = ytEp(i); return e && runnerApi >= 110 && (e.steps || []).some(x => x.id === 'download' && x.status === 'done') ? ceFrame(e.ep, 6) : ''; };
+  document.addEventListener('error', e => { const t = e.target; if (t && t.matches && t.matches('.pl-wc-img img')) t.outerHTML = '<span class="pl-wc-ph" aria-hidden="true">🎬</span>'; }, true);
   const ytIsWip = i => !i.publicationCheck && !i.ytHidden && (!!i.ytStarted || !!ytEp(i));
   function ytWipList() { return db.ideas.filter(i => ideaPlatform(i) === 'YouTube' && ytCh(i) === ytTab() && ytIsWip(i)).sort((a, b) => (b.ytStarted || b.created || 0) - (a.ytStarted || a.created || 0)); }
   // 카드 상태 색: done 완료(초록) · wip 작업 중(주황, 한 단계라도 했거나·실패했거나·돌아가는 중. 12/29 Daniel) · idle 시작 안 함(회색, 아직 아무 단계도 안 함) · unknown 실행기가 꺼져 모름
@@ -3886,7 +3889,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
     const list = ytWipList(), studio = list.filter(ytFromStudio), rest = list.filter(i => !studio.includes(i));
     const stat = new Map(list.map(i => [i.id, ytWipStatus(i)])), cnt = k => [...stat.values()].filter(x => x.st === k).length;
     const legend = Object.keys(WIP_ST).filter(cnt).map(k => `<span class="pl-wst s-${k}">${WIP_ST[k]} ${cnt(k)}</span>`).join('');
-    const card = i => { const th = ytThumb(i), fromSt = studio.includes(i), { st, html } = stat.get(i.id);
+    const card = i => { const th = ytCover(i), fromSt = studio.includes(i), { st, html } = stat.get(i.id);
       return `<div class="pl-wc s-${st} ${i.id === curId ? 'on' : ''}${fromSt ? ' st' : ''}"><button type="button" class="pl-wc-main" data-pl-wip="${esc(i.id)}" ${i.id === curId ? 'aria-current="true"' : ''}><span class="pl-wc-img">${th ? `<img src="${esc(th)}" alt="" loading="lazy" draggable="false">` : '<span class="pl-wc-ph" aria-hidden="true">🎬</span>'}<span class="pl-wst s-${st}">${WIP_ST[st]}</span></span>${fromSt ? '<span class="pl-wc-from">📈 스튜디오 리서치</span>' : ''}<span class="pl-wc-t">${esc(i.title)}</span><span class="pl-wc-s">${html}${auChip(i) ? `<span class="pl-wbs">${auChip(i)}</span>` : ''}</span></button><button type="button" class="pl-wc-x" data-pl-wiphide="${esc(i.id)}" aria-label="완전히 지우기" title="완전히 지우기">×</button>${st === 'wip' && window.runnerAiPick ? runnerAiPick(ytEp(i)) : ''}</div>`; };
     // 손댄 영상을 맨 위에 모아요: 작업 중(돌아가는 것 먼저) → 완료 → 스튜디오 리서치 → 시작 안 함. 스튜디오에서 온 카드는 어디 있든 배지가 붙어요
     const run = i => (ytEp(i) || {}).running ? 0 : 1, is = (l, ...k) => l.filter(i => k.includes(stat.get(i.id).st));
@@ -4626,7 +4629,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
 .pl-wc-main{touch-action:manipulation;-webkit-user-select:none;user-select:none}.pl-wc:hover{border-color:#4a5563}.pl-wc:has(.pl-wc-main:active){border-color:var(--pc);opacity:.75}
 .pl-wc.on{border-color:var(--pc);box-shadow:0 0 0 1px var(--pc)}
 .pl-wc-main{display:flex;flex-direction:column;gap:4px;width:100%;text-align:left;padding:0 0 8px;border:0;background:transparent;color:var(--text);cursor:pointer;font:inherit}
-.pl-wc-main img,.pl-wc-ph{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;background:#1b2027}.pl-wc-ph{display:grid;place-items:center;font-size:26px}
+.pl-wc-main img,.pl-wc-ph{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;object-position:50% 30%;background:#1b2027}.pl-wc-ph{display:grid;place-items:center;font-size:26px}
 .pl-wc.s-wip,.pl-wst.s-wip{--ws:#ff9f1c}.pl-wc.s-done,.pl-wst.s-done{--ws:#2fd06f}.pl-wc.s-idle,.pl-wst.s-idle,.pl-wc.s-unknown,.pl-wst.s-unknown{--ws:#8b95a3}
 .pl-wst{display:inline-block;padding:3px 10px;border-radius:999px;background:var(--ws);color:#0b0d10;font-size:13px;font-weight:800;line-height:1.35;white-space:nowrap}
 .pl-wc-img{position:relative;display:block}.pl-wc-img::after{content:'';position:absolute;inset:0;border:5px solid var(--ws);pointer-events:none}.pl-wc-img .pl-wst{position:absolute;top:0;left:0;z-index:1;border-radius:0 0 10px 0;padding:5px 12px 5px 10px;font-size:14px}
