@@ -1020,7 +1020,8 @@
   // 김대리 스튜디오 제목판 디자인 (실행기 runner/ai.mjs KIM_LOOKS 와 같은 id)
   const KIM_LOOKS = [['tape', '기본 테이프', '어떤 영상이든'], ['hype', '개쩌는 영상', '한 방·KO급 장면'], ['explain', '설명충', '기술을 하나하나 풀 때'], ['analyst', '분석가', '왜 통했는지 파고들 때'], ['awe', '경외', '레전드·대기록'], ['laugh', '빵 터짐', '웃긴 장면·리액션']];
   const KLSENT = {};   // 에피소드별로 제목판 바꾸기를 보낸 횟수 (마지막 것만 화면에 반영)
-  function ytSubDraft(ep) { const k = 's:' + (ep ? ep.ep : ''); if (!YD[k]) { const o = (ep && ep.subsOpt) || {}; const wrestling=['yt-wrestling','yt-wrestling-kr'].includes(ep?.channel); const chLang = wrestling && !db.ytTarget?.[ep.channel]?.lang ? 'ko' : ep?.look==='yt-tech-focus' && ep?.channel!=='yt-asia' ? 'ko' : (ep && typeof ytChTarget === 'function' && ytChTarget(ep.channel).lang) || 'both'; YD[k] = { tech: o.tech != null ? !!o.tech : true, techLang: o.techLang || chLang, speech: o.speech != null ? !!o.speech : true, speechLang: o.speechLang || chLang, srcLang: o.srcLang || '', capStyle: o.capStyle || 'mat', capFont: o.capFont || '', top1: o.top1 || '', top2: o.top2 || '', kimHeader: wrestling && (o.techLang||chLang)==='ko' && (o.speechLang||chLang)==='ko' && (o.kimHeader ?? true), kimLook: o.kimLook || 'tape', nobottom: !!o.nobottom, srcOnly: o.srcOnly !== false, humanize: o.humanize !== false, mine: '' };
+  function ytSubDraft(ep) { const k = 's:' + (ep ? ep.ep : ''); if (!YD[k]) { let o = (ep && ep.subsOpt) || {}; const wrestling=['yt-wrestling','yt-wrestling-kr'].includes(ep?.channel); if (wrestling && !o.langSet) o = { ...o, techLang: 'ko', speechLang: 'ko' };   // 한국어 채널: 언어를 직접 고르기 전에는 채널 타깃이 영어여도 한국어 자막 (영어 채널은 yt-asia)
+      const chLang = wrestling ? 'ko' : ep?.look==='yt-tech-focus' && ep?.channel!=='yt-asia' ? 'ko' : (ep && typeof ytChTarget === 'function' && ytChTarget(ep.channel).lang) || 'both'; YD[k] = { tech: o.tech != null ? !!o.tech : true, techLang: o.techLang || chLang, speech: o.speech != null ? !!o.speech : true, speechLang: o.speechLang || chLang, srcLang: o.srcLang || '', capStyle: o.capStyle || 'mat', capFont: o.capFont || '', top1: o.top1 || '', top2: o.top2 || '', kimHeader: wrestling && (o.techLang||chLang)==='ko' && (o.speechLang||chLang)==='ko' && (o.kimHeader ?? true), kimLook: o.kimLook || 'tape', nobottom: !!o.nobottom, srcOnly: o.srcOnly !== false, humanize: o.humanize !== false, mine: '' };
       if (ep?.channel === 'yt-asia') Object.assign(YD[k], { techLang: 'en', speechLang: 'en', capFont: EN_FONTS[o.capFont] ? o.capFont : 'anton' });
       if (o.langSet) YD[k].langSet = true;
     }
@@ -2575,7 +2576,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
     const cHead = '<b>대사 고치기</b><span class="small"><b>①</b> 줄마다 <b>고치기</b>를 눌러 글 바꾸기 <b>②</b> 마지막 검은 배경 길이 고르기 <b>③</b> "고친 대로 다시 그리기" (AI 없이, 1분 안팎)</span>';
     const pPanel = capOnly ? cPanel : pOld ? '<p class="small">맥 실행기를 업데이트하면 사진을 넣을 수 있어요 (위 "실행기 업데이트" 버튼).</p>' : `<div class="mk-list">${P.map((x, i) => `<button type="button" class="mk-chip pic-chip${i === M.psel ? ' on' : ''}" data-mk-psel="${i}" aria-pressed="${i === M.psel}"><img src="${esc(picImg(epId, x))}" alt="">${picVid(x) ? '<i>▶</i>' : ''}<span></span></button>`).join('')}<label class="mk-chip add pic-add">＋ 사진·밈 올리기<input type="file" accept="image/*,video/*,.gif" multiple data-mk-pfile hidden></label></div>${finder}
       ${M.pUp ? `<p class="small">${esc(M.pUp)}</p>` : ''}${mOld ? '<p class="small">맥 실행기를 업데이트하면 움직이는 밈(GIF·영상)과 밈 서랍도 쓸 수 있어요.</p>' : ''}
-      ${!ps ? `${caps.length ? `<div class="mk-time" style="margin-bottom:12px"><b>대사 보고 고르기</b><p class="small" style="margin:0">대사를 누르면 그 장면부터 소리와 함께 나와요. 멈춘 뒤 사진·밈을 고르면 <b>그 대사에</b> 붙어요.${mkTalk(M) ? ' 글은 앞의 <b>자막</b> 단계에서 고쳐요.' : ''}</p><div class="pic-caps">${capRows(M, caps)}</div></div>` : ''}<div class="pic-drop">사진·밈을 여기로 끌어다 놓거나 <b>＋ 사진·밈 올리기</b>를 누르세요.<br><span class="small">선수 얼굴·대진표·기사 캡처 같은 사진, 리액션 짤(GIF·mp4, 15초까지)이 좋아요.</span></div>${drawer}` : `<div class="mk-f">
+      ${!ps ? `${caps.length ? `<div class="mk-time" style="margin-bottom:12px">${ytSubPending(epId)?.unrendered ? '<p class="pl-error" role="status" style="margin:0"><b>자막 편집기에서 고친 글이 아직 영상에 안 들어갔어요.</b> 그래서 아래 대사와 달라요. <button type="button" class="btn" data-se-render>고친 자막 넣기</button></p>' : ''}<b>대사 보고 고르기</b><p class="small" style="margin:0">대사를 누르면 그 장면부터 소리와 함께 나와요. 멈춘 뒤 사진·밈을 고르면 <b>그 대사에</b> 붙어요.${mkTalk(M) ? ' 글은 앞의 <b>자막</b> 단계에서 고쳐요.' : ''}</p><div class="pic-caps">${capRows(M, caps)}</div></div>` : ''}<div class="pic-drop">사진·밈을 여기로 끌어다 놓거나 <b>＋ 사진·밈 올리기</b>를 누르세요.<br><span class="small">선수 얼굴·대진표·기사 캡처 같은 사진, 리액션 짤(GIF·mp4, 15초까지)이 좋아요.</span></div>${drawer}` : `<div class="mk-f">
         <div class="wide mk-time"><b>언제 나올까 · <span class="pic-when"></span></b>
           ${caps.length ? `<p class="small" style="margin:0">자막 줄을 누르면 그 말이 나오는 동안 사진이 떠요. 바로 다음 줄을 더 누르면 길어져요.</p><div class="pic-caps">${capRows(M, caps)}</div>` : '<p class="small" style="margin:0">자막 줄이 없어요. 왼쪽 시간 막대를 끌어서 구간을 정하세요.</p>'}
           <div class="mk-ctl"><button type="button" class="btn" data-mk-act="pA">⟵ 지금부터</button><button type="button" class="btn" data-mk-act="pB">지금까지 ⟶</button><button type="button" class="btn ghost" data-mk-act="pSeek">▶ 확인</button></div>
@@ -2828,25 +2829,33 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
   window.fnAfterRunner = () => setTimeout(ytSubEdMount, 0);
   // 내가 고친 자막 지키기 (12/16): 고친 자막이 영상에 안 들어간 채 인트로·아웃트로로 넘어가거나, "자막 다시 쓰기"(Claude)가 고친 걸 덮어쓰지 않게
   const subSig = rows => JSON.stringify((rows || []).map(r => [Math.round(+r.s * 10), Math.round(+r.e * 10), r.kind || '', String(r.ko || '').trim(), String(r.en || '').trim(), r.look || '', r.pos || '']));
+  // 한글이 한 줄도 없는 자막 목록 (영어 원문만 남은 상태)
+  const subNoKo = rows => !!(rows || []).length && !rows.some(r => /[가-힣]/.test(String(r.ko || '')));
+  // 한국어로 만든 자막이 있는데 편집기에는 영어 줄만 남았으면, 지킬 작업이 아니라 옛 자막이에요
+  const subStaleEn = (ep, rows) => ep.channel !== 'yt-asia' && ep.subsOpt?.techLang === 'ko' && ep.subsOpt?.speechLang === 'ko' && subNoKo(rows);
   function ytSubPending(epId) {
     if (ytIsTalk((runnerData?.episodes || []).find(e => e.ep === epId))) return null;   // 수다 리액션은 자막 편집기가 없어요: 브라우저에 남은 옛 편집본이 새 자막을 덮지 않게 (기록은 그대로 둬요)
     const st = SED[epId], sv = (db.ytSubEdits || {})[epId], src = st && st.rows ? st : sv;
     if (!src || !src.edited || !(src.rows || []).length) return null;
+    const ep0 = (runnerData?.episodes || []).find(e => e.ep === epId); if (ep0 && subStaleEn(ep0, src.rows)) return null;
     return { rows: src.rows, st, unrendered: subSig(src.rows) !== (src.renderedSig || '') };
   }
   function ytSubRenderEdits(ep, P) {
     return runnerFetch('/run', { ep: ep.ep, steps: ['aisubs'], subs: { ...ytSubDraft(ep), edit: P.rows } }).then(() => {
       if (P.st) { P.st.renderedSig = subSig(P.rows); if (P.st.keep) P.st.keep(); } else { const sv = (db.ytSubEdits || {})[ep.ep]; if (sv) { sv.renderedSig = subSig(P.rows); persist(); } }
-      toast('고친 자막으로 그려요 (Claude 없이). 끝나면 인트로·아웃트로를 다시 눌러 주세요.'); return runnerRefresh();
+      toast('고친 자막으로 그려요 (Claude 없이). 끝나면 다음 단계로 이어서 하세요.'); return runnerRefresh();
     }).catch(err => toast('고친 자막을 못 그렸어요: ' + (err.message || err)));
   }
+  document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('#plRoot [data-se-render]'); if (!b) return;
+    const ep = evalSteps('youtube').it.ep, P = ep && ytSubPending(ep.ep); if (!P) return; b.disabled = true; ytSubRenderEdits(ep, P); });
   window.addEventListener('click', e => {
     const b = e.target.closest && e.target.closest('#plRoot [data-ya-steps]'); if (!b || b.disabled) return;
     const steps = String(b.dataset.yaSteps || '').split(/[,\s]+/), isSubs = steps.includes('aisubs'), isBrand = steps.includes('aibrand');
     if (!isSubs && !isBrand) return;
     let ep; try { ep = evalSteps('youtube').it.ep; } catch (_) { return; } if (!ep) return;
-    const P = ytSubPending(ep.ep); if (!P) return;
     const stop = () => { e.preventDefault(); e.stopImmediatePropagation(); };
+    if (b.hasAttribute('data-se-ko')) { if (b.dataset.go) delete b.dataset.go; else { stop(); const s0 = SED[ep.ep]; if (s0 && s0.koAuto) s0.koAuto(b); } return; }   // ✨ 자동 한국어 자막: 편집기가 언어·덮어쓰기를 정리한 뒤 다시 눌러요
+    const P = ytSubPending(ep.ep); if (!P) return;
     if (isSubs) {
       if (confirm(`자막 편집기에서 내가 고친 자막 ${P.rows.length}줄이 있어요.\n\n확인 = 고친 자막 그대로 영상에 그리기 (Claude 없이)\n취소 = 다른 선택`)) { stop(); ytSubRenderEdits(ep, P); return; }
       if (!confirm('Claude가 자막을 처음부터 새로 쓸까요?\n내가 고친 자막은 사라져요.')) { stop(); return; }
@@ -2890,7 +2899,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
     }
     box.innerHTML = `<section style="border:1px solid var(--line);border-radius:12px;padding:12px;margin:12px 0">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><h3 style="margin:0;font-size:16px">자막 편집기 <span class="small" style="font-weight:400">— AI가 먼저 쓴 초안을 줄마다 고치고 "이 자막으로 그리기". 처음부터 직접 쓰려면 "모두 지우기"</span></h3>
-        <div style="display:flex;gap:6px;flex-wrap:wrap"><button type="button" class="btn" data-se="load-ai">자동 자막 불러오기</button><button type="button" class="btn" data-se="load-src">영어 원문만 불러오기</button><button type="button" class="btn ghost" data-se="clear">모두 지우기</button><button type="button" class="btn primary" data-se="keep">💾 작업 저장</button></div></div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap">${ep.channel === 'yt-asia' ? '' : '<button type="button" class="btn primary" data-ya-steps="aisubs" data-se-ko>✨ 자동 한국어 자막</button>'}<button type="button" class="btn" data-se="load-ai">자동 자막 불러오기</button><button type="button" class="btn ghost" data-se="load-src">영어 원문만 불러오기</button><button type="button" class="btn ghost" data-se="clear">모두 지우기</button><button type="button" class="btn primary" data-se="keep">💾 작업 저장</button></div></div>
       <div id="plSeCleanBar" style="border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-top:10px;background:rgba(255,255,255,.02)">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
           <div><b>🧹 원래 영상 자막 없애기</b> <span id="plSeCleanBadge" class="small"></span></div>
@@ -3076,7 +3085,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
     // 자막이 아직 없을 때: 쓰는 중이면 그렇게, 아니면 여기서 바로 AI 초안을 받아요
     const emptyHtml = () => { const e2 = (runnerData && runnerData.episodes || []).find(e => e.ep === epId) || ep, on = e2.running === 'aisubs', wait = !on && !!e2.running, bad = (e2.steps || []).find(x => x.id === 'aisubs')?.status === 'failed';
       return on ? '<p class="small" role="status" data-se-empty="on"><b>AI가 자막 초안을 쓰는 중이에요…</b> 다 쓰면 여기에 줄마다 떠요. 그때 고치면 돼요.</p>'
-        : `<div data-se-empty="${wait ? 'wait' : bad ? 'bad' : 'off'}"><p class="small"><b>${bad ? '자막을 쓰다가 멈췄어요.' : '아직 자막이 없어요.'}</b> AI가 먼저 초안을 쓰면, 여기에서 줄마다 고칠 수 있어요.</p><p style="margin:8px 0"><button type="button" class="btn primary" data-ya-steps="aisubs" ${wait ? 'disabled' : ''}>✨ AI 자막 초안 받기</button>${wait ? ' <span class="small">지금 하는 작업이 끝나면 누를 수 있어요.</span>' : ''}</p><p class="small">직접 쓰려면 영상을 멈추고 "＋ 지금 위치에 자막"을 누르세요.</p></div>`; };
+        : `<div data-se-empty="${wait ? 'wait' : bad ? 'bad' : 'off'}"><p class="small"><b>${bad ? '자막을 쓰다가 멈췄어요.' : '아직 자막이 없어요.'}</b> AI가 먼저 초안을 쓰면, 여기에서 줄마다 고칠 수 있어요.</p><p style="margin:8px 0"><button type="button" class="btn primary" data-ya-steps="aisubs" ${ep.channel === 'yt-asia' ? '' : 'data-se-ko'} ${wait ? 'disabled' : ''}>✨ ${ep.channel === 'yt-asia' ? 'AI 자막 초안 받기' : '자동 한국어 자막'}</button>${wait ? ' <span class="small">지금 하는 작업이 끝나면 누를 수 있어요.</span>' : ''}</p><p class="small">직접 쓰려면 영상을 멈추고 "＋ 지금 위치에 자막"을 누르세요.</p></div>`; };
     st.syncEmpty = () => { const el = list.querySelector('[data-se-empty]'); if (el) { const h = emptyHtml(), k = (h.match(/data-se-empty="(\w+)"/) || [])[1]; if (k !== el.dataset.seEmpty) list.innerHTML = h; } };
     const paint = () => {
       const rows = st.rows || [];
@@ -3097,9 +3106,24 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
     const postT = t => { let acc = 0; t = +t || 0; for (const x of ep.holds || []) { if (x.t < t) acc += x.h; else break; } return Math.round((t + acc) * 10) / 10; };
     const fromJson = d0 => { const d = d0 && (d0.pre || !d0.edited) && (ep.holds || []).length ? { ...d0, speech: (d0.speech || []).map(x => ({ ...x, s: postT(x.s), e: postT(x.e) })), ai: (d0.ai || []).map(q => [postT(q[0]), postT(q[1]), ...q.slice(2)]), mine: (d0.mine || []).map(q => [postT(q[0]), postT(q[1]), ...q.slice(2)]) } : d0; return fromJson0(d); };
     const fromJson0 = d => [...(d.speech || []).map(x => ({ s: x.s, e: x.e, kind: 'sp', ko: x.ko || '', en: x.en || '', ...lp(x) })), ...(d.ai || []).map(q => ({ s: q[0], e: q[1], kind: 'ai', ko: String(q[2] || ''), en: '', ...lp(q[4]) })), ...(d.mine || []).map(q => ({ s: q[0], e: q[1], kind: 'my', ko: String(q[2] || ''), en: '' }))].filter(r => !junk(r.ko) && !junk(r.en) && (r.ko || r.en)).sort((a, b) => a.s - b.s);
-    const loadAi = () => { const o = has('aisubs', '편집/AI자막.json'); if (!o) { msg.textContent = 'AI 자막이 아직 없어요. "AI 자막 초안 받기"를 먼저 누르세요.'; return Promise.resolve(false); }
+    const loadAi = () => { const o = has('aisubs', '편집/AI자막.json'); if (!o) { msg.textContent = ep.channel === 'yt-asia' ? 'AI 자막이 아직 없어요. "AI 자막 초안 받기"를 먼저 누르세요.' : 'AI 자막이 아직 없어요. "자동 한국어 자막"을 먼저 누르세요.'; return Promise.resolve(false); }
       const m = String(o.mtime || '');
       return fetch(fileUrl(o.path) + '&_=' + Date.now()).then(r => r.json()).then(d => { st.rows = fromJson(d); st.srcM = m; st.edited = false; st.cleared = false; st.renderedSig = ''; if (!box.isConnected) { ytSubEdMount(); st.repaint && st.repaint(); return true; } paint(); keep(true); msg.textContent = d.opt && d.opt.nobottom ? '하단 자막 안 함으로 만들어서 비어 있어요. 아래에서 켜고 "자막 넣기" 하거나, 여기서 직접 추가하세요.' : `만든 자막 ${st.rows.length}줄을 불러왔어요. 글은 바로 고치고, ⏱ 로 시각을 맞추세요.`; return true; }).catch(() => { msg.textContent = '자동 자막을 못 읽었어요.'; return false; }); };
+    // ✨ 자동 한국어 자막: 한국어로 만들어 둔 게 있으면 바로 채우고, 없으면 AI가 받아 적고 번역해서 새로 써요
+    st.koAuto = async b => {
+      const e2 = (runnerData && runnerData.episodes || []).find(e => e.ep === epId) || ep;
+      if (e2.running) { msg.textContent = e2.running === 'aisubs' ? '한국어 자막을 쓰는 중이에요. 다 쓰면 여기에 채워져요.' : '지금 하는 작업이 끝나면 눌러 주세요.'; return; }
+      const o = has('aisubs', '편집/AI자막.json');
+      if (o && (!(st.rows || []).length || subNoKo(st.rows))) {
+        const d = await fetch(fileUrl(o.path) + '&_=' + Date.now()).then(r => r.json()).catch(() => null);
+        if (d && fromJson(d).some(r => /[가-힣]/.test(r.ko))) { loadAi(); return; }
+      }
+      if (st.edited && (st.rows || []).length && !subNoKo(st.rows) && !confirm(`내가 고친 자막 ${st.rows.length}줄을 새 한국어 자막으로 바꿀까요?`)) return;
+      const q = ytSubDraft(ep); q.techLang = q.speechLang = 'ko'; q.langSet = true; if (!q.tech && !q.speech) q.tech = q.speech = true;
+      st.edited = false; if (track) keep(true);
+      msg.textContent = 'AI가 한국어 자막을 쓰는 중이에요 (1~3분). 다 쓰면 여기에 줄마다 채워져요.';
+      b.dataset.go = '1'; b.click();
+    };
     const loadSrc = () => runnerFetch('/segs?ep=' + encodeURIComponent(epId)).then(d => { st.rows = (d.segs || []).map(g => ({ s: g.s, e: g.e, kind: 'sp', ko: '', en: g.t })); paint(); msg.textContent = d.segs && d.segs.length ? `영어 원문 ${d.segs.length}줄을 불러왔어요. 한국어 칸을 채우세요.` : '이 영상은 원문 자막이 없어요.'; }).catch(e => { msg.textContent = e.message; });
     box.addEventListener('click', e => {
       const scDel = e.target.closest('[data-sc-del]');
@@ -3209,12 +3233,13 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
     // 새로 만든 자막이 있으면(저장한 작업이 그 전 자막 기준이면) 새 자막으로
     st.repaint = () => { track = true; paint(); };
     st.sync = () => { const e2 = (runnerData && runnerData.episodes || []).find(e => e.ep === epId); if (!e2) return; st.srcM = amOf(e2); ep.steps = e2.steps; ep.holds = e2.holds;
-      if (st.edited && (st.rows || []).length) { keep(true); msg.textContent = '자동 자막이 새로 만들어졌지만, 내가 고친 자막은 그대로 뒀어요. 새 자동 자막으로 바꾸려면 "자동 자막 불러오기"를 누르세요.'; return; }
+      if (st.edited && (st.rows || []).length && !subStaleEn(e2, st.rows)) { keep(true); msg.textContent = '자동 자막이 새로 만들어졌지만, 내가 고친 자막은 그대로 뒀어요. 새 자동 자막으로 바꾸려면 "자동 자막 불러오기"를 누르세요.'; return; }
       loadAi(); };
     const svOld = sv && (sv.srcM ? sv.srcM !== am : +am > (+sv.at || 0));   // 저장한 작업이 지금 자막 파일보다 옛것
     const none = !(st.rows || []).length && !st.cleared;   // 비어 있으면(내가 '모두 지우기' 한 게 아니면) 만들어 둔 자막으로 늘 채워요
-    const prot = st.rows ? !!st.edited && !none : !!(sv && sv.edited && (sv.rows || []).length);   // 내가 고친 작업은 새 자동 자막이 와도 그대로
-    if (am && !prot && (st.rows ? none && !(sv && sv.edited && (sv.rows || []).length) || st.srcM && st.srcM !== am : (!sv || !(sv.rows || []).length || svOld))) { st.rows = st.rows || []; track = true; loadAi(); }
+    const cur = st.rows || (sv && sv.rows), stale = !!am && st.koTried !== am && subStaleEn(ep, cur); if (stale) st.koTried = am;   // 자막 파일마다 한 번만
+    const prot = stale ? false : st.rows ? !!st.edited && !none : !!(sv && sv.edited && (sv.rows || []).length);   // 내가 고친 작업은 새 자동 자막이 와도 그대로
+    if (am && !prot && (stale || (st.rows ? none && !(sv && sv.edited && (sv.rows || []).length) || st.srcM && st.srcM !== am : (!sv || !(sv.rows || []).length || svOld)))) { st.rows = st.rows || []; track = true; loadAi(); }
     else if (st.rows) { st.srcM = st.srcM || am; paint(); track = true; if (sv) savedTxt('✓ 저장됨 ' + hhmm(sv.at) + ' · 고치면 자동 저장'); }
     else if (sv && Array.isArray(sv.rows) && sv.rows.length) { st.rows = sv.rows.map(r => ({ ...r })); st.srcM = am; st.edited = !!sv.edited; st.renderedSig = sv.renderedSig || ''; paint(); track = true; savedTxt('✓ 저장됨 ' + hhmm(sv.at) + ' · 고치면 자동 저장'); msg.textContent = `저장해 둔 작업 ${st.rows.length}줄을 이어서 열었어요. 자동 자막으로 새로 시작하려면 "자동 자막 불러오기".`; }
     else { st.rows = []; st.srcM = am; loadAi().then(ok => { if (!ok) paint(); track = true; }); }
