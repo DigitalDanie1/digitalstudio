@@ -12,6 +12,8 @@ import crypto from 'node:crypto';
 import { HOME, FFMPEG, YTDLP, FONT_DIR, FONT_NAME, StepError, StopError, run, ff, probe, lastLines, exists, parseVtt, rangeSecs, ensureH264 } from './util.mjs';
 import { voiceLines, voiceMixFilter } from './voice.mjs';
 import { movesClean, withMoves, drawMove } from './moves.mjs';
+import { BEAST_GRADE, beastScore, fillHits, beastMotion, beastDuck, beastDecor, beastCap } from './beast.mjs';
+import { beastTrack, writeTrack } from './beast-sound.mjs';
 import MOTS, { bakeMots, motsPlain } from './mots.mjs';
 
 export function captionFontDir(E) {
@@ -128,12 +130,16 @@ Object.assign(AI_STYLES, {
     fx: `선수 이름표(type label)는 쓰지 않는다. 반전이 터지는 순간에 링 하나 (type ring, x, y) ${PT}.`,
     caps: `- 소녀 톤: 밝고 다정하게, 끝에 반전 (예: "표정은 해맑은데", "기술은 [[무자비]]", "웃으면서 넘김 ㅋㅋ"). 한 줄 12자 안팎. 반전 단어 하나는 [[단어]] 로 감싸면 핑크.\n${FEM}` },
 });
-// 💀 BEAST MODE (12/16): '개빡세다·개멋지다' 느낌. NO WAY 뼈대 + 어둡고 대비 센 화면·비네트 + 빨간 도장·할퀸 자국 + 슬로우 들어갈 때 빨간 섬광
+// 💀 BEAST MODE (12/16): '개빡세다·개멋지다' 느낌. NO WAY 뼈대. 2027-01-01 부터 익스트림 스포츠(액션캠) 느낌: 밝고 쨍한 화면·어안 쾅·휙 전환·REC 표시
 Object.assign(AI_STYLES, {
-  'yt-beast': { ...MAT, lay: 'full', skin: 'beast', ring: 'FF2A1F', glow: true, yellow: 'FF2A1F', grade: 'eq=contrast=1.25:saturation=0.72:brightness=-0.05,vignette=PI/4.5',
-    title: '위 제목 2줄 (l1, l2 각 10자 이내, 영어면 대문자): 보자마자 "와 개빡세다" 소리 나오는 한 줄. 예: "사람을" / "[[그냥 던짐]]", "이게 [[사람]] 힘이냐". 가장 센 단어 하나는 [[단어]] 로 감싸면 빨강.',
+  'yt-beast': { ...MAT, lay: 'full', skin: 'beast', cut: MAT.cut + `\nBEAST MODE 추가 규칙 (위 규칙보다 우선): 목표는 경외감이다. 보는 사람이 "헐..?" 하고 말을 잃어야 한다. 기술 하나에 다 건다.
+- 순서: ① 맛보기: 던져져 매트에 꽂히는 순간까지 (0.8~1.2초) ② 숨죽임: 눈빛·얼굴 클로즈업·눈싸움·맞잡고 버티기 (2~4초, 말 없는 장면) ③ 들어 올림: 허리를 감고 드는 동작, speed 0.4~0.5, 출력 2~3초, tag MONEY ④ 꽂힘: ③에 바로 이어서 speed 1, 매트에 닿고 나서 0.3초까지, tag MONEY ⑤ 여운: 바로 이어서 누워 있거나 멎은 순간 speed 0.25~0.4, 출력 1~1.5초 ⑥ 다시 보기: 같은 순간을 speed 0.2~0.3 으로 2.5~3.5초, tag MONEY ⑦ 또, 또, 또: 다른 던지기·제압이 원본에 있으면 0.8~1.2초씩 2~3개, tag MONEY ⑧ 마지막: 이긴 사람의 뒷모습·눈빛·선 자세 1.5~2.5초, tag REACT.
+- 닿기 전에 자르지 않는다. 꽂히는 컷은 반드시 몸이 매트에 닿고 0.3초 뒤까지 넣는다.
+- 몸이 매트에 닿는 컷에는 "hit": 닿는 순간의 원본 초(소수 둘째 자리까지)를 함께 적는다. 안 보이면 쓰지 않는다.
+- 상관없는 사람의 얼굴이나 설명 장면은 넣지 않는다.`, ring: 'FF2A1F', glow: true, yellow: 'FF2A1F', grade: BEAST_GRADE,
+    title: '위 제목 2줄 (l1, l2 각 8자 이내, 영어면 대문자): 눈에 보이는 사실 하나를 짧고 무겁게. 예: "130kg을" / "[[뽑는다]]", "사람이" / "[[날아간다]]". 숫자(무게·시간·점수)는 확인된 것만 쓴다. 가장 센 단어 하나는 [[단어]] 로 감싸면 빨강.',
     fx: `가장 무자비한 순간(들어 올림·메치기·제압)에 링 하나 (type ring, x, y) ${PT}. 라벨·팝업은 쓰지 않는다.`,
-    caps: '- BEAST 톤: 짧고 세게, 감탄이 터지듯 반말로. 설명하지 말고 때린다 (예: "그냥 [[들어버림]]", "상대 표정 봐", "이건 [[반칙]]이지", "숨도 못 쉼"). 한 줄 8~10자. 가장 센 단어 하나는 [[단어]] 로 감싸면 빨강. 욕설·비하 금지.' },
+    caps: '- BEAST 톤: 말이 거의 없다. 전체 4~7줄, 한 줄 1~6자, 보는 사람이 저절로 뱉는 말. 숨죽임 구간: 하나만, 조용히 ("숨 참아", "딱 한 번"), [[ ]] 없이. 들어 올릴 때: 비우거나 "든다..?" 하나. 꽂히는 순간에는 자막을 넣지 않는다(화면이 말한다). 꽂히고 0.4초 뒤 여운: "헐..?" 하나, [[ ]] 없이. 느린 다시 보기: "[[미쳤다]]" 처럼 1~4자 한 방. 다른 던지기가 이어지면 꽂히는 순간마다 "또", "[[또]]". 마지막 장면: 말을 잃은 한 줄 ("이게 사람이야?"). 설명·ㅋㅋ·귀여운 말·이모지·존댓말 금지. 가장 센 단어 하나는 [[단어]] 로 감싸면 빨강. 욕설·비하 금지.' },
 });
 // 💬 수다 리액션 틀 (12/22, 내장 레퍼런스 32BtVOUel_U 의 바탕): 캠터리 흐름. 검은 바탕 + 둥근 영상 카드 + 위 제목 2줄(흰 + 노랑) + 아래 MAT STORY 한 줄.
 // 자막은 핵심어가 박자마다 한 줄씩 쌓이고(괄호 한마디 + [L]/[R]/[C] 자리), ■ 는 카드 암전 펀치라인, 끝에 ㅋㅋㅋ 웃음 꼬리(TALK_TAIL초)가 자동으로 붙어요. 고르는 판에는 안 나오고 레퍼런스로만 써요.
@@ -647,6 +653,18 @@ export function asrCues(chunks, a = 0) {
   const n = new Map(); for (const q of out) { const k = q.text.toLowerCase().replace(/[^\p{L}\p{N}]/gu, ''); n.set(k, (n.get(k) || 0) + 1); }
   return out.filter(q => (n.get(q.text.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '')) || 0) < 4);
 }
+// 파일의 a~b 초를 받아 적어요 (롱폼 재가공). 결과는 dir/whisper_*.json 에 남겨 다시 안 해요
+export async function whisperPart(file, a, b, lang, dir, ctx) {
+  await ensureWhisper(ctx);
+  const out = path.join(dir, `whisper_${lang}_${r1(a)}_${r1(b)}.json`), raw = path.join(dir, 'whisper.raw');
+  if (!exists(out)) {
+    await ff(['-y', '-ss', String(a), '-t', String(b - a), '-i', file, '-vn', '-ac', '1', '-ar', '16000', '-f', 'f32le', raw], ctx);
+    try { await run(process.execPath, [path.join(HERE, 'whisper.mjs'), WH_DIR, path.join(WH_DIR, 'models'), WH_MODEL, raw, out, lang], ctx, { onOut: d => { const m = /PROGRESS (\S+) (\d+)/.exec(String(d)); if (m) ctx.log(`Whisper 모델 받는 중: ${m[1]} ${m[2]}%`); } }); }
+    catch (e) { if (e instanceof StopError) throw e; throw new StepError('소리를 받아 적지 못했어요: ' + (lastLines(e.err) || e.message)); }
+    finally { fs.rmSync(raw, { force: true }); }
+  }
+  return asrCues(readJson(out).chunks, a);
+}
 // 컷에 쓰인 원본 구간만 받아 적어요 (구간마다 앞뒤 1초 여유, 가까운 구간은 합쳐서). 결과는 분석/whisper_*.json 에 남겨 다시 안 해요.
 async function whisperCues(E, ctx, info, plan, lang, prog) {
   await ensureWhisper(ctx);
@@ -927,6 +945,7 @@ JSON 하나만 답해라:
         if (!(+x.b > +x.a)) return `${i + 1}번째 컷의 b 가 a 보다 커야 해요.`;
         if (x.a < 0 || x.b > dur + 0.5) return `${i + 1}번째 컷이 영상 길이(0~${r1(dur)}초)를 벗어나요.`;
         if (!(+x.speed >= 0.1 && +x.speed <= 1)) return `${i + 1}번째 컷 speed 는 0.1~1 이어야 해요.`;
+        if (x.hit != null && !(+x.hit >= +x.a && +x.hit <= +x.b)) delete x.hit;   // BEAST: 컷 밖의 꽂힘 시각은 버리고 화면에서 찾아요
         if (scn.length) { const f = sceneFit(+x.a, +x.b, scn);
           if (f.err) return `${i + 1}번째 ${f.err}`;
           if (f.a !== +x.a || f.b !== +x.b) { ctx.log(`  ${i + 1}번째 컷 ${x.a}~${x.b}초가 장면 바뀜에 걸쳐서 한 장면 ${f.a}~${f.b}초만 남겨요.`); x.a = f.a; x.b = f.b; } }
@@ -3050,22 +3069,16 @@ function buildAssLay(fin, plan, st, src) {
   // 자막 모양을 따로 골랐으면(fin.capOver) 브랜드 틀의 자막 칸도 그 모양 색으로 (Cap 스타일 줄은 buildAss 가 바꿔요)
   const co = fin.capOver, cHi = (t, c, back) => co ? hi(t, bgr(co.cap.acc || 'FFD600'), bgr(co.cap.c)) : hi(t, c, back);
   const sk = st.skin, B = BRAND_C, ink = bgr(B.ink), BL = bgr(B.reacts), RK = bgr(B.rank), Wh0 = '&H00FFFFFF&';
-  if (st.lay === 'full') for (const c of plan.cuts) if ((+c.speed || 1) < 1) add(c.out[0], c.out[1], 6, 'Badge', `{\\an9\\pos(1040,${st.band ? L.vy + 40 : st.words ? 150 : 120})${sk ? '\\fnImpact' : ''}}SLOW ${+(+c.speed).toFixed(2)}x`);
+  if (st.lay === 'full' && sk !== 'beast') for (const c of plan.cuts) if ((+c.speed || 1) < 1) add(c.out[0], c.out[1], 6, 'Badge', `{\\an9\\pos(1040,${st.band ? L.vy + 40 : st.words ? 150 : 120})${sk ? '\\fnImpact' : ''}}SLOW ${+(+c.speed).toFixed(2)}x`);
   const caps = fin.captions || [];
   // NO WAY 풀스크린: 왼쪽 위 노란 도장 (처음에 쾅 찍히고 영상 내내)
-  if (sk === 'noway' || sk === 'queen' || sk === 'beast') add(0, end, 6, 'Stamp', `{\\an7\\pos(56,${st.band ? L.vy + 30 : sk === 'queen' ? 120 : 96})\\org(200,140)\\frz${sk === 'queen' ? 0 : sk === 'beast' ? -3 : 5}${sk === 'beast' ? '\\c&HFFFFFF&' : ''}\\fnImpact\\fscx150\\fscy150\\alpha&H60&\\t(0,180,\\fscx100\\fscy100\\alpha&H00&)}${NW[sk]}${st.serNo ? ' #' + st.serNo : ''}`);
+  if (sk === 'noway' || sk === 'queen') add(0, end, 6, 'Stamp', `{\\an7\\pos(56,${st.band ? L.vy + 30 : sk === 'queen' ? 120 : 96})\\org(200,140)\\frz${sk === 'queen' ? 0 : 5}\\fnImpact\\fscx150\\fscy150\\alpha&H60&\\t(0,180,\\fscx100\\fscy100\\alpha&H00&)}${NW[sk]}${st.serNo ? ' #' + st.serNo : ''}`);
   if (sk === 'queen') {   // 패왕: 위아래 검은 띠 + 금색 가는 선 + 도장 위 왕관
     add(0, end, 1, 'Draw', `{\\an7\\pos(0,0)\\1c&H000000&\\1a&H50&\\bord0\\shad0\\blur30\\p1}m 0 0 l ${W} 0 ${W} 250 0 250 m 0 ${H - 300} l ${W} ${H - 300} ${W} ${H} 0 ${H}{\\p0}`);
     add(0, end, 2, 'Draw', `{\\an7\\pos(0,0)\\1c${Y}\\bord0\\shad0\\p1}m 56 212 l ${W - 56} 212 ${W - 56} 215 56 215 m 56 ${H - 250} l ${W - 56} ${H - 250} ${W - 56} ${H - 247} 56 ${H - 247}{\\p0}`);
     add(0, end, 7, 'Draw', `{\\an7\\pos(62,46)\\1c${Y}\\3c&H000000&\\bord3\\shad0\\fscx60\\fscy60\\alpha&HFF&\\t(120,300,\\alpha&H00&)\\p1}m 0 90 l 0 20 l 35 55 l 60 0 l 85 55 l 120 20 l 120 90{\\p0}`);
   }
-  if (sk === 'beast') {   // BEAST MODE: 위아래 어두운 띠 + 빨간 가는 선 + 도장 옆 할퀸 자국 3줄 + 슬로우 컷 시작마다 빨간 섬광
-    add(0, end, 1, 'Draw', `{\\an7\\pos(0,0)\\1c&H000000&\\1a&H40&\\bord0\\shad0\\blur30\\p1}m 0 0 l ${W} 0 ${W} 240 0 240 m 0 ${H - 320} l ${W} ${H - 320} ${W} ${H} 0 ${H}{\\p0}`);
-    add(0, end, 2, 'Draw', `{\\an7\\pos(0,0)\\1c${Y}\\bord0\\shad0\\p1}m 56 212 l ${W - 56} 212 ${W - 56} 216 56 216{\\p0}`);
-    const cx = 56 + Math.round(textW(NW.beast) * 70) + 60;
-    for (let k = 0; k < 3; k++) add(0, end, 7, 'Draw', `{\\an7\\pos(${cx + k * 30},70)\\1c${Y}\\bord0\\shad0\\alpha&HFF&\\t(${180 + k * 60},${260 + k * 60},\\alpha&H00&)\\p1}m 30 0 l 38 0 l 8 110 l 0 110{\\p0}`);
-    for (const c of plan.cuts) if ((+c.speed || 1) < 1) add(c.out[0], Math.min(end, c.out[0] + 0.35), 8, 'Draw', `{\\an7\\pos(0,0)\\1c${Y}\\1a&H70&\\bord0\\shad0\\t(0,320,\\1a&HFF&)\\p1}m 0 0 l ${W} 0 ${W} ${H} 0 ${H}{\\p0}`);
-  }
+  if (sk === 'beast') beastDecor(add, { S: beastScore(plan), L, red: Y, end, tw: textW(NW.beast + (st.serNo ? ' #' + st.serNo : '')), serNo: st.serNo });
   if (sk === 'girl') {   // 소녀: 핑크 둥근 스티커 도장 + 반짝이 별
     const tw = Math.round(textW(NW.girl) * 48) + 70, pill = (x0, y0, w, h, r) => `m ${x0 + r} ${y0} l ${x0 + w - r} ${y0} b ${x0 + w} ${y0} ${x0 + w} ${y0 + h} ${x0 + w - r} ${y0 + h} l ${x0 + r} ${y0 + h} b ${x0} ${y0 + h} ${x0} ${y0} ${x0 + r} ${y0}`;
     const pop = '\\fscx140\\fscy140\\alpha&H60&\\t(0,200,\\fscx100\\fscy100\\alpha&H00&)';
@@ -3188,6 +3201,8 @@ function buildAssLay(fin, plan, st, src) {
       if (fin.frame?.l1 && !off.includes('case')) add(0, end, 5, 'TCtx', `{\\an7\\pos(44,70)}${esc(String(fin.frame.l1).replace(/\[\[|\]\]/g, '').toUpperCase())}`);
       if (fin.frame?.l2 && !off.includes('hook')) add(intro[0], Math.max(intro[1], intro[0] + 2.5), 5, 'TBox', `{\\an8\\pos(540,420)\\fs62\\fad(120,200)}${esc(String(fin.frame.l2).replace(/\[\[|\]\]/g, ''))}`);
     } else if (lines && sk === 'file') fileCard(add, fin, intro, end, Y, hi, st.serNo, false, st);
+    else if (lines && sk === 'beast') { const BSt = beastScore(plan); [fin.frame.l1, fin.frame.l2].forEach((t, i) => { if (!t) return; const tw = textW(String(t).replace(/\[\[|\]\]/g, ''));   // 처음 2초만 크게 떴다가 사라지는 제목 (띠 없는 꽉 찬 화면)
+      add(intro[0], BSt.lock && BSt.lock.a >= 0.8 ? BSt.lock.a : Math.max(intro[1], intro[0] + 1.6), 5, 'CapBeast', `{\\an5\\pos(539,${[330, 490][i]})\\fs${Math.round(Math.min(i ? 190 : 120, 900 / Math.max(1, tw)))}\\fax-0.16\\fad(0,160)${i ? `\\c${Y}\\3c&HFFFFFF&` : ''}}${esc(String(t).replace(/\[\[|\]\]/g, ''))}`); }); }
     else if (lines && NW[sk]) { add(intro[0], intro[1], 5, 'Title', `{\\an5\\pos(540,330)\\fnImpact\\fs118\\fad(0,200)}${hi(fin.frame.l1, Y, Wh0)}`); add(intro[0], intro[1], 5, 'Title', `{\\an5\\pos(540,460)\\fnImpact\\fs118\\c${Y}\\fad(0,200)}${hi(fin.frame.l2, Wh0, Y)}`); }
     else if (lines) { add(intro[0], intro[1], 5, 'Title', `{\\an5\\pos(540,300)\\fad(0,200)}${esc(fin.frame.l1)}`); add(intro[0], intro[1], 5, 'Title', `{\\an5\\pos(540,400)\\c${Y}\\fad(0,200)}${esc(fin.frame.l2)}`); }
     if (st.words) {   // 한 단어씩: 자막 시간을 단어 길이대로 나눠요
@@ -3197,6 +3212,7 @@ function buildAssLay(fin, plan, st, src) {
           add(s0, s0 + d, 3, 'Word', `{\\an5\\pos(540,1150)\\fscx125\\fscy125\\t(0,90,\\fscx100\\fscy100)${hot ? `\\c${Y}` : ''}}${esc(w.replace(/\[\[|\]\]/g, ''))}`); s0 += d; }
       }
     } else if (sk === 'girl' && !co) for (const [a, b, t, en] of caps) add(a, b, 3, 'CapG', `{\\an2\\pos(540,1340)\\fscx108\\fscy108\\t(0,120,\\fscx100\\fscy100)}${hi(wrapMain(t), Y, bgr(BRAND_C.ink))}${en ? `\\N{\\fs40\\b0\\c&H00605858&}${wrapEn(en)}` : ''}`);   // 흰 상자 + 먹색 글자 + 핑크 강조
+    else if (sk === 'beast' && !co) { const S = beastScore(plan), inq = (z, m) => !!z && m >= z.a && m < z.b; for (const [a, b, t, en] of caps) { const mid = (+a + +b) / 2, q = inq(S.lock, mid) ? 118 : inq(S.still, Math.min(mid, +a + 0.4)) ? 130 : 0, c = beastCap(esc(wrapMain(t)), Y, Math.max(...String(wrapMain(t)).replace(/\[\[|\]\]/g, '').split(/\\n|\\N|\n/).map(textW)), q); add(a, b, 6, 'CapBeast', `{\\an2\\pos(539,1555)${/[가-힣]/.test(t) || fin.capFont ? '' : '\\fnImpact'}${c.tag}}${c.text}${enTail(en)}`); } }
     else if (NW[sk] && !co) for (const [a, b, t, en] of caps) add(a, b, 3, 'CapN', `{\\an2\\pos(540,1340)\\fnImpact${/[가-힣]/.test(t) ? '' : '\\fs92'}\\fscx112\\fscy112\\t(0,110,\\fscx100\\fscy100)}${hi(wrapMain(t), Y, Wh0)}${enTail(en)}`);
     else if (sk === 'clean') caps.forEach(([a, b, t], k) => { const off = st.off || [], last = k === caps.length - 1 && caps.length > 1 && !off.includes('proof'); if (off.includes('caps')) return;   // 마지막 자막 = 결론: 초록 상자 + ∴
       add(a, b, 3, last ? 'TBoxG' : 'TBox', `{\\an2\\pos(540,1560)\\fscx106\\fscy106\\t(0,100,\\fscx100\\fscy100)}${last ? '∴\\h' : ''}${esc(wrapMain(t)).replace(/\[\[(.+?)\]\]/g, last ? '$1' : `{\\c${Y.replace('&H00', '&H00')}}$1{\\r}`)}`); });
@@ -3223,7 +3239,7 @@ function buildAssLay(fin, plan, st, src) {
       : [S('Title', 84, Wh, 7), S('Cap', st.explain ? 70 : 60, st.explain ? Wh : Y, 6), S('Word', 104, Wh, 9, '&H00FF6B1E&'),
         S('Label', 50, Wh, 14, R, 3, R), S('Sub', 36, Wh, 12, '&H80303030&', 3, '&H80303030&'), S('Pop', 230, Wh, 12), S('PopSub', 62, Wh, 7),
         S('Badge', 44, K, 10, Y, 3, Y), S('Mark', 34, '&H40FFFFFF&', 2, '&H80000000&'), S('Credit', 28, '&H40FFFFFF&', 2), S('Draw', 10, Wh, 0), markStyle(S),
-        S('Stamp', 70, K, 14, Y, 3, Y), S('CapN', 104, Wh, 9, K), S('CapT', 124, Wh, 15, K), S('CapA', 50, Wh, 9, K), S('StampG', 48, Wh, 0, K, 1, K), S('CapG', 76, bgr(BRAND_C.ink), 18, Wh, 3, Wh),
+        S('Stamp', 70, K, 14, Y, 3, Y), S('CapN', 104, Wh, 9, K), ...(sk === 'beast' ? [S('CapBeast', 116, Wh, 11, K).replace(FONT, TALK_FONT), S('BeastTag', 84, Wh, 0, K).replace(FONT, 'Impact')] : []), S('CapT', 124, Wh, 15, K), S('CapA', 50, Wh, 9, K), S('StampG', 48, Wh, 0, K, 1, K), S('CapG', 76, bgr(BRAND_C.ink), 18, Wh, 3, Wh),
         S('FTag', 40, ink, 0, K, 1, K), S('FName', 44, Wh, 4, K), S('FStamp', 92, bgr(BRAND_C.breakdown), 0, K, 1, K), S('FCard', 40, ink, 0, K, 1, K)];
   return `[Script Info]\nScriptType: v4.00+\nPlayResX: ${W}\nPlayResY: ${H}\nWrapStyle: 2\nScaledBorderAndShadow: yes${sk === 'talk' ? '\nYCbCr Matrix: None' : ''}\n\n[V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
@@ -3298,6 +3314,8 @@ export function picAudio(auds, afIn, out) {
 export const SFX_BUILTIN = {
   pang: { name: '팡 (때리기)', d: 0.45, src: "aevalsrc='0.9*sin(2*PI*(170-220*t)*t)*exp(-10*t)+0.5*(2*random(0)-1)*exp(-40*t)':d=0.45:s=48000" },
   kwang: { name: '쾅 (큰 충격)', d: 1.2, src: "aevalsrc='0.95*sin(2*PI*(70-50*t)*t)*exp(-3.5*t)+0.55*(2*random(0)-1)*exp(-14*t)':d=1.2:s=48000" },
+  boom: { name: '쿠구궁 (묵직한 충격)', d: 1.8, src: "aevalsrc='0.85*tanh(3*sin(2*PI*(38*t+14*(1-exp(-9*t))))*exp(-2.4*t))+0.6*(2*random(0)-1)*exp(-22*t)+0.16*(2*random(1)-1)*exp(-3*t)':d=1.8:s=48000,lowpass=f=5200" },
+  heart: { name: '심장 소리 (두근)', d: 2.2, src: "aevalsrc='0.9*sin(2*PI*48*mod(t,1.05))*exp(-13*mod(t,1.05))+0.65*sin(2*PI*42*(mod(t,1.05)-0.27))*exp(-13*(mod(t,1.05)-0.27))*gte(mod(t,1.05),0.27)':d=2.2:s=48000" },
   whoosh: { name: '휙 (지나가기)', d: 0.45, src: 'anoisesrc=d=0.45:c=pink:a=0.9:r=48000,bandpass=f=1400:width_type=h:w=1800,volume=5,afade=t=in:st=0:d=0.2,afade=t=out:st=0.2:d=0.25' },
   ding: { name: '띵 (정답)', d: 0.9, src: "aevalsrc='0.5*sin(2*PI*1318*t)*exp(-4*t)+0.25*sin(2*PI*2637*t)*exp(-7*t)':d=0.9:s=48000" },
   boing: { name: '뾰잉 (튕김)', d: 0.6, src: "aevalsrc='0.6*sin(2*PI*(220*t+40*sin(2*PI*14*t)/(2*PI*14))*(1+1.5*t))*exp(-4*t)':d=0.6:s=48000" },
@@ -3503,6 +3521,7 @@ export async function render(E, ctx, st, plan, fin, outRel) {
     const bd = (await probe(E.p(base), ctx)).duration || 0;
     if (bd && bd < plan.duration - 1) { ctx.log(`1차 컷 파일이 ${r1(bd)}초로 짧아요 (계획 ${r1(plan.duration)}초) · 다시 그려요…`); await renderCut(E, ctx, info, lay, base); }
   }
+  let BS = null; if (st.skin === 'beast') { plan = fillHits(plan, info.file, FFMPEG); if (plan.found) ctx.log(`BEAST 꽂히는 순간 ${plan.found}곳을 화면 움직임으로 찾았어요`); BS = beastScore(plan); }
   const pr = await probe(info.file, ctx), ar = srcArea(plan), src = ar ? { w: pr.width || 1920, h: Math.round((pr.height || 1080) * (ar[1] - ar[0])), cb: 0 } : { w: pr.width || 1920, h: pr.height || 1080, cb: Math.min(0.25, Math.max(0, +plan.crop_bottom || 0)) };
   const root = E.homeRoot || path.join(HOME, 'Desktop/유투브'), logoPath = brandFile(root, st.logo, st.logoAlt), logo = st.lay === 'post' && !!logoPath;
   // 워터마크: 채널 애셋 PNG(배너 MAT/STORY + 빨간 막대)가 있으면 그림으로, 없으면 예전처럼 글자로
@@ -3534,9 +3553,9 @@ export async function render(E, ctx, st, plan, fin, outRel) {
   // 덧그림: 로고(post 틀) · 마스코트 · REACTS 캐릭터. BREAKDOWN 은 경기 화면만 흑백 (그 위 캐릭터·글자는 컬러)
   const ovs = [];
   if (logo) ovs.push({ f: logoPath, pre: 'scale=110:-1,format=rgba', x: 70, y: 118 });
-  if (korean && mascotPath) ovs.push({f:mascotPath, pre:'scale=176:-1,format=rgba',x:704,y:1352});
+  if (korean && mascotPath) ovs.push({f:mascotPath, pre:'scale=176:-1,format=rgba',...(st.skin==='beast'?{x:870,y:lay.vy+(st.band?116:200)}:{x:704,y:1352})});
   else if (mascotPath) ovs.push({ f: mascotPath, pre: `scale=${MASCOT.w}:-1,format=rgba`, x: MASCOT.x, y: `'${st.skin === 'toplist' ? TOP_MASCOT_Y : MASCOT.y}+${MASCOT.rise}*pow(max(0,1-t/0.45),2)':eval=frame` });
-  else if (markPath) ovs.push({ f: markPath, pre: 'format=rgba,colorchannelmixer=aa=0.92', x: korean ? 704 : 908, y: 1326 });
+  else if (markPath) ovs.push({ f: markPath, pre: 'format=rgba,colorchannelmixer=aa=0.92', x: korean ? 704 : 908, y: st.skin === 'beast' ? lay.vy + (st.band ? 116 : 200) : 1326 });
   if (cutoutPath) ovs.push({ f: cutoutPath, pre: 'scale=250:-1,format=rgba', x: W - 250 - 40, y: `'1395+150*pow(max(0,1-t/0.45),2)':eval=frame` });
   let subs={};
   if(korean && outRel==='편집/AI완성.mp4')try{subs=readJson(E.p('편집/AI자막.json'));}catch{}
@@ -3601,6 +3620,7 @@ export async function render(E, ctx, st, plan, fin, outRel) {
     g0 = '[g0]';
     ctx.log(`흑백 장면 ${GR.map(g => `${r1(g[0])}~${r1(g[1])}초`).join(', ')}${keep.length ? ` · 하이라이트 ${keep.length}곳은 컬러로` : ''}`);
   }
+  if (BS) { pre.push(...beastMotion(g0, 'bmv', lay, BS)); g0 = '[bmv]'; ctx.log(`BEAST 꽂히는 순간 ${BS.hits.length}번: ${BS.hits.map(h => h.t + '초' + (h === BS.main ? '(가장 큰 것)' : '')).join(', ')}`); }
   // 사진 넣기: 경기 화면 위·글자(ASS) 아래. 입력 번호는 덧그림 다음
   const PICS = await picsOf(E, d), pf = picFilter(PICS, lay, li + ovs.length, 'pv0');
   if (PICS.length) ctx.log(`사진·밈 ${PICS.length}개: ${PICS.map(p => `${r1(p.a)}~${r1(p.b)}초 ${/\.mp4$/.test(p.f) ? '밈 ' : ''}${PIC_NAMES[p.mode]}${p.snd && p.aud ? '+소리' : ''}`).join(', ')}`);
@@ -3610,11 +3630,17 @@ export async function render(E, ctx, st, plan, fin, outRel) {
   ovs.forEach((o, k) => vfs.push(`[${li + k}:v]${o.pre}[o${k}]`, `[${k ? 'c' + (k - 1) : 'vs'}][o${k}]overlay=x=${o.x}:y=${o.y}[${k === ovs.length - 1 ? 'vo' : 'c' + k}]`));
   const vf = vfs.join(';');
   // BGM 도 슬로우 구간에서는 꺼요
-  const slowOff = plan.cuts.filter(c => (+c.speed || 1) < 1 && c.out).map(c => `volume=0:enable='between(t,${c.out[0]},${c.out[1]})'`).join(',');
+  // BEAST: 슬로우가 터지는 순간이라 음악을 끄지 않고, 대신 바로 앞 집중 구간에서 꺼요
+  const slowOff = BS ? [BS.lock, BS.gap, BS.still].filter(Boolean).map(z => `volume=0:enable='between(t,${z.a},${z.b})'`).join(',') : plan.cuts.filter(c => (+c.speed || 1) < 1 && c.out).map(c => `volume=0:enable='between(t,${c.out[0]},${c.out[1]})'`).join(',');
   const af0 = bgm ? `;[1:a]volume=${E.s.resub ? 0.1 : 0.22},atrim=0:${d},${slowOff ? slowOff + ',' : ''}afade=t=out:st=${Math.max(0, d - 1.5)}:d=1.5[b];[0:a][b]amix=inputs=2:duration=first:normalize=0[${pf.auds.length ? 'am' : 'ao'}]` : pf.auds.length ? '' : ';[0:a]anull[ao]';
   let af = af0 + (pf.auds.length ? picAudio(pf.auds, bgm ? 'am' : '0:a', 'ao') : '');
+  if (BS && beastDuck(BS)) af = af.replace('[0:a]', `[0:a]${beastDuck(BS)},`);   // 숨죽임·정적·여운: 현장 소리가 비켜요
   // 효과음: 고른 시각에 한 번씩 (다른 소리 위에 그대로 얹어요). 입력 번호는 사진·밈 다음
-  const SFX = talk ? [] : sfxClean(E.s.sfx, d, E.homeRoot), sfxIn = [];
+  const SFX = talk ? [] : sfxClean(E.s.sfx?.length ? E.s.sfx : [], d, E.homeRoot), sfxIn = [];
+  if (BS?.hits.length && !E.s.sfx?.length) {   // BEAST 전용 소리: 동작에 맞춰 만든 한 줄 (내가 효과음을 고르면 내 것만)
+    const f = E.p('편집/BEAST소리.wav'); writeTrack(f, beastTrack(BS, d, !bgm && !E.s.beastQuiet)); const i = li + ovs.length + pf.inputs.filter(x => x === '-i').length; sfxIn.push('-i', f);
+    af = af.replace(/\[ao\]$/, '[ax]') + `;[${i}:a]aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo[bt0];[bt0]volume=0.86[bt];[ax]volume=0.5[axv];[axv][bt]amix=inputs=2:duration=first:normalize=0,alimiter=limit=0.94:attack=2:release=60:level=0[ao]`; ctx.log(`BEAST 소리: ${bgm ? '충격음만 (BGM 있음)' : '북·저음·정적까지 동작에 맞춰 만들었어요'}`);
+  }
   if (SFX.length) {
     const i0 = li + ovs.length + pf.inputs.filter(x => x === '-i').length, lab = []; let sc = '';
     for (const [k, x] of SFX.entries()) { const f = await sfxFile(E.homeRoot, x.n, ctx); if (!f) continue; const i = i0 + sfxIn.length / 2; sfxIn.push('-i', f);

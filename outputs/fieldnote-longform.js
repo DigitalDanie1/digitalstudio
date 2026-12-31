@@ -30,12 +30,14 @@
   const ch = () => (typeof ytTab === 'function' && ytTab()) || 'yt-wrestling';
   const mem = () => { if (!db.ytLongform || typeof db.ytLongform !== 'object') db.ytLongform = {}; return db.ytLongform[ch()] = db.ytLongform[ch()] || {}; };
   const fileUrl = (rel, dl) => `${RUNNER}/lf/${encodeURIComponent(J.id)}/file?path=${encodeURIComponent(rel)}&t=${(J.run && J.run.ended) || J.created || 0}${dl ? '&dl=1' : ''}`;
+  const rx = () => !!ytPipe.remix, cur = () => (rx() ? mem().remixId : mem().jobId) || '', setCur = id => { mem()[rx() ? 'remixId' : 'jobId'] = id; persist(); };   // 재가공과 제작은 따로 기억해요
+  const mine = () => (jobs || []).filter(x => !!x.remix === rx());
   const running = () => !!(J && J.run && J.run.status === 'running');
   const api = (p, body) => runnerFetch(p, body);
   const rerender = () => { if (typeof render === 'function') render(); };
   async function load(id) {
     if (!id || loadingId === id) return; loadingId = id;
-    try { J = await api('/lf/' + encodeURIComponent(id)); mem().jobId = J.id; persist(); } catch (e) { J = null; mem().jobId = ''; persist(); msg = '예전 작업을 못 찾았어요: ' + e.message; }
+    try { J = await api('/lf/' + encodeURIComponent(id)); setCur(J.id); } catch (e) { J = null; setCur(''); msg = '예전 작업을 못 찾았어요: ' + e.message; }
     loadingId = ''; rerender(); poll();
   }
   async function loadJobs() { try { jobs = (await api('/lf/list')).items || []; } catch { jobs = []; } rerender(); }
@@ -49,7 +51,7 @@
   }
   async function save(patch) { try { J = await api(`/lf/${encodeURIComponent(J.id)}/save`, patch); } catch (e) { toast(e.message); } }
   async function runStep(step, extra = {}) { try { J = await api(`/lf/${encodeURIComponent(J.id)}/run`, { step, ...extra }); rerender(); poll(); } catch (e) { toast(e.message); } }
-  const NAME = { script: '대본 만들기', voice: '목소리', clips: '영상 장면 받기', render: '만들기', thumb: '썸네일' };
+  const NAME = { remix: '롱폼 재가공', script: '대본 만들기', voice: '목소리', clips: '영상 장면 받기', render: '만들기', thumb: '썸네일' };
   const runBox = () => {
     const R = J && J.run; if (!R) return '<div id="ylfRun"></div>';
     const name = R.step === 'render' && R.preview ? '앞 40초 미리보기' : NAME[R.step] || R.step;
@@ -63,9 +65,10 @@
 
   function s1() {
     if (J) return step(1, '주제', true, `<p style="margin:0"><b>${esc(J.topic)}</b> · ${J.minutes}분 · 목소리 ${esc(J.voice)}${J.angle ? `<br><span class="small">각도: ${esc(J.angle)}</span>` : ''}</p>
-      <div class="actions"><button type="button" class="btn" data-ylf-new>＋ 새 롱폼</button>${jobs && jobs.length > 1 ? `<label class="ylf-lab" style="flex-direction:row;align-items:center">다른 작업 <select class="pl-input" data-ylf-pick style="min-height:40px"><option value="">고르기</option>${jobs.map(x => `<option value="${esc(x.id)}" ${x.id === J.id ? 'selected' : ''}>${esc(x.title || x.topic)}</option>`).join('')}</select></label>` : ''}</div>`);
+      <div class="actions"><button type="button" class="btn" data-ylf-new>＋ 새 롱폼</button>${mine().length > 1 ? `<label class="ylf-lab" style="flex-direction:row;align-items:center">다른 작업 <select class="pl-input" data-ylf-pick style="min-height:40px"><option value="">고르기</option>${mine().map(x => `<option value="${esc(x.id)}" ${x.id === J.id ? 'selected' : ''}>${esc(x.title || x.topic)}</option>`).join('')}</select></label>` : ''}</div>`);
     if (jobs === null) loadJobs();
-    const old = (jobs || []).length ? `<div class="actions"><label class="ylf-lab" style="flex-direction:row;align-items:center">하던 롱폼 열기 <select class="pl-input" data-ylf-pick style="min-height:40px"><option value="">고르기</option>${jobs.map(x => `<option value="${esc(x.id)}">${esc(x.title || x.topic)}${x.out ? ' · 완성' : ''}</option>`).join('')}</select></label></div>` : '';
+    const old = mine().length ? `<div class="actions"><label class="ylf-lab" style="flex-direction:row;align-items:center">하던 롱폼 열기 <select class="pl-input" data-ylf-pick style="min-height:40px"><option value="">고르기</option>${mine().map(x => `<option value="${esc(x.id)}">${esc(x.title || x.topic)}${x.out ? ' · 완성' : ''}</option>`).join('')}</select></label></div>` : '';
+    if (rx()) return r1(old);
     return step(1, '주제', false, `<p class="ylf-note">헬마드식 과학 해설 롱폼이에요: 후크 → 인사·약속 → 번호 포인트 3~5개(포인트마다 연구 숫자) → 반전 → 체크리스트 → 구독 인사. 화면은 설명 카드와 실제 영상이 번갈아 나와요.</p>
       <div class="ylf-grid" style="margin-top:10px"><label style="grid-column:1/-1">주제<input class="pl-input" id="ylfTopic" maxlength="120" placeholder="예: ${TOPIC_EX}" value="${esc(mem().draftTopic || '')}"></label>
       <label style="grid-column:1/-1">내 각도·꼭 넣고 싶은 말 (선택)<textarea class="pl-input" id="ylfAngle" rows="2" maxlength="400" placeholder="예: 직장인 레슬러 눈으로, 보디빌더 근육과 레슬러 힘의 차이를 중심으로">${esc(mem().draftAngle || '')}</textarea></label>
@@ -143,19 +146,68 @@
     return step(7, '업로드 글', !!J.upload, J.upload ? `<textarea class="ylf-up" readonly>${esc(J.upload)}</textarea><div class="actions"><button type="button" class="btn" data-ylf-copy>복사하기</button><span class="small">챕터는 번호 장 카드 시각으로 자동이에요.</span></div>` : '<p class="ylf-note">전체 만들기가 끝나면 제목·설명·챕터·참고 자료·영상 출처가 생겨요.</p>', '', !J.outFile);
   }
 
+  // ---------- ♻️ 롱폼 재가공 ----------
+  const RX_API = 191, RX = { url: '', name: '', up: '' };
+  const MINS = [3, 5, 8, 10, 12];
+  function r1(old) {
+    const d = mem().rxDraft || {};
+    return step(1, '롱폼 영상 넣기', false, `<div class="ylf-grid"><label style="grid-column:1/-1">유튜브 링크<input class="pl-input" id="ylfSrc" autocomplete="off" placeholder="https://www.youtube.com/watch?v=…" value="${esc(RX.url || d.url || '')}"></label>
+      <label style="grid-column:1/-1">또는 내 영상 파일 올리기<input type="file" id="ylfFile" accept="video/*,.mkv"><span class="small" id="ylfUp" role="status" aria-live="polite">${esc(RX.up)}</span></label>
+      <label style="grid-column:1/-1">주제 <span class="small">(비우면 AI가 영상을 보고 정해요)</span><input class="pl-input" id="ylfRxTopic" maxlength="120" placeholder="예: 심권호의 옆굴리기는 왜 못 막았을까" value="${esc(d.topic || '')}"></label>
+      <label style="grid-column:1/-1">꼭 넣고 싶은 말 (선택)<textarea class="pl-input" id="ylfRxAngle" rows="2" maxlength="400">${esc(d.angle || '')}</textarea></label>
+      <label>완성 길이<select class="pl-input" id="ylfRxMin">${MINS.map(m => `<option value="${m}" ${m === (+d.minutes || 5) ? 'selected' : ''}>약 ${m}분</option>`).join('')}</select></label></div>
+      <p class="ylf-warn">남의 영상은 저작권 신고(Content ID)가 걸릴 수 있어요. 내 촬영이나 허락받은 영상이 안전해요.</p>
+      ${msg ? `<p class="pl-error" role="alert">${esc(msg)}</p>` : ''}<div class="actions"><button type="button" class="btn primary" data-ylf-rxstart>내 스타일로 다시 만들기</button><span class="small">초안 영상까지 한 번에 만들어요. 영상 길이에 따라 10~30분.</span></div>${old}`);
+  }
+  function r1done() {
+    const S = J.src || {}, again = J.scenes.length ? `<button type="button" class="btn" data-ylf-run="remix" data-ylf-rewrite ${dis()} data-ylf-confirm="주제와 길이에 맞춰 대본을 처음부터 다시 쓸까요? 지금 고친 내용은 사라져요.">대본부터 다시 만들기</button>` : `<button type="button" class="btn primary" data-ylf-run="remix" ${dis()}>이어서 만들기</button>`;
+    return step(1, '원본 영상', !!S.file, `<p style="margin:0"><b>${esc(S.title || S.url)}</b>${S.channel ? ' · ' + esc(S.channel) : ''}${S.duration ? ' · ' + mmss(S.duration) : ''}</p>
+      <div class="ylf-grid" style="margin-top:10px"><label style="grid-column:1/-1">주제<input class="pl-input" data-ylf-f="topic" maxlength="120" value="${esc(J.topicAuto && !J.scenes.length ? '' : J.topic)}" placeholder="AI가 영상을 보고 정해요"></label><label>화면 맨 아래 출처<input class="pl-input" data-ylf-f="srcCredit" maxlength="80" value="${esc(S.channel || '')}" placeholder="${esc(S.title || '채널 이름')}"></label><label>완성 길이<select class="pl-input" data-ylf-f="minutes">${[...new Set([...MINS, J.minutes])].sort((a, b) => a - b).map(m => `<option value="${m}" ${m === J.minutes ? 'selected' : ''}>약 ${m}분</option>`).join('')}</select></label></div>
+      <div class="actions">${again}<button type="button" class="btn ghost" data-ylf-new>＋ 다른 영상 넣기</button>${mine().length > 1 ? `<label class="ylf-lab" style="flex-direction:row;align-items:center">하던 작업 <select class="pl-input" data-ylf-pick style="min-height:40px"><option value="">고르기</option>${mine().map(x => `<option value="${esc(x.id)}" ${x.id === J.id ? 'selected' : ''}>${esc(x.title || x.topic)}</option>`).join('')}</select></label>` : ''}</div>`);
+  }
+  function r2() {   // 완성 영상
+    const v = J.outFile, STY = { siseon: '격투시선 (기본)', youmat: '유맛 · 풀영상 다큐', maestro: '스포츠 다큐', baron: '캐릭터' };
+    return step(2, '완성 영상', !!v, `${v ? `<video id="ylfVid" controls playsinline preload="metadata" src="${esc(fileUrl(v))}"></video><p class="small"><a class="pl-link" href="${esc(fileUrl(v, true))}">내려받기 ⬇</a> · 맥에는 <code>${esc(J.dlDir)}</code> 에도 있어요</p>` : '<p class="ylf-note">다 만들면 여기에서 볼 수 있어요.</p>'}
+      <div class="ylf-grid" style="margin-top:8px"><label>화면 스타일<select class="pl-input" data-ylf-f="style">${Object.entries(STY).map(([k, l]) => `<option value="${k}" ${k === J.style ? 'selected' : ''}>${l}</option>`).join('')}</select></label></div>
+      <p style="margin:10px 0 0"><label class="small" style="display:flex;flex-direction:row;align-items:center;gap:8px"><input type="checkbox" style="width:auto" data-ylf-f="noVoice" ${J.noVoice === false ? 'checked' : ''}> 해설을 임시 목소리로 넣기 (끄면 원본 소리와 자막만. 내 목소리는 아래 녹음 원고로 녹음해요)</label></p>
+      ${J.noVoice === false ? `<div class="ylf-grid" style="margin-top:8px">${voiceFields()}</div>` : ''}
+      <div class="actions"><button type="button" class="btn primary" data-ylf-run="render" ${dis(!J.scenes.length)}>고친 대로 다시 만들기</button><span class="small">고친 장면만 새로 만들어요</span></div>`, v ? mmss(J.total) : '', !J.scenes.length);
+  }
+  function rxRow(s, i) {
+    const chap = s.show === 'card', c = s.clip || {}, f = (k, v, ph, w) => `<input data-ylf-s="${i}" data-k="${k}" value="${esc(v)}" placeholder="${ph}" aria-label="장면 ${i + 1} ${ph}" ${w ? `style="max-width:${w}px"` : ''}>`;
+    return `<div class="ylf-sc"><span class="n">${i + 1}</span><span class="ylf-part">${chap ? '장 제목' : s.orig ? '원본 소리' : '해설'}</span>
+      <textarea data-ylf-s="${i}" data-k="say" aria-label="장면 ${i + 1} ${s.orig ? '자막' : '해설'}">${esc(s.say)}</textarea>
+      <div class="ylf-vis">${chap ? f('card.title', s.card?.title, '검은 화면에 뜰 제목') : `<div class="row"><button type="button" class="btn ghost" data-ylf-see="${i}" title="원본에서 이 장면 보기">▶ 보기</button><button type="button" class="btn ghost" data-ylf-now="${i}" title="위 원본 영상이 멈춘 곳으로 바꾸기">⏱ 지금 장면으로</button></div>
+        <div class="row">${f('clip.start', c.start, '시작', 110)}${s.orig ? f('clip.end', c.end, '끝', 110) : ''}${f('clip.note', c.note, '왼쪽 위 글씨 (경기 · 연도)')}</div>`}
+        <button type="button" class="pl-link" data-ylf-del="${i}" style="justify-self:start">이 장면 빼기</button></div></div>`;
+  }
+  function r3() {
+    const n = J.scenes.length; if (!n) return step(3, '말과 장면 고치기', false, '<p class="ylf-note">대본이 나오면 줄마다 고칠 수 있어요.</p>', '', true);
+    const o = J.scenes.filter(s => s.orig).length, titles = [...new Set([J.title, ...(J.titles || [])].filter(Boolean))];
+    return step(3, '말과 장면 고치기', true, `<div class="ylf-lab">영상 제목</div><div class="ylf-ttl" role="radiogroup">${titles.map(t => `<label><input type="radio" name="ylfTitle" data-ylf-title="${esc(t)}" ${t === J.title ? 'checked' : ''}> ${esc(t)}</label>`).join('')}</div>
+      <div style="position:sticky;top:0;z-index:2;background:var(--panel);padding:8px 0"><div class="small">원본 영상 · 장면을 바꾸려면 여기에서 멈추고 그 줄의 "⏱ 지금 장면으로"</div><video id="ylfSrcVid" controls playsinline preload="metadata" style="max-width:420px" src="${esc(`${RUNNER}/lf/${encodeURIComponent(J.id)}/file?path=${encodeURIComponent(J.src.file || '소스/원본.mp4')}`)}"></video></div>
+      <p class="ylf-note"><b>장면 ${n}개</b> · 원본 소리 ${o}개 · 약 ${mmss(J.total || 0)}. 고치면 바로 저장돼요. 다 고치고 위 "고친 대로 다시 만들기"를 누르세요.</p>
+      <div class="ylf-scs">${J.scenes.map(rxRow).join('')}</div>
+      ${J.sources && J.sources.length ? `<details style="margin-top:10px"><summary>대본에 쓴 사실과 출처 (${J.sources.length})</summary><ul class="ylf-src">${J.sources.map(x => `<li>[${esc(x.grade)}] ${esc(x.fact)} ${/^https?:/.test(x.url) ? `<a href="${esc(x.url)}" target="_blank" rel="noopener">출처 ↗</a>` : ''}</li>`).join('')}</ul></details>` : ''}`, `${n}장면`);
+  }
+  const r4 = () => J.record ? step(4, '녹음 원고', true, `<p class="ylf-note">줄마다 완성 영상 시각과 쓸 수 있는 초가 적혀 있어요.</p><textarea class="ylf-up" readonly aria-label="녹음 원고">${esc(J.record)}</textarea><div class="actions"><button type="button" class="btn" data-ylf-copyrec>복사하기</button></div>`) : '';
+
   window.ytLongformEmbed = function () {
     if (runnerOnline === false) return '<p class="pl-error" role="alert"><b>실행기가 꺼져 있어요.</b> 롱폼은 맥 실행기가 만들어요. <code>~/Desktop/유투브/실행기/실행기 켜기.command</code> 를 더블클릭하세요.</p>';
     if (typeof runnerApi === 'number' && runnerApi && runnerApi < API) return '<p class="pl-error" role="alert"><b>실행기를 업데이트해야 롱폼 제작을 쓸 수 있어요.</b> 사이트의 \'실행기 업데이트\' 버튼을 눌러 주세요.</p>';
-    const want = mem().jobId;
+    if (rx() && typeof runnerApi === 'number' && runnerApi && runnerApi < RX_API) return '<p class="pl-error" role="alert"><b>실행기를 업데이트하면 롱폼 재가공을 쓸 수 있어요.</b> 위 "실행기 업데이트" 버튼을 눌러 주세요.</p>';
+    const want = cur();
     if (want && (!J || J.id !== want)) { load(want); return '<p class="small">롱폼 작업을 불러오는 중…</p>'; }
     if (!want && J) J = null;
     if (!J) return `<div class="ylf">${s1()}</div>`;
+    if (J.src) { if (jobs === null) loadJobs(); return `<div class="ylf">${runBox()}${r1done()}${r2()}${r3()}${r4()}${J.scenes.length ? s6().replace('>6<', '>5<') + s7().replace('>7<', '>6<') : ''}</div>`; }
     return `<div class="ylf">${runBox()}${s1()}${s2()}${s3()}${s4()}${s5()}${s6()}${s7()}</div>`;
   };
 
   // ---------- 이벤트 ----------
   document.addEventListener('click', async e => {
-    if (e.target.closest('button[data-pl-longform]')) { ytPipe.longform = true; ytPipe.playlist = false; ytPipe.ideaId = ''; rerender(); return; }
+    if (e.target.closest('button[data-pl-lfremix]')) { ytPipe.longform = ytPipe.remix = true; ytPipe.playlist = false; ytPipe.ideaId = ''; msg = ''; rerender(); return; }
+    if (e.target.closest('button[data-pl-longform]')) { ytPipe.remix = false; ytPipe.longform = true; ytPipe.playlist = false; ytPipe.ideaId = ''; rerender(); return; }
     if (e.target.closest('button[data-yp-format],button[data-pl-playlist]')) { ytPipe.longform = false; return; }
     if (!e.target.closest('.ylf')) return;
     const b = sel => e.target.closest(sel);
@@ -166,20 +218,48 @@
       try { J = await api('/lf/start', { topic, angle, minutes, voice, ch: ch() }); mem().jobId = J.id; mem().draftTopic = ''; mem().draftAngle = ''; persist(); jobs = null; J = await api(`/lf/${encodeURIComponent(J.id)}/run`, { step: 'script' }); poll(); } catch (err) { msg = err.message; }
       rerender(); return;
     }
-    if (b('[data-ylf-new]')) { mem().jobId = ''; persist(); J = null; jobs = null; rerender(); return; }
+    if (b('[data-ylf-rxstart]')) {
+      const v = id => (document.getElementById(id)?.value || '').trim(), src = v('ylfSrc'); if (RX.upping) { toast('파일이 다 올라간 뒤 눌러 주세요.'); return; }
+      if (!src) { msg = '유튜브 링크를 넣거나 영상 파일을 올려 주세요.'; rerender(); return; }
+      msg = ''; const btn = b('[data-ylf-rxstart]'); btn.disabled = true; btn.textContent = '시작하는 중…';
+      try { J = await api('/lf/start', { src, srcTitle: src === RX.url ? RX.name : '', topic: v('ylfRxTopic'), angle: v('ylfRxAngle'), minutes: +v('ylfRxMin') || 5, ch: ch() }); mem().rxDraft = {}; RX.url = RX.name = RX.up = ''; setCur(J.id); jobs = null; J = await api(`/lf/${encodeURIComponent(J.id)}/run`, { step: 'remix' }); poll(); } catch (err) { msg = err.message; }
+      rerender(); return;
+    }
+    if (b('[data-ylf-new]')) { setCur(''); J = null; jobs = null; rerender(); return; }
     if (b('[data-ylf-stop]')) { try { await api(`/lf/${encodeURIComponent(J.id)}/stop`, {}); } catch {} return; }
     if (!J) return;
-    const rs = b('[data-ylf-run]'); if (rs) { if (rs.dataset.ylfConfirm && !confirm(rs.dataset.ylfConfirm)) return; await runStep(rs.dataset.ylfRun, rs.hasAttribute('data-ylf-preview') ? { preview: true } : {}); return; }
+    const see = b('[data-ylf-see]'), now = b('[data-ylf-now]'), del = b('[data-ylf-del]'), sv = document.getElementById('ylfSrcVid');
+    if (see && sv) { const s = J.scenes[+see.dataset.ylfSee]; sv.currentTime = secs(s.clip.start); sv.play().catch(() => {}); return; }
+    if (now && sv) { const s = J.scenes[+now.dataset.ylfNow], L = s.orig ? secs(s.clip.end) - secs(s.clip.start) : 0; const at = SV.id === J.id ? SV.t : sv.currentTime; s.clip.start = tstr(at); if (s.orig) s.clip.end = tstr(at + Math.max(1.5, L)); await save({ scenes: J.scenes });
+      for (const k of ['start', 'end']) { const el = document.querySelector(`[data-ylf-s="${now.dataset.ylfNow}"][data-k="clip.${k}"]`); if (el) el.value = s.clip[k]; } toast('이 장면으로 바꿨어요.'); return; }
+    if (del) { if (!confirm('이 장면을 뺄까요?')) return; await save({ scenes: J.scenes.filter((_, i) => i !== +del.dataset.ylfDel) }); rerender(); return; }
+    if (b('[data-ylf-copyrec]')) { try { await navigator.clipboard.writeText(J.record || ''); toast('녹음 원고를 복사했어요.'); } catch { toast('복사에 실패했어요. 글을 직접 선택해 복사해 주세요.'); } return; }
+    const rs = b('[data-ylf-run]'); if (rs) { if (rs.dataset.ylfConfirm && !confirm(rs.dataset.ylfConfirm)) return; await runStep(rs.dataset.ylfRun, rs.hasAttribute('data-ylf-preview') ? { preview: true } : rs.hasAttribute('data-ylf-rewrite') ? { rewrite: true } : {}); return; }
     if (b('[data-ylf-copy]')) { try { await navigator.clipboard.writeText(J.upload || ''); toast('업로드 글을 복사했어요.'); } catch { toast('복사에 실패했어요. 글을 직접 선택해 복사해 주세요.'); } }
   });
+  const secs = t => String(t || '0').split(':').reduce((a, x) => a * 60 + (+x || 0), 0), tstr = x => { x = Math.round(Math.max(0, x) * 10) / 10; const h = Math.floor(x / 3600), m = Math.floor(x % 3600 / 60), s = (x % 60).toFixed(1).padStart(4, '0'); return h ? `${h}:${String(m).padStart(2, '0')}:${s}` : `${m}:${s}`; };
+  function upload(file) {
+    if (!file) return; const x = new XMLHttpRequest(), show = t => { RX.up = t; const el = document.getElementById('ylfUp'); if (el) el.textContent = t; }; RX.upping = true;
+    x.open('POST', RUNNER + '/upload?name=' + encodeURIComponent(file.name)); x.setRequestHeader('Content-Type', 'application/octet-stream');
+    x.upload.onprogress = e => e.lengthComputable && show(`올리는 중 ${Math.round(e.loaded / e.total * 100)}%`);
+    x.onload = () => { RX.upping = false; let j = {}; try { j = JSON.parse(x.responseText); } catch {} if (x.status !== 200 || !j.path) return show('올리지 못했어요: ' + (j.error || x.status)); RX.url = j.path; RX.name = file.name.replace(/\.[^.]+$/, ''); const i = document.getElementById('ylfSrc'); if (i) i.value = j.path; show('✓ 올렸어요: ' + file.name); };
+    x.onerror = () => { RX.upping = false; show('올리지 못했어요. 실행기가 켜져 있는지 봐 주세요.'); }; x.send(file);
+  }
+  // 원본 영상 위치 기억: 칸을 고치면 화면을 새로 그려서, 멈춰 둔 곳으로 되돌려요
+  const SV = { id: '', t: 0, el: null };
+  for (const ev of ['timeupdate', 'seeking', 'seeked']) document.addEventListener(ev, e => { if (e.target.id === 'ylfSrcVid' && SV.el === e.target) SV.t = e.target.currentTime; }, true);
+  document.addEventListener('loadedmetadata', e => { const v = e.target; if (v.id !== 'ylfSrcVid' || !J) return; if (SV.id !== J.id) { SV.id = J.id; SV.t = 0; } const t = SV.t; SV.el = v; if (t) v.currentTime = t; }, true);
   const setPath = (o, k, v) => { const ks = k.split('.'); let x = o; for (const q of ks.slice(0, -1)) x = x[q] = x[q] || {}; x[ks[ks.length - 1]] = v; };
   document.addEventListener('input', e => {
     const el = e.target; if (!el.closest || !el.closest('.ylf')) return;
+    const dk = { ylfSrc: 'url', ylfRxTopic: 'topic', ylfRxAngle: 'angle' }[el.id]; if (dk) { (mem().rxDraft ||= {})[dk] = el.value; if (dk === 'url') RX.url = ''; persist(); return; }
     if (el.id === 'ylfTopic') { mem().draftTopic = el.value; persist(); } else if (el.id === 'ylfAngle') { mem().draftAngle = el.value; persist(); }
   });
   document.addEventListener('change', async e => {
     const el = e.target; if (!el.closest || !el.closest('.ylf')) return;
-    if (el.matches('[data-ylf-pick]')) { if (el.value) { mem().jobId = el.value; persist(); J = null; rerender(); } return; }
+    if (el.id === 'ylfFile') { upload(el.files && el.files[0]); return; }
+    if (el.id === 'ylfRxMin') { (mem().rxDraft ||= {}).minutes = +el.value; persist(); return; }
+    if (el.matches('[data-ylf-pick]')) { if (el.value) { setCur(el.value); J = null; rerender(); } return; }
     if (!J) return;
     if (el.dataset.ylfTitle != null) { await save({ title: el.dataset.ylfTitle }); rerender(); return; }
     if (el.dataset.ylfF === 'noVoice') { await save({ noVoice: !el.checked }); rerender(); return; }
