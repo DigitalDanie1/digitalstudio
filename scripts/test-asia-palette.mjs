@@ -71,7 +71,7 @@ try {
 // 5) Youtube-Asia wrestling (@asianwrestlingfilm) 채널은 어떤 스타일이든 인트로·아웃트로·전반에 아시아 캐릭터·브랜드 애셋 적용
 {
   const { styleOf, brandAssetOf, brandLookOf } = await import('../runner/ai.mjs');
-  for (const look of ['', 'yt-asia', 'yt-mat', 'yt-replay', 'yt-post', 'yt-beast']) {
+  for (const look of ['', 'yt-asia', 'yt-mat', 'yt-replay', 'yt-post', 'yt-beast', 'yt-neon']) {
     const E = { s: { channel: 'yt-asia', look }, homeRoot: '/tmp/nonexistent-home-fallback-check' };
     const st = styleOf(E);
     assert.equal(st.handle, '@asianwrestlingfilm', `look=${look} 핸들`);
