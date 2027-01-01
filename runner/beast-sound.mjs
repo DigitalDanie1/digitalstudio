@@ -6,6 +6,10 @@ const lp = f => { let y = 0; const k = 1 - Math.exp(-TAU * f / SR); return (x, g
 
 // 충격들이 반 박자마다 떨어지는 가장 가까운 빠르기 (느릴수록 무거워서 66~92)
 export function beastBpm(ts) { let best = 74, err = Infinity; for (let b = 66; b <= 92; b += 0.25) { const h = 30 / b, e = ts.reduce((s, t) => s + Math.abs(t - Math.round(t / h) * h), 0) + Math.abs(b - 74) * 0.0008; if (e < err - 1e-9) { err = e; best = b; } } return best; }
+// 여운이 끝나면 터지는 음악의 박: 첫 박·한 마디 길이·북 자리·끝. 화면도 이 박에 맞춰 쿵쿵거려요
+export const KICKS = [0, 6, 10];
+export function beastBeat(S) { if (!S.main) return null; const t0 = S.still ? S.still.b : S.main.t, q = 60 / beastBpm(S.hits.filter(h => h.t > t0 + 0.3).map(h => h.t - t0)), stop = S.tail ? Math.min(S.end, S.tail + q * 2) : S.end - 0.25, r = x => Math.round(x * 1000) / 1000;
+  return stop - t0 > q ? { t0: r(t0), stop: r(stop), bar: r(q * 4), at: KICKS.map(k => r(k * q / 4)) } : null; }
 // S = beastScore(plan) 의 시각표. music=false 면(내 BGM 이 있으면) 북·저음은 빼고 충격 소리만
 export function beastTrack(S, end, music = true) {
   const N = Math.ceil(end * SR), dry = new Float32Array(N), wet = new Float32Array(N), nz = noise(11);
@@ -23,11 +27,12 @@ export function beastTrack(S, end, music = true) {
       return v * (nn * 0.9 + 0.22 * (s + s2) * q) * Math.pow(q, 2.2) * Math.min(1, (d - u) / 0.012); }, 0.12); };   // 차오르다가 뚝 끊겨요
 
   const M = S.main;
-  for (const h of S.hits) slam(h.t, h === M ? 1.25 : 0.8);
+  for (const h of S.hits) slam(h.t, h === M ? 1.7 : h === S.hits.at(-1) ? 1.3 : 0.95);
+  if (music) for (const h of S.hits) if (h !== M && h.t > 0.2) { const d = Math.min(0.32, h.t - 0.08); riser(h.t - 0.08 - d, h.t - 0.08, 0.5); }   // 슈욱 → 뚝 → 쾅
   if (music && M) {
     // 자작곡: 아주 느리고 찌그러진 저음 + 쇳소리 (여운이 끝나는 순간이 첫 박). 뒤에 나오는 충격들이 박자에 떨어지게 빠르기를 골라요
     const t0 = S.still ? S.still.b : M.t, bpm = beastBpm(S.hits.filter(h => h.t > t0 + 0.3).map(h => h.t - t0)), q = 60 / bpm, step = q / 4;
-    const NOTE = [0, null, null, 0, null, null, 0, null, 1, null, null, 1, null, -2, null, null], KICK = [0, 6, 10], CLAP = [8];
+    const NOTE = [0, null, null, 0, null, null, 0, null, 1, null, null, 1, null, -2, null, null], KICK = KICKS, CLAP = [8];
     // 저음 한 마디를 구간에 깔기. open(초) = 0 먹먹함 ~ 1 활짝
     const bass = (a, b, v, open) => { let ph = 0, ph2 = 0, f = 36.7, env = 0, y1 = 0, y2 = 0; put(a, b - a, u => { const t = a + u - t0, k = Math.floor(t / step + 1e-6), i = ((k % 16) + 16) % 16, inS = t - k * step; let j = i; while (NOTE[j] == null) j--; const age = inS + (i - j) * step, len = (j === 0 || j === 8 ? 2.6 : 1.7) * step;
         f += (36.7 * Math.pow(2, NOTE[j] / 12) - f) * 0.002; env += ((age < len ? 1 : 0) - env) * 0.004; ph += f / SR; ph2 += f * 2.006 / SR; const o = open(a + u), g = Math.exp(-7 * age);
@@ -49,6 +54,7 @@ export function beastTrack(S, end, music = true) {
     if (stop - t0 > q) { bass(t0, stop, 0.8, () => 0.85); beat(t0, stop, 0.95); braam(t0, 1.6, 0.45); }
     if (S.tail) braam(S.tail, Math.max(1.2, end - S.tail), 0.8);
   }
+  for (const h of S.hits) if (h !== M) { const a = Math.round((h.t - 0.08) * SR), z = Math.round(h.t * SR) - 1; for (let i = Math.max(0, a); i < z && i < N; i++) { const g = Math.max(0.04, 1 - (i - a) / 700); dry[i] *= g; wet[i] *= g; } }   // 모든 쾅 직전에 숨이 끊겨요
   if (S.gap) { const a = Math.round(S.gap.a * SR), z = Math.round(S.gap.b * SR) - 1; for (let i = a; i < z && i < N; i++) dry[i] *= Math.max(0, 1 - (i - a) / 1400); }   // 북소리 꼬리도 정적 앞에서 뚝
   // 넓은 경기장 울림: 길이가 다른 메아리 여섯 겹 + 좌우 다르게
   const out = [0, 1].map(ch => { const o = new Float32Array(N), taps = ch ? [1687, 1601, 2053, 2251, 1423, 1777] : [1557, 1617, 1491, 1422, 1277, 1356].map(x => x + 420); for (const L of taps) { const b = new Float32Array(L); let k = 0, y = 0; for (let i = 0; i < N; i++) { y = b[k] * 0.45 + y * 0.55; b[k] = wet[i] + y * 0.84; o[i] += b[k] * 0.09; k = (k + 1) % L; } }

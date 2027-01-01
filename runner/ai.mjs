@@ -12,7 +12,7 @@ import crypto from 'node:crypto';
 import { HOME, FFMPEG, YTDLP, FONT_DIR, FONT_NAME, StepError, StopError, run, ff, probe, lastLines, exists, parseVtt, rangeSecs, ensureH264 } from './util.mjs';
 import { voiceLines, voiceMixFilter } from './voice.mjs';
 import { movesClean, withMoves, drawMove } from './moves.mjs';
-import { BEAST_GRADE, beastScore, fillHits, beastMotion, beastDuck, beastDecor, beastCap } from './beast.mjs';
+import { BEAST_GRADE, beastGrade, sourceLuma, beastSeats, beastCheck, beastScore, beastTighten, beastFrame, beastClip, beastTitle, fillHits, beastMotion, beastDuck, beastDecor, beastCap } from './beast.mjs';
 import { beastTrack, writeTrack } from './beast-sound.mjs';
 import MOTS, { bakeMots, motsPlain } from './mots.mjs';
 
@@ -133,11 +133,13 @@ Object.assign(AI_STYLES, {
 // 💀 BEAST MODE (12/16): '개빡세다·개멋지다' 느낌. NO WAY 뼈대. 2027-01-01 부터 익스트림 스포츠(액션캠) 느낌: 밝고 쨍한 화면·어안 쾅·휙 전환·REC 표시
 Object.assign(AI_STYLES, {
   'yt-beast': { ...MAT, lay: 'full', skin: 'beast', cut: MAT.cut + `\nBEAST MODE 추가 규칙 (위 규칙보다 우선): 목표는 경외감이다. 보는 사람이 "헐..?" 하고 말을 잃어야 한다. 기술 하나에 다 건다.
-- 순서: ① 맛보기: 던져져 매트에 꽂히는 순간까지 (0.8~1.2초) ② 숨죽임: 눈빛·얼굴 클로즈업·눈싸움·맞잡고 버티기 (2~4초, 말 없는 장면) ③ 들어 올림: 허리를 감고 드는 동작, speed 0.4~0.5, 출력 2~3초, tag MONEY ④ 꽂힘: ③에 바로 이어서 speed 1, 매트에 닿고 나서 0.3초까지, tag MONEY ⑤ 여운: 바로 이어서 누워 있거나 멎은 순간 speed 0.25~0.4, 출력 1~1.5초 ⑥ 다시 보기: 같은 순간을 speed 0.2~0.3 으로 2.5~3.5초, tag MONEY ⑦ 또, 또, 또: 다른 던지기·제압이 원본에 있으면 0.8~1.2초씩 2~3개, tag MONEY ⑧ 마지막: 이긴 사람의 뒷모습·눈빛·선 자세 1.5~2.5초, tag REACT.
+- 순서: ① 맛보기: 던져져 매트에 꽂히는 순간까지 (0.8~1.2초) ② 숨죽임: 눈빛·얼굴 클로즈업·눈싸움·맞잡고 버티기 (2~4초, 말 없는 장면) ③ 들어 올림: 허리를 감고 드는 동작, speed 0.4~0.5, 출력 2~3초, tag MONEY ④ 꽂힘: ③에 바로 이어서 speed 1, 매트에 닿고 나서 0.3초까지, tag MONEY ⑤ 여운: 바로 이어서 누워 있거나 멎은 순간 speed 0.25~0.4, 출력 1~1.5초 ⑥ 다시 보기: 같은 순간을 speed 0.2~0.3 으로 2.5~3.5초, tag MONEY ⑦ 또, 또, 또: 서로 다른 던지기·제압이 원본에 있으면 0.8~1.2초씩 3~4개, 갈수록 센 것 (가장 무겁거나 높이 뜨는 것을 맨 끝에), tag MONEY ⑧ 마지막: 이긴 사람의 뒷모습·눈빛·선 자세 1.5~2.5초, tag REACT.
 - 닿기 전에 자르지 않는다. 꽂히는 컷은 반드시 몸이 매트에 닿고 0.3초 뒤까지 넣는다.
 - 몸이 매트에 닿는 컷에는 "hit": 닿는 순간의 원본 초(소수 둘째 자리까지)를 함께 적는다. 안 보이면 쓰지 않는다.
+- 던지기를 넣었으면 꽂히는 순간까지 보여 준다. 고른 구간 안에서 꽂히지 않으면 그 던지기는 빼고 다른 던지기를 쓴다. 맞잡기만 하는 컷은 MONEY·PUNCH 로 쓰지 않는다.
+- 마지막 컷은 이긴 사람이 화면 가운데에 크게 있는 장면만. 카메라가 사람을 놓치는 장면은 쓰지 않는다.
 - 상관없는 사람의 얼굴이나 설명 장면은 넣지 않는다.`, ring: 'FF2A1F', glow: true, yellow: 'FF2A1F', grade: BEAST_GRADE,
-    title: '위 제목 2줄 (l1, l2 각 8자 이내, 영어면 대문자): 눈에 보이는 사실 하나를 짧고 무겁게. 예: "130kg을" / "[[뽑는다]]", "사람이" / "[[날아간다]]". 숫자(무게·시간·점수)는 확인된 것만 쓴다. 가장 센 단어 하나는 [[단어]] 로 감싸면 빨강.',
+    title: '위 제목 2줄 (l1, l2 각 8자 이내, 영어면 대문자): 눈에 보이는 사실 하나를 짧고 무겁게 잘라 말한다. 물음표·기술 이름·설명 금지, 동사는 뽑는다·꽂는다·날아간다처럼 센 것. 예: "130kg을" / "[[뽑는다]]", "사람이" / "[[날아간다]]". 숫자(무게·시간·점수)는 확인된 것만 쓴다. 가장 센 단어 하나는 [[단어]] 로 감싸면 빨강.',
     fx: `가장 무자비한 순간(들어 올림·메치기·제압)에 링 하나 (type ring, x, y) ${PT}. 라벨·팝업은 쓰지 않는다.`,
     caps: '- BEAST 톤: 말이 거의 없다. 전체 4~7줄, 한 줄 1~6자, 보는 사람이 저절로 뱉는 말. 숨죽임 구간: 하나만, 조용히 ("숨 참아", "딱 한 번"), [[ ]] 없이. 들어 올릴 때: 비우거나 "든다..?" 하나. 꽂히는 순간에는 자막을 넣지 않는다(화면이 말한다). 꽂히고 0.4초 뒤 여운: "헐..?" 하나, [[ ]] 없이. 느린 다시 보기: "[[미쳤다]]" 처럼 1~4자 한 방. 다른 던지기가 이어지면 꽂히는 순간마다 "또", "[[또]]". 마지막 장면: 말을 잃은 한 줄 ("이게 사람이야?"). 설명·ㅋㅋ·귀여운 말·이모지·존댓말 금지. 가장 센 단어 하나는 [[단어]] 로 감싸면 빨강. 욕설·비하 금지.' },
 });
@@ -842,7 +844,8 @@ async function aicut(E, ctx) {
     if (!rgs.length && !E.s.draft && exists(E.p('편집/AI가안.json'))) E.s.draft = await pickDraft(E, ctx);
     delete E.s.autoPick;
   }
-  const dr = !rgs.length && E.s.draft && Array.isArray(E.s.draft.picks) ? E.s.draft.picks.map(([a, b]) => [Math.max(0, +a), Math.min(dur, +b)]).filter(([a, b]) => b > a).sort((x, y) => x[0] - y[0]) : [];
+  const more = st.skin === 'beast' ? 1.5 : 0;   // BEAST: 가안 구간이 꽂히기 직전에 끝나는 일이 있어서 조금 더 봐요
+  const dr = !rgs.length && E.s.draft && Array.isArray(E.s.draft.picks) ? E.s.draft.picks.map(([a, b]) => [Math.max(0, +a), Math.min(dur, +b + more)]).filter(([a, b]) => b > a).sort((x, y) => x[0] - y[0]) : [];
   if (dr.length) { picks = dr.length > 1 ? dr : null; win = [dr[0][0], dr[dr.length - 1][1]]; story = E.s.draft.story || null;
     ctx.log(`고른 가안 ${(+E.s.draft.i || 0) + 1}번으로 잘라요: ${dr.map(x => `${r1(x[0])}~${r1(x[1])}`).join(', ')}`); }
   if (picks) ctx.log(`하이라이트로 고른 구간 ${picks.length}개 안에서만 잘라요: ${picks.map(x => `${r1(x[0])}~${r1(x[1])}`).join(', ')}`);
@@ -967,6 +970,7 @@ JSON 하나만 답해라:
   if (Array.isArray(plan.burned) && plan.burned.length) ctx.log(`  원본에 박힌 자막 ${plan.burned.length}개를 찾아 자연스럽게 지워요: ${plan.burned.map(b => `${Math.round(b[0] * 100)}~${Math.round(b[1] * 100)}%${b.length > 3 ? ` (${r1(+b[2])}~${r1(+b[3])}초)` : ''}`).join(', ')}`);
   for (const [i, c] of plan.cuts.entries()) if (!Array.isArray(plan.burned) || !plan.burned.length) break; else { const on = plan.burned.filter(q => q.length < 4 || (+q[2] <= +c.b && +q[3] >= +c.a)).length; if (on > burnAt(plan, +c.a, +c.b).burned.length) ctx.log(`  ${i + 1}번째 컷: 원본 글자가 화면을 너무 많이 차지해서 지우지 않고 그대로 둬요 (지우면 화면이 뭉개져요).`); }
   if (E.s.slow === 'off' || E.s.slow === 'on') { const p0 = { cuts: plan.cuts }; applySlow(E, p0); plan.cuts0 = p0.cuts0; plan.cuts = p0.cuts; plan.slowMode = p0.slowMode; ctx.log(`  슬로우 ${E.s.slow === 'off' ? '빼기' : '넣기'}: 컷 ${p0.cuts0.length}개 → ${plan.cuts.length}개`); }
+  if (st.skin === 'beast' && !BR) { const n0 = plan.cuts.length, t0 = plan.cuts.reduce((t, c) => t + (c.b - c.a) / (+c.speed || 1), 0), q0 = beastTighten(fillHits(plan, info.file, FFMPEG)), vs = await probe(info.file, ctx), q = beastFrame(q0, info.file, FFMPEG, (vs.width || 16) / (vs.height || 9)); plan.cuts = q.cuts; if (q.framed) ctx.log(`  BEAST 화면 잡기: 컷 ${q.framed}개에서 선수를 가운데로 옮겼어요`); if (q.cuts.some(c => c.volley)) ctx.log(`  BEAST 몰아치기: 첫 2초에 연달아 꽂고 늘어지는 곳을 잘랐어요 (컷 ${n0}→${q.cuts.length}개, ${r1(t0)}→${r1(q.cuts.reduce((t, c) => t + (c.b - c.a) / (+c.speed || 1), 0))}초)`); }
   writeJson(E.p('편집/AI컷.json'), { window: win, target: T || null, vtype: E.s.vtype || 'highlight', brief: BR || null, sheets: fine, ...plan });
   prog({ stage: 'render', story: plan.story, why: `[${plan.story.engineName}] ${plan.story.question}`, cuts: plan.cuts.map(c => ({ a: r1(+c.a), b: r1(+c.b), role: c.role || '', beat: c.beat || '', tag: c.tag || '', speed: +c.speed || 1, note: String(c.step || c.note || c.why || '').slice(0, 60) })) });
   for (const f of ['편집/AI완성.json', '편집/AI스타일본.mp4', '편집/AI완성.mp4']) fs.rmSync(E.p(f), { force: true });
@@ -1934,7 +1938,7 @@ function keepPrevStyle(E) {
 }
 
 async function aistyle(E, ctx) {
-  if (E.s.band === undefined && !E.s.subCleanOnly && !E.s.marksOnly && !E.s.titleOnly && !E.s.lookOnly) E.s.band = true;   // 제목 띠 + 꽉 찬 영상이 새 기본 (api 112, 작업판에서 끌 수 있어요)
+  if (E.s.band === undefined && !E.s.subCleanOnly && !E.s.marksOnly && !E.s.titleOnly && !E.s.lookOnly) E.s.band = styleOf(E).skin !== 'beast';   // 제목 띠 + 꽉 찬 영상이 새 기본 (api 112, 작업판에서 끌 수 있어요)
   if (E.s.subCleanOnly) {   // 원본 박힌 자막만 자연스럽게 없애고 다시 그리기 (Claude 없이)
     E.s.subCleanOnly = false;
     const prog = progOf(E, 'aistyle', [['render', '원본 자막 자연스럽게 없애고 다시 그리기'], ['done', '끝']]);
@@ -2056,13 +2060,14 @@ ${topF}
 
 이번 할 일: 스타일 요소만 정한다 (자막은 다음 단계).
 - ${st.title || '위 고정 제목 l1, l2: 각 14자 이내. 이것이 인트로 후크다. 설명·인사 금지.'}
-${hookTitleOk(st) && st.skin !== 'talk' ? '- ' + HOOK_TITLE + ' 이 위 제목 두 줄이 0~1초 인트로 글자와 업로드 제목의 원문이 된다.\n' : ''}- [편집 뇌] 위 제목은 이 쇼츠의 서사 질문을 프레임으로 건다. l1 = 상황(누가·무엇을, 예 "정지현의 레슬링을 본" / "격투기 선수를 던져"), l2 = 질문·반전 키워드 (예 "외국 파이터들의 반응" / "버리는 레슬링 레전드"). 결의 답(누가 이겼는지, 정체)을 다 말하지 않는다. 숫자가 서사의 핵심이면 넣는다.
+${hookTitleOk(st) && st.skin !== 'talk' && st.skin !== 'beast' ? '- ' + HOOK_TITLE + ' 이 위 제목 두 줄이 0~1초 인트로 글자와 업로드 제목의 원문이 된다.\n' : ''}${st.skin === 'beast' ? '- 위 제목은 질문이 아니라 선언이다. 기술 이름·설명·물음표를 쓰지 않는다. 화면에서 실제로 일어나는 일만 말한다.' : `- [편집 뇌] 위 제목은 이 쇼츠의 서사 질문을 프레임으로 건다. l1 = 상황(누가·무엇을, 예 "정지현의 레슬링을 본" / "격투기 선수를 던져"), l2 = 질문·반전 키워드 (예 "외국 파이터들의 반응" / "버리는 레슬링 레전드"). 결의 답(누가 이겼는지, 정체)을 다 말하지 않는다. 숫자가 서사의 핵심이면 넣는다.`}
 - fx: ${st.fx} 남발 금지. 아웃트로에는 fx 를 두지 않는다.${st.kind === 'sport' && st.skin !== 'talk' ? '\n- ' + (st.en ? MARK_RULE_EN : MARK_RULE) : ''}${st.extra ? '\n- ' + st.extra : ''}
 ${st.en ? '- [ENGLISH ONLY] Output frame.l1, frame.l2, fx (label.k, label.s, ring.t), ranks, player, moves, note in crisp English ONLY (zero Korean). Keep l1 and l2 under 28 chars each.\n' : ''}- credits: [[0, ${plan.duration}, "원본 채널명"]]
-JSON 하나만 답해라: {"frame":{"l1":"","l2":""},"fx":[[시작,끝,{"type":"label","k":"","s":""${st.stepsMode ? ',"why":"","key":""' : ''}}]${st.kind === 'sport' ? `,[시작,끝,{"type":"ring","x":0.5,"y":0.5,"r":0.1,"t":"${st.en ? 'Waist Lock' : '미끼'}"}]` : ''}${st.lay && st.lay !== 'mat' ? ',[시작,끝,{"type":"arrow","x":0.5,"y":0.5}]' : ''}]${st.extraJson || ''},"credits":[[0,${plan.duration},"${info.channel || ''}"]],"facts":["쓴 사실과 근거 한 줄씩"]}`, checkFinal(plan, false, st));
+JSON 하나만 답해라: {"frame":{"l1":"","l2":""},"fx":[[시작,끝,{"type":"label","k":"","s":""${st.stepsMode ? ',"why":"","key":""' : ''}}]${st.kind === 'sport' ? `,[시작,끝,{"type":"ring","x":0.5,"y":0.5,"r":0.1,"t":"${st.en ? 'Waist Lock' : '미끼'}"}]` : ''}${st.lay && st.lay !== 'mat' ? ',[시작,끝,{"type":"arrow","x":0.5,"y":0.5}]' : ''}]${st.extraJson || ''},"credits":[[0,${plan.duration},"${info.channel || ''}"]],"facts":["쓴 사실과 근거 한 줄씩"]}`, st.skin === 'beast' && !st.en ? (x, last) => checkFinal(plan, false, st)(x, last) || beastTitle(x.frame) : checkFinal(plan, false, st));
   j.captions = []; j.frame = myTitle(E, j.frame);   // 내가 적은 제목이 있으면 그걸로
   { const mine = st.skin === 'toplist' || st.skin === 'talk' ? null : myRingsFor(E, plan);   // 내가 고친 동그라미가 있으면 AI 가 새로 정한 동그라미 대신 그걸 (새 컷 시간으로 옮겨서)
     if (mine) { const ai = (j.fx || []).filter(isRing).length; j.fx = [...(j.fx || []).filter(x => !isRing(x)), ...mine].sort((p, q) => (+p[0]) - (+q[0])); ctx.log(`내가 고친 동그라미 ${mine.length}개를 그대로 써요 (AI 가 새로 정한 동그라미 ${ai}개는 안 씀)`); } }
+  if (st.skin === 'beast' && !myRingsFor(E, plan)) j.fx = (j.fx || []).filter(x => !isRing(x));   // BEAST: 동그라미가 뜰 때마다 1.5초씩 멈춰서 긴장이 끊겨요. 내가 직접 넣은 것만 써요
   keepPrevStyle(E);
   if (st.skin === 'toplist') { topCards(j, plan); if (E.s.topText) delete E.s.topText.ranks; applyTop(E, j); }   // TOP 5 양식: 순위 = 컷 구간, 순위마다 카드 멈춤 · AI 가 새로 정했으니 예전에 고친 이름은 버리고 글꼴만 그대로
   writeJson(E.p('편집/AI완성.json'), j); writeJson(E.p('편집/AI스타일.json'), j);   // 자막 단계는 늘 이 원본에서 시작
@@ -2201,6 +2206,7 @@ async function aisubs(E, ctx) {
   await autoSubCleanIfNeeded(E, ctx, st, plan);
   const o = { en: true, ko: true, ai: true, mine: [], ...(E.s.subsOpt || {}) };
   if (st.stepsMode && !st.en && !E.s.subsOpt) Object.assign(o,{ en:false, aiLang:'ko' });
+  if (st.skin === 'beast' && !E.s.subsOpt) Object.assign(o, { en: false, ko: false });   // BEAST: 말이 거의 없는 스타일. 배경음을 잘못 들은 '(경찰 음악)' 같은 줄이 끼지 않게 (말 자막을 직접 켜면 넣어요)
   if (E.s.channel === 'yt-asia') {
     Object.assign(o, { capFont: CAP_FONTS[o.capFont]?.family ? o.capFont : 'anton', aiLang: 'en', ko: false, en: o.speech ?? o.en });
     if (o.edit) o.edit = o.edit.map(r => ({ ...r, en: r.en || r.ko, ko: '' }));
@@ -2311,8 +2317,20 @@ ${segs.length ? `받아 적은 말 (완성 영상 초):\n${segs.map(x => `[${x.s
 ${st.tiki ? TIKI_FUN : TALK_FUN}
 ${aiLang === 'en' ? `- 영어로만 쓴다 (한글·ㅋ 금지, 웃음은 lol). 글자 수는 위 한국어 기준 대신: 한 줄 ${TALK_LIM.en.line}자 이내, ■ 줄 ${TALK_LIM.en.dark}자 이내, 괄호 한마디 ${TALK_LIM.en.aside}자 이내.\n` : ''}${words.length ? `단어가 실제로 나오는 순간 (번호:초:단어). 철자는 틀릴 수 있으니 위 받아 적은 말·화면 자막·조사로 바로잡되, 위 받아 적은 말이 같은 말만 되풀이하면 이 목록을 믿는다:\n${words.map(w => `${w.id}:${w.t}:${w.w}`).join(' ')}
 **자막 시각은 네가 초로 쓰지 않는다.** 위 규칙 예시의 [시작,끝,글] 대신 [단어 번호,"글"] 로 쓴다. 번호 = 이번에 새로 뜨는 줄의 **첫 단어를 말하는 바로 그 단어**의 번호. 새 줄에 적은 말이 아직 안 나왔는데 먼저 띄우거나, 다 지나간 뒤 띄우면 안 된다. 줄은 말한 순서대로 쌓고, 말에 있는 단어로 시작한다. 이 목록에 없는 말은 컷에서 잘려 안 들리는 말이니 자막 줄로 쓰지 않는다 (꼭 필요한 이름·배경은 괄호 한마디에). 말이 이어지는 동안 2초 넘게 자막이 그대로 멈춰 있지 않게 한다. ■ 암전도 그 말이 나오는 단어 번호로. 첫 자막은 처음 1초 안의 단어.\n` : ''}JSON 하나만 답해라: {"captions":${words.length ? `[[단어 번호,"${st.tiki ? '[CB]' : '[LT] (괄호 한마디)'} 줄1\\n줄2"]]` : `[[시작,끝,"${st.tiki ? '[CB]' : '[LT] (괄호 한마디)'} 줄1\\n줄2"]]`},"laugh":"웃음 꼬리 괄호 한마디","facts":["쓴 사실과 근거 한 줄씩"]}` : '';
+    const BC = st.skin === 'beast' ? beastScore(fillHits(plan, info.file, FFMPEG)) : null;   // BEAST: 설명 자막 규칙 대신 스타일 규칙만 (숨죽임·여운·한 방 자리를 시각으로 알려 줘요)
+    const beastAsk = BC && !memo ? `${common(E, st, info, plan, segs.length > 0)}
+이미 정한 위 제목: ${JSON.stringify(base.frame)}
+${st.check}
+이번 할 일: BEAST MODE 자막. 완성 영상 길이 ${d}초. 보는 사람이 기술에 압도돼 저절로 뱉는 말만 쓴다. 기술 설명·순서 번호·방법·비유·농담·채널 이야기·댓글 유도는 한 줄도 쓰지 않는다.
+시각표 (완성 영상 초):
+${beastSeats(BC)}
+${st.caps}
+- 한 자막은 줄바꿈까지 합쳐 ${aiLang === 'en' ? '11자 이내의 영어 ("NO WAY", "AGAIN", "INSANE")' : '11자 이내'}. 모든 자리를 채울 필요는 없다. 비어 있는 시간이 더 많아야 한다. 같은 말은 "또" 말고는 되풀이하지 않는다.
+- 0초부터 위 제목이 보이니 첫 꽂힘 전에는 자막을 넣지 않는다.
+- 체급·점수는 조사나 화면으로 확인된 것만 쓴다 (예 "이번엔 130kg").${srcRule}
+${fixed.length ? `- 아래 시각에는 말 자막이 나온다. 겹치지 않게:\n${fixed.map(x => `  [${x.s}-${x.e}] ${x.en || x.ko}`).join('\n')}\n` : ''}JSON 하나만 답해라: {"captions":[[시작,끝,"글"${aiLang === 'both' ? ',"영어"' : ''}]],"facts":["쓴 사실과 근거 한 줄씩"]}` : '';
     const shapeNote = (caps, last) => { const w = last && talkShape(caps, d, st.tiki); if (w) ctx.log('  ⚠️ 자막이 고른 스타일과 조금 달라요 (여러 번 물어도 못 맞췄어요): ' + w); };
-    const j = await askClaude(E, ctx, captionAsk({ st, memo, plan, aiLang, speech, srcRule, talkAsk, brief: shortBrief(E.s) }) || `${shortBrief(E.s)}${skills(ctx, ['shorts-blueprint'])}${common(E, st, info, plan, segs.length > 0)}
+    const j = await askClaude(E, ctx, beastAsk || captionAsk({ st, memo, plan, aiLang, speech, srcRule, talkAsk, brief: shortBrief(E.s) }) || `${shortBrief(E.s)}${skills(ctx, ['shorts-blueprint'])}${common(E, st, info, plan, segs.length > 0)}
 이미 정한 위 제목·라벨·팝업: ${JSON.stringify({ frame: base.frame, fx: base.fx })}
 ${st.check}
 이번 할 일: 기술 설명 자막 (해설 + 후크). 인트로와 아웃트로가 제일 중요하다. 둘 다 후크다.
@@ -2334,6 +2352,7 @@ ${fixed.length ? `- 아래 시각에는 영상 원문 자막(말)이 이미 나�
 ${aiLang === 'ko' ? '' : `- 언어: ${aiLang === 'en' ? '영어로만 쓴다 (자연스러운 영어 쇼츠 말투, 한 줄 32자 이내, 최대 2줄). 세 번째 칸에 영어.' : '한국어와 영어 둘 다. 세 번째 칸 한국어, 네 번째 칸 같은 뜻의 자연스러운 영어 (한 줄 32자 이내, 최대 2줄, [[ ]] 없이).'}`}
 JSON 하나만 답해라: {"captions":[[시작,끝,"${aiLang === 'en' ? '영어' : '한국어'}"${aiLang === 'both' ? ',"영어"' : ''}]],"facts":["쓴 사실과 근거 한 줄씩"]}`,
       (x, last) => { const c = x.captions || []; if (!Array.isArray(c) || !c.length) return '자막이 없어요.';
+        if (beastAsk) { c.splice(0, c.length, ...capsAround(c, fixed)); return beastCheck(c, d, BC); }
         if (memo && !beats) { const err = checkMemoCaptions(memo, c, x.sources, d); if (err) return err; }
         if (beats && words.length) { const r = capsByWord(c, words, d, last); if (r.err) return r.err; r.captions = talkTag(r.captions); if (last) r.captions = talkLow(r.captions); const bad = talkCheck(r.captions, d, true, aiLang, last, st.tiki); if (!bad) { x.captions = r.captions; shapeNote(x.captions, last); } return bad; }
         if (beats) { x.captions = talkTag(c); const bad = talkCheck(x.captions, d, false, aiLang, last, st.tiki); if (!bad) shapeNote(x.captions, last); return bad; }
@@ -2353,12 +2372,13 @@ JSON 하나만 답해라: {"captions":[[시작,끝,"${aiLang === 'en' ? '영어'
         return ''; }, beats ? 3 : 2);
     if (beats) laugh = String(j.laugh || '').trim();
     ai = j.captions.map(q => [+q[0], +q[1], String(q[2]), aiLang === 'both' ? String(q[3] || '') : '']);
-    if (o.humanize !== false && aiLang !== 'en' && !beats) humanized = await humanizeCaps(E, ctx, ai, st.tone);
+    if (beastAsk) ai = beastClip(ai, plan);
+    if (o.humanize !== false && aiLang !== 'en' && !beats && !beastAsk) humanized = await humanizeCaps(E, ctx, ai, st.tone);
     speech = speech.filter(x => !ai.some(q => x.s < q[1] - (memo ? 0 : 0.05) && x.e > q[0] + (memo ? 0 : 0.05)));   // 후크가 이기는 자리의 말 자막은 빼요
   }
   // 3) 하나로: [시작, 끝, 큰 글(한국어 또는 영어), 작은 영어 줄]
   const caps = [...speech.filter(x => x.ko || x.en).map(x => [x.s, x.e, x.ko || x.en, x.ko && x.en ? x.en : '']), ...ai.map(q => [q[0], q[1], q[2], q[3] || ''])].sort((a, b) => a[0] - b[0]);
-  for (const [k, c] of caps.entries()) { const nx = caps[k + 1]; if (c[1] - c[0] < 1.2) c[1] = r1(Math.min(c[0] + 1.2, nx ? nx[0] : c[0] + 1.2)); }
+  for (const [k, c] of caps.entries()) { const nx = caps[k + 1]; if (st.skin !== 'beast' && c[1] - c[0] < 1.2) c[1] = r1(Math.min(c[0] + 1.2, nx ? nx[0] : c[0] + 1.2)); }
   const j = { frame: topOf(base, o), capStyle: CAP_STYLES[o.capStyle] ? o.capStyle : 'mat', capFont: CAP_FONTS[o.capFont] ? o.capFont : '', fx: base.fx, credits: base.credits, captions: caps, mine: o.mine.filter(m => m[0] < d) };
   if (laugh) j.laugh = laugh;
   if (base.ranks) j.ranks = base.ranks; if (base.topFont) j.topFont = base.topFont; if (base.note) j.note = base.note; if (base.player) j.player = base.player; if (base.moves) j.moves = base.moves;
@@ -3605,7 +3625,7 @@ export async function render(E, ctx, st, plan, fin, outRel) {
       ? line.replace(/\\pos\(540,(1[3-8]\d\d)\)/g,'\\pos(485,1260)') : line).join('\n');
     fs.writeFileSync(assF,safe);
     if (!studio && beat.cta!=null && /Style: Cap,/.test(safe)) {
-      fs.appendFileSync(assF,`\nDialogue: 6,${ts(beat.cta)},${ts(beat.cta+1.85)},Cap,,0,0,0,,{\\an8\\pos(480,520)\\fs40\\fad(100,140)}다음 편도 함께 보려면 구독\n`);
+      if (st.skin !== 'beast') fs.appendFileSync(assF,`\nDialogue: 6,${ts(beat.cta)},${ts(beat.cta+1.85)},Cap,,0,0,0,,{\\an8\\pos(480,520)\\fs40\\fad(100,140)}다음 편도 함께 보려면 구독\n`);   // BEAST: 들어 올리는 순간에 구독 글이 끼면 몰입이 깨져요
     }
   }
   if (studio) {
@@ -3625,7 +3645,8 @@ export async function render(E, ctx, st, plan, fin, outRel) {
   }
   // 순서: 원본 박힌 자막 제거 → 흑백 → 사진·밈 → 글자·동그라미(ASS) → 덧그림 (우리 자막은 깨끗하게 위에 올라가요)
   const GR = st.gray ? [] : (E.s.grays || []).map(g => [Math.max(0, +g[0]), Math.min(d, +g[1])]).filter(g => g[1] - g[0] >= 0.1);
-  const grade = st.grade ? st.grade + ',' : '', pre = [];
+  const luma = st.skin === 'beast' ? sourceLuma(plan, info.file, FFMPEG) : null, look = st.skin === 'beast' ? beastGrade(luma) : st.grade; if (look !== st.grade) ctx.log(`원본이 어두워서(밝기 ${Math.round(luma)}) 선수가 보이게 밝혀요`);
+  const grade = look ? look + ',' : '', pre = [];
   let vIn = '[0:v]';
   const sc = subCleanActive(E.s.subClean, lay);
   if (sc) {
@@ -3676,7 +3697,7 @@ export async function render(E, ctx, st, plan, fin, outRel) {
   const SFX = talk ? [] : sfxClean(E.s.sfx?.length ? E.s.sfx : [], d, E.homeRoot), sfxIn = [];
   if (BS?.hits.length && !E.s.sfx?.length) {   // BEAST 전용 소리: 동작에 맞춰 만든 한 줄 (내가 효과음을 고르면 내 것만)
     const f = E.p('편집/BEAST소리.wav'); writeTrack(f, beastTrack(BS, d, !bgm && !E.s.beastQuiet)); const i = li + ovs.length + pf.inputs.filter(x => x === '-i').length; sfxIn.push('-i', f);
-    af = af.replace(/\[ao\]$/, '[ax]') + `;[${i}:a]aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo[bt0];[bt0]volume=0.86[bt];[ax]volume=0.5[axv];[axv][bt]amix=inputs=2:duration=first:normalize=0,alimiter=limit=0.94:attack=2:release=60:level=0[ao]`; ctx.log(`BEAST 소리: ${bgm ? '충격음만 (BGM 있음)' : '북·저음·정적까지 동작에 맞춰 만들었어요'}`);
+    af = af.replace(/\[ao\]$/, '[ax]') + `;[${i}:a]aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo[bt0];[bt0]volume=0.86[bt];[ax]volume=0.5[axv];[axv][bt]amix=inputs=2:duration=first:normalize=0,alimiter=limit=0.7:attack=2:release=60:level=0[ao]`; ctx.log(`BEAST 소리: ${bgm ? '충격음만 (BGM 있음)' : '북·저음·정적까지 동작에 맞춰 만들었어요'}`);
   }
   if (SFX.length) {
     const i0 = li + ovs.length + pf.inputs.filter(x => x === '-i').length, lab = []; let sc = '';
