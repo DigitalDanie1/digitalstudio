@@ -2856,6 +2856,11 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
     const stop = () => { e.preventDefault(); e.stopImmediatePropagation(); };
     if (b.hasAttribute('data-se-ko')) { if (b.dataset.go) delete b.dataset.go; else { stop(); const s0 = SED[ep.ep]; if (s0 && s0.koAuto) s0.koAuto(b); } return; }   // ✨ 자동 한국어 자막: 편집기가 언어·덮어쓰기를 정리한 뒤 다시 눌러요
     const P = ytSubPending(ep.ep); if (!P) return;
+    if (isSubs && steps.includes('aistyle')) {   // 스타일을 바꿔 입힐 때: 자막도 새 스타일로 쓸지 먼저 물어요 (내가 고친 자막은 말없이 안 지워요)
+      if (confirm(`고른 스타일에 맞춰 자막도 새로 쓸까요?\n\n확인 = 새 스타일로 자막 새로 쓰기 (내가 고친 ${P.rows.length}줄은 바뀌어요)\n취소 = 스타일만 입히고 내가 고친 자막은 그대로 두기`)) { if (P.st) P.st.edited = false; const sv = (db.ytSubEdits || {})[ep.ep]; if (sv) { sv.edited = false; persist(); } }
+      else b.dataset.yaSteps = steps.filter(x => x !== 'aisubs').join(',');
+      return;
+    }
     if (isSubs) {
       if (confirm(`자막 편집기에서 내가 고친 자막 ${P.rows.length}줄이 있어요.\n\n확인 = 고친 자막 그대로 영상에 그리기 (Claude 없이)\n취소 = 다른 선택`)) { stop(); ytSubRenderEdits(ep, P); return; }
       if (!confirm('Claude가 자막을 처음부터 새로 쓸까요?\n내가 고친 자막은 사라져요.')) { stop(); return; }
@@ -3429,7 +3434,7 @@ ${sec('⑦ 우리 쇼츠에 이렇게 적용해요', li(a.apply) + '<p class="sm
     const pend = ytPendLook(ep, it.idea), epS = ytEpPick(ep, it.idea), pendWait = !!pend && isRef(pend) && refWait(pend), pendName = pend ? ((refInfo(epS) || {}).name || aiLookName(pend)) : '';
     // 💬 수다 리액션은 쌓이는 자막이 곧 스타일이라, 스타일을 입히면 자막까지 이어서 넣고, 따로 있는 자막 단계는 건너뛰어요
     // 다른 스타일도 AI가 자막 초안을 먼저 써 두고 자막 단계에서 고쳐요 (12/30 Daniel: "1차적으로 AI가 먼저 자막 만들어주고 내가 수정"). 내가 고친 자막이 있거나 하단 자막을 끄거나 건너뛰었으면 안 써요
-    const autoDraft = !talk && !!ep && ep.channel !== 'yt-asia' && !ytSubDraft(ep).nobottom && !(db.ytSubSkip || {})[ep.ep] && !ytSubPending(ep.ep), autoSub = talk || autoDraft;
+    const autoDraft = !talk && !!ep && ep.channel !== 'yt-asia' && !ytSubDraft(ep).nobottom && !(db.ytSubSkip || {})[ep.ep] && (!!pend || !ytSubPending(ep.ep)), autoSub = talk || autoDraft;
     const TI = ytTitleDraft(ep), FR0 = (ep && ep.aiFrame) || {}, tiOk = runnerApi >= 40;
     const c3 = card(3, {
       need: () => !cutDone ? 'ai1' : !lookOk && !pend ? 'ai2' : '',

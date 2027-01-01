@@ -424,7 +424,7 @@ const REF_FX = { 'yt-mat': 'badge, ring', 'yt-top5': 'ring', 'yt-post': 'ring' }
 export const styleOf = E => { const rs = isRefLook(E.s.look) && E.s.refStyle && E.s.refStyle.look === E.s.look ? E.s.refStyle : null;
   // 레퍼런스는 구조(컷 리듬·후크·자막 방식)만 따르고 겉(색·글꼴·틀)은 MAT STORY 브랜드 틀 그대로 (skin 이 있는 레슬링 틀)
   // 단 경기 화면은 늘 컬러 (바탕이 BREAKDOWN 이어도 흑백을 물려받지 않음, 레퍼런스 영상은 컬러)
-  const rb = rs && AI_STYLES[rs.base], st = rs ? { ...rb, ...rs.over, ...(rb && rb.skin ? { yellow: rb.yellow, red: rb.red } : {}), gray: false } : (E.s.channel === 'yt-asia' && !E.s.look ? AI_STYLES['yt-asia'] : AI_STYLES[E.s.look || ''] || AI_STYLES[CH_STYLE[E.s.channel] || 'yt-mat']); const v = st.kind === 'sport' && VTYPES[E.s.vtype], s2 = !v ? st : v.add ? { ...st, vname: v.vname, caps: `${st.caps || ''}\n${v.caps}`, ...(st.skin === 'talk' ? {} : { pick: v.pick, cut: v.cut, roles: v.roles, profile: true }) } : { ...st, ...v, ...(st.skin === 'talk' ? { caps: `${v.caps ? v.caps + '\n' : ''}${st.caps}`, fx: st.fx, title: st.title } : {}) };   /* 수다·티키타카는 자막 규칙이 곧 스타일이라 영상 종류가 덮어쓰지 않아요 (api 188) */ const s2b = s2.skin === 'clean' ? (o => ({ ...s2, off: o, grade: o.includes('gray') ? '' : s2.grade }))(normAsiaOff(E.s.asiaOff)) : s2, s3 = E.s.band === true && bandable(s2b) ? { ...s2b, band: true } : s2b, cp = CH_PAL[E.s.channel];
+  const rb = rs && AI_STYLES[rs.base], st = rs ? { ...rb, ...rs.over, ...(rb && rb.skin ? { yellow: rb.yellow, red: rb.red } : {}), gray: false } : (E.s.channel === 'yt-asia' && !E.s.look ? AI_STYLES['yt-asia'] : AI_STYLES[E.s.look || ''] || AI_STYLES[CH_STYLE[E.s.channel] || 'yt-mat']); const v = st.kind === 'sport' && VTYPES[E.s.vtype], s2 = !v ? st : v.add ? { ...st, vname: v.vname, caps: `${st.caps || ''}\n${v.caps}`, ...(st.skin === 'talk' ? {} : { pick: v.pick, cut: v.cut, roles: v.roles, profile: true }) } : { ...st, ...v, ...(st.skin === 'talk' || !v.skin ? { caps: st.caps ? `${v.caps ? `${v.caps}\n- 위는 영상 종류(${v.vname})의 내용 참고다. 자막 모양·말투·길이는 아래 고른 스타일 규칙이 먼저다.\n` : ''}${st.caps}` : v.caps, title: st.title } : {}), ...(st.skin === 'talk' ? { fx: st.fx } : {}) };   /* 고른 스타일이 자막·제목을 정해요: 영상 종류가 덮어쓰지 않아요 (수다 api 188, 모든 스타일 api 192). TOP 5(toplist)만 확정된 자기 틀 */ const s2b = s2.skin === 'clean' ? (o => ({ ...s2, off: o, grade: o.includes('gray') ? '' : s2.grade }))(normAsiaOff(E.s.asiaOff)) : s2, s3 = E.s.band === true && bandable(s2b) ? { ...s2b, band: true } : s2b, cp = CH_PAL[E.s.channel];
   const s4 = s3.skin === 'clean' && E.s.channel !== 'yt-asia' ? { ...s3, ...CLEAN_KO } : s3;   // 흰 상자 틀을 한국 채널에서 고르면: 한국어 자막·한글 글꼴·만두귀 핸들·캐릭터
   if (E.s.channel === 'yt-asia' && cp) return { ...s4, ...ASIA_BRAND, name: s4.skin === 'clean' ? '' : ASIA_BRAND.name, watermark: s4.skin === 'clean' ? null : ASIA_BRAND.watermark, yellow: cp.accent, red: cp.cream, ring: cp.accent, cta: cp.accent, brand: { ...(s4.brand || {}), ...ASIA_BRAND.brand } };
   return cp ? { ...s4, yellow: cp.accent, red: cp.cream, ring: cp.accent, cta: cp.accent, brand: { ...(s4.brand || {}), tape: cp.accent, cream: cp.cream } } : s4; };
@@ -803,6 +803,8 @@ const fxTxt = fx => (fx || []).map(f => { const o = f[2] || {}; return `${r1(+f[
 export const briefOf = E => String(E.s.brief || '').trim().slice(0, 1500);
 // 핵심 메모 (작업판 '핵심 메모' 칸, E.s.keyMemo): 채널 주인이 강조할 포인트 + 확실히 아는 정보. 위 제목·자막·업로드 글이 먼저 따라요
 export const memoOf = E => String(E.s.keyMemo || '').trim().slice(0, 800);
+// 메모를 자막 대본으로 쓸지 (api 192): "이걸 강조하는" 같은 한두 줄은 방향일 뿐이라 대본·원문 근거 검사에 걸려 자막이 아예 안 나왔어요
+export const memoScript = (E, st) => { const m = memoOf(E); return st.skin === 'talk' || m.length < 60 ? '' : m; };
 const memoBlock = (E, rules = '') => { const m = memoOf(E); return m ? `★ 채널 주인의 핵심 메모 — 가장 먼저 따른다. 무엇을 강조할지(핀트)는 이 메모가 정한다. 여기 적힌 이름·국적·소속·대회·기록은 주인이 확인한 사실이니 철자 그대로 쓴다.
 [메모 시작]
 ${m}
@@ -2120,6 +2122,24 @@ export function checkMemoCaptions(memo, captions, sources, duration) {
   return covered.size * 2 >= captions.length ? '' : '핵심 메모를 바탕으로 자막을 다시 쓰고 절반 이상에 정확한 원문과 자막 표현을 sources로 연결해 주세요.';
 }
 
+// 말 자막과 조금 겹친 해설 줄은 겹친 만큼만 잘라요 (api 192, 전에는 한 줄만 겹쳐도 자막이 통째로 안 나왔어요). 남는 틈이 0.6초보다 짧으면 그 줄만 빼요
+export function capsAround(caps, fixed) {
+  return caps.flatMap(q => { let free = [[+q[0], +q[1]]]; if (!(free[0][1] > free[0][0])) return [q];
+    if (!fixed.some(f => q[0] < f.e - 0.05 && q[1] > f.s + 0.05)) return [q];
+    for (const f of fixed) free = free.flatMap(([a, b]) => f.e <= a || f.s >= b ? [[a, b]] : [[a, f.s], [f.e, b]].filter(([x, y]) => y > x));
+    const best = free.sort((x, y) => (y[1] - y[0]) - (x[1] - x[0]))[0]; return best && best[1] - best[0] >= 0.6 ? [[r2s(best[0]), r2s(best[1]), ...q.slice(2)]] : []; });
+}
+const r2s = x => Math.round(x * 100) / 100;
+// 말 자막(한국어 원문)도 고른 스타일로 (api 192): 전에는 받아 적은 말을 통째로 올려 화면 옆이 잘렸어요. 뜻과 말한 사람의 단어는 그대로, 군말만 빼요
+export const KO_LINE = 13;
+export const speechRule = st => `- 한국어(ko): 말한 사람의 단어와 뜻은 그대로 두고 잘못 들은 단어만 바로잡는다. 군말(뭐, 이제, 솔직히, 그)과 앞 번호에서 이미 나온 말은 뺀다. 핵심만 최대 2줄, 줄당 ${KO_LINE}자 이내, 줄바꿈은 \\n. 하지 않은 말은 쓰지 않는다.\n${st.caps ? `- 고른 스타일의 자막 규칙 (길이·강조 [[단어]]·분위기만 따른다. 말한 내용은 바꾸지 않고, 예시 문구는 베끼지 않는다. 전체 줄 수나 자막을 비우라는 규칙은 해설 자막 이야기이니 여기서는 번호마다 빠짐없이 쓴다):\n${st.caps}\n` : ''}`;
+// 긴 줄은 띄어쓰기에서 접어요 (글자는 하나도 안 빠져요). [[강조]] 는 나누지 않아요
+export function wrapKo(t, max = KO_LINE) {
+  const len = x => x.replace(/\[\[[!~]?|\]\]/g, '').length;
+  return String(t || '').split(/\\n|\n/).flatMap(l => { const out = []; for (const w of l.trim().match(/\S*\[\[.+?\]\]\S*|\S+/g) || []) { const c = out.length ? out.at(-1) + ' ' + w : w; if (out.length && len(c) <= max) out[out.length - 1] = c; else out.push(w); } return out; }).join('\n');
+}
+// 자막 지시문 고르기: 수다·티키타카는 핵심 메모가 있어도 스타일 지시문(talkAsk, 메모는 common 의 메모 칸에 들어가요). 다른 스타일의 메모 대본에는 고른 스타일 자막 규칙을 붙여요. '' = 기본 지시문
+export const captionAsk = ({ st, memo, plan, aiLang, speech, srcRule = '', talkAsk = '', brief = '' }) => talkAsk || (memo ? brief + memoCaptionPrompt(memo, plan, aiLang, st.tone, speech, `${st.caps ? `\n- 고른 스타일의 자막 규칙 (내용은 메모에서, 자막 모양·말투는 이 규칙대로):\n${st.caps}` : ''}${srcRule}`) : '');
 // 근거에 있는 것만 쓰기 (api 141, 작업판 '근거에 있는 것만 쓰기' · 기본 켬)
 export function srcOnlyRule(memo, research, speech = []) {
   const said = speech.map(x => String(x.ko || x.en || '').replace(/\n|\\n/g, ' ').trim()).filter(Boolean).join(' / ').slice(0, 3000);
@@ -2231,7 +2251,7 @@ async function aisubs(E, ctx) {
     prog({ stage: 'done' });
     return;
   }
-  const memo = memoOf(E);
+  const memo = memoScript(E, st);   // 대본으로 쓸 만큼 자세한 메모만. 짧은 메모·수다는 common 의 메모 칸으로 강조할 방향만 전해요
   const prog = progOf(E, 'aisubs', [['segs', '소리 받아 적기'], ['ko', '번역'], ['ai', memo ? '핵심 메모로 자막 쓰기' : '기술 설명 자막'], ['render', '자막 입혀 그리기'], ['done', '끝']]);
   const d = plan.duration, beats = st.skin === 'talk', wantSpeech = beats || o.en || o.ko;   // beats(수다 리액션): 말은 받아 적기만 하고 AI 가 핵심어 자막으로 압축
   // 0) 영상 속 말: Whisper 로 원본 소리를 직접 받아 적어요 (한국어 영상·내 파일도). 안 되면 유튜브 영어 자막으로.
@@ -2258,13 +2278,14 @@ async function aisubs(E, ctx) {
     ctx.log(`${engineName(ctx)}가 받아 적은 말 ${segs.length}줄을 다듬고 ${need.map(x => x === 'ko' ? '한국어' : '영어').join('·')} 자막으로 만들어요 (한 줄에 한 줄, 시각은 말 그대로)…`);
     const j = await askClaude(E, ctx, `너는 ${st.genre} 쇼츠의 자막 번역가다. 원본: "${info.title}" (${info.channel}). 등장인물: ${JSON.stringify(plan.who || '')}
 아래는 영상에서 나오는 말을 음성 인식으로 받아 적은 것이다 (원문 언어: ${LNAME}). 번호마다 그 줄에 있는 말만 옮긴다.
-- 한 줄에 한 줄. 앞뒤 줄의 말을 끌어오거나 합치거나 요약하지 마라. 문장이 중간에 끊겨 있으면 끊긴 그대로 자연스럽게.
+- 한 줄에 한 줄. 앞뒤 줄의 말을 끌어오거나 합치지 마라. 문장이 중간에 끊겨 있으면 끊긴 그대로 자연스럽게.
 - 받아 적기가 틀린 단어(이름, 기술 이름)는 앞뒤 뜻으로 바로잡는다. 없는 말을 지어내지 마라.${memoOf(E) ? `\n- 이름·기술 이름 철자는 채널 주인 메모를 따른다: ${JSON.stringify(memoOf(E))}` : ''}
-${need.includes('ko') ? (L === 'ko' ? '- 한국어(ko): 원문 그대로 둔다. 잘못 들은 단어만 바로잡고, 줄당 18자 안팎에서 \\n 으로 나눈다.\n' : `- 한국어(ko): 말투 ${st.tone} 최대 2줄, 줄당 18자 이내, 줄바꿈은 \\n.\n`) : ''}${need.includes('en') ? (L === 'en' ? '- 영어(en): 원문 그대로 둔다. 잘못 들은 단어(이름·기술 이름)만 바로잡는다.\n' : '- 영어(en): 자연스러운 구어 영어, 최대 2줄, 줄당 32자 이내, 줄바꿈은 \\n.\n') : ''}${segs.map(x => `${x.id}. ${x.t}`).join('\n')}
+${need.includes('ko') ? (L === 'ko' ? speechRule(st) : `- 한국어(ko): 말투 ${st.tone} 최대 2줄, 줄당 18자 이내, 줄바꿈은 \\n.\n`) : ''}${need.includes('en') ? (L === 'en' ? '- 영어(en): 원문 그대로 둔다. 잘못 들은 단어(이름·기술 이름)만 바로잡는다.\n' : '- 영어(en): 자연스러운 구어 영어, 최대 2줄, 줄당 32자 이내, 줄바꿈은 \\n.\n') : ''}${segs.map(x => `${x.id}. ${x.t}`).join('\n')}
 JSON 하나만 답해라: {${need.map(k => `"${k}":[[1,"..."],[2,"..."]]`).join(',')}}`,
-      x => { for (const k of need) { const m = new Map((x[k] || []).map(r => [+r[0], String(r[1] || '')])); const miss = segs.filter(g => !m.get(g.id)); if (miss.length) return `${k} 에 빠진 번호가 있어요: ${miss.slice(0, 8).map(g => g.id).join(', ')}`;
+      (x, last) => { for (const k of need) { const m = new Map((x[k] || []).map(r => [+r[0], String(r[1] || '')])); const miss = segs.filter(g => !m.get(g.id)); if (miss.length) return `${k} 에 빠진 번호가 있어요: ${miss.slice(0, 8).map(g => g.id).join(', ')}`;
+          if (k === 'ko' && L === 'ko') { const long = !last && segs.find(g => wrapKo(m.get(g.id)).split('\n').length > 2); if (long) return `ko ${long.id}번이 너무 길어요. 군말과 앞줄에서 이미 한 말을 빼고 두 줄(줄당 ${KO_LINE}자) 안으로 줄여 주세요.`; continue; }
           if (k === (L === 'ko' ? 'ko' : 'en') && L !== 'other') continue; const lim = k === 'ko' ? 20 : 36, long = segs.find(g => m.get(g.id).split(/\n|\\n/).some(l => l.length > lim)); if (long) return `${k} ${long.id}번 한 줄이 너무 길어요.`; } return ''; });
-    for (const k of need) tr[k] = new Map(j[k].map(r => [+r[0], String(r[1])]));
+    for (const k of need) tr[k] = new Map(j[k].map(r => [+r[0], k === 'ko' ? wrapKo(r[1]) : String(r[1])]));
   }
   let speech = (beats ? [] : segs).map(g => ({ s: g.s, e: g.e, en: o.en ? tr.en.get(g.id) || (L === 'en' ? g.t : '') : '', ko: o.ko ? tr.ko.get(g.id) || (L === 'ko' ? g.t : '') : '' }));
   if (speech.length) prog({ info: [['받아 적은 말', segs.length + '줄'], ['자막 언어', need.join('·')]], rows: { head: ['시각', '원문', '자막'], rows: segs.map((g, i) => [`${g.s}-${g.e}`, g.t, [speech[i].ko, speech[i].en].filter(Boolean).join(' / ')]) } });
@@ -2278,19 +2299,20 @@ JSON 하나만 답해라: {${need.map(k => `"${k}":[[1,"..."],[2,"..."]]`).join(
     prog({ stage: 'ai' });
     ctx.log(memo ? '핵심 메모를 대본으로 삼아 정보와 메시지를 순서대로 전달해요.' : `${engineName(ctx)}가 해설·후크 자막을 써요 (shorts-blueprint 자막 규칙${fixed.length ? ', 말 자막 ' + fixed.length + '줄은 비워 둔 자리' : ''})…`);
     const research = exists(E.p('조사/research.md')) ? E.p('조사/research.md') : '';
-    const srcRule = o.srcOnly !== false ? srcOnlyRule(memo, research, speech) : '';   // 영상 속 말은 줄이 빠지기 전 전체
+    const srcRule = o.srcOnly !== false ? srcOnlyRule(memoOf(E), research, speech) : '';   // 영상 속 말은 줄이 빠지기 전 전체
     if (beats) await fixDrift(E, ctx, info, st, plan);
-    const seat = beats ? await talkSeat(E, ctx, st, plan) : null, words = beats && !memo ? await wordTimes(E, ctx, info, plan, lang) : [];
+    const seat = beats ? await talkSeat(E, ctx, st, plan) : null, words = beats ? await wordTimes(E, ctx, info, plan, lang) : [];
     if (words.length) ctx.log(`  단어 ${words.length}개가 나오는 순간을 쟀어요. 자막 줄마다 그 순간에 떠요.`);
-    const talkAsk = beats && !memo ? `${common(E, st, info, plan, segs.length > 0)}
+    const talkAsk = beats ? `${common(E, st, info, plan, segs.length > 0)}
 이미 정한 위 제목: ${JSON.stringify(base.frame)}
 ${st.check}
-${seat ? `자막 자리 확인용 시트 (꼭 Read 로 본다. 실제로 보이는 카드 화면이다. 5칸씩 왼쪽 위부터, 칸마다 완성 영상 초: ${seat.times.join(', ')}): ${seat.f}\n칸마다 얼굴이 어디 있는지 보고 자리 태그를 정한다. 박자가 걸쳐 있는 칸을 모두 확인한다. 두 사람이 나란히 나오는 칸은 좌우 위(LT·RT)가 바로 얼굴 자리이니 쓰지 말고, 두 얼굴 사이 위가 비었으면 [CT], 아니면 아래(B)로 간다.\n` : ''}이번 할 일: ${st.tiki ? '토크 티키타카(주고받는 대화)' : '수다 리액션(캠터리 흐름)'} 자막. 완성 영상 길이 ${d}초. 말하는 사람 수: ${plan.speakers || '화면에서 확인'}.
+${seat ? `자막 자리 확인용 시트 (꼭 Read 로 본다. 실제로 보이는 카드 화면이다. 5칸씩 왼쪽 위부터, 칸마다 완성 영상 초: ${seat.times.join(', ')}): ${seat.f}\n칸마다 얼굴이 어디 있는지 보고 자리 태그를 정한다. 박자가 걸쳐 있는 칸을 모두 확인한다. 두 사람이 나란히 나오는 칸은 좌우 위(LT·RT)가 바로 얼굴 자리이니 쓰지 말고, 두 얼굴 사이 위가 비었으면 [CT], 아니면 아래(B)로 간다.${st.tiki ? '' : ' 한 사람 클로즈업은 가운데로 몰지 말고 얼굴 아래 왼쪽·오른쪽([LB]·[RB])을 번갈아 쓴다.'}\n` : ''}이번 할 일: ${st.tiki ? '토크 티키타카(주고받는 대화)' : '수다 리액션(캠터리 흐름)'} 자막. 완성 영상 길이 ${d}초. 말하는 사람 수: ${plan.speakers || '화면에서 확인'}.
 ${segs.length ? `받아 적은 말 (완성 영상 초):\n${segs.map(x => `[${x.s}-${x.e}] ${x.t}`).join('\n')}\n` : ''}${st.caps}
 ${st.tiki ? TIKI_FUN : TALK_FUN}
 ${aiLang === 'en' ? `- 영어로만 쓴다 (한글·ㅋ 금지, 웃음은 lol). 글자 수는 위 한국어 기준 대신: 한 줄 ${TALK_LIM.en.line}자 이내, ■ 줄 ${TALK_LIM.en.dark}자 이내, 괄호 한마디 ${TALK_LIM.en.aside}자 이내.\n` : ''}${words.length ? `단어가 실제로 나오는 순간 (번호:초:단어). 철자는 틀릴 수 있으니 위 받아 적은 말·화면 자막·조사로 바로잡되, 위 받아 적은 말이 같은 말만 되풀이하면 이 목록을 믿는다:\n${words.map(w => `${w.id}:${w.t}:${w.w}`).join(' ')}
 **자막 시각은 네가 초로 쓰지 않는다.** 위 규칙 예시의 [시작,끝,글] 대신 [단어 번호,"글"] 로 쓴다. 번호 = 이번에 새로 뜨는 줄의 **첫 단어를 말하는 바로 그 단어**의 번호. 새 줄에 적은 말이 아직 안 나왔는데 먼저 띄우거나, 다 지나간 뒤 띄우면 안 된다. 줄은 말한 순서대로 쌓고, 말에 있는 단어로 시작한다. 이 목록에 없는 말은 컷에서 잘려 안 들리는 말이니 자막 줄로 쓰지 않는다 (꼭 필요한 이름·배경은 괄호 한마디에). 말이 이어지는 동안 2초 넘게 자막이 그대로 멈춰 있지 않게 한다. ■ 암전도 그 말이 나오는 단어 번호로. 첫 자막은 처음 1초 안의 단어.\n` : ''}JSON 하나만 답해라: {"captions":${words.length ? `[[단어 번호,"${st.tiki ? '[CB]' : '[LT] (괄호 한마디)'} 줄1\\n줄2"]]` : `[[시작,끝,"${st.tiki ? '[CB]' : '[LT] (괄호 한마디)'} 줄1\\n줄2"]]`},"laugh":"웃음 꼬리 괄호 한마디","facts":["쓴 사실과 근거 한 줄씩"]}` : '';
-    const j = await askClaude(E, ctx, memo ? (beats ? '' : shortBrief(E.s))+memoCaptionPrompt(memo, plan, aiLang, st.tone, speech, srcRule) + (beats ? '\n' + st.caps + '\n' + (st.tiki ? TIKI_FUN : TALK_FUN) : '') : talkAsk || `${shortBrief(E.s)}${skills(ctx, ['shorts-blueprint'])}${common(E, st, info, plan, segs.length > 0)}
+    const shapeNote = (caps, last) => { const w = last && talkShape(caps, d, st.tiki); if (w) ctx.log('  ⚠️ 자막이 고른 스타일과 조금 달라요 (여러 번 물어도 못 맞췄어요): ' + w); };
+    const j = await askClaude(E, ctx, captionAsk({ st, memo, plan, aiLang, speech, srcRule, talkAsk, brief: shortBrief(E.s) }) || `${shortBrief(E.s)}${skills(ctx, ['shorts-blueprint'])}${common(E, st, info, plan, segs.length > 0)}
 이미 정한 위 제목·라벨·팝업: ${JSON.stringify({ frame: base.frame, fx: base.fx })}
 ${st.check}
 이번 할 일: 기술 설명 자막 (해설 + 후크). 인트로와 아웃트로가 제일 중요하다. 둘 다 후크다.
@@ -2312,9 +2334,10 @@ ${fixed.length ? `- 아래 시각에는 영상 원문 자막(말)이 이미 나�
 ${aiLang === 'ko' ? '' : `- 언어: ${aiLang === 'en' ? '영어로만 쓴다 (자연스러운 영어 쇼츠 말투, 한 줄 32자 이내, 최대 2줄). 세 번째 칸에 영어.' : '한국어와 영어 둘 다. 세 번째 칸 한국어, 네 번째 칸 같은 뜻의 자연스러운 영어 (한 줄 32자 이내, 최대 2줄, [[ ]] 없이).'}`}
 JSON 하나만 답해라: {"captions":[[시작,끝,"${aiLang === 'en' ? '영어' : '한국어'}"${aiLang === 'both' ? ',"영어"' : ''}]],"facts":["쓴 사실과 근거 한 줄씩"]}`,
       (x, last) => { const c = x.captions || []; if (!Array.isArray(c) || !c.length) return '자막이 없어요.';
-        if (memo) { const err = checkMemoCaptions(memo, c, x.sources, d); if (err) return err; }
-        if (beats && words.length) { const r = capsByWord(c, words, d, last); if (r.err) return r.err; r.captions = talkTag(r.captions); if (last) r.captions = talkLow(r.captions); const bad = talkCheck(r.captions, d, true, aiLang, last, st.tiki); if (!bad) x.captions = r.captions; return bad; }
-        if (beats) { x.captions = talkTag(c); return talkCheck(x.captions, d, false, aiLang, last, st.tiki); }
+        if (memo && !beats) { const err = checkMemoCaptions(memo, c, x.sources, d); if (err) return err; }
+        if (beats && words.length) { const r = capsByWord(c, words, d, last); if (r.err) return r.err; r.captions = talkTag(r.captions); if (last) r.captions = talkLow(r.captions); const bad = talkCheck(r.captions, d, true, aiLang, last, st.tiki); if (!bad) { x.captions = r.captions; shapeNote(x.captions, last); } return bad; }
+        if (beats) { x.captions = talkTag(c); const bad = talkCheck(x.captions, d, false, aiLang, last, st.tiki); if (!bad) shapeNote(x.captions, last); return bad; }
+        c.splice(0, c.length, ...capsAround(c, fixed)); if (!c.length) return '자막이 모두 원문 자막과 겹쳐요. 비어 있는 시각에 써 주세요.';
         const lim = aiLang === 'en' ? 34 : 18; if (aiLang === 'both' && c.some(q => !String(q[3] || '').trim())) return '영어 칸(네 번째)이 빈 자막이 있어요.';
         if (aiLang === 'en' && c.some(q => /[가-힣]/.test(String(q[2] || '')))) return '영어 자막(en)에 한글이 섞였어요. 영어로만 써 주세요.';
         for (const [i, q] of c.entries()) { if (!(q[0] >= 0 && q[1] > q[0] && q[1] <= d + 0.6)) return `자막 ${i + 1}번 시각이 0~${d}초 밖이에요.`;
@@ -2874,6 +2897,19 @@ export function talkTag(caps) {
 // 글자 수는 자막 언어마다 달라요 (전에는 영어도 한글 12자로 봐서 자막이 통째로 안 나왔어요). 긴 줄은 한꺼번에 알려 주고,
 // 마지막 답(last)에서는 모양 규칙(길이·느낌표·같은 자리)만 어긴 자막은 받아요: 그릴 때 폭에 맞춰 줄어들고, 자막이 아예 없는 것보다 나아요
 export const TALK_LIM = { ko: { line: 12, dark: 18, aside: 16 }, en: { line: 18, dark: 30, aside: 26 } };
+// 고른 스타일 모양이 났는지 (api 192): 쌓기·괄호·자리·색. 박자 5개부터 봐요. '' = 괜찮음
+export function talkShape(caps, d, tiki = false) {
+  const beats = []; for (const r of talkBeats(caps, d)) { if (r.dark) continue; if (r.first) beats.push([]); beats.at(-1)?.push(r); }
+  const n = beats.length, k = f => beats.filter(f).length, out = []; if (n < 5) return '';
+  const stack = k(b => b.some(r => r.lines.length > 1)), need = Math.ceil(n * (tiki ? 0.3 : 0.5));
+  if (stack < need) out.push(`한 줄씩 갈아 끼우지 말고 같은 박자 안에서 앞 줄을 남긴 채 다음 줄을 쌓아 주세요 (2~3줄로 쌓인 박자 ${stack}/${n}, ${need}개 이상)`);
+  if (tiki) return out.join(' / ');
+  const aside = k(b => b.some(r => r.aside)), side = k(b => b[0].side !== 'C'), col = k(b => b.some(r => r.lines.some(l => /\[\[/.test(l))));
+  if (aside < Math.ceil(n * 0.8)) out.push(`박자마다 괄호 한마디 "(…)" 를 붙여 주세요 (지금 ${aside}/${n})`);
+  if (side < Math.ceil(n * 0.4)) out.push(`자막이 가운데에 몰렸어요. 얼굴을 피해 왼쪽·오른쪽([LT]·[LB]·[RT]·[RB])으로 옮겨 주세요 (지금 ${side}/${n}, ${Math.ceil(n * 0.4)}개 이상)`);
+  if (col < Math.ceil(n * 0.5)) out.push(`흰 줄과 색 줄([[노랑]]·[[~민트]]·[[!빨강]])을 섞어 주세요 (색 있는 박자 ${col}/${n})`);
+  return out.join(' / ');
+}
 export function talkCheck(caps, d, synced = false, lang = 'ko', last = false, tiki = false) {
   const L0 = TALK_LIM[lang] || TALK_LIM.ko, LIM = tiki ? { ...L0, line: L0.line + 2, dark: L0.line + 2 } : L0, long = [];
   if (!Array.isArray(caps) || caps.length < 4) return '자막이 너무 적어요.';
@@ -2891,6 +2927,7 @@ export function talkCheck(caps, d, synced = false, lang = 'ko', last = false, ti
     if (!last && n > Math.max(4, caps.length * (tiki ? 0.6 : 0.3))) return `느낌표·물음표로 끝나는 줄이 ${n}개로 너무 많아요. 정말 외치는 3~4줄만 남겨 주세요.`;
     const beats = talkBeats(caps, d).filter(r => r.first && !r.dark), at = r => r.side + r.top;
     if (!last && !tiki && beats.some((r, i) => i > 1 && at(r) === at(beats[i - 1]) && at(r) === at(beats[i - 2]))) return '자막이 같은 자리에 3박자 연속이에요. 얼굴을 피해 위·아래·좌우로 옮겨 주세요.'; }
+  if (!last) { const w = talkShape(caps, d, tiki); if (w) return '고른 스타일 모양이 아니에요. ' + w; }
   if (!caps.some(q => talkParse(q[2]).dark)) return tiki ? '암전 자막(맨 앞 ■)이 없어요. 되묻는 말이나 핵심 한마디 하나를 암전으로 해 주세요.' : '끝의 암전 펀치 자막(맨 앞 ■)이 없어요.';
   if (+caps[0][0] > (synced ? 1.2 : 0.3)) return synced ? '첫 자막은 처음 1초 안에 나오는 단어에서 시작해야 해요.' : '첫 자막이 0초에 시작해야 해요.';
   if (+caps[caps.length - 1][1] < d - 1.5) return `마지막 자막${tiki ? '' : '(■ 펀치)'}이 영상 끝까지 가야 해요.`;
