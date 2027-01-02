@@ -14,6 +14,7 @@ import { voiceLines, voiceMixFilter } from './voice.mjs';
 import { movesClean, withMoves, drawMove } from './moves.mjs';
 import { BEAST_GRADE, beastGrade, sourceLuma, beastSeats, beastCheck, beastScore, beastTighten, beastFrame, beastClip, beastTitle, fillHits, beastMotion, beastDuck, beastDecor, beastCap } from './beast.mjs';
 import { beastTrack, writeTrack } from './beast-sound.mjs';
+import { ASK_MSG, asks, spotAsk, spotCheck, spotPut, whySpot, WHY_STYLE, WHY_LAY, WHY_BRAIN, EASY_RULE, VAGUE_MSG, easyOk, vague, whyAsk, whyCheck, whyMark, whyMotion, whyRings, whyScore, whyText, whyTrack } from './why.mjs';
 import { NEON_LAY, NEON_GRADE, neonAsk, neonCheck, neonDuck, neonFrame, neonGrade, neonMotion, neonScore, neonText, neonTighten, neonTrack } from './neon.mjs';
 import MOTS, { bakeMots, motsPlain } from './mots.mjs';
 
@@ -143,6 +144,8 @@ Object.assign(AI_STYLES, {
     title: '위 제목 2줄 (l1, l2 각 8자 이내, 영어면 대문자): 눈에 보이는 사실 하나를 짧고 무겁게 잘라 말한다. 물음표·기술 이름·설명 금지, 동사는 뽑는다·꽂는다·날아간다처럼 센 것. 예: "130kg을" / "[[뽑는다]]", "사람이" / "[[날아간다]]". 숫자(무게·시간·점수)는 확인된 것만 쓴다. 가장 센 단어 하나는 [[단어]] 로 감싸면 빨강.',
     fx: `가장 무자비한 순간(들어 올림·메치기·제압)에 링 하나 (type ring, x, y) ${PT}. 라벨·팝업은 쓰지 않는다.`,
     caps: '- BEAST 톤: 말이 거의 없다. 전체 4~7줄, 한 줄 1~6자, 보는 사람이 저절로 뱉는 말. 숨죽임 구간: 하나만, 조용히 ("숨 참아", "딱 한 번"), [[ ]] 없이. 들어 올릴 때: 비우거나 "든다..?" 하나. 꽂히는 순간에는 자막을 넣지 않는다(화면이 말한다). 꽂히고 0.4초 뒤 여운: "헐..?" 하나, [[ ]] 없이. 느린 다시 보기: "[[미쳤다]]" 처럼 1~4자 한 방. 다른 던지기가 이어지면 꽂히는 순간마다 "또", "[[또]]". 마지막 장면: 말을 잃은 한 줄 ("이게 사람이야?"). 설명·ㅋㅋ·귀여운 말·이모지·존댓말 금지. 가장 센 단어 하나는 [[단어]] 로 감싸면 빨강. 욕설·비하 금지.' },
+  // ❓ 왜? 해설 (1/2, 제로브레인 쇼츠 분석): 충격 사실 → 왜? → 이유 → 한 방. 규칙과 그리는 법은 why.mjs
+  'yt-why': { ...MAT, ...WHY_STYLE },
   // 🌈 네온 라인업 (1/1, 레퍼런스 쇼츠 qvbhEQmI60M): 선수·기술을 한 마디에 하나씩 소개. 그리는 법은 neon.mjs
   'yt-neon': { ...MAT, lay: 'neon', skin: 'neon', multi: true, roles: 'intro|person|outro', ring: '39FF14', glow: true, yellow: '39FF14', grade: NEON_GRADE,
     pick: '서로 다른 선수(또는 서로 다른 기술)가 크게 잘 보이는 장면 5~8개. 몸이 들리거나 꺾인 순간, 정면 얼굴·선 자세처럼 그대로 멈춰도 사진이 되는 장면. 같은 선수·같은 장면 두 번 금지. 점수판·이름 자막으로 누구인지 확인되는 장면을 먼저',
@@ -255,7 +258,7 @@ AI_STYLES['yt-xray'] = { ...AI_STYLES['yt-asia'], skin:'xray', lay:'mat', xray:t
   fx:'Place one ring at the key technique moment with a short English technique name in t. No other overlays.' };
 // 브랜드 색 (영상 아이덴티티 v1): 시리즈 3색 + 브랜드 레드 · 먹 · 크림 종이 · 줄노트 파랑
 // NO WAY 뼈대를 같이 쓰는 틀: 왼쪽 위 도장 글자
-const NW = { noway: 'NO WAY', beast: 'BEAST MODE', queen: 'QUEEN', girl: 'PRETTY & STRONG', file: 'PLAYER FILE', neon: 'LINE UP' };
+const NW = { noway: 'NO WAY', beast: 'BEAST MODE', queen: 'QUEEN', girl: 'PRETTY & STRONG', file: 'PLAYER FILE', neon: 'LINE UP', why: 'WHY?' };
 // 채널 고유 색 (12/18): Youtube-Asia wrestling(yt-asia) 은 채널 아트와 같은 3색만 써요 — 먹 111111 · 초록 2ED47A · 크림 F4F1EA.
 // 스타일이 무엇이든 화면 글자·도장·동그라미·인트로·아웃트로·썸네일 .ass 의 유채색은 전부 초록으로 바꿔요 (흰·검·회색·크림은 그대로).
 // Asia 분석 노트 틀에서 작업판이 넣고 뺄 수 있는 요소 (E.s.asiaOff = 뺀 것들)
@@ -394,6 +397,7 @@ ${engList(st)}
 ${st.voice ? AJAE_PICK + '\n' : ''}재료는 원본 여기저기 흩어져 있어도 된다 (예: 12분의 도발 대사 + 20분의 스파링 + 28분의 소감). MONEY 가 없으면 그 영상은 약하다고 why 에 적는다.`;
 // 2) 컷 짤 때: 비트 배분·컷 규칙·셀프체크
 const brainCut = (st, T) => {
+  if (st.skin === 'why') return WHY_BRAIN;
   if (st.skin === 'neon') return '[편집 뇌 · 라인업] 서사를 새로 짜지 않는다. 여는 장면 하나, 그다음 한 사람(또는 한 기술)씩 차례로. 순위·콜드오픈·리액션 컷·다시 보기·슬로우를 넣지 않는다. story.engine 은 ladder, question 은 "다음은 누구?" 같은 한 문장.';
   // TOP N 은 서사 재조립이 아니라 순위 나열: 콜드오픈·리액션 컷·2.5초 제한을 쓰지 않아요 (다른 장면을 섞지 않게)
   if (st.multi) return `[편집 뇌 · 순위 나열] 서사를 새로 짜지 않는다. 순위 항목을 낮은 순위부터 1위까지 한 컷씩 차례로 보여 준다. 콜드오픈·1위 미리 보기·리액션 컷·같은 장면 다시 보기·슬로우를 넣지 않는다. 컷 수 = 순위 수. story.engine 은 ladder, question 은 "1위는 뭘까?" 같은 한 문장.`;
@@ -440,7 +444,7 @@ const REF_FX = { 'yt-mat': 'badge, ring', 'yt-top5': 'ring', 'yt-post': 'ring' }
 export const styleOf = E => { const rs = isRefLook(E.s.look) && E.s.refStyle && E.s.refStyle.look === E.s.look ? E.s.refStyle : null;
   // 레퍼런스는 구조(컷 리듬·후크·자막 방식)만 따르고 겉(색·글꼴·틀)은 MAT STORY 브랜드 틀 그대로 (skin 이 있는 레슬링 틀)
   // 단 경기 화면은 늘 컬러 (바탕이 BREAKDOWN 이어도 흑백을 물려받지 않음, 레퍼런스 영상은 컬러)
-  const rb = rs && AI_STYLES[rs.base], st = rs ? { ...rb, ...rs.over, ...(rb && rb.skin ? { yellow: rb.yellow, red: rb.red } : {}), gray: false } : (E.s.channel === 'yt-asia' && !E.s.look ? AI_STYLES['yt-asia'] : AI_STYLES[E.s.look || ''] || AI_STYLES[CH_STYLE[E.s.channel] || 'yt-mat']); const v = st.kind === 'sport' && VTYPES[E.s.vtype], s2 = !v ? st : v.add ? { ...st, vname: v.vname, caps: `${st.caps || ''}\n${v.caps}`, ...(st.skin === 'talk' ? {} : { pick: v.pick, cut: v.cut, roles: v.roles, profile: true }) } : { ...st, ...v, ...(st.skin === 'talk' || !v.skin ? { caps: st.caps ? `${v.caps ? `${v.caps}\n- 위는 영상 종류(${v.vname})의 내용 참고다. 자막 모양·말투·길이는 아래 고른 스타일 규칙이 먼저다.\n` : ''}${st.caps}` : v.caps, title: st.title } : {}), ...(st.skin === 'talk' ? { fx: st.fx } : {}) };   /* 고른 스타일이 자막·제목을 정해요: 영상 종류가 덮어쓰지 않아요 (수다 api 188, 모든 스타일 api 192). TOP 5(toplist)만 확정된 자기 틀 */ const s2b = s2.skin === 'clean' ? (o => ({ ...s2, off: o, grade: o.includes('gray') ? '' : s2.grade }))(normAsiaOff(E.s.asiaOff)) : s2, s3 = E.s.band === true && bandable(s2b) ? { ...s2b, band: true } : s2b, cp = CH_PAL[E.s.channel];
+  const rb = rs && AI_STYLES[rs.base], st = rs ? { ...rb, ...rs.over, ...(rb && rb.skin ? { yellow: rb.yellow, red: rb.red } : {}), gray: false } : (E.s.channel === 'yt-asia' && !E.s.look ? AI_STYLES['yt-asia'] : AI_STYLES[E.s.look || ''] || AI_STYLES[CH_STYLE[E.s.channel] || 'yt-mat']); const v = st.kind === 'sport' && (st.skin !== 'why' || VTYPES[E.s.vtype]?.skin) && VTYPES[E.s.vtype], s2 = !v ? st : v.add ? { ...st, vname: v.vname, caps: `${st.caps || ''}\n${v.caps}`, ...(st.skin === 'talk' ? {} : { pick: v.pick, cut: v.cut, roles: v.roles, profile: true }) } : { ...st, ...v, ...(st.skin === 'talk' || !v.skin ? { caps: st.caps ? `${v.caps ? `${v.caps}\n- 위는 영상 종류(${v.vname})의 내용 참고다. 자막 모양·말투·길이는 아래 고른 스타일 규칙이 먼저다.\n` : ''}${st.caps}` : v.caps, title: st.title } : {}), ...(st.skin === 'talk' ? { fx: st.fx } : {}) };   /* 고른 스타일이 자막·제목을 정해요: 영상 종류가 덮어쓰지 않아요 (수다 api 188, 모든 스타일 api 192). TOP 5(toplist)만 확정된 자기 틀 */ const s2b = s2.skin === 'clean' ? (o => ({ ...s2, off: o, grade: o.includes('gray') ? '' : s2.grade }))(normAsiaOff(E.s.asiaOff)) : s2, s3 = E.s.band === true && bandable(s2b) ? { ...s2b, band: true } : s2b, cp = CH_PAL[E.s.channel];
   const s4 = s3.skin === 'clean' && E.s.channel !== 'yt-asia' ? { ...s3, ...CLEAN_KO } : s3;   // 흰 상자 틀을 한국 채널에서 고르면: 한국어 자막·한글 글꼴·만두귀 핸들·캐릭터
   if (E.s.channel === 'yt-asia' && cp) return { ...s4, ...ASIA_BRAND, name: s4.skin === 'clean' ? '' : ASIA_BRAND.name, watermark: s4.skin === 'clean' ? null : ASIA_BRAND.watermark, yellow: cp.accent, red: cp.cream, ring: cp.accent, cta: cp.accent, brand: { ...(s4.brand || {}), ...ASIA_BRAND.brand } };
   return cp ? { ...s4, yellow: cp.accent, red: cp.cream, ring: cp.accent, cta: cp.accent, brand: { ...(s4.brand || {}), tape: cp.accent, cream: cp.cream } } : s4; };
@@ -850,7 +854,7 @@ async function aicut(E, ctx) {
   const BR = briefOf(E); if (BR) ctx.log(`내 기획대로 잘라요: "${BR.length > 80 ? BR.slice(0, 80) + '…' : BR}"`);
   // 쇼츠 길이 (작업판에서 고른 목표 초) · 하이라이트 찾기로 만든 에피소드는 고른 구간 안에서만 봐요
   // 길이를 '알아서'(0)로 두면 경기(sport)는 30초 ±5 (25~35초, 조회 데이터: 15~30초에서 나감)
-  const T0 = +E.s.target >= 10 ? Math.min(180, Math.round(+E.s.target)) : 0; let T = T0 || (st.kind === 'sport' ? SPORT_LEN : 0), tol = T0 ? Math.max(3, Math.round(T * 0.1)) : T ? 5 : 0;
+  const T0 = +E.s.target >= 10 ? Math.min(180, Math.round(+E.s.target)) : 0; let T = T0 || (st.kind === 'sport' ? st.len || SPORT_LEN : 0), tol = T0 ? Math.max(3, Math.round(T * 0.1)) : T ? 5 : 0;
   const rgs = (Array.isArray(info.ranges) ? info.ranges : []).map(r => rangeSecs(r)).filter(([a, b]) => Number.isFinite(a) && Number.isFinite(b) && b > a).map(([a, b]) => [Math.max(0, a - 2), Math.min(dur, b + 2)]);
   const span = rgs.length ? [Math.min(...rgs.map(x => x[0])), Math.max(...rgs.map(x => x[1]))] : [0, dur], spanDur = span[1] - span[0];
   let win = span, picks = rgs.length > 1 ? rgs : null, story = null;
@@ -922,7 +926,7 @@ JSON 하나만 답해라: {"engine":"${eks.join('|')}","question":"이 쇼츠가
   prog({ stage: 'plan', window: P.window || win, fine: shots('fine') });
   // 기획에 시각을 직접 적은 구간 안의 화면 전환은 그 장면의 일부예요 (영화는 한 장면에도 카메라가 여러 번 바뀜) → 막지 않아요
   const mySpans = briefSpans(BR, picks || [win]);
-  const scn = (st.multi ? await sceneTimes(ctx, info.file, picks || [win]) : []).filter(t => !mySpans.some(([a, b]) => t > a + 0.15 && t < b - 0.15));
+  const scn = (st.multi || st.skin === 'why' ? await sceneTimes(ctx, info.file, picks || [win]) : []).filter(t => !mySpans.some(([a, b]) => t > a + 0.15 && t < b - 0.15));
   if (scn.length) ctx.log(`  원본에서 장면이 바뀌는 곳 ${scn.length}군데를 찾았어요 → 컷 하나가 두 장면에 걸치지 않게 해요`);
   const plan = await askClaude(E, ctx, `${shortBrief(E.s)}${skills(ctx, ['shorts-blueprint', 'edit-plan-sheet'])}너는 ${st.genre} 쇼츠 편집자다. 아래는 "${info.title}" 의 ${picks ? `골라 둔 장면 ${picks.length}개(${picks.map(x => `${r1(x[0])}~${r1(x[1])}초`).join(', ')})` : `원본 ${r1(win[0])}~${r1(win[1])}초`}를 0.2초 간격으로 뽑은 프레임 시트다. Read 도구로 전부 봐라:
 ${fine}
@@ -930,7 +934,7 @@ ${trTxt}
 
 할 일: 세로 쇼츠 1차 컷 편집안을 짠다. 인트로와 아웃트로가 제일 중요하다. 둘 다 후크여야 한다. 스크롤을 멈추게 하는 장면으로 시작한다.
 ${brainCut(st, T)}
-${BURN_WATCH}${E.s.resub ? '\n' + RESUB_CUT : ''}${scn.length ? `\n[장면 바뀜] 원본에서 화면이 다른 장면(다른 경기·다른 선수)으로 바뀌는 시각(초): ${scn.join(', ')}. 컷 하나(a~b)는 이 시각을 넘지 않는다. 한 컷 = 한 장면 = 한 선수. 순위마다 서로 다른 선수.` : ''}
+${BURN_WATCH}${E.s.resub ? '\n' + RESUB_CUT : ''}${scn.length ? `\n[장면 바뀜] 원본에서 화면이 다른 장면(다른 경기·다른 선수)으로 바뀌는 시각(초): ${scn.join(', ')}. 컷 하나(a~b)는 이 시각을 넘지 않는다. 한 컷 = 한 장면${st.skin === 'why' ? '' : ' = 한 선수. 순위마다 서로 다른 선수'}.` : ''}
 ${briefBlock(E, '이번에는 1차 컷 편집안을 기획대로 짠다. 아래 장르 규칙은 기획이 말하지 않은 부분에만 쓴다')}${story ? (dr.length ? `사용자가 고른 가안 (이 장면들과 흐름을 그대로 따른다. 장면을 바꾸거나 빼지 않는다): ${JSON.stringify(story)}\n` : `앞에서 정한 서사 (따르되, 프레임을 보고 더 맞는 게 있으면 바꿔도 된다${BR ? ' — 단 기획에서 벗어나지 않게' : ''}): ${JSON.stringify(story)}\n`) : ''}장르 규칙 (MONEY 를 보여 주는 방법):
 ${st.cut}
 ${E.s.slow === 'off' ? '[슬로우 빼기] 이번 쇼츠는 슬로우를 쓰지 않는다. 위 규칙에 slow·speed 가 있어도 모든 컷은 speed 1, 같은 장면 다시 보기 컷도 넣지 않는다.\n' : ''}${T ? `목표 출력 길이: ${T}초 (${T - tol}~${T + tol}초). 위 설명에 적힌 전체 길이보다 이 목표를 따른다. 원속도 컷을 늘리거나 줄여서 맞춘다.\n` : ''}각 컷의 출력 길이는 (b-a)/speed. 첫 컷은 반드시 intro, 마지막 컷은 반드시 outro.
@@ -985,6 +989,7 @@ JSON 하나만 답해라:
   for (const [i, c] of plan.cuts.entries()) if (!Array.isArray(plan.burned) || !plan.burned.length) break; else { const on = plan.burned.filter(q => q.length < 4 || (+q[2] <= +c.b && +q[3] >= +c.a)).length; if (on > burnAt(plan, +c.a, +c.b).burned.length) ctx.log(`  ${i + 1}번째 컷: 원본 글자가 화면을 너무 많이 차지해서 지우지 않고 그대로 둬요 (지우면 화면이 뭉개져요).`); }
   if (E.s.slow === 'off' || E.s.slow === 'on') { const p0 = { cuts: plan.cuts }; applySlow(E, p0); plan.cuts0 = p0.cuts0; plan.cuts = p0.cuts; plan.slowMode = p0.slowMode; ctx.log(`  슬로우 ${E.s.slow === 'off' ? '빼기' : '넣기'}: 컷 ${p0.cuts0.length}개 → ${plan.cuts.length}개`); }
   if (st.skin === 'beast' && !BR) { const n0 = plan.cuts.length, t0 = plan.cuts.reduce((t, c) => t + (c.b - c.a) / (+c.speed || 1), 0), q0 = beastTighten(fillHits(plan, info.file, FFMPEG)), vs = await probe(info.file, ctx), q = beastFrame(q0, info.file, FFMPEG, (vs.width || 16) / (vs.height || 9)); plan.cuts = q.cuts; if (q.framed) ctx.log(`  BEAST 화면 잡기: 컷 ${q.framed}개에서 선수를 가운데로 옮겼어요`); if (q.cuts.some(c => c.volley)) ctx.log(`  BEAST 몰아치기: 첫 2초에 연달아 꽂고 늘어지는 곳을 잘랐어요 (컷 ${n0}→${q.cuts.length}개, ${r1(t0)}→${r1(q.cuts.reduce((t, c) => t + (c.b - c.a) / (+c.speed || 1), 0))}초)`); }
+  if (st.skin === 'why' && !BR) { const vs = await probe(info.file, ctx), q = beastFrame(plan, info.file, FFMPEG, (vs.width || 16) / (vs.height || 9)); plan.cuts = q.cuts; if (q.framed) ctx.log(`  왜? 해설 화면 잡기: 컷 ${q.framed}개에서 선수를 가운데로 옮겼어요`); }
   if (st.skin === 'neon' && !BR) { const n0 = plan.cuts.length, vs = await probe(info.file, ctx), q = neonFrame(neonTighten(plan), info.file, FFMPEG, (vs.width || 16) / (vs.height || 9)); plan.cuts = q.cuts; ctx.log(`  네온 라인업: 컷 ${n0}→${q.cuts.length}개를 한 마디(2.7초)씩 맞추고, ${q.framed}개에서 선수를 가운데로 당겼어요`); }
   writeJson(E.p('편집/AI컷.json'), { window: win, target: T || null, vtype: E.s.vtype || 'highlight', brief: BR || null, sheets: fine, ...plan });
   prog({ stage: 'render', story: plan.story, why: `[${plan.story.engineName}] ${plan.story.question}`, cuts: plan.cuts.map(c => ({ a: r1(+c.a), b: r1(+c.b), role: c.role || '', beat: c.beat || '', tag: c.tag || '', speed: +c.speed || 1, note: String(c.step || c.note || c.why || '').slice(0, 60) })) });
@@ -1506,7 +1511,7 @@ const TOP_LAY = { vy: 290, vh: 1120, bg: 'blur', key: 'top' };
 const TOP_MASCOT_Y = TOP_LAY.vy + TOP_LAY.vh - 260;   // 김대리 구석 마스코트: mat 틀처럼 경기 화면 오른쪽 아래 모서리 (이름표와 안 겹치게 영상 안쪽)
 // note = REACTS 노트 (post 틀의 레슬링 브랜드판): 크림 줄노트 위에 양옆 60px 여백을 둔 영상 카드 (vx·vw)
 const LAY = { mat: { vy: VY, vh: VH, bg: 'black' }, full: { vy: 0, vh: H, bg: 'black' }, rank: { vy: 430, vh: 608, bg: 'blur' }, post: { vy: 500, vh: 866, bg: 'white' },
-  neon: NEON_LAY,
+  neon: NEON_LAY, why: WHY_LAY,
   note: { vy: 540, vh: 800, vx: 60, vw: 960, bg: 'cream', key: 'note' },
   // band = 제목 띠 + 꽉 찬 영상 (api 112, 레퍼런스 쇼츠 qJexHDcgxM8): 위 검은 띠는 제목 두 줄 자리만, 그 아래는 화면 끝까지 영상
   band: { vy: 330, vh: 1590, bg: 'black', key: 'band' },
@@ -1954,7 +1959,7 @@ function keepPrevStyle(E) {
 }
 
 async function aistyle(E, ctx) {
-  if (E.s.band === undefined && !E.s.subCleanOnly && !E.s.marksOnly && !E.s.titleOnly && !E.s.lookOnly) E.s.band = !['beast', 'neon'].includes(styleOf(E).skin);   // 제목 띠 + 꽉 찬 영상이 새 기본 (api 112, 작업판에서 끌 수 있어요)
+  if (E.s.band === undefined && !E.s.subCleanOnly && !E.s.marksOnly && !E.s.titleOnly && !E.s.lookOnly) E.s.band = !['beast', 'neon', 'why'].includes(styleOf(E).skin);   // 제목 띠 + 꽉 찬 영상이 새 기본 (api 112, 작업판에서 끌 수 있어요)
   if (E.s.subCleanOnly) {   // 원본 박힌 자막만 자연스럽게 없애고 다시 그리기 (Claude 없이)
     E.s.subCleanOnly = false;
     const prog = progOf(E, 'aistyle', [['render', '원본 자막 자연스럽게 없애고 다시 그리기'], ['done', '끝']]);
@@ -2076,7 +2081,7 @@ ${topF}
 
 이번 할 일: 스타일 요소만 정한다 (자막은 다음 단계).
 - ${st.title || '위 고정 제목 l1, l2: 각 14자 이내. 이것이 인트로 후크다. 설명·인사 금지.'}
-${hookTitleOk(st) && !['talk', 'beast', 'neon'].includes(st.skin) ? '- ' + HOOK_TITLE + ' 이 위 제목 두 줄이 0~1초 인트로 글자와 업로드 제목의 원문이 된다.\n' : ''}${st.skin === 'beast' ? '- 위 제목은 질문이 아니라 선언이다. 기술 이름·설명·물음표를 쓰지 않는다. 화면에서 실제로 일어나는 일만 말한다.' : st.skin === 'neon' ? '- 위 제목은 질문이 아니라 소개말이다. 물음표를 쓰지 않는다.' : `- [편집 뇌] 위 제목은 이 쇼츠의 서사 질문을 프레임으로 건다. l1 = 상황(누가·무엇을, 예 "정지현의 레슬링을 본" / "격투기 선수를 던져"), l2 = 질문·반전 키워드 (예 "외국 파이터들의 반응" / "버리는 레슬링 레전드"). 결의 답(누가 이겼는지, 정체)을 다 말하지 않는다. 숫자가 서사의 핵심이면 넣는다.`}
+${hookTitleOk(st) && !['talk', 'beast', 'neon', 'why'].includes(st.skin) ? '- ' + HOOK_TITLE + ' 이 위 제목 두 줄이 0~1초 인트로 글자와 업로드 제목의 원문이 된다.\n' : ''}${st.skin === 'beast' ? '- 위 제목은 질문이 아니라 선언이다. 기술 이름·설명·물음표를 쓰지 않는다. 화면에서 실제로 일어나는 일만 말한다.' : st.skin === 'neon' ? '- 위 제목은 질문이 아니라 소개말이다. 물음표를 쓰지 않는다.' : `- [편집 뇌] 위 제목은 이 쇼츠의 서사 질문을 프레임으로 건다. l1 = 상황(누가·무엇을, 예 "정지현의 레슬링을 본" / "격투기 선수를 던져"), l2 = 질문·반전 키워드 (예 "외국 파이터들의 반응" / "버리는 레슬링 레전드"). 결의 답(누가 이겼는지, 정체)을 다 말하지 않는다. 숫자가 서사의 핵심이면 넣는다.`}
 - fx: ${st.fx} 남발 금지. 아웃트로에는 fx 를 두지 않는다.${st.kind === 'sport' && st.skin !== 'talk' ? '\n- ' + (st.en ? MARK_RULE_EN : MARK_RULE) : ''}${st.extra ? '\n- ' + st.extra : ''}
 ${st.en ? '- [ENGLISH ONLY] Output frame.l1, frame.l2, fx (label.k, label.s, ring.t), ranks, player, moves, note in crisp English ONLY (zero Korean). Keep l1 and l2 under 28 chars each.\n' : ''}- credits: [[0, ${plan.duration}, "원본 채널명"]]
 JSON 하나만 답해라: {"frame":{"l1":"","l2":""},"fx":[[시작,끝,{"type":"label","k":"","s":""${st.stepsMode ? ',"why":"","key":""' : ''}}]${st.kind === 'sport' ? `,[시작,끝,{"type":"ring","x":0.5,"y":0.5,"r":0.1,"t":"${st.en ? 'Waist Lock' : '미끼'}"}]` : ''}${st.lay && st.lay !== 'mat' ? ',[시작,끝,{"type":"arrow","x":0.5,"y":0.5}]' : ''}]${st.extraJson || ''},"credits":[[0,${plan.duration},"${info.channel || ''}"]],"facts":["쓴 사실과 근거 한 줄씩"]}`, st.skin === 'beast' && !st.en ? (x, last) => checkFinal(plan, false, st)(x, last) || beastTitle(x.frame) : checkFinal(plan, false, st));
@@ -2084,6 +2089,7 @@ JSON 하나만 답해라: {"frame":{"l1":"","l2":""},"fx":[[시작,끝,{"type":"
   { const mine = st.skin === 'toplist' || st.skin === 'talk' ? null : myRingsFor(E, plan);   // 내가 고친 동그라미가 있으면 AI 가 새로 정한 동그라미 대신 그걸 (새 컷 시간으로 옮겨서)
     if (mine) { const ai = (j.fx || []).filter(isRing).length; j.fx = [...(j.fx || []).filter(x => !isRing(x)), ...mine].sort((p, q) => (+p[0]) - (+q[0])); ctx.log(`내가 고친 동그라미 ${mine.length}개를 그대로 써요 (AI 가 새로 정한 동그라미 ${ai}개는 안 씀)`); } }
   if (st.skin === 'neon') j.fx = [];
+  if (st.skin === 'why' && !myRingsFor(E, plan)) j.fx = await spotRings(E, ctx, info, plan, whyRings(j.fx));
   if (st.skin === 'beast' && !myRingsFor(E, plan)) j.fx = (j.fx || []).filter(x => !isRing(x));   // BEAST: 동그라미가 뜰 때마다 1.5초씩 멈춰서 긴장이 끊겨요. 내가 직접 넣은 것만 써요
   keepPrevStyle(E);
   if (st.skin === 'toplist') { topCards(j, plan); if (E.s.topText) delete E.s.topText.ranks; applyTop(E, j); }   // TOP 5 양식: 순위 = 컷 구간, 순위마다 카드 멈춤 · AI 가 새로 정했으니 예전에 고친 이름은 버리고 글꼴만 그대로
@@ -2223,7 +2229,7 @@ async function aisubs(E, ctx) {
   await autoSubCleanIfNeeded(E, ctx, st, plan);
   const o = { en: true, ko: true, ai: true, mine: [], ...(E.s.subsOpt || {}) };
   if (st.stepsMode && !st.en && !E.s.subsOpt) Object.assign(o,{ en:false, aiLang:'ko' });
-  if (['beast', 'neon'].includes(st.skin) && !E.s.subsOpt) Object.assign(o, { en: false, ko: false });   // BEAST: 말이 거의 없는 스타일. 배경음을 잘못 들은 '(경찰 음악)' 같은 줄이 끼지 않게 (말 자막을 직접 켜면 넣어요)
+  if (['beast', 'neon', 'why'].includes(st.skin) && !E.s.subsOpt) Object.assign(o, { en: false, ko: false });   // BEAST: 말이 거의 없는 스타일. 배경음을 잘못 들은 '(경찰 음악)' 같은 줄이 끼지 않게 (말 자막을 직접 켜면 넣어요)
   if (E.s.channel === 'yt-asia') {
     Object.assign(o, { capFont: CAP_FONTS[o.capFont]?.family ? o.capFont : 'anton', aiLang: 'en', ko: false, en: o.speech ?? o.en });
     if (o.edit) o.edit = o.edit.map(r => ({ ...r, en: r.en || r.ko, ko: '' }));
@@ -2347,8 +2353,9 @@ ${st.caps}
 - 체급·점수는 조사나 화면으로 확인된 것만 쓴다 (예 "이번엔 130kg").${srcRule}
 ${fixed.length ? `- 아래 시각에는 말 자막이 나온다. 겹치지 않게:\n${fixed.map(x => `  [${x.s}-${x.e}] ${x.en || x.ko}`).join('\n')}\n` : ''}JSON 하나만 답해라: {"captions":[[시작,끝,"글"${aiLang === 'both' ? ',"영어"' : ''}]],"facts":["쓴 사실과 근거 한 줄씩"]}` : '';
     const NS = st.skin === 'neon' && plan.cuts.length > 1 ? neonScore(plan) : null, nAsk = NS && neonAsk({ head: common(E, st, info, plan, segs.length > 0), frame: base.frame, check: st.check, caps: st.caps, S: NS, memo, en: aiLang === 'en', src: srcRule, frames: await neonFrames(E, ctx, info, plan) });
+    const wAsk = st.skin === 'why' && whyAsk({ head: common(E, st, info, plan, segs.length > 0), frame: base.frame, check: st.check, caps: st.caps, plan, fx: base.fx, d, memo, src: srcRule, en: aiLang === 'en' }), easy = easyOk(st);
     const shapeNote = (caps, last) => { const w = last && talkShape(caps, d, st.tiki); if (w) ctx.log('  ⚠️ 자막이 고른 스타일과 조금 달라요 (여러 번 물어도 못 맞췄어요): ' + w); };
-    const j = await askClaude(E, ctx, nAsk || beastAsk || captionAsk({ st, memo, plan, aiLang, speech, srcRule, talkAsk, brief: shortBrief(E.s) }) || `${shortBrief(E.s)}${skills(ctx, ['shorts-blueprint'])}${common(E, st, info, plan, segs.length > 0)}
+    const j = await askClaude(E, ctx, nAsk || wAsk || beastAsk || captionAsk({ st, memo, plan, aiLang, speech, srcRule, talkAsk, brief: shortBrief(E.s) }) || `${shortBrief(E.s)}${skills(ctx, ['shorts-blueprint'])}${common(E, st, info, plan, segs.length > 0)}
 이미 정한 위 제목·라벨·팝업: ${JSON.stringify({ frame: base.frame, fx: base.fx })}
 ${st.check}
 이번 할 일: 기술 설명 자막 (해설 + 후크). 인트로와 아웃트로가 제일 중요하다. 둘 다 후크다.
@@ -2365,12 +2372,13 @@ ${st.kind === 'sport' ? `- 해결책보다 실수 먼저: 슬로우 단계(①�
 - 인트로(intro 컷 ${JSON.stringify(hookCuts[0] || [0, 2])}): 0초에 바로 시작. 결과/숫자/반전을 먼저 던진다. 인사, 설명, "오늘은" 금지.
 - 아웃트로(outro 컷): 영상 끝(${d}초)까지. 다시 보게 만드는 한 줄 또는 댓글을 부르는 질문.
 ${st.caps}
-${who1 ? `- 인물 소개 첫 컷(${JSON.stringify(who1)}): 이 시각 안에서 시작하는 자막 하나로 누구인지 바로 알려 준다. 첫 줄 이름, 둘째 줄 대표 이력 하나 (예: "[[심권호]]\\n올림픽 2연패 레슬러"). 이름이 확인되지 않았으면 이름 없이 확인된 이력만.\n` : ''}- 한 자막 최대 2줄, 줄당 16자 이내, 줄바꿈은 \\n. 강조할 단어 하나만 [[단어]]. 자막끼리 겹치지 않게.
+${easy ? EASY_RULE + '\n' : ''}${who1 ? `- 인물 소개 첫 컷(${JSON.stringify(who1)}): 이 시각 안에서 시작하는 자막 하나로 누구인지 바로 알려 준다. 첫 줄 이름, 둘째 줄 대표 이력 하나 (예: "[[심권호]]\\n올림픽 2연패 레슬러"). 이름이 확인되지 않았으면 이름 없이 확인된 이력만.\n` : ''}- 한 자막 최대 2줄, 줄당 16자 이내, 줄바꿈은 \\n. 강조할 단어 하나만 [[단어]]. 자막끼리 겹치지 않게.
 ${fixed.length ? `- 아래 시각에는 영상 원문 자막(말)이 이미 나온다. 그 시각과 겹치게 쓰지 마라:\n${fixed.map(x => `  [${x.s}-${x.e}] ${x.en || x.ko}`).join('\n')}` : ''}
 ${aiLang === 'ko' ? '' : `- 언어: ${aiLang === 'en' ? '영어로만 쓴다 (자연스러운 영어 쇼츠 말투, 한 줄 32자 이내, 최대 2줄). 세 번째 칸에 영어.' : '한국어와 영어 둘 다. 세 번째 칸 한국어, 네 번째 칸 같은 뜻의 자연스러운 영어 (한 줄 32자 이내, 최대 2줄, [[ ]] 없이).'}`}
 JSON 하나만 답해라: {"captions":[[시작,끝,"${aiLang === 'en' ? '영어' : '한국어'}"${aiLang === 'both' ? ',"영어"' : ''}]],"facts":["쓴 사실과 근거 한 줄씩"]}`,
       (x, last) => { const c = x.captions || []; if (!Array.isArray(c) || !c.length) return '자막이 없어요.';
         if (nAsk) return neonCheck(x, NS);
+        if (wAsk) return whyCheck(x, d);
         if (beastAsk) { c.splice(0, c.length, ...capsAround(c, fixed)); return beastCheck(c, d, BC); }
         if (memo && !beats) { const err = checkMemoCaptions(memo, c, x.sources, d); if (err) return err; }
         if (beats && words.length) { const r = capsByWord(c, words, d, last); if (r.err) return r.err; r.captions = talkTag(r.captions); if (last) r.captions = talkLow(r.captions); const bad = talkCheck(r.captions, d, true, aiLang, last, st.tiki); if (!bad) { x.captions = r.captions; shapeNote(x.captions, last); } return bad; }
@@ -2385,6 +2393,8 @@ JSON 하나만 답해라: {"captions":[[시작,끝,"${aiLang === 'en' ? '영어'
         if (c[0][0] > 0.3) return '첫 자막(인트로 후크)이 0초에 시작해야 해요.';
         if (c[c.length - 1][1] < d - 1.5) return '마지막 자막(아웃트로 후크)이 영상 끝까지 가야 해요.';
         if (memo) return '';
+        if (easy && !who1 && vague(c[0][2])) return VAGUE_MSG;
+        if (easy && !who1 && !last && !asks(c)) return ASK_MSG;   // 한 번만 다시 물어요. 끝내 없으면 그대로 쓰고 내가 고쳐요
         if (who1 && !c.some(q => q[0] >= who1[0] - 0.1 && q[0] < who1[1] - 0.5)) return `인물 소개 첫 컷(${who1[0]}~${who1[1]}초)에 누구인지 알려 주는 자막이 없어요.`;
         const miss = joins.filter(x => !c.some(q => q[0] >= x.t - 0.6 && q[0] <= x.t + 1.2) && !fixed.some(f => f.s <= x.t + 1.2 && f.e >= x.t));
         if (joins.length && miss.length > joins.length / 2) return `컷이 이어지는 자리에 내레이션 자막이 비어 있어요: ${miss.map(x => x.t + '초').join(', ')}`;
@@ -2392,12 +2402,12 @@ JSON 하나만 답해라: {"captions":[[시작,끝,"${aiLang === 'en' ? '영어'
     if (beats) laugh = String(j.laugh || '').trim();
     ai = j.captions.map(q => [+q[0], +q[1], String(q[2]), aiLang === 'both' ? String(q[3] || '') : '']);
     if (beastAsk) ai = beastClip(ai, plan);
-    if (o.humanize !== false && aiLang !== 'en' && !beats && !beastAsk && !nAsk) humanized = await humanizeCaps(E, ctx, ai, st.tone);
+    if (o.humanize !== false && aiLang !== 'en' && !beats && !beastAsk && !nAsk && !wAsk) humanized = await humanizeCaps(E, ctx, ai, st.tone);
     speech = speech.filter(x => !ai.some(q => x.s < q[1] - (memo ? 0 : 0.05) && x.e > q[0] + (memo ? 0 : 0.05)));   // 후크가 이기는 자리의 말 자막은 빼요
   }
   // 3) 하나로: [시작, 끝, 큰 글(한국어 또는 영어), 작은 영어 줄]
   const caps = [...speech.filter(x => x.ko || x.en).map(x => [x.s, x.e, x.ko || x.en, x.ko && x.en ? x.en : '']), ...ai.map(q => [q[0], q[1], q[2], q[3] || ''])].sort((a, b) => a[0] - b[0]);
-  for (const [k, c] of caps.entries()) { const nx = caps[k + 1]; if (!['beast', 'neon'].includes(st.skin) && c[1] - c[0] < 1.2) c[1] = r1(Math.min(c[0] + 1.2, nx ? nx[0] : c[0] + 1.2)); }
+  for (const [k, c] of caps.entries()) { const nx = caps[k + 1]; if (!['beast', 'neon', 'why'].includes(st.skin) && c[1] - c[0] < 1.2) c[1] = r1(Math.min(c[0] + 1.2, nx ? nx[0] : c[0] + 1.2)); }
   const j = { frame: topOf(base, o), capStyle: CAP_STYLES[o.capStyle] ? o.capStyle : 'mat', capFont: CAP_FONTS[o.capFont] ? o.capFont : '', fx: base.fx, credits: base.credits, captions: caps, mine: o.mine.filter(m => m[0] < d) };
   if (laugh) j.laugh = laugh;
   if (base.ranks) j.ranks = base.ranks; if (base.topFont) j.topFont = base.topFont; if (base.note) j.note = base.note; if (base.player) j.player = base.player; if (base.moves) j.moves = base.moves;
@@ -2602,6 +2612,15 @@ async function neonFrames(E, ctx, info, plan) {
   for (const [k, c] of plan.cuts.slice(1).entries()) for (const [i, t] of [+c.a + 0.1, c.hit != null ? +c.hit : +c.a + 1, (c.hit != null ? +c.hit : +c.a + 1) + 1.3].entries()) { const f = path.join(dir, `p${k + 1}_${i + 1}.jpg`);
     try { await ff(['-ss', String(r1(t)), '-i', info.file, '-frames:v', '1', '-vf', 'scale=1600:-2', '-q:v', '3', f], { ...ctx, onTime: null, liveJpg: null }); if (exists(f)) out.push(`${k + 1}번째 장면 ${['시작', '멈추는 순간', '그 뒤 (다른 경기로 바뀌었으면 무시)'][i]}: ${f}`); } catch (e) { if (e instanceof StopError) throw e; } }
   return `[이름 정확도: 이 영상에서 가장 중요하다] 아래 원본 프레임을 Read 로 한 장도 빼지 말고 본다:\n${out.join('\n')}\n- 점수판에 두 사람이 있으면 기술을 거는 쪽이 누구인지 유니폼 색·학교·국가 글자로 맞춰 본다. 넘긴 쪽과 착지 뒤 위에 있는 쪽이 다르거나 누가 걸었는지 애매하면 한 사람 이름만 쓰지 말고 점수판의 두 이름을 "A vs B" 로 쓴다. 점수판도 안 보이면 이름을 쓰지 않는다. 사람 이름의 한글 표기는 널리 쓰는 표기로, 모르면 점수판에 보이는 성만 쓴다. 화면에 "M. Shapiro" 처럼 줄여 적혀 있으면 조사로 전체 이름이 확인될 때만 늘려 쓴다.\n`;
+}
+// 왜? 해설: 동그라미마다 그 순간 화면을 크게 뽑아 자리를 다시 물어요. 못 물으면 처음 자리 그대로
+async function spotRings(E, ctx, info, plan, fx) {
+  if (!fx.length) return fx; const dir = E.p('편집/동그라미프레임'), list = [], vs = await probe(info.file, ctx), ar = srcArea(plan); fs.rmSync(dir, { recursive: true, force: true }); fs.mkdirSync(dir, { recursive: true });
+  for (const [i, x] of fx.entries()) { const q = whySpot(plan, +x[0], (vs.width || 16) / (vs.height || 9)), win = ar ? [0, 1] : q.win, file = path.join(dir, `o${i + 1}.jpg`);
+    try { await ff(['-ss', String(q.src), '-i', info.file, '-frames:v', '1', '-vf', `crop=iw*${win[1].toFixed(4)}:ih:iw*${win[0].toFixed(4)}:0,scale=-2:1280`, '-q:v', '3', file], { ...ctx, onTime: null, liveJpg: null }); if (exists(file)) list.push({ x, t: x[2].t || '', file, win }); } catch (e) { if (e instanceof StopError) throw e; } }
+  if (!list.length) return fx;
+  try { const j = await askClaude(E, ctx, spotAsk(list), x => spotCheck(x, list.length)); for (const [i, q] of j.spots.entries()) ctx.log(`  동그라미 ${i + 1} "${list[i].t}": ${q.ok ? '자리 확인 (' + String(q.see || '').slice(0, 50) + ')' : '그 순간에 안 보여서 뺐어요'}`); return spotPut(fx, list, j.spots); }
+  catch (e) { if (e instanceof StopError) throw e; ctx.log('  동그라미 자리를 다시 확인하지 못해 처음 자리를 써요: ' + String(e.message || e).slice(0, 120)); return fx; }
 }
 // TOP 5 정확도: 순위 컷마다 원본 프레임 3장을 크게(1600px) 뽑아 점수판·이름 자막 글자를 직접 읽게 해요 (5x5 시트 칸은 384px 라 점수판 글자를 못 읽어요)
 async function topFrames(E, ctx, info, plan) {
@@ -3140,6 +3159,7 @@ function buildAssLay(fin, plan, st, src) {
   const fxs = (fin.fx || []).filter(x => x && x[2] && x[2].type !== 'pop');   // 점수 팝업은 그리지 않아요
   for (const [a, b, f] of fxs) {
     if (!f) continue;
+    if (st.skin === 'why') { if (f.type === 'ring') { const [X, Yp] = ringAt(f, xy, a); whyMark(add, a, b, X, Yp, Math.round(ringR(f) * 0.95)); } continue; }
     if (f.type === 'ring' && st.skin === 'clean') { if (!(st.off || []).includes('aim')) ring(a, b, f, Y, false); }   // 해외 쇼츠식: 장식 없는 초록 동그라미 하나
     else if (f.type === 'ring') ring(a, b, f, st.ring ? bgr(st.ring) : Y, !!st.glow);
     else if (f.type === 'arrow') arrow(a, b, f, st.words ? '&H2B2BFF&' : '&HFFFFFF&');
@@ -3276,7 +3296,8 @@ function buildAssLay(fin, plan, st, src) {
     for (const [a, b, t] of fin.credits || []) add(a, +b >= end - 0.2 ? end + talkDark(fin, plan).hold + TALK_TAIL : b, 5, 'Credit', `{\\an2\\pos(540,1890)}${cred}: ${esc(t)}`);
   } else {   // full
     const lines = fin.frame && (fin.frame.l1 || fin.frame.l2);
-    if (st.band && !NS) {   // 제목 띠: 두 줄(흰 + 노랑)이 영상 내내 띠 안에 (선수 소개 카드는 제목 없이 카드만)
+    if (sk === 'why') { if (lines && !caps.length) whyText(add, [[0, intro[1], `${fin.frame.l1 || ''} ${fin.frame.l2 || ''}`]], { esc, size: textW }); }   // 위 제목은 안 그려요 (자막 전에는 첫 자리에 미리 보여요)
+    else if (st.band && !NS) {   // 제목 띠: 두 줄(흰 + 노랑)이 영상 내내 띠 안에 (선수 소개 카드는 제목 없이 카드만)
       if (fin.frame?.l1) add(0, end, 5, 'BandT', `{\\an5\\pos(540,${BAND_TY[0]})}${hi(fin.frame.l1, Y, Wh0)}`);
       if (fin.frame?.l2) add(0, end, 5, 'BandT', `{\\an5\\pos(540,${BAND_TY[1]})\\c${Y}}${hi(fin.frame.l2, Wh0, Y)}`);
       if (lines && sk === 'file') fileCard(add, fin, intro, end, Y, hi, st.serNo, true, st);
@@ -3299,6 +3320,7 @@ function buildAssLay(fin, plan, st, src) {
     } else if (sk === 'girl' && !co) for (const [a, b, t, en] of caps) add(a, b, 3, 'CapG', `{\\an2\\pos(540,1340)\\fscx108\\fscy108\\t(0,120,\\fscx100\\fscy100)}${hi(wrapMain(t), Y, bgr(BRAND_C.ink))}${en ? `\\N{\\fs40\\b0\\c&H00605858&}${wrapEn(en)}` : ''}`);   // 흰 상자 + 먹색 글자 + 핑크 강조
     else if (sk === 'beast' && !co) { const S = beastScore(plan), inq = (z, m) => !!z && m >= z.a && m < z.b; for (const [a, b, t, en] of caps) { const mid = (+a + +b) / 2, q = inq(S.lock, mid) ? 118 : inq(S.still, Math.min(mid, +a + 0.4)) ? 130 : 0, c = beastCap(esc(wrapMain(t)), Y, Math.max(...String(wrapMain(t)).replace(/\[\[|\]\]/g, '').split(/\\n|\\N|\n/).map(textW)), q); add(a, b, 6, 'CapBeast', `{\\an2\\pos(539,1555)${/[가-힣]/.test(t) || fin.capFont ? '' : '\\fnImpact'}${c.tag}}${c.text}${enTail(en)}`); } }
     else if (NS) neonText(add, caps, NS, { esc, size: textW });
+    else if (sk === 'why') whyText(add, caps, { esc, size: textW });
     else if (NW[sk] && !co) for (const [a, b, t, en] of caps) add(a, b, 3, 'CapN', `{\\an2\\pos(540,1340)\\fnImpact${/[가-힣]/.test(t) ? '' : '\\fs92'}\\fscx112\\fscy112\\t(0,110,\\fscx100\\fscy100)}${hi(wrapMain(t), Y, Wh0)}${enTail(en)}`);
     else if (sk === 'clean') caps.forEach(([a, b, t], k) => { const off = st.off || [], last = k === caps.length - 1 && caps.length > 1 && !off.includes('proof'); if (off.includes('caps')) return;   // 마지막 자막 = 결론: 초록 상자 + ∴
       add(a, b, 3, last ? 'TBoxG' : 'TBox', `{\\an2\\pos(540,1560)\\fscx106\\fscy106\\t(0,100,\\fscx100\\fscy100)}${last ? '∴\\h' : ''}${esc(wrapMain(t)).replace(/\[\[(.+?)\]\]/g, last ? '$1' : `{\\c${Y.replace('&H00', '&H00')}}$1{\\r}`)}`); });
@@ -3325,7 +3347,7 @@ function buildAssLay(fin, plan, st, src) {
       : [S('Title', 84, Wh, 7), S('Cap', st.explain ? 70 : 60, st.explain ? Wh : Y, 6), S('Word', 104, Wh, 9, '&H00FF6B1E&'),
         S('Label', 50, Wh, 14, R, 3, R), S('Sub', 36, Wh, 12, '&H80303030&', 3, '&H80303030&'), S('Pop', 230, Wh, 12), S('PopSub', 62, Wh, 7),
         S('Badge', 44, K, 10, Y, 3, Y), S('Mark', 34, '&H40FFFFFF&', 2, '&H80000000&'), S('Credit', 28, '&H40FFFFFF&', 2), S('Draw', 10, Wh, 0), markStyle(S),
-        S('Stamp', 70, K, 14, Y, 3, Y), S('CapN', 104, Wh, 9, K), ...(sk === 'neon' ? [S('CapNeon', 104, Wh, 3, K).replace(FONT, TALK_FONT)] : []), ...(sk === 'beast' ? [S('CapBeast', 116, Wh, 11, K).replace(FONT, TALK_FONT), S('BeastTag', 84, Wh, 0, K).replace(FONT, 'Impact')] : []), S('CapT', 124, Wh, 15, K), S('CapA', 50, Wh, 9, K), S('StampG', 48, Wh, 0, K, 1, K), S('CapG', 76, bgr(BRAND_C.ink), 18, Wh, 3, Wh),
+        S('Stamp', 70, K, 14, Y, 3, Y), S('CapN', 104, Wh, 9, K), ...(sk === 'neon' ? [S('CapNeon', 104, Wh, 3, K).replace(FONT, TALK_FONT)] : []), ...(sk === 'why' ? [S('CapWhy', 96, Wh, 9, K).replace(FONT, TALK_FONT)] : []), ...(sk === 'beast' ? [S('CapBeast', 116, Wh, 11, K).replace(FONT, TALK_FONT), S('BeastTag', 84, Wh, 0, K).replace(FONT, 'Impact')] : []), S('CapT', 124, Wh, 15, K), S('CapA', 50, Wh, 9, K), S('StampG', 48, Wh, 0, K, 1, K), S('CapG', 76, bgr(BRAND_C.ink), 18, Wh, 3, Wh),
         S('FTag', 40, ink, 0, K, 1, K), S('FName', 44, Wh, 4, K), S('FStamp', 92, bgr(BRAND_C.breakdown), 0, K, 1, K), S('FCard', 40, ink, 0, K, 1, K)];
   return `[Script Info]\nScriptType: v4.00+\nPlayResX: ${W}\nPlayResY: ${H}\nWrapStyle: 2\nScaledBorderAndShadow: yes${sk === 'talk' ? '\nYCbCr Matrix: None' : ''}\n\n[V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
@@ -3608,7 +3630,7 @@ export async function render(E, ctx, st, plan, fin, outRel) {
     if (bd && bd < plan.duration - 1) { ctx.log(`1차 컷 파일이 ${r1(bd)}초로 짧아요 (계획 ${r1(plan.duration)}초) · 다시 그려요…`); await renderCut(E, ctx, info, lay, base); }
   }
   let BS = null; if (st.skin === 'beast') { plan = fillHits(plan, info.file, FFMPEG); if (plan.found) ctx.log(`BEAST 꽂히는 순간 ${plan.found}곳을 화면 움직임으로 찾았어요`); BS = beastScore(plan); }
-  const NS = st.skin === 'neon' ? neonScore(plan, fin.captions) : null;
+  const NS = st.skin === 'neon' ? neonScore(plan, fin.captions) : null, WS = st.skin === 'why' ? whyScore(plan, fin.captions) : null;
   const pr = await probe(info.file, ctx), ar = srcArea(plan), src = ar ? { w: pr.width || 1920, h: Math.round((pr.height || 1080) * (ar[1] - ar[0])), cb: 0 } : { w: pr.width || 1920, h: pr.height || 1080, cb: Math.min(0.25, Math.max(0, +plan.crop_bottom || 0)) };
   const root = E.homeRoot || path.join(HOME, 'Desktop/유투브'), logoPath = brandFile(root, st.logo, st.logoAlt), logo = st.lay === 'post' && !!logoPath;
   // 워터마크: 채널 애셋 PNG(배너 MAT/STORY + 빨간 막대)가 있으면 그림으로, 없으면 예전처럼 글자로
@@ -3655,7 +3677,7 @@ export async function render(E, ctx, st, plan, fin, outRel) {
       ? line.replace(/\\pos\(540,(1[3-8]\d\d)\)/g,'\\pos(485,1260)') : line).join('\n');
     fs.writeFileSync(assF,safe);
     if (!studio && beat.cta!=null && /Style: Cap,/.test(safe)) {
-      if (st.skin !== 'beast' && !NS) fs.appendFileSync(assF,`\nDialogue: 6,${ts(beat.cta)},${ts(beat.cta+1.85)},Cap,,0,0,0,,{\\an8\\pos(480,520)\\fs40\\fad(100,140)}다음 편도 함께 보려면 구독\n`);   // BEAST: 들어 올리는 순간에 구독 글이 끼면 몰입이 깨져요
+      if (st.skin !== 'beast' && !NS && !WS) fs.appendFileSync(assF,`\nDialogue: 6,${ts(beat.cta)},${ts(beat.cta+1.85)},Cap,,0,0,0,,{\\an8\\pos(480,520)\\fs40\\fad(100,140)}다음 편도 함께 보려면 구독\n`);   // BEAST: 들어 올리는 순간에 구독 글이 끼면 몰입이 깨져요
     }
   }
   if (studio) {
@@ -3710,6 +3732,7 @@ export async function render(E, ctx, st, plan, fin, outRel) {
   }
   if (BS) { pre.push(...beastMotion(g0, 'bmv', lay, BS)); g0 = '[bmv]'; ctx.log(`BEAST 꽂히는 순간 ${BS.hits.length}번: ${BS.hits.map(h => h.t + '초' + (h === BS.main ? '(가장 큰 것)' : '')).join(', ')}`); }
   if (NS) { pre.push(...neonMotion(g0, 'nmv', lay, NS)); g0 = '[nmv]'; ctx.log(`네온 이름판 ${NS.hits.length}번: ${NS.hits.map(h => h.t + '초').join(', ')}`); }
+  if (WS) { pre.push(...whyMotion(g0, 'wmv', WS)); g0 = '[wmv]'; ctx.log(`왜? 해설: 장면 넘김 ${WS.cuts.length}번${WS.punch == null ? '' : ` · 마지막 한 방 ${WS.punch}초`}`); }
   // 사진 넣기: 경기 화면 위·글자(ASS) 아래. 입력 번호는 덧그림 다음
   const PICS = await picsOf(E, d), pf = picFilter(PICS, lay, li + ovs.length, 'pv0');
   if (PICS.length) ctx.log(`사진·밈 ${PICS.length}개: ${PICS.map(p => `${r1(p.a)}~${r1(p.b)}초 ${/\.mp4$/.test(p.f) ? '밈 ' : ''}${PIC_NAMES[p.mode]}${p.snd && p.aud ? '+소리' : ''}`).join(', ')}`);
@@ -3727,9 +3750,9 @@ export async function render(E, ctx, st, plan, fin, outRel) {
   if (NS) af = af.replace('[0:a]', `[0:a]${neonDuck(NS)},`);
   // 효과음: 고른 시각에 한 번씩 (다른 소리 위에 그대로 얹어요). 입력 번호는 사진·밈 다음
   const SFX = talk ? [] : sfxClean(E.s.sfx?.length ? E.s.sfx : [], d, E.homeRoot), sfxIn = [];
-  if ((BS || NS)?.hits.length && !E.s.sfx?.length) {   // BEAST 전용 소리: 동작에 맞춰 만든 한 줄 (내가 효과음을 고르면 내 것만)
-    const f = E.p(NS ? '편집/네온소리.wav' : '편집/BEAST소리.wav'); writeTrack(f, NS ? neonTrack(NS, d, !bgm && !E.s.beastQuiet) : beastTrack(BS, d, !bgm && !E.s.beastQuiet)); const i = li + ovs.length + pf.inputs.filter(x => x === '-i').length; sfxIn.push('-i', f);
-    af = af.replace(/\[ao\]$/, '[ax]') + `;[${i}:a]aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo[bt0];[bt0]volume=0.86[bt];[ax]volume=0.5[axv];[axv][bt]amix=inputs=2:duration=first:normalize=0,alimiter=limit=0.7:attack=2:release=60:level=0[ao]`; ctx.log(`${NS ? '네온' : 'BEAST'} 소리: ${bgm ? '충격음만 (BGM 있음)' : '북·저음·정적까지 동작에 맞춰 만들었어요'}`);
+  if (((BS || NS)?.hits.length || WS) && !E.s.sfx?.length) {   // BEAST 전용 소리: 동작에 맞춰 만든 한 줄 (내가 효과음을 고르면 내 것만)
+    const f = E.p(WS ? '편집/왜소리.wav' : NS ? '편집/네온소리.wav' : '편집/BEAST소리.wav'); writeTrack(f, WS ? whyTrack(WS, d, (fin.fx || []).filter(x => x?.[2]?.type === 'ring').map(x => +x[0]), !bgm && !E.s.beastQuiet) : NS ? neonTrack(NS, d, !bgm && !E.s.beastQuiet) : beastTrack(BS, d, !bgm && !E.s.beastQuiet)); const i = li + ovs.length + pf.inputs.filter(x => x === '-i').length; sfxIn.push('-i', f);
+    af = af.replace(/\[ao\]$/, '[ax]') + `;[${i}:a]aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo[bt0];[bt0]volume=0.86[bt];[ax]volume=0.5[axv];[axv][bt]amix=inputs=2:duration=first:normalize=0,${WS ? 'acompressor=threshold=0.08:ratio=4:attack=5:release=140:makeup=3.2,afade=t=in:d=0.12,' : ''}alimiter=limit=0.7:attack=2:release=60:level=0[ao]`; ctx.log(`${WS ? '왜? 해설' : NS ? '네온' : 'BEAST'} 소리: ${bgm ? '효과음만 (BGM 있음)' : WS ? '넘김·딸깍·쿵을 장면에 맞춰 만들었어요' : '북·저음·정적까지 동작에 맞춰 만들었어요'}`);
   }
   if (SFX.length) {
     const i0 = li + ovs.length + pf.inputs.filter(x => x === '-i').length, lab = []; let sc = '';
@@ -4064,6 +4087,8 @@ export async function brandClip(root, ctx, name, sha, label, fallback = '기존 
     return null;
   }
 }
+// 인트로 뒤 채널 로고 1.4초 (api 194): 새 영상은 빼고 바로 본편으로. 내가 고른 것이 먼저고, 전에 로고를 넣어 만든 영상은 그대로 넣어요
+export const introLogoOn = E => typeof E.s.introLogo === 'boolean' ? E.s.introLogo : exists(E.p('편집/AI인트로아웃트로.json'));
 const manduIntro = (root, ctx) => brandClip(root, ctx, MANDU_INTRO, MANDU_INTRO_SHA, '만두귀 채널 컷을', '기존 인트로로 이어가요.', 5000);
 
 // 작업판 미리보기용: 인트로·아웃트로 글 색·테이프 (aibrand 와 같은 값)
@@ -4305,7 +4330,8 @@ export async function aibrand(E, ctx) {
   const afterWork = afterWorkBrand(st), replayOutro = false;
   // 만두귀 김대리: 훅 인트로(레퍼런스 틀 그대로) 뒤에 채널 컷 1.4초 (만두 → 귀 → 김대리, outputs/assets/mandu-ear-intro-v1.mp4) → 본편. api 100 때 잘못 꺼 둔 걸 다시 켬 (api 114)
   // yt-asia: 훅 인트로 뒤에 아시아 김대리 컷 2초, 아웃트로는 그려 만드는 대신 아웃트로 영상 (못 구하면 예전처럼)
-  const introLogo = null, signature = afterWork ? await manduIntro(root, ctx) : enBrand ? await brandClip(root, ctx, ASIA_INTRO, ASIA_INTRO_SHA, '아시아 인트로 컷을', '인트로 컷 없이 이어가요.') : null;
+  const introLogo = null, keepLogo = introLogoOn(E), signature = afterWork ? keepLogo ? await manduIntro(root, ctx) : null : enBrand ? await brandClip(root, ctx, ASIA_INTRO, ASIA_INTRO_SHA, '아시아 인트로 컷을', '인트로 컷 없이 이어가요.') : null;
+  if (afterWork) E.s.introLogo = keepLogo;   // 한 번 정해진 대로 계속 (다시 그려도 안 바뀌게)
   const logoDuration = signature ? (enBrand ? 2 : 1.4) : introLogo ? 0.9 : 0;
   const outroClip = enBrand ? await brandClip(root, ctx, ASIA_OUTRO, ASIA_OUTRO_SHA, '아시아 아웃트로 영상을', '아웃트로를 직접 그려서 이어가요.') : null;
   const outDur = outroClip ? r1((await probe(outroClip, ctx)).duration || 4.8) : OUT_D;
@@ -5202,7 +5228,7 @@ async function aidraft(E, ctx) {
   const st = styleOf(E), info = source(E); await ensureH264(info.file, ctx); const dur = (await probe(info.file, ctx)).duration;
   if (!dur) throw new StepError('영상 길이를 못 읽었어요.');
   delete E.s.draft;
-  const T = (+E.s.target >= 10 ? Math.min(180, Math.round(+E.s.target)) : 0) || (st.kind === 'sport' ? SPORT_LEN : 0), sLo = T ? Math.max(8, Math.round(T * 0.6)) : 15, sHi = T ? Math.round(T * 1.3) : 40, tMax = (T ? Math.round(T * 1.6) + 5 : 60) + 25;
+  const T = (+E.s.target >= 10 ? Math.min(180, Math.round(+E.s.target)) : 0) || (st.kind === 'sport' ? st.len || SPORT_LEN : 0), sLo = T ? Math.max(8, Math.round(T * 0.6)) : 15, sHi = T ? Math.round(T * 1.3) : 40, tMax = (T ? Math.round(T * 1.6) + 5 : 60) + 25;
   const tr = transcript(E, info), eks = Object.keys(engOf(st));
   ctx.log(info.parts ? `원본 ${info.parts.length}개 합본을 2초 간격으로 훑어봐요…` : '전체 영상을 2초 간격으로 훑어봐요…');
   const coarse = await sheets(E, ctx, info.file, 'coarse', 0, dur, 0.5, 6, 5, 320);
